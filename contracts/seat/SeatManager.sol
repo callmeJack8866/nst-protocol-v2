@@ -17,6 +17,20 @@ import "../core/Config.sol";
 contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error AmountMustBePositive();
+    error CallerIsNotOperator();
+    error CallerIsNotOptionsCore();
+    error DepositMustBePositive();
+    error ExceedsMaxExposure();
+    error HasActiveExposure();
+    error InsufficientDeposit();
+    error InsufficientExposure();
+    error InsufficientStakedAmount();
+    error NSTTokenNotSet();
+    error SeatAlreadyRegistered();
+    error SeatNotRegistered();
+
     // ==================== 角色定义 ====================
     bytes32 public constant SEAT_OPERATOR_ROLE = keccak256("SEAT_OPERATOR_ROLE");
     bytes32 public constant OPTIONS_CORE_ROLE = keccak256("OPTIONS_CORE_ROLE");
@@ -100,17 +114,17 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(SEAT_OPERATOR_ROLE, msg.sender), "SeatManager: caller is not operator");
+        if (!(hasRole(SEAT_OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
         _;
     }
 
     modifier onlyOptionsCore() {
-        require(hasRole(OPTIONS_CORE_ROLE, msg.sender), "SeatManager: caller is not OptionsCore");
+        if (!(hasRole(OPTIONS_CORE_ROLE, msg.sender))) revert CallerIsNotOptionsCore();
         _;
     }
 
     modifier validSeatOwner(address owner) {
-        require(seats[owner].owner != address(0), "SeatManager: seat not registered");
+        if (seats[owner].owner == address(0)) revert SeatNotRegistered();
         _;
     }
 
@@ -121,8 +135,8 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      * @param depositAmount 席位押金（后端设定）
      */
     function registerSeat(uint256 depositAmount) external nonReentrant whenNotPaused {
-        require(seats[msg.sender].owner == address(0), "SeatManager: seat already registered");
-        require(depositAmount > 0, "SeatManager: deposit must be positive");
+        if (seats[msg.sender].owner != address(0)) revert SeatAlreadyRegistered();
+        if (depositAmount <= 0) revert DepositMustBePositive();
 
         // 收取押金
         usdt.safeTransferFrom(msg.sender, address(this), depositAmount);
@@ -169,7 +183,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      * @param amount 追加金额
      */
     function addDeposit(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
-        require(amount > 0, "SeatManager: amount must be positive");
+        if (amount <= 0) revert AmountMustBePositive();
 
         Seat storage seat = seats[msg.sender];
         uint256 oldAmount = seat.depositAmount;
@@ -186,8 +200,8 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      */
     function withdrawDeposit(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
         Seat storage seat = seats[msg.sender];
-        require(seat.currentExposure == 0, "SeatManager: has active exposure");
-        require(seat.depositAmount >= amount, "SeatManager: insufficient deposit");
+        if (seat.currentExposure != 0) revert HasActiveExposure();
+        if (seat.depositAmount < amount) revert InsufficientDeposit();
 
         uint256 oldAmount = seat.depositAmount;
         seat.depositAmount -= amount;
@@ -213,13 +227,10 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 oldExposure = seat.currentExposure;
 
         if (isAdd) {
-            require(
-                seat.currentExposure + notional <= seat.maxExposure,
-                "SeatManager: exceeds max exposure"
-            );
+            if (seat.currentExposure + notional > seat.maxExposure) revert ExceedsMaxExposure();
             seat.currentExposure += notional;
         } else {
-            require(seat.currentExposure >= notional, "SeatManager: insufficient exposure");
+            if (seat.currentExposure < notional) revert InsufficientExposure();
             seat.currentExposure -= notional;
         }
 
@@ -233,8 +244,8 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      * @param amount 质押金额
      */
     function stakeNST(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
-        require(amount > 0, "SeatManager: amount must be positive");
-        require(address(nstToken) != address(0), "SeatManager: NST token not set");
+        if (amount <= 0) revert AmountMustBePositive();
+        if (address(nstToken) == address(0)) revert NSTTokenNotSet();
 
         Seat storage seat = seats[msg.sender];
 
@@ -254,8 +265,8 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      */
     function unstakeNST(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
         Seat storage seat = seats[msg.sender];
-        require(seat.nstStaked >= amount, "SeatManager: insufficient staked amount");
-        require(seat.currentExposure == 0, "SeatManager: has active exposure");
+        if (seat.nstStaked < amount) revert InsufficientStakedAmount();
+        if (seat.currentExposure != 0) revert HasActiveExposure();
 
         seat.nstStaked -= amount;
         if (seat.nstStaked == 0) {

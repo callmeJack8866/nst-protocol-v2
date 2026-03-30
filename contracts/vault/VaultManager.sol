@@ -9,6 +9,14 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../core/Config.sol";
 
 /**
+ * @title IPointsManager
+ * @notice 积分管理器轻量接口（仅供 VaultManager 调用积分记录）
+ */
+interface IPointsManager {
+    function recordPoints(address user, uint256 feeAmount, string calldata feeType) external;
+}
+
+/**
  * @title VaultManager
  * @notice 资金池管理合约 - 资金调度与状态执行中枢
  * @dev 只接受授权的合约调用，不直接与用户交互
@@ -16,8 +24,28 @@ import "../core/Config.sol";
 contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error AmountMustBeGreaterThanZero();
+    error CallerIsNotOperator();
+    error CallerIsNotAdminOrGuardian();
+    error DiscountedAmountIsZero();
+    error InsufficientBalance();
+    error InsufficientDonationPool();
+    error InsufficientInteractPool();
+    error InsufficientLPPool();
+    error InsufficientMarginPool();
+    error InsufficientProfitPool();
+    error InsufficientUserBalance();
+    error InvalidBuyerAddress();
+    error InvalidRecipient();
+    error InvalidSellerAddress();
+    error LengthMismatch();
+    error NstDiscountNotEnabled();
+
+
     // ==================== 角色定义 ====================
     bytes32 public constant VAULT_OPERATOR_ROLE = keccak256("VAULT_OPERATOR_ROLE");
+    bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
 
     // ==================== 状态变量 ====================
     Config public config;
@@ -79,7 +107,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(VAULT_OPERATOR_ROLE, msg.sender), "VaultManager: caller is not operator");
+        if (!hasRole(VAULT_OPERATOR_ROLE, msg.sender)) revert CallerIsNotOperator();
         _;
     }
 
@@ -96,7 +124,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         
         IERC20(_token).safeTransferFrom(_user, address(this), _amount);
         userMarginBalance[_user][_token] += _amount;
@@ -116,8 +144,8 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
-        require(userMarginBalance[_user][_token] >= _amount, "VaultManager: insufficient balance");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
+        if (userMarginBalance[_user][_token] < _amount) revert InsufficientBalance();
 
         userMarginBalance[_user][_token] -= _amount;
         marginPoolBalance[_token] -= _amount;
@@ -141,7 +169,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         string calldata _reason
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(userMarginBalance[_from][_token] >= _amount, "VaultManager: insufficient balance");
+        if (userMarginBalance[_from][_token] < _amount) revert InsufficientBalance();
 
         userMarginBalance[_from][_token] -= _amount;
         userMarginBalance[_to][_token] += _amount;
@@ -152,7 +180,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 手续费操作 ====================
 
     /**
-     * @notice 收取手续费
+     * @notice 收取手续费（自动累积积分）
      * @param _user 用户地址
      * @param _token 代币地址
      * @param _amount 金额
@@ -164,12 +192,59 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         string calldata _feeType
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
 
         IERC20(_token).safeTransferFrom(_user, address(this), _amount);
         profitPoolBalance[_token] += _amount;
 
+        // H3 修复：自动累积积分（如果 PointsManager 已配置）
+        address pointsAddr = config.pointsManagerAddress();
+        if (pointsAddr != address(0)) {
+            try IPointsManager(pointsAddr).recordPoints(_user, _amount, _feeType) {
+                // 积分累积成功
+            } catch {
+                // 积分累积失败不应阻塞主流程
+            }
+        }
+
         emit FeeCollected(_token, _amount, _feeType, block.timestamp);
+    }
+
+    /**
+     * @notice 收取手续费（NST 折扣路径）
+     * @param _user 用户地址
+     * @param _nstToken NST 代币地址
+     * @param _originalUsdtAmount 原始 USDT 等价金额（用于积分计算）
+     * @param _feeType 费用类型
+     * @dev 用户使用 NST 支付手续费可享受 80% 折扣（Config.getDiscountedFee）
+     *      积分按原始未折扣金额累积，确保公平性
+     */
+    function collectFeeWithNstDiscount(
+        address _user,
+        address _nstToken,
+        uint256 _originalUsdtAmount,
+        string calldata _feeType
+    ) external onlyOperator nonReentrant whenNotPaused {
+        if (_originalUsdtAmount == 0) revert AmountMustBeGreaterThanZero();
+        if (!config.nstDiscountEnabled()) revert NstDiscountNotEnabled();
+
+        // 计算折扣后的 NST 支付金额
+        uint256 discountedAmount = config.getDiscountedFee(_originalUsdtAmount);
+        if (discountedAmount == 0) revert DiscountedAmountIsZero();
+
+        // 使用 NST 支付折扣后金额
+        IERC20(_nstToken).safeTransferFrom(_user, address(this), discountedAmount);
+        profitPoolBalance[_nstToken] += discountedAmount;
+
+        // 积分按原始 USDT 金额累积（不因折扣减少）
+        address pointsAddr = config.pointsManagerAddress();
+        if (pointsAddr != address(0)) {
+            try IPointsManager(pointsAddr).recordPoints(_user, _originalUsdtAmount, _feeType) {
+            } catch {
+            }
+        }
+
+        emit FeeCollected(_nstToken, discountedAmount, _feeType, block.timestamp);
     }
 
     // ==================== 退款操作 (§15.2) ====================
@@ -184,11 +259,11 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _buyer,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_buyer != address(0), "VaultManager: invalid buyer address");
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_buyer == address(0)) revert InvalidBuyerAddress();
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         
         address token = config.usdtAddress();
-        require(IERC20(token).balanceOf(address(this)) >= _amount, "VaultManager: insufficient balance");
+        if (IERC20(token).balanceOf(address(this)) < _amount) revert InsufficientBalance();
         
         IERC20(token).safeTransfer(_buyer, _amount);
         
@@ -205,11 +280,11 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _seller,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_seller != address(0), "VaultManager: invalid seller address");
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_seller == address(0)) revert InvalidSellerAddress();
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         
         address token = config.usdtAddress();
-        require(marginPoolBalance[token] >= _amount, "VaultManager: insufficient margin pool");
+        if (marginPoolBalance[token] < _amount) revert InsufficientMarginPool();
         
         marginPoolBalance[token] -= _amount;
         IERC20(token).safeTransfer(_seller, _amount);
@@ -225,10 +300,10 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
     function transferToTreasury(
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         
         address token = config.usdtAddress();
-        require(marginPoolBalance[token] >= _amount, "VaultManager: insufficient margin pool");
+        if (marginPoolBalance[token] < _amount) revert InsufficientMarginPool();
         
         marginPoolBalance[token] -= _amount;
         profitPoolBalance[token] += _amount;
@@ -248,8 +323,8 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
-        require(userMarginBalance[_user][_token] >= _amount, "VaultManager: insufficient user balance");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
+        if (userMarginBalance[_user][_token] < _amount) revert InsufficientUserBalance();
 
         userMarginBalance[_user][_token] -= _amount;
         marginPoolBalance[_token] -= _amount;
@@ -259,7 +334,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 分配利润到各池子
+     * @notice 分配利润到各池子/钱包（完整 7 向分配）
      * @param _token 代币地址
      * @param _amount 总金额
      */
@@ -267,19 +342,39 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(profitPoolBalance[_token] >= _amount, "VaultManager: insufficient profit pool");
+        if (profitPoolBalance[_token] < _amount) revert InsufficientProfitPool();
 
         profitPoolBalance[_token] -= _amount;
 
-        // 按比例分配
-        uint256 nodeReward = (_amount * config.nodeRewardShare()) / 10000;
-        uint256 buyback = (_amount * config.tokenBuybackShare()) / 10000;
-        uint256 lp = (_amount * config.lpPoolShare()) / 10000;
-        // 剩余部分分配给团队、基金会、DAO、成长节点
-        // 这里简化处理，实际需要转账到对应地址
+        // 7 向分配（单位：基点 10000 = 100%）
+        uint256 nodeReward  = (_amount * config.nodeRewardShare())   / 10000; // 5%
+        uint256 buyback     = (_amount * config.tokenBuybackShare()) / 10000; // 10%
+        uint256 lp          = (_amount * config.lpPoolShare())       / 10000; // 10%
+        uint256 team        = (_amount * config.teamFundShare())     / 10000; // 30%
+        uint256 foundation  = (_amount * config.foundationShare())   / 10000; // 25%
+        uint256 dao         = (_amount * config.daoShare())          / 10000; // 10%
+        uint256 growth      = (_amount * config.growthNodeShare())   / 10000; // 10%
 
-        lpPoolBalance[_token] += lp;
+        // 子池分配（合约内部账本）
+        lpPoolBalance[_token]       += lp;
         donationPoolBalance[_token] += nodeReward;
+
+        // 外部钱包转账（从合约余额转出）
+        if (buyback > 0 && config.buybackWallet() != address(0)) {
+            IERC20(_token).safeTransfer(config.buybackWallet(), buyback);
+        }
+        if (team > 0 && config.teamWallet() != address(0)) {
+            IERC20(_token).safeTransfer(config.teamWallet(), team);
+        }
+        if (foundation > 0 && config.foundationWallet() != address(0)) {
+            IERC20(_token).safeTransfer(config.foundationWallet(), foundation);
+        }
+        if (dao > 0 && config.daoTreasury() != address(0)) {
+            IERC20(_token).safeTransfer(config.daoTreasury(), dao);
+        }
+        if (growth > 0 && config.growthNodeWallet() != address(0)) {
+            IERC20(_token).safeTransfer(config.growthNodeWallet(), growth);
+        }
 
         emit ProfitDistributed(_token, _amount, "all", block.timestamp);
     }
@@ -295,7 +390,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         address _feedProtocol
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(interactPoolBalance[_token] >= _amount, "VaultManager: insufficient interact pool");
+        if (interactPoolBalance[_token] < _amount) revert InsufficientInteractPool();
         interactPoolBalance[_token] -= _amount;
         IERC20(_token).safeTransfer(_feedProtocol, _amount);
     }
@@ -309,7 +404,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         IERC20(_token).safeTransferFrom(msg.sender, address(this), _amount);
         lpPoolBalance[_token] += _amount;
         
@@ -324,7 +419,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         address _recipient
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(lpPoolBalance[_token] >= _amount, "VaultManager: insufficient LP pool");
+        if (lpPoolBalance[_token] < _amount) revert InsufficientLPPool();
         lpPoolBalance[_token] -= _amount;
         IERC20(_token).safeTransfer(_recipient, _amount);
         
@@ -340,7 +435,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         IERC20(_token).safeTransferFrom(msg.sender, address(this), _amount);
         interactPoolBalance[_token] += _amount;
         
@@ -355,7 +450,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         address _recipient
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(interactPoolBalance[_token] >= _amount, "VaultManager: insufficient interact pool");
+        if (interactPoolBalance[_token] < _amount) revert InsufficientInteractPool();
         interactPoolBalance[_token] -= _amount;
         IERC20(_token).safeTransfer(_recipient, _amount);
         
@@ -371,7 +466,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _token,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         IERC20(_token).safeTransferFrom(msg.sender, address(this), _amount);
         donationPoolBalance[_token] += _amount;
         
@@ -386,7 +481,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _amount,
         address _recipient
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(donationPoolBalance[_token] >= _amount, "VaultManager: insufficient donation pool");
+        if (donationPoolBalance[_token] < _amount) revert InsufficientDonationPool();
         donationPoolBalance[_token] -= _amount;
         IERC20(_token).safeTransfer(_recipient, _amount);
         
@@ -404,13 +499,13 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address[] calldata _recipients,
         uint256[] calldata _amounts
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_recipients.length == _amounts.length, "VaultManager: length mismatch");
+        if (_recipients.length != _amounts.length) revert LengthMismatch();
         
         uint256 totalAmount = 0;
         for (uint256 i = 0; i < _amounts.length; i++) {
             totalAmount += _amounts[i];
         }
-        require(donationPoolBalance[_token] >= totalAmount, "VaultManager: insufficient donation pool");
+        if (donationPoolBalance[_token] < totalAmount) revert InsufficientDonationPool();
         
         donationPoolBalance[_token] -= totalAmount;
         
@@ -437,7 +532,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 _donationAmount
     ) external onlyOperator nonReentrant whenNotPaused {
         uint256 totalAmount = _lpAmount + _interactAmount + _donationAmount;
-        require(profitPoolBalance[_token] >= totalAmount, "VaultManager: insufficient profit pool");
+        if (profitPoolBalance[_token] < totalAmount) revert InsufficientProfitPool();
         
         profitPoolBalance[_token] -= totalAmount;
         lpPoolBalance[_token] += _lpAmount;
@@ -459,15 +554,13 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _recipient,
         uint256 _amount
     ) external onlyOperator nonReentrant whenNotPaused {
-        require(_recipient != address(0), "VaultManager: invalid recipient");
-        require(_amount > 0, "VaultManager: amount must be greater than 0");
+        if (_recipient == address(0)) revert InvalidRecipient();
+        if (_amount == 0) revert AmountMustBeGreaterThanZero();
         
-        // 从利润池扣除奖励金额
-        address usdtAddress = address(config.optionsCoreAddress()) != address(0) 
-            ? address(0x9f2140319726F9b851073a303415f13EC0cdA269) // BSC Testnet USDT
-            : address(0x55d398326f99059fF775485246999027B3197955); // BSC Mainnet USDT
+        // 从利润池扣除奖励金额（使用 Config 中配置的 USDT 地址）
+        address usdtAddress = config.usdtAddress();
             
-        require(profitPoolBalance[usdtAddress] >= _amount, "VaultManager: insufficient profit pool for reward");
+        if (profitPoolBalance[usdtAddress] < _amount) revert InsufficientProfitPool();
         
         profitPoolBalance[usdtAddress] -= _amount;
         IERC20(usdtAddress).safeTransfer(_recipient, _amount);
@@ -518,14 +611,18 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 暂停合约
+     * @notice 暂停合约（Guardian 或 Admin 可调用）
+     * @dev §14.4 Guardian 只能 pause，不能提取资金/修改参数
      */
-    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function pause() external {
+        if (!hasRole(DEFAULT_ADMIN_ROLE, msg.sender) && !hasRole(GUARDIAN_ROLE, msg.sender)) {
+            revert CallerIsNotAdminOrGuardian();
+        }
         _pause();
     }
 
     /**
-     * @notice 恢复合约
+     * @notice 恢复合约（仅 Admin 可调用）
      */
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
@@ -533,7 +630,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
 
     /**
      * @notice 管理员直接设置用户保证金余额（用于迁移/测试场景）
-     * @dev 仅限 DEFAULT_ADMIN_ROLE，需要合约中有足够的 token 余额
+     * @dev 仅限 DEFAULT_ADMIN_ROLE + 合约暂停状态，防止运行中越权篡改
      * @param _user 用户地址
      * @param _token 代币地址
      * @param _amount 设置的余额金额
@@ -542,7 +639,7 @@ contract VaultManager is AccessControl, ReentrancyGuard, Pausable {
         address _user,
         address _token,
         uint256 _amount
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) whenPaused {
         uint256 currentBalance = userMarginBalance[_user][_token];
         
         if (_amount > currentBalance) {

@@ -52,6 +52,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         const optionsCore = await OptionsCore.deploy(
             await config.getAddress(),
             await vaultManager.getAddress(),
+            ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
         );
@@ -221,7 +222,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     0, exp, 800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
                 )
-            ).to.be.revertedWith("OptionsCore: notional must be positive");
+            ).to.be.revertedWithCustomError(optionsCore, "NotionalMustBePositive");
         });
 
         it("过期时间在过去应 revert", async function () {
@@ -234,7 +235,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), past,
                     800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
                 )
-            ).to.be.revertedWith("OptionsCore: expiry must be in future");
+            ).to.be.revertedWithCustomError(optionsCore, "ExpiryMustBeInFuture");
         });
 
         it("emit OrderCreated 事件", async function () {
@@ -429,7 +430,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             await usdt.connect(buyer).approve(await feedProtocol.getAddress(), ethers.parseUnits("100", 18));
             await expect(
                 feedProtocol.connect(buyer).requestFeedPublic(orderId, 1, 0) // Dynamic=1
-            ).to.be.revertedWith("FeedProtocol: order not LIVE for Dynamic feed");
+            ).to.be.revertedWithCustomError(feedProtocol, "OrderNotLIVEForDynamicFeed");
 
             // Order state unchanged
             const order = await optionsCore.getOrder(orderId);
@@ -589,7 +590,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsCore.connect(seller).cancelRFQ(orderId)
-            ).to.be.revertedWith("OptionsCore: not buyer");
+            ).to.be.revertedWithCustomError(optionsCore, "NotBuyer");
         });
 
         it("初始喂价超时 → cancelOrderDueToFeedTimeout（权利金退还 + 卖方扣违约金）", async function () {
@@ -621,7 +622,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsSettlement.connect(buyer).initiateArbitration(1)
-            ).to.be.revertedWith("Settlement: cannot initiate arbitration");
+            ).to.be.revertedWithCustomError(optionsSettlement, "CannotInitiateArbitration");
         });
 
         it("完整仲裁流程：initiateArbitration → resolveArbitration", async function () {
@@ -692,7 +693,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsSettlement.connect(seller).addMargin(1, ethers.parseUnits("500", 18))
-            ).to.be.revertedWith("Settlement: order not live");
+            ).to.be.revertedWithCustomError(optionsSettlement, "OrderNotLive");
         });
 
         it("LIVE 状态可以 addMargin", async function () {
@@ -734,7 +735,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsSettlement.connect(admin).forceLiquidate(1)
-            ).to.be.revertedWith("Settlement: order not live");
+            ).to.be.revertedWithCustomError(optionsSettlement, "OrderNotLive");
         });
 
         it("无强平规则的订单不能 forceLiquidate", async function () {
@@ -759,7 +760,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsSettlement.connect(admin).forceLiquidate(orderId)
-            ).to.be.revertedWith("Settlement: no liquidation rule set");
+            ).to.be.revertedWithCustomError(optionsSettlement, "NoLiquidationRuleSet");
         });
 
         it("有强平规则的 LIVE 订单可以被 forceLiquidate → 保证金赔付买方", async function () {
@@ -815,7 +816,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), exp,
                     800, 999, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 3, 10, 0
                 )
-            ).to.be.revertedWith("OptionsCore: minMarginRate below config minimum");
+            ).to.be.revertedWithCustomError(optionsCore, "MinMarginRateBelowConfigMinimum");
         });
 
         it("createBuyerRFQ: arbitrationWindow 超上限应 revert", async function () {
@@ -828,7 +829,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), exp,
                     800, 1000, 0, ethers.ZeroAddress, 172801, 7200, false, 0, 3, 10, 0
                 )
-            ).to.be.revertedWith("OptionsCore: arbitrationWindow out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
         });
 
         it("createBuyerRFQ: arbitrationWindow 低于下限应 revert", async function () {
@@ -841,7 +842,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), exp,
                     800, 1000, 0, ethers.ZeroAddress, 3599, 7200, false, 0, 3, 10, 0
                 )
-            ).to.be.revertedWith("OptionsCore: arbitrationWindow out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
         });
 
         it("createBuyerRFQ: marginCallDeadline 超上限应 revert", async function () {
@@ -854,7 +855,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), exp,
                     800, 1000, 0, ethers.ZeroAddress, 86400, 86401, false, 0, 3, 10, 0
                 )
-            ).to.be.revertedWith("OptionsCore: marginCallDeadline out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "MarginCallDeadlineOutOfConfigRange");
         });
 
         it("createBuyerRFQ: consecutiveDays 超上限应 revert", async function () {
@@ -867,7 +868,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("10000", 18), exp,
                     800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 11, 10, 0
                 )
-            ).to.be.revertedWith("OptionsCore: consecutiveDays exceeds config maximum");
+            ).to.be.revertedWithCustomError(optionsCore, "ConsecutiveDaysExceedsConfigMaximum");
         });
 
         it("createBuyerRFQ: 所有参数在合法边界值应成功", async function () {
@@ -895,7 +896,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("50000", 18), exp,
                     700, ethers.parseUnits("5000", 18), 0, 3, 10, 86400, false, 0, 0
                 )
-            ).to.be.revertedWith("OptionsCore: exerciseDelay out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "ExerciseDelayOutOfConfigRange");
         });
 
         it("createSellerOrder: exerciseDelay 超 T+5 应 revert", async function () {
@@ -908,7 +909,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("50000", 18), exp,
                     700, ethers.parseUnits("5000", 18), 0, 3, 10, 86400, false, 6, 0
                 )
-            ).to.be.revertedWith("OptionsCore: exerciseDelay out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "ExerciseDelayOutOfConfigRange");
         });
 
         it("createSellerOrder: arbitrationWindow 超上限应 revert", async function () {
@@ -920,7 +921,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                     ethers.parseUnits("50000", 18), exp,
                     700, ethers.parseUnits("5000", 18), 0, 3, 10, 172801, false, 1, 0
                 )
-            ).to.be.revertedWith("OptionsCore: arbitrationWindow out of config range");
+            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
         });
 
         it("createSellerOrder: 合法边界值应成功", async function () {
@@ -944,7 +945,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             // config.maxConsecutiveDays = 10, 传 11 应失败
             await expect(
                 optionsCore.connect(seller).submitQuote(orderId, 750, 1500, 0, 11, 10)
-            ).to.be.revertedWith("OptionsCore: consecutiveDays exceeds config maximum");
+            ).to.be.revertedWithCustomError(optionsCore, "ConsecutiveDaysExceedsConfigMaximum");
         });
 
         it("submitQuote: marginRate 低于 config 最小值应 revert", async function () {
@@ -953,7 +954,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             // config.minMarginRate = 1000 (10%), 传 999 应失败
             await expect(
                 optionsCore.connect(seller).submitQuote(orderId, 750, 999, 0, 3, 10)
-            ).to.be.revertedWith("OptionsCore: marginRate below config minimum");
+            ).to.be.revertedWithCustomError(optionsCore, "MarginRateBelowConfigMinimum");
         });
 
         it("submitQuote: 超过最大报价数应 revert", async function () {
@@ -976,7 +977,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             }
             await expect(
                 optionsCore.connect(feeder4).submitQuote(orderId, 750, 1500, 0, 3, 10)
-            ).to.be.revertedWith("OptionsCore: max active quotes reached for this order");
+            ).to.be.revertedWithCustomError(optionsCore, "MaxActiveQuotesReachedForThisOrder");
         });
 
         it("submitQuote: 合法参数应成功", async function () {

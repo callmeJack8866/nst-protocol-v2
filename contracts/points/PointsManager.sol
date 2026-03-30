@@ -17,6 +17,23 @@ import "../core/Config.sol";
 contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error AirdropAlreadyEnded();
+    error AirdropNotEndedYet();
+    error AirdropNotStarted();
+    error AirdropStillActive();
+    error AlreadyClaimed();
+    error CallerIsNotAirdropAdmin();
+    error CallerIsNotOperator();
+    error InsufficientTokenBalance();
+    error InvalidTimeRange();
+    error NoActiveAirdrop();
+    error NoPointsToClaim();
+    error NothingToClaim();
+    error PoolMustBePositive();
+    error PreviousAirdropStillActive();
+    error StartTimeInPast();
+
     // ==================== 角色定义 ====================
     bytes32 public constant POINTS_OPERATOR_ROLE = keccak256("POINTS_OPERATOR_ROLE");
     bytes32 public constant AIRDROP_ADMIN_ROLE = keccak256("AIRDROP_ADMIN_ROLE");
@@ -96,12 +113,12 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(POINTS_OPERATOR_ROLE, msg.sender), "PointsManager: caller is not operator");
+        if (!(hasRole(POINTS_OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
         _;
     }
 
     modifier onlyAirdropAdmin() {
-        require(hasRole(AIRDROP_ADMIN_ROLE, msg.sender), "PointsManager: caller is not airdrop admin");
+        if (!(hasRole(AIRDROP_ADMIN_ROLE, msg.sender))) revert CallerIsNotAirdropAdmin();
         _;
     }
 
@@ -161,16 +178,13 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 startTime,
         uint256 endTime
     ) external onlyAirdropAdmin {
-        require(!currentAirdrop.isActive, "PointsManager: previous airdrop still active");
-        require(startTime >= block.timestamp, "PointsManager: start time in past");
-        require(endTime > startTime, "PointsManager: invalid time range");
-        require(totalPool > 0, "PointsManager: pool must be positive");
+        if (currentAirdrop.isActive) revert PreviousAirdropStillActive();
+        if (startTime < block.timestamp) revert StartTimeInPast();
+        if (endTime <= startTime) revert InvalidTimeRange();
+        if (totalPool <= 0) revert PoolMustBePositive();
 
         // 确保合约有足够的代币
-        require(
-            nstToken.balanceOf(address(this)) >= totalPool,
-            "PointsManager: insufficient token balance"
-        );
+        if (nstToken.balanceOf(address(this)) < totalPool) revert InsufficientTokenBalance();
 
         airdropCounter++;
 
@@ -190,23 +204,20 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
      * @notice 领取空投
      */
     function claimAirdrop() external nonReentrant whenNotPaused {
-        require(currentAirdrop.isActive, "PointsManager: no active airdrop");
-        require(block.timestamp >= currentAirdrop.startTime, "PointsManager: airdrop not started");
-        require(block.timestamp <= currentAirdrop.endTime, "PointsManager: airdrop ended");
-        require(
-            !hasClaimed[currentAirdrop.airdropId][msg.sender],
-            "PointsManager: already claimed"
-        );
+        if (!(currentAirdrop.isActive)) revert NoActiveAirdrop();
+        if (block.timestamp < currentAirdrop.startTime) revert AirdropNotStarted();
+        if (block.timestamp > currentAirdrop.endTime) revert AirdropAlreadyEnded();
+        if (hasClaimed[currentAirdrop.airdropId][msg.sender]) revert AlreadyClaimed();
 
         UserPoints storage user = userPoints[msg.sender];
-        require(user.availablePoints > 0, "PointsManager: no points to claim");
+        if (user.availablePoints <= 0) revert NoPointsToClaim();
 
         // 计算可领取的代币数量
         // 用户可领取 = 用户可用积分 / 总积分快照 * 总空投池
         uint256 claimable = (user.availablePoints * currentAirdrop.totalPool) / 
                             currentAirdrop.totalPointsSnapshot;
 
-        require(claimable > 0, "PointsManager: nothing to claim");
+        if (claimable <= 0) revert NothingToClaim();
 
         // 更新状态
         uint256 pointsUsed = user.availablePoints;
@@ -249,11 +260,8 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
      * @notice 结束当前空投
      */
     function endAirdrop() external onlyAirdropAdmin {
-        require(currentAirdrop.isActive, "PointsManager: no active airdrop");
-        require(
-            block.timestamp > currentAirdrop.endTime,
-            "PointsManager: airdrop not ended yet"
-        );
+        if (!(currentAirdrop.isActive)) revert NoActiveAirdrop();
+        if (block.timestamp <= currentAirdrop.endTime) revert AirdropNotEndedYet();
 
         uint256 totalClaimed = 0;
         for (uint256 i = 0; i < pointsUsers.length; i++) {
@@ -306,7 +314,7 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
      * @notice 紧急提取剩余空投代币（仅空投结束后）
      */
     function withdrawRemainingTokens(address to) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(!currentAirdrop.isActive, "PointsManager: airdrop still active");
+        if (currentAirdrop.isActive) revert AirdropStillActive();
         uint256 balance = nstToken.balanceOf(address(this));
         if (balance > 0) {
             nstToken.safeTransfer(to, balance);

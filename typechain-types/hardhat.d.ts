@@ -102,6 +102,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.ReentrancyGuard__factory>;
     getContractFactory(
+      name: "ArbitrationModule",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.ArbitrationModule__factory>;
+    getContractFactory(
+      name: "IOptionsCoreForArbitration",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOptionsCoreForArbitration__factory>;
+    getContractFactory(
       name: "Config",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.Config__factory>;
@@ -130,6 +138,18 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.VolumeBasedFeed__factory>;
     getContractFactory(
+      name: "AccessController",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.AccessController__factory>;
+    getContractFactory(
+      name: "GovernorNST",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.GovernorNST__factory>;
+    getContractFactory(
+      name: "NSTTimelockController",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.NSTTimelockController__factory>;
+    getContractFactory(
       name: "IFeedProtocol",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IFeedProtocol__factory>;
@@ -142,6 +162,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IOptionsSettlement__factory>;
     getContractFactory(
+      name: "ISeatManager",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.ISeatManager__factory>;
+    getContractFactory(
       name: "MockERC20",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.MockERC20__factory>;
@@ -153,6 +177,14 @@ declare module "hardhat/types/runtime" {
       name: "SeatManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.SeatManager__factory>;
+    getContractFactory(
+      name: "EmergencyPause",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.EmergencyPause__factory>;
+    getContractFactory(
+      name: "IPointsManager",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IPointsManager__factory>;
     getContractFactory(
       name: "VaultManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -269,6 +301,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.ReentrancyGuard>;
     getContractAt(
+      name: "ArbitrationModule",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.ArbitrationModule>;
+    getContractAt(
+      name: "IOptionsCoreForArbitration",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOptionsCoreForArbitration>;
+    getContractAt(
       name: "Config",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -304,6 +346,21 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.VolumeBasedFeed>;
     getContractAt(
+      name: "AccessController",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.AccessController>;
+    getContractAt(
+      name: "GovernorNST",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.GovernorNST>;
+    getContractAt(
+      name: "NSTTimelockController",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.NSTTimelockController>;
+    getContractAt(
       name: "IFeedProtocol",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -319,6 +376,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.IOptionsSettlement>;
     getContractAt(
+      name: "ISeatManager",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.ISeatManager>;
+    getContractAt(
       name: "MockERC20",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -333,6 +395,16 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.SeatManager>;
+    getContractAt(
+      name: "EmergencyPause",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.EmergencyPause>;
+    getContractAt(
+      name: "IPointsManager",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IPointsManager>;
     getContractAt(
       name: "VaultManager",
       address: string | ethers.Addressable,
@@ -428,6 +500,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ReentrancyGuard>;
     deployContract(
+      name: "ArbitrationModule",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ArbitrationModule>;
+    deployContract(
+      name: "IOptionsCoreForArbitration",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForArbitration>;
+    deployContract(
       name: "Config",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.Config>;
@@ -456,6 +536,18 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.VolumeBasedFeed>;
     deployContract(
+      name: "AccessController",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.AccessController>;
+    deployContract(
+      name: "GovernorNST",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.GovernorNST>;
+    deployContract(
+      name: "NSTTimelockController",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.NSTTimelockController>;
+    deployContract(
       name: "IFeedProtocol",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IFeedProtocol>;
@@ -468,6 +560,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsSettlement>;
     deployContract(
+      name: "ISeatManager",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISeatManager>;
+    deployContract(
       name: "MockERC20",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.MockERC20>;
@@ -479,6 +575,14 @@ declare module "hardhat/types/runtime" {
       name: "SeatManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.SeatManager>;
+    deployContract(
+      name: "EmergencyPause",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.EmergencyPause>;
+    deployContract(
+      name: "IPointsManager",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IPointsManager>;
     deployContract(
       name: "VaultManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -595,6 +699,16 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ReentrancyGuard>;
     deployContract(
+      name: "ArbitrationModule",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ArbitrationModule>;
+    deployContract(
+      name: "IOptionsCoreForArbitration",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForArbitration>;
+    deployContract(
       name: "Config",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -630,6 +744,21 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.VolumeBasedFeed>;
     deployContract(
+      name: "AccessController",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.AccessController>;
+    deployContract(
+      name: "GovernorNST",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.GovernorNST>;
+    deployContract(
+      name: "NSTTimelockController",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.NSTTimelockController>;
+    deployContract(
       name: "IFeedProtocol",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -645,6 +774,11 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsSettlement>;
     deployContract(
+      name: "ISeatManager",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISeatManager>;
+    deployContract(
       name: "MockERC20",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -659,6 +793,16 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.SeatManager>;
+    deployContract(
+      name: "EmergencyPause",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.EmergencyPause>;
+    deployContract(
+      name: "IPointsManager",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IPointsManager>;
     deployContract(
       name: "VaultManager",
       args: any[],

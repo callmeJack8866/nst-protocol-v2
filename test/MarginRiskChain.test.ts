@@ -48,6 +48,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         const optionsCore = await OptionsCore.deploy(
             await config.getAddress(),
             await vaultManager.getAddress(),
+            ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
         );
@@ -171,7 +172,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             // 尝试触发追保 → 应 revert（保证金充足）
             await expect(
                 optionsSettlement.triggerMarginCall(orderId, false)
-            ).to.be.revertedWith("Settlement: margin sufficient");
+            ).to.be.revertedWithCustomError(optionsSettlement, "MarginSufficient");
         });
 
         it("旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）", async function () {
@@ -330,7 +331,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
             await expect(
                 optionsSettlement.forceLiquidateMarginCall(orderId)
-            ).to.be.revertedWith("Settlement: deadline not reached");
+            ).to.be.revertedWithCustomError(optionsSettlement, "DeadlineNotReached");
         });
 
         it("保证金被补足后 → forceLiquidateMarginCall revert: no margin call active", async function () {
@@ -349,7 +350,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
             await expect(
                 optionsSettlement.forceLiquidateMarginCall(orderId)
-            ).to.be.revertedWith("Settlement: no margin call active");
+            ).to.be.revertedWithCustomError(optionsSettlement, "NoMarginCallActive");
         });
     });
 });

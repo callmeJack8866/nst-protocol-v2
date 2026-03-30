@@ -38,6 +38,39 @@ interface IOptionsCoreForSettlement {
 contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error AmountMustBePositive();
+    error ArbitrationWindowClosed();
+    error CannotInitiateArbitration();
+    error CannotWithdrawBelowInitialMargin();
+    error DeadlineNotReached();
+    error DividendAdjustmentNotEnabled();
+    error DividendMustBePositive();
+    error ExerciseDelayNotMet();
+    error FinalFeedDeadlineNotReached();
+    error InitialFeedDeadlineNotReached();
+    error InvalidOrder();
+    error MarginCallAlreadyTriggered();
+    error MarginSufficient();
+    error MarginWasRestored();
+    error NoArbitrators();
+    error NoExpirySet();
+    error NoFeedPrice();
+    error NoLiquidationRuleSet();
+    error NoMarginCallActive();
+    error NotAuthorized();
+    error NotBuyer();
+    error NotPartyToOrder();
+    error NotPendingSettlement();
+    error NotSeller();
+    error OrderNotAwaitingFinalFeed();
+    error OrderNotAwaitingInitialFeed();
+    error OrderNotInArbitration();
+    error OrderNotLive();
+    error OrderNotMatchedYet();
+    error StrikePriceNotSet();
+    error StrikePriceNotSetInitialFeedRequired();
+
     // ==================== 事件 ====================
 
     /// @notice 动态喂价后保证金不足，需触发追保
@@ -104,16 +137,13 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function earlyExercise(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.orderId > 0, "Settlement: invalid order");
-        require(msg.sender == order.buyer, "Settlement: not buyer");
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
+        if (order.orderId <= 0) revert InvalidOrder();
+        if (msg.sender != order.buyer) revert NotBuyer();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
 
         // 检查 T+X 条件（exerciseDelay 存储天数，如 1 = T+1，需转换为秒）
         uint256 requiredDelay = uint256(order.exerciseDelay) * 1 days;
-        require(
-            block.timestamp >= order.matchedAt + requiredDelay,
-            "Settlement: exercise delay not met"
-        );
+        if (block.timestamp < order.matchedAt + requiredDelay) revert ExerciseDelayNotMet();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.WAITING_FINAL_FEED);
@@ -129,11 +159,11 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function settle(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.PENDING_SETTLEMENT, "Settlement: not pending settlement");
-        require(order.lastFeedPrice > 0, "Settlement: no feed price");
+        if (order.status != OrderStatus.PENDING_SETTLEMENT) revert NotPendingSettlement();
+        if (order.lastFeedPrice <= 0) revert NoFeedPrice();
 
         // 使用首轮喂价确认的正式行权价（不再用 refPrice 字符串解析）
-        require(order.strikePrice > 0, "Settlement: strike price not set (initial feed required)");
+        if (order.strikePrice <= 0) revert StrikePriceNotSetInitialFeedRequired();
         uint256 strikePrice = order.strikePrice;
         
         if (order.dividendAdjustment && order.dividendAmount > 0) {
@@ -197,10 +227,10 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      * @notice 卖方追加保证金
      */
     function addMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
-        require(amount > 0, "Settlement: amount must be positive");
+        if (amount <= 0) revert AmountMustBePositive();
         Order memory order = optionsCore.getOrder(orderId);
-        require(msg.sender == order.seller, "Settlement: not seller");
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
+        if (msg.sender != order.seller) revert NotSeller();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
 
         uint256 oldMargin = order.currentMargin;
         uint256 newMargin = order.currentMargin + amount;
@@ -225,11 +255,11 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function withdrawExcessMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(msg.sender == order.seller, "Settlement: not seller");
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
+        if (msg.sender != order.seller) revert NotSeller();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         
         uint256 excess = order.currentMargin - order.initialMargin;
-        require(amount <= excess, "Settlement: cannot withdraw below initial margin");
+        if (amount > excess) revert CannotWithdrawBelowInitialMargin();
 
         uint256 oldMargin = order.currentMargin;
         optionsCore.updateOrderMargin(orderId, order.currentMargin - amount);
@@ -242,11 +272,11 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      * @notice 记录标的分红 (§7.2)
      */
     function recordDividend(uint256 orderId, uint256 dividendPerShare) external override nonReentrant whenNotPaused {
-        require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "Settlement: not authorized");
+        if (!(hasRole(DEFAULT_ADMIN_ROLE, msg.sender))) revert NotAuthorized();
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
-        require(order.dividendAdjustment, "Settlement: dividend adjustment not enabled");
-        require(dividendPerShare > 0, "Settlement: dividend must be positive");
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+        if (!(order.dividendAdjustment)) revert DividendAdjustmentNotEnabled();
+        if (dividendPerShare <= 0) revert DividendMustBePositive();
 
         optionsCore.updateOrderDividend(orderId, order.dividendAmount + dividendPerShare);
 
@@ -264,9 +294,9 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function initiateArbitration(uint256 orderId) external payable override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.PENDING_SETTLEMENT, "Settlement: cannot initiate arbitration");
-        require(msg.sender == order.buyer || msg.sender == order.seller, "Settlement: not party to order");
-        require(block.timestamp <= order.settledAt + order.arbitrationWindow, "Settlement: arbitration window closed");
+        if (order.status != OrderStatus.PENDING_SETTLEMENT) revert CannotInitiateArbitration();
+        if (msg.sender != order.buyer && msg.sender != order.seller) revert NotPartyToOrder();
+        if (block.timestamp > order.settledAt + order.arbitrationWindow) revert ArbitrationWindowClosed();
 
         // 仲裁费走 VaultManager 正式记账
         vaultManager.collectFee(msg.sender, address(usdt), config.arbitrationFee(), "arbitration_fee");
@@ -289,10 +319,10 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
         uint256 arbitrationPrice,
         address[] calldata arbitrators
     ) external override nonReentrant whenNotPaused {
-        require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "Settlement: not authorized");
+        if (!(hasRole(DEFAULT_ADMIN_ROLE, msg.sender))) revert NotAuthorized();
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.ARBITRATION, "Settlement: order not in arbitration");
-        require(arbitrators.length > 0, "Settlement: no arbitrators");
+        if (order.status != OrderStatus.ARBITRATION) revert OrderNotInArbitration();
+        if (arbitrators.length <= 0) revert NoArbitrators();
 
         uint256 originalPrice = order.lastFeedPrice;
         address initiator = arbitrationInitiator[orderId];
@@ -332,7 +362,7 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      * @dev 重新计算买卖双方 payout 并转账
      */
     function _settleWithPrice(uint256 orderId, Order memory order, uint256 finalPrice) internal {
-        require(order.strikePrice > 0, "Settlement: strike price not set");
+        if (order.strikePrice <= 0) revert StrikePriceNotSet();
         uint256 strikePrice = order.strikePrice;
 
         // 分红调整
@@ -382,14 +412,11 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      * @dev 仅 ADMIN 可触发，需满足订单的 liquidationRule 条件
      */
     function forceLiquidate(uint256 orderId) external override nonReentrant whenNotPaused {
-        require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "Settlement: not authorized");
+        if (!(hasRole(DEFAULT_ADMIN_ROLE, msg.sender))) revert NotAuthorized();
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         // 强平规则校验：必须有设定强平条件
-        require(
-            order.liquidationRule != LiquidationRule.NoLiquidation,
-            "Settlement: no liquidation rule set"
-        );
+        if (order.liquidationRule == LiquidationRule.NoLiquidation) revert NoLiquidationRuleSet();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.LIQUIDATED);
@@ -419,15 +446,9 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function cancelOrderDueToFeedTimeout(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(
-            order.status == OrderStatus.MATCHED || order.status == OrderStatus.WAITING_INITIAL_FEED,
-            "Settlement: order not awaiting initial feed"
-        );
-        require(order.matchedAt > 0, "Settlement: order not matched yet");
-        require(
-            block.timestamp > order.matchedAt + config.initialFeedDeadline(),
-            "Settlement: initial feed deadline not reached"
-        );
+        if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotAwaitingInitialFeed();
+        if (order.matchedAt <= 0) revert OrderNotMatchedYet();
+        if (!(block.timestamp > order.matchedAt + config.initialFeedDeadline())) revert InitialFeedDeadlineNotReached();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.CANCELLED);
@@ -461,15 +482,9 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function cancelOrderDueFinalFeedTimeout(uint256 orderId) external nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(
-            order.status == OrderStatus.LIVE || order.status == OrderStatus.WAITING_FINAL_FEED,
-            "Settlement: order not awaiting final feed"
-        );
-        require(order.expiryTimestamp > 0, "Settlement: no expiry set");
-        require(
-            block.timestamp > order.expiryTimestamp + config.closingFeedDeadline(),
-            "Settlement: final feed deadline not reached"
-        );
+        if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotAwaitingFinalFeed();
+        if (order.expiryTimestamp <= 0) revert NoExpirySet();
+        if (!(block.timestamp > order.expiryTimestamp + config.closingFeedDeadline())) revert FinalFeedDeadlineNotReached();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.CANCELLED);
@@ -498,12 +513,12 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function triggerMarginCall(uint256 orderId, bool isCrypto) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
-        require(order.marginCallDeadline == 0, "Settlement: margin call already triggered");
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+        if (order.marginCallDeadline != 0) revert MarginCallAlreadyTriggered();
 
         // ✅ 正确公式：最低保证金 = notionalUSDT * minMarginRate / 10000
         uint256 minRequired = _calcMinRequired(order);
-        require(order.currentMargin < minRequired, "Settlement: margin sufficient");
+        if (order.currentMargin >= minRequired) revert MarginSufficient();
 
         uint256 deadline = block.timestamp + config.getMarginCallDeadline(isCrypto);
         optionsCore.updateOrderMarginCallDeadline(orderId, deadline);
@@ -516,13 +531,13 @@ contract OptionsSettlement is IOptionsSettlement, AccessControl, ReentrancyGuard
      */
     function forceLiquidateMarginCall(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.status == OrderStatus.LIVE, "Settlement: order not live");
-        require(order.marginCallDeadline > 0, "Settlement: no margin call active");
-        require(block.timestamp > order.marginCallDeadline, "Settlement: deadline not reached");
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+        if (order.marginCallDeadline <= 0) revert NoMarginCallActive();
+        if (block.timestamp <= order.marginCallDeadline) revert DeadlineNotReached();
 
         // ✅ 正确公式：最低保证金 = notionalUSDT * minMarginRate / 10000
         uint256 minRequired = _calcMinRequired(order);
-        require(order.currentMargin < minRequired, "Settlement: margin was restored");
+        if (order.currentMargin >= minRequired) revert MarginWasRestored();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.LIQUIDATED);

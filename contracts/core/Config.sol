@@ -10,6 +10,12 @@ import "@openzeppelin/contracts/utils/Pausable.sol";
  * @dev 所有修改必须通过 Timelock，并 emit 新旧值
  */
 contract Config is AccessControl, Pausable {
+    // ==================== Custom Errors ====================
+    error CallerIsNotDAO();
+    error CallerIsNotGuardian();
+    error CallerIsNotOperator();
+    error InvalidDiscountRate();
+
     // ==================== 角色定义 ====================
     bytes32 public constant DAO_ROLE = keccak256("DAO_ROLE");
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -88,6 +94,13 @@ contract Config is AccessControl, Pausable {
     address public seatManagerAddress;
     address public pointsManagerAddress;
 
+    // ==================== Profit Distribution Wallets ====================
+    address public teamWallet;
+    address public foundationWallet;
+    address public daoTreasury;
+    address public buybackWallet;
+    address public growthNodeWallet;
+
     // ==================== 事件 ====================
     event ParameterUpdated(
         string indexed paramName,
@@ -113,17 +126,17 @@ contract Config is AccessControl, Pausable {
 
     // ==================== 修改器 ====================
     modifier onlyDAO() {
-        require(hasRole(DAO_ROLE, msg.sender), "Config: caller is not DAO");
+        if (!(hasRole(DAO_ROLE, msg.sender))) revert CallerIsNotDAO();
         _;
     }
 
     modifier onlyOperator() {
-        require(hasRole(OPERATOR_ROLE, msg.sender), "Config: caller is not Operator");
+        if (!(hasRole(OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
         _;
     }
 
     modifier onlyGuardian() {
-        require(hasRole(GUARDIAN_ROLE, msg.sender), "Config: caller is not Guardian");
+        if (!(hasRole(GUARDIAN_ROLE, msg.sender))) revert CallerIsNotGuardian();
         _;
     }
 
@@ -306,7 +319,7 @@ contract Config is AccessControl, Pausable {
      * @param _rate 折扣率（基点，8000 = 80%）
      */
     function setNstDiscountRate(uint256 _rate) external onlyDAO {
-        require(_rate > 0 && _rate <= 10000, "Config: invalid discount rate");
+        if (_rate > 0 && _rate > 10000) revert InvalidDiscountRate();
         uint256 oldValue = nstDiscountRate;
         nstDiscountRate = _rate;
         emit ParameterUpdated("nstDiscountRate", oldValue, _rate, block.timestamp);
@@ -317,5 +330,37 @@ contract Config is AccessControl, Pausable {
      */
     function setNstDiscountEnabled(bool _enabled) external onlyDAO {
         nstDiscountEnabled = _enabled;
+    }
+
+    // ==================== Profit Distribution Wallet Setters ====================
+
+    function setTeamWallet(address _wallet) external onlyDAO {
+        address old = teamWallet;
+        teamWallet = _wallet;
+        emit AddressUpdated("teamWallet", old, _wallet, block.timestamp);
+    }
+
+    function setFoundationWallet(address _wallet) external onlyDAO {
+        address old = foundationWallet;
+        foundationWallet = _wallet;
+        emit AddressUpdated("foundationWallet", old, _wallet, block.timestamp);
+    }
+
+    function setDaoTreasury(address _wallet) external onlyDAO {
+        address old = daoTreasury;
+        daoTreasury = _wallet;
+        emit AddressUpdated("daoTreasury", old, _wallet, block.timestamp);
+    }
+
+    function setBuybackWallet(address _wallet) external onlyDAO {
+        address old = buybackWallet;
+        buybackWallet = _wallet;
+        emit AddressUpdated("buybackWallet", old, _wallet, block.timestamp);
+    }
+
+    function setGrowthNodeWallet(address _wallet) external onlyDAO {
+        address old = growthNodeWallet;
+        growthNodeWallet = _wallet;
+        emit AddressUpdated("growthNodeWallet", old, _wallet, block.timestamp);
     }
 }

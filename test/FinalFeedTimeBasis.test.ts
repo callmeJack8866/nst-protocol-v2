@@ -38,6 +38,7 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
         const optionsCore = await OptionsCore.deploy(
             await config.getAddress(), await vaultManager.getAddress(),
+            ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(), admin.address
         );
         await optionsCore.waitForDeployment();

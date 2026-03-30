@@ -12,6 +12,14 @@ import "../core/Config.sol";
  * @dev 从合格的喂价员列表中随机抽取指定数量的喂价员
  */
 contract FeederSelector is VRFConsumerBaseV2Plus, AccessControl {
+    // ==================== Custom Errors ====================
+    error AlreadyFulfilled();
+    error MustSelectAtLeastOne();
+    error NotEnoughCandidates();
+    error NotFeedProtocol();
+    error NotOperator();
+    error UnknownRequest();
+
     // ==================== 角色定义 ====================
     bytes32 public constant SELECTOR_OPERATOR_ROLE = keccak256("SELECTOR_OPERATOR_ROLE");
     bytes32 public constant FEED_PROTOCOL_ROLE = keccak256("FEED_PROTOCOL_ROLE");
@@ -90,12 +98,12 @@ contract FeederSelector is VRFConsumerBaseV2Plus, AccessControl {
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(SELECTOR_OPERATOR_ROLE, msg.sender), "FeederSelector: not operator");
+        if (!(hasRole(SELECTOR_OPERATOR_ROLE, msg.sender))) revert NotOperator();
         _;
     }
 
     modifier onlyFeedProtocol() {
-        require(hasRole(FEED_PROTOCOL_ROLE, msg.sender), "FeederSelector: not feed protocol");
+        if (!(hasRole(FEED_PROTOCOL_ROLE, msg.sender))) revert NotFeedProtocol();
         _;
     }
 
@@ -113,8 +121,8 @@ contract FeederSelector is VRFConsumerBaseV2Plus, AccessControl {
         address[] calldata candidates,
         uint8 numToSelect
     ) external onlyFeedProtocol returns (uint256 selectionId) {
-        require(candidates.length >= numToSelect, "FeederSelector: not enough candidates");
-        require(numToSelect > 0, "FeederSelector: must select at least one");
+        if (candidates.length < numToSelect) revert NotEnoughCandidates();
+        if (numToSelect <= 0) revert MustSelectAtLeastOne();
 
         selectionId = nextSelectionId++;
 
@@ -194,10 +202,10 @@ contract FeederSelector is VRFConsumerBaseV2Plus, AccessControl {
         uint256[] calldata randomWords
     ) internal override {
         uint256 selectionId = vrfRequestToSelection[requestId];
-        require(selectionId > 0, "FeederSelector: unknown request");
+        if (selectionId <= 0) revert UnknownRequest();
         
         SelectionRequest storage request = selectionRequests[selectionId];
-        require(!request.fulfilled, "FeederSelector: already fulfilled");
+        if (request.fulfilled) revert AlreadyFulfilled();
 
         uint256 randomSeed = randomWords[0];
         address[] memory selected = _selectFromCandidates(

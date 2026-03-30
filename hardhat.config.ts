@@ -24,6 +24,7 @@ const config: HardhatUserConfig = {
   networks: {
     hardhat: {
       chainId: 31337,
+      allowUnlimitedContractSize: true,
     },
     bscTestnet: {
       url: BSC_TESTNET_RPC,

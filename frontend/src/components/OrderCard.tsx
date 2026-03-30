@@ -78,11 +78,14 @@ export function OrderCard({ order, onAction, actionLabel }: OrderCardProps) {
         }
     };
 
+    // RFQ 有效期（秒），必须与合约 Config.rfqValidityPeriod() 保持同步
+    const RFQ_VALIDITY_SECONDS = 7200; // 2h = 7200s
+
     const getRfqRemaining = (): { text: string; isUrgent: boolean; isExpired: boolean } | null => {
         if (!order.createdAt) return null;
         if (order.status !== 'RFQ_CREATED' && order.status !== 'QUOTING') return null;
 
-        const rfqValiditySeconds = 2 * 60 * 60;
+        const rfqValiditySeconds = RFQ_VALIDITY_SECONDS;
         const now = Math.floor(Date.now() / 1000);
         const deadline = order.createdAt + rfqValiditySeconds;
         const remaining = deadline - now;

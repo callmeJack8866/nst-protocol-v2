@@ -127,6 +127,8 @@ interface IOptionsCore {
         uint8 dailyLimitPercent
     ) external returns (uint256 quoteId);
 
+    function cancelQuote(uint256 quoteId) external;
+
     // ==================== 查询功能 ====================
 
     function getOrder(uint256 orderId) external view returns (Order memory);

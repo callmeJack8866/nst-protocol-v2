@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { useWalletContext } from '../context/WalletContext';
 import { usePerspective } from '../context/PerspectiveContext';
@@ -32,6 +32,8 @@ const Header: React.FC = () => {
   };
 
   const navLinks = [
+    { name: t('sidebar.buyer_hall'), path: '/buyer-hall' },
+    { name: t('sidebar.seller_hall'), path: '/seller-hall' },
     { name: t('nav.trading_floor'), path: '/market' },
     { name: t('nav.portfolio'), path: '/orders' },
     { name: t('nav.strategy_builder'), path: '/create-rfq' },

@@ -31,11 +31,13 @@ export interface ConfigInterface extends Interface {
       | "GUARDIAN_ROLE"
       | "OPERATOR_ROLE"
       | "arbitrationFee"
+      | "buybackWallet"
       | "closingFeedDeadline"
       | "closingFeedPenaltyRate"
       | "creationFee"
       | "cryptoMarginCallDeadline"
       | "daoShare"
+      | "daoTreasury"
       | "defaultArbitrationWindow"
       | "defaultDailyLimitPercent"
       | "defaultMarginCallDeadline"
@@ -46,6 +48,7 @@ export interface ConfigInterface extends Interface {
       | "feedPlatformShare"
       | "feedProtocolAddress"
       | "foundationShare"
+      | "foundationWallet"
       | "getArbitrationWindow"
       | "getDiscountedFee"
       | "getFeedFee"
@@ -53,6 +56,7 @@ export interface ConfigInterface extends Interface {
       | "getRoleAdmin"
       | "grantRole"
       | "growthNodeShare"
+      | "growthNodeWallet"
       | "hasRole"
       | "initialFeedDeadline"
       | "initialFeedPenaltyRate"
@@ -85,8 +89,12 @@ export interface ConfigInterface extends Interface {
       | "seatManagerAddress"
       | "seatSellerInitialMargin"
       | "setArbitrationFee"
+      | "setBuybackWallet"
       | "setCreationFee"
+      | "setDaoTreasury"
       | "setFeedProtocolAddress"
+      | "setFoundationWallet"
+      | "setGrowthNodeWallet"
       | "setMinFeederStake"
       | "setMinMarginRate"
       | "setNstDiscountEnabled"
@@ -96,12 +104,14 @@ export interface ConfigInterface extends Interface {
       | "setQuoteValidityPeriod"
       | "setRfqValidityPeriod"
       | "setSeatManagerAddress"
+      | "setTeamWallet"
       | "setTradingFeeRate"
       | "setUsdtAddress"
       | "setVaultManagerAddress"
       | "settlementArbitrationWindow"
       | "supportsInterface"
       | "teamFundShare"
+      | "teamWallet"
       | "tokenBuybackShare"
       | "tradingFeeRate"
       | "unpause"
@@ -139,6 +149,10 @@ export interface ConfigInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "buybackWallet",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "closingFeedDeadline",
     values?: undefined
   ): string;
@@ -155,6 +169,10 @@ export interface ConfigInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(functionFragment: "daoShare", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "daoTreasury",
+    values?: undefined
+  ): string;
   encodeFunctionData(
     functionFragment: "defaultArbitrationWindow",
     values?: undefined
@@ -196,6 +214,10 @@ export interface ConfigInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "foundationWallet",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "getArbitrationWindow",
     values: [boolean]
   ): string;
@@ -221,6 +243,10 @@ export interface ConfigInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "growthNodeShare",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "growthNodeWallet",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -346,11 +372,27 @@ export interface ConfigInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "setBuybackWallet",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setCreationFee",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "setDaoTreasury",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setFeedProtocolAddress",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setFoundationWallet",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setGrowthNodeWallet",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
@@ -390,6 +432,10 @@ export interface ConfigInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "setTeamWallet",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setTradingFeeRate",
     values: [BigNumberish]
   ): string;
@@ -411,6 +457,10 @@ export interface ConfigInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "teamFundShare",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "teamWallet",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -453,6 +503,10 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "buybackWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "closingFeedDeadline",
     data: BytesLike
   ): Result;
@@ -469,6 +523,10 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "daoShare", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "daoTreasury",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "defaultArbitrationWindow",
     data: BytesLike
@@ -510,6 +568,10 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "foundationWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "getArbitrationWindow",
     data: BytesLike
   ): Result;
@@ -529,6 +591,10 @@ export interface ConfigInterface extends Interface {
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "growthNodeShare",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "growthNodeWallet",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
@@ -648,11 +714,27 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "setBuybackWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "setCreationFee",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "setDaoTreasury",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "setFeedProtocolAddress",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setFoundationWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setGrowthNodeWallet",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -692,6 +774,10 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "setTeamWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "setTradingFeeRate",
     data: BytesLike
   ): Result;
@@ -715,6 +801,7 @@ export interface ConfigInterface extends Interface {
     functionFragment: "teamFundShare",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "teamWallet", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "tokenBuybackShare",
     data: BytesLike
@@ -923,6 +1010,8 @@ export interface Config extends BaseContract {
 
   arbitrationFee: TypedContractMethod<[], [bigint], "view">;
 
+  buybackWallet: TypedContractMethod<[], [string], "view">;
+
   closingFeedDeadline: TypedContractMethod<[], [bigint], "view">;
 
   closingFeedPenaltyRate: TypedContractMethod<[], [bigint], "view">;
@@ -932,6 +1021,8 @@ export interface Config extends BaseContract {
   cryptoMarginCallDeadline: TypedContractMethod<[], [bigint], "view">;
 
   daoShare: TypedContractMethod<[], [bigint], "view">;
+
+  daoTreasury: TypedContractMethod<[], [string], "view">;
 
   defaultArbitrationWindow: TypedContractMethod<[], [bigint], "view">;
 
@@ -952,6 +1043,8 @@ export interface Config extends BaseContract {
   feedProtocolAddress: TypedContractMethod<[], [string], "view">;
 
   foundationShare: TypedContractMethod<[], [bigint], "view">;
+
+  foundationWallet: TypedContractMethod<[], [string], "view">;
 
   getArbitrationWindow: TypedContractMethod<
     [isSettlement: boolean],
@@ -982,6 +1075,8 @@ export interface Config extends BaseContract {
   >;
 
   growthNodeShare: TypedContractMethod<[], [bigint], "view">;
+
+  growthNodeWallet: TypedContractMethod<[], [string], "view">;
 
   hasRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
@@ -1063,14 +1158,38 @@ export interface Config extends BaseContract {
     "nonpayable"
   >;
 
+  setBuybackWallet: TypedContractMethod<
+    [_wallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   setCreationFee: TypedContractMethod<
     [_value: BigNumberish],
     [void],
     "nonpayable"
   >;
 
+  setDaoTreasury: TypedContractMethod<
+    [_wallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   setFeedProtocolAddress: TypedContractMethod<
     [_address: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  setFoundationWallet: TypedContractMethod<
+    [_wallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  setGrowthNodeWallet: TypedContractMethod<
+    [_wallet: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1129,6 +1248,12 @@ export interface Config extends BaseContract {
     "nonpayable"
   >;
 
+  setTeamWallet: TypedContractMethod<
+    [_wallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   setTradingFeeRate: TypedContractMethod<
     [_value: BigNumberish],
     [void],
@@ -1156,6 +1281,8 @@ export interface Config extends BaseContract {
   >;
 
   teamFundShare: TypedContractMethod<[], [bigint], "view">;
+
+  teamWallet: TypedContractMethod<[], [string], "view">;
 
   tokenBuybackShare: TypedContractMethod<[], [bigint], "view">;
 
@@ -1189,6 +1316,9 @@ export interface Config extends BaseContract {
     nameOrSignature: "arbitrationFee"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
+    nameOrSignature: "buybackWallet"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "closingFeedDeadline"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
@@ -1203,6 +1333,9 @@ export interface Config extends BaseContract {
   getFunction(
     nameOrSignature: "daoShare"
   ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "daoTreasury"
+  ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "defaultArbitrationWindow"
   ): TypedContractMethod<[], [bigint], "view">;
@@ -1234,6 +1367,9 @@ export interface Config extends BaseContract {
     nameOrSignature: "foundationShare"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
+    nameOrSignature: "foundationWallet"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "getArbitrationWindow"
   ): TypedContractMethod<[isSettlement: boolean], [bigint], "view">;
   getFunction(
@@ -1258,6 +1394,9 @@ export interface Config extends BaseContract {
   getFunction(
     nameOrSignature: "growthNodeShare"
   ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "growthNodeWallet"
+  ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "hasRole"
   ): TypedContractMethod<
@@ -1367,11 +1506,23 @@ export interface Config extends BaseContract {
     nameOrSignature: "setArbitrationFee"
   ): TypedContractMethod<[_value: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "setBuybackWallet"
+  ): TypedContractMethod<[_wallet: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setCreationFee"
   ): TypedContractMethod<[_value: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "setDaoTreasury"
+  ): TypedContractMethod<[_wallet: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setFeedProtocolAddress"
   ): TypedContractMethod<[_address: AddressLike], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "setFoundationWallet"
+  ): TypedContractMethod<[_wallet: AddressLike], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "setGrowthNodeWallet"
+  ): TypedContractMethod<[_wallet: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "setMinFeederStake"
   ): TypedContractMethod<[_value: BigNumberish], [void], "nonpayable">;
@@ -1400,6 +1551,9 @@ export interface Config extends BaseContract {
     nameOrSignature: "setSeatManagerAddress"
   ): TypedContractMethod<[_address: AddressLike], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "setTeamWallet"
+  ): TypedContractMethod<[_wallet: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setTradingFeeRate"
   ): TypedContractMethod<[_value: BigNumberish], [void], "nonpayable">;
   getFunction(
@@ -1417,6 +1571,9 @@ export interface Config extends BaseContract {
   getFunction(
     nameOrSignature: "teamFundShare"
   ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "teamWallet"
+  ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "tokenBuybackShare"
   ): TypedContractMethod<[], [bigint], "view">;

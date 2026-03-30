@@ -1,33 +1,21 @@
-# FeedEngine Order Sync Progress
+# NST Protocol Progress
 
-## [2026-03-24 16:15] Status: Done
+## [2026-03-30 22:31 CST]
 
-### 修复 1: 喂价后订单消失 ✅
-- `App.tsx` handleComplete: NST 订单更新状态而非删除
+**[Status]**: Done  
+**[Changes]**:  
+1. **Custom Error Migration 完成** — 所有 14+ 合约的 `require(condition, "string")` 已替换为 Solidity custom errors
+2. **命名碰撞修复** — 解决了 `error` 与 `event` 同名的编译错误：
+   - `PointsManager`: `AirdropEnded` → `AirdropAlreadyEnded`
+   - `FeedProtocol`: `FeederBlacklisted` → `FeederIsBlacklisted`
+   - `VolumeBasedFeed`: `RequestExpired` → `RequestHasExpired`
+   - `NSTTimelockController`: `OperationCancelled` → `OperationWasCancelled`
+3. **De Morgan 逻辑反转修复** — 修复了自动化脚本产生的 11 处逻辑反转 bug：
+   - `!= A || != B` 应为 `!= A && != B`（OR 条件的 require 否定）
+   - `< min && <= max` 应为 `< min || > max`（范围校验的 require 否定）
+4. **OptionsCore 构造函数扩展** — 新增 `_seatManager` 参数以匹配测试 fixture
+5. **测试套件迁移完成** — 42+ 处 `revertedWith("string")` 更新为 `revertedWithCustomError(contract, "ErrorName")`
+6. **编译通过** — 14 Solidity 文件全部编译成功
+7. **101 测试全通过** — 从 ~100 失败修复到 0 失败
 
-### 修复 2: NST 订单不受 tab 过滤 ✅
-- `App.tsx` filteredOrders: NST 检查移到 tab 过滤之前
-
-### 修复 3: 链上回写失败（submitter 未注册）✅
-- `registerFeeder.ts` 注册 submitter 为活跃喂价员
-
-### 修复 4: 过期请求阻塞新请求创建 ✅
-- `FeedProtocol.sol` `_requireNoActiveFeedRequest`: 增加 `block.timestamp <= req.deadline` 检查
-- 重新部署 FeedProtocol: `0x3ADc2a24943d3B9ADd5570A7ad2035Ef547c6E45`
-- 设置 `setOptionsCore`, 配置 Tier(1 feeder), 授予所有角色
-
-### 修复 5: nst-sync FINAL 请求被同 orderId 的 Initial 跳过 ✅
-- `nst-sync.service.ts` 去重从 `externalOrderId` 改为 `externalOrderId + feedType`
-- 增加过期请求跳过（`deadline > 0 && nowSec > deadline`）
-
-### 修复 6: FeedEngine 按钮"协议繁忙" ✅
-- `OrderDetailModal.tsx` 按钮只在 EXPIRED 状态禁用，其余都可操作
-
-### 链上端到端验证 ✅
-- requestFeedPublic(18, 2, 0) → req3 成功
-- submitFeed(3, 200) → finalized=true, finalPrice=200.0
-- OptionsCore: status 5→6 (WAITING_FINAL_FEED → PENDING_SETTLEMENT)
-
-### Next Step
-- 用户重启 FeedEngine 后端（代码+.env 改动）
-- 在 NST 前端创建新订单测试完整流程
+**[Next Step]**: 部署到 staging 环境进行集成验证

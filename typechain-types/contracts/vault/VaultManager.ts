@@ -27,6 +27,7 @@ export interface VaultManagerInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "DEFAULT_ADMIN_ROLE"
+      | "GUARDIAN_ROLE"
       | "VAULT_OPERATOR_ROLE"
       | "adminSetMarginBalance"
       | "allocateProfitToSubPools"
@@ -87,6 +88,10 @@ export interface VaultManagerInterface extends Interface {
 
   encodeFunctionData(
     functionFragment: "DEFAULT_ADMIN_ROLE",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "GUARDIAN_ROLE",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -248,6 +253,10 @@ export interface VaultManagerInterface extends Interface {
 
   decodeFunctionResult(
     functionFragment: "DEFAULT_ADMIN_ROLE",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "GUARDIAN_ROLE",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -651,6 +660,8 @@ export interface VaultManager extends BaseContract {
 
   DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], "view">;
 
+  GUARDIAN_ROLE: TypedContractMethod<[], [string], "view">;
+
   VAULT_OPERATOR_ROLE: TypedContractMethod<[], [string], "view">;
 
   adminSetMarginBalance: TypedContractMethod<
@@ -885,6 +896,9 @@ export interface VaultManager extends BaseContract {
 
   getFunction(
     nameOrSignature: "DEFAULT_ADMIN_ROLE"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "GUARDIAN_ROLE"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "VAULT_OPERATOR_ROLE"

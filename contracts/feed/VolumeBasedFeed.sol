@@ -18,6 +18,27 @@ import "../interfaces/IOptionsCore.sol";
 contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error CallerIsNotOrderSeller();
+    error EvidenceRequired();
+    error InvalidRequest();
+    error InvalidTimeout();
+    error NotAuthorizedFeeder();
+    error NotAuthorizedProtocol();
+    error NotExpiredYet();
+    error NotOperator();
+    error OptionsCoreNotSet();
+    error OrderDoesNotExist();
+    error OrderFeedRuleIsNotVolumeBasedFeed();
+    error OrderMustBeLIVEForDynamicFeed();
+    error OrderNotInCorrectStatusForFinalFeed();
+    error OrderNotInCorrectStatusForInitialFeed();
+    error PendingRequestAlreadyExistsForThisOrderAndFeedType();
+    error PriceMustBePositive();
+    error ReasonRequired();
+    error RequestHasExpired();
+    error RequestNotPending();
+
     // ==================== 角色定义 ====================
     bytes32 public constant FEED_OPERATOR_ROLE = keccak256("FEED_OPERATOR_ROLE");
     bytes32 public constant PROTOCOL_ROLE = keccak256("PROTOCOL_ROLE");
@@ -168,30 +189,27 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(FEED_OPERATOR_ROLE, msg.sender), "VolumeBasedFeed: not operator");
+        if (!(hasRole(FEED_OPERATOR_ROLE, msg.sender))) revert NotOperator();
         _;
     }
 
     modifier onlyProtocol() {
-        require(hasRole(PROTOCOL_ROLE, msg.sender), "VolumeBasedFeed: not authorized protocol");
+        if (!(hasRole(PROTOCOL_ROLE, msg.sender))) revert NotAuthorizedProtocol();
         _;
     }
 
     modifier onlyFeeder() {
-        require(hasRole(FEEDER_ROLE, msg.sender), "VolumeBasedFeed: not authorized feeder");
+        if (!(hasRole(FEEDER_ROLE, msg.sender))) revert NotAuthorizedFeeder();
         _;
     }
 
     modifier validRequest(uint256 requestId) {
-        require(requestId > 0 && requestId < nextRequestId, "VolumeBasedFeed: invalid request");
+        if (!(requestId > 0 && requestId < nextRequestId)) revert InvalidRequest();
         _;
     }
 
     modifier requestPending(uint256 requestId) {
-        require(
-            requests[requestId].status == VolumeBasedFeedStatus.Pending,
-            "VolumeBasedFeed: request not pending"
-        );
+        if (requests[requestId].status != VolumeBasedFeedStatus.Pending) revert RequestNotPending();
         _;
     }
 
@@ -212,41 +230,32 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         FeedType feedType,
         bool isInitialFeed
     ) external nonReentrant whenNotPaused returns (uint256 requestId) {
-        require(suggestedPrice > 0, "VolumeBasedFeed: price must be positive");
-        require(bytes(priceEvidence).length > 0, "VolumeBasedFeed: evidence required");
+        if (suggestedPrice <= 0) revert PriceMustBePositive();
+        if (bytes(priceEvidence).length <= 0) revert EvidenceRequired();
 
         // ===== 业务校验 =====
         // ① 订单必须存在且 orderId 有效
-        require(address(optionsCore) != address(0), "VolumeBasedFeed: optionsCore not set");
+        if (address(optionsCore) == address(0)) revert OptionsCoreNotSet();
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.orderId > 0, "VolumeBasedFeed: order does not exist");
+        if (order.orderId <= 0) revert OrderDoesNotExist();
 
         // ② msg.sender 必须是订单的 seller（买方不得提交建议价格）
-        require(msg.sender == order.seller, "VolumeBasedFeed: caller is not order seller");
+        if (msg.sender != order.seller) revert CallerIsNotOrderSeller();
 
         // ③ 订单的 feedRule 必须是 VolumeBasedFeed
-        require(order.feedRule == FeedRule.VolumeBasedFeed, "VolumeBasedFeed: order feedRule is not VolumeBasedFeed");
+        if (order.feedRule != FeedRule.VolumeBasedFeed) revert OrderFeedRuleIsNotVolumeBasedFeed();
 
         // ④ feedType 必须匹配订单当前状态
         if (feedType == FeedType.Initial) {
-            require(
-                order.status == OrderStatus.MATCHED || order.status == OrderStatus.WAITING_INITIAL_FEED,
-                "VolumeBasedFeed: order not in correct status for initial feed"
-            );
+            if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotInCorrectStatusForInitialFeed();
         } else if (feedType == FeedType.Dynamic) {
-            require(
-                order.status == OrderStatus.LIVE,
-                "VolumeBasedFeed: order must be LIVE for dynamic feed"
-            );
+            if (order.status != OrderStatus.LIVE) revert OrderMustBeLIVEForDynamicFeed();
         } else if (feedType == FeedType.Final) {
-            require(
-                order.status == OrderStatus.LIVE || order.status == OrderStatus.WAITING_FINAL_FEED,
-                "VolumeBasedFeed: order not in correct status for final feed"
-            );
+            if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotInCorrectStatusForFinalFeed();
         }
 
         // ⑤ 同一 orderId + feedType 不允许存在未完成（Pending）的请求
-        require(!_hasPendingRequest(orderId, feedType), "VolumeBasedFeed: pending request already exists for this order and feedType");
+        if (_hasPendingRequest(orderId, feedType)) revert PendingRequestAlreadyExistsForThisOrderAndFeedType();
 
         requestId = nextRequestId++;
 
@@ -298,7 +307,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         whenNotPaused 
     {
         VolumeBasedFeedRequest storage request = requests[requestId];
-        require(block.timestamp <= request.deadline, "VolumeBasedFeed: request expired");
+        if (block.timestamp > request.deadline) revert RequestHasExpired();
 
         request.isVerified = true;
         request.verifiedBy = msg.sender;
@@ -329,11 +338,11 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         nonReentrant 
         whenNotPaused 
     {
-        require(modifiedPrice > 0, "VolumeBasedFeed: price must be positive");
-        require(bytes(reason).length > 0, "VolumeBasedFeed: reason required");
+        if (modifiedPrice <= 0) revert PriceMustBePositive();
+        if (bytes(reason).length <= 0) revert ReasonRequired();
 
         VolumeBasedFeedRequest storage request = requests[requestId];
-        require(block.timestamp <= request.deadline, "VolumeBasedFeed: request expired");
+        if (block.timestamp > request.deadline) revert RequestHasExpired();
 
         uint256 originalPrice = request.suggestedPrice;
 
@@ -374,7 +383,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         whenNotPaused 
     {
         VolumeBasedFeedRequest storage request = requests[requestId];
-        require(block.timestamp <= request.deadline, "VolumeBasedFeed: request expired");
+        if (block.timestamp > request.deadline) revert RequestHasExpired();
 
         request.isVerified = true;
         request.verifiedBy = msg.sender;
@@ -410,7 +419,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         requestPending(requestId)
     {
         VolumeBasedFeedRequest storage request = requests[requestId];
-        require(block.timestamp > request.deadline, "VolumeBasedFeed: not expired yet");
+        if (block.timestamp <= request.deadline) revert NotExpiredYet();
 
         request.status = VolumeBasedFeedStatus.Expired;
 
@@ -494,7 +503,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
      *      任一步骤失败都会 revert，不静默吞掉错误
      */
     function _callbackOptionsCore(VolumeBasedFeedRequest storage request) internal {
-        require(address(optionsCore) != address(0), "VolumeBasedFeed: optionsCore not set");
+        if (address(optionsCore) == address(0)) revert OptionsCoreNotSet();
 
         // ① 同步订单状态（MATCHED → WAITING_INITIAL_FEED 等）
         //    不再 try/catch 静默吞掉 — 失败则整个 approve/modify 回滚
@@ -527,7 +536,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
      * @notice 设置验证超时时间
      */
     function setVerificationTimeout(uint256 timeout) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(timeout >= 10 minutes && timeout <= 2 hours, "VolumeBasedFeed: invalid timeout");
+        if (timeout < 10 minutes || timeout > 2 hours) revert InvalidTimeout();
         verificationTimeout = timeout;
     }
 

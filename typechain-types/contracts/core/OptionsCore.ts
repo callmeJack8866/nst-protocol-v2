@@ -193,6 +193,7 @@ export interface OptionsCoreInterface extends Interface {
       | "acceptQuote"
       | "acceptSellerOrder"
       | "buyerOrders"
+      | "cancelQuote"
       | "cancelRFQ"
       | "cancelRFQDueToTimeout"
       | "config"
@@ -221,8 +222,10 @@ export interface OptionsCoreInterface extends Interface {
       | "renounceRole"
       | "requestFeed"
       | "revokeRole"
+      | "seatManager"
       | "sellerOrders"
       | "setConfig"
+      | "setSeatManager"
       | "setVaultManager"
       | "submitQuote"
       | "supportsInterface"
@@ -279,6 +282,10 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "buyerOrders",
     values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelQuote",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "cancelRFQ",
@@ -422,11 +429,19 @@ export interface OptionsCoreInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "seatManager",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "sellerOrders",
     values: [AddressLike, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "setConfig",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setSeatManager",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
@@ -511,6 +526,10 @@ export interface OptionsCoreInterface extends Interface {
     functionFragment: "buyerOrders",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelQuote",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "cancelRFQ", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "cancelRFQDueToTimeout",
@@ -591,10 +610,18 @@ export interface OptionsCoreInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "revokeRole", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "seatManager",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "sellerOrders",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "setConfig", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "setSeatManager",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "setVaultManager",
     data: BytesLike
@@ -1020,6 +1047,12 @@ export interface OptionsCore extends BaseContract {
     "view"
   >;
 
+  cancelQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   cancelRFQ: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
   cancelRFQDueToTimeout: TypedContractMethod<
@@ -1328,6 +1361,8 @@ export interface OptionsCore extends BaseContract {
     "nonpayable"
   >;
 
+  seatManager: TypedContractMethod<[], [string], "view">;
+
   sellerOrders: TypedContractMethod<
     [arg0: AddressLike, arg1: BigNumberish],
     [bigint],
@@ -1335,6 +1370,12 @@ export interface OptionsCore extends BaseContract {
   >;
 
   setConfig: TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
+
+  setSeatManager: TypedContractMethod<
+    [_seatManager: AddressLike],
+    [void],
+    "nonpayable"
+  >;
 
   setVaultManager: TypedContractMethod<
     [_vaultManager: AddressLike],
@@ -1441,6 +1482,9 @@ export interface OptionsCore extends BaseContract {
     [bigint],
     "view"
   >;
+  getFunction(
+    nameOrSignature: "cancelQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "cancelRFQ"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
@@ -1762,6 +1806,9 @@ export interface OptionsCore extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "seatManager"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "sellerOrders"
   ): TypedContractMethod<
     [arg0: AddressLike, arg1: BigNumberish],
@@ -1771,6 +1818,9 @@ export interface OptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "setConfig"
   ): TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "setSeatManager"
+  ): TypedContractMethod<[_seatManager: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "setVaultManager"
   ): TypedContractMethod<[_vaultManager: AddressLike], [void], "nonpayable">;

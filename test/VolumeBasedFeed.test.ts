@@ -44,6 +44,7 @@ describe("VolumeBasedFeed", function () {
         const optionsCore = await OptionsCore.deploy(
             await config.getAddress(),
             await vaultManager.getAddress(),
+            ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
         );
@@ -150,7 +151,7 @@ describe("VolumeBasedFeed", function () {
                     0, // FeedType.Initial
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: caller is not order seller");
+            ).to.be.revertedWithCustomError(vbf, "CallerIsNotOrderSeller");
         });
 
         it("第三方（stranger）调用 submitSuggestedPrice → revert: caller is not order seller", async function () {
@@ -166,7 +167,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: caller is not order seller");
+            ).to.be.revertedWithCustomError(vbf, "CallerIsNotOrderSeller");
         });
     });
 
@@ -185,7 +186,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: order does not exist");
+            ).to.be.revertedWithCustomError(vbf, "OrderDoesNotExist");
         });
 
         it("orderId=99999（从未创建）→ revert: order does not exist", async function () {
@@ -199,7 +200,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: order does not exist");
+            ).to.be.revertedWithCustomError(vbf, "OrderDoesNotExist");
         });
 
         it("NormalFeed 订单（feedRule=0）→ revert: order feedRule is not VolumeBasedFeed", async function () {
@@ -227,7 +228,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: order feedRule is not VolumeBasedFeed");
+            ).to.be.revertedWithCustomError(vbf, "OrderFeedRuleIsNotVolumeBasedFeed");
         });
     });
 
@@ -251,7 +252,7 @@ describe("VolumeBasedFeed", function () {
                     2, // FeedType.Final
                     false
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: order not in correct status for final feed");
+            ).to.be.revertedWithCustomError(vbf, "OrderNotInCorrectStatusForFinalFeed");
         });
 
         it("订单处于 MATCHED 状态，提交 FeedType.Dynamic → revert: order must be LIVE for dynamic feed", async function () {
@@ -267,7 +268,7 @@ describe("VolumeBasedFeed", function () {
                     1, // FeedType.Dynamic
                     false
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: order must be LIVE for dynamic feed");
+            ).to.be.revertedWithCustomError(vbf, "OrderMustBeLIVEForDynamicFeed");
         });
 
         it("订单处于 MATCHED(非 LIVE/WAITING_FINAL_FEED)，提交 FeedType.Initial 成功（合法场景）", async function () {
@@ -315,7 +316,7 @@ describe("VolumeBasedFeed", function () {
                     0, // FeedType.Initial（同类型）
                     true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: pending request already exists for this order and feedType");
+            ).to.be.revertedWithCustomError(vbf, "PendingRequestAlreadyExistsForThisOrderAndFeedType");
         });
 
         it("不同 feedType 可以各自提交（Initial + Dynamic 不互斥）", async function () {
@@ -427,7 +428,7 @@ describe("VolumeBasedFeed", function () {
 
             await expect(
                 vbf.connect(stranger).approvePrice(reqId)
-            ).to.be.revertedWith("VolumeBasedFeed: not authorized feeder");
+            ).to.be.revertedWithCustomError(vbf, "NotAuthorizedFeeder");
         });
 
         it("Pending 请求过期后无法 approve → revert: request expired", async function () {
@@ -439,7 +440,7 @@ describe("VolumeBasedFeed", function () {
 
             await expect(
                 vbf.connect(feeder).approvePrice(reqId)
-            ).to.be.revertedWith("VolumeBasedFeed: request expired");
+            ).to.be.revertedWithCustomError(vbf, "RequestHasExpired");
         });
 
         it("price=0 时 revert: price must be positive", async function () {
@@ -450,7 +451,7 @@ describe("VolumeBasedFeed", function () {
                 vbf.connect(seller).submitSuggestedPrice(
                     orderId, 0, "零价建议", 0, true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: price must be positive");
+            ).to.be.revertedWithCustomError(vbf, "PriceMustBePositive");
         });
 
         it("priceEvidence 为空时 revert: evidence required", async function () {
@@ -461,7 +462,7 @@ describe("VolumeBasedFeed", function () {
                 vbf.connect(seller).submitSuggestedPrice(
                     orderId, ethers.parseUnits("600", 18), "", 0, true
                 )
-            ).to.be.revertedWith("VolumeBasedFeed: evidence required");
+            ).to.be.revertedWithCustomError(vbf, "EvidenceRequired");
         });
     });
 });

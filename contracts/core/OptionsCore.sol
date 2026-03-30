@@ -8,6 +8,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "../libraries/NSTTypes.sol";
 import "../interfaces/IOptionsCore.sol";
+import "../interfaces/ISeatManager.sol";
 import "../vault/VaultManager.sol";
 import "./Config.sol";
 
@@ -19,6 +20,39 @@ import "./Config.sol";
 contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error ArbitrationWindowOutOfConfigRange();
+    error CannotAcceptOwnOrder();
+    error CannotCancelAfterMatch();
+    error ConsecutiveDaysExceedsConfigMaximum();
+    error DynamicFeedOnlyForLIVEOrders();
+    error ExerciseDelayOutOfConfigRange();
+    error ExpiryMustBeInFuture();
+    error InvalidOrderId();
+    error InvalidPrice();
+    error InvalidQuote();
+    error InvalidStatus();
+    error MarginCallDeadlineOutOfConfigRange();
+    error MarginRateBelowConfigMinimum();
+    error MarginRateTooLow();
+    error MaxActiveQuotesReachedForThisOrder();
+    error MinMarginRateBelowConfigMinimum();
+    error NotASellerOrder();
+    error NotAwaitingFinalFeed();
+    error NotAwaitingInitialFeed();
+    error NotBuyer();
+    error NotInArbitration();
+    error NotInRFQPhase();
+    error NotionalMustBePositive();
+    error NotQuoteOwner();
+    error NotSeller();
+    error OrderNotAcceptingQuotes();
+    error OrderNotAvailable();
+    error PremiumRateTooHigh();
+    error QuoteExpired();
+    error QuoteNotActive();
+    error RFQNotExpiredYet();
+
     // ==================== 角色定义 ====================
     bytes32 public constant FEED_PROTOCOL_ROLE = keccak256("FEED_PROTOCOL_ROLE");
     bytes32 public constant SETTLEMENT_ROLE = keccak256("SETTLEMENT_ROLE");
@@ -27,6 +61,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
     Config public config;
     VaultManager public vaultManager;
     IERC20 public usdt;
+    ISeatManager public seatManager;
 
     uint256 public nextOrderId = 1;
     uint256 public nextQuoteId = 1;
@@ -60,11 +95,15 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
     constructor(
         address _config,
         address _vaultManager,
+        address _seatManager,
         address _usdt,
         address _admin
     ) {
         config = Config(_config);
         vaultManager = VaultManager(_vaultManager);
+        if (_seatManager != address(0)) {
+            seatManager = ISeatManager(_seatManager);
+        }
         usdt = IERC20(_usdt);
         
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
@@ -72,22 +111,22 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 修改器 ====================
     modifier validOrder(uint256 orderId) {
-        require(orderId > 0 && orderId < nextOrderId, "OptionsCore: invalid order id");
+        if (!(orderId > 0 && orderId < nextOrderId)) revert InvalidOrderId();
         _;
     }
 
     modifier onlyBuyer(uint256 orderId) {
-        require(msg.sender == orders[orderId].buyer, "OptionsCore: not buyer");
+        if (msg.sender != orders[orderId].buyer) revert NotBuyer();
         _;
     }
 
     modifier onlySeller(uint256 orderId) {
-        require(msg.sender == orders[orderId].seller, "OptionsCore: not seller");
+        if (msg.sender != orders[orderId].seller) revert NotSeller();
         _;
     }
 
     modifier inStatus(uint256 orderId, OrderStatus status) {
-        require(orders[orderId].status == status, "OptionsCore: invalid status");
+        if (orders[orderId].status != status) revert InvalidStatus();
         _;
     }
 
@@ -117,26 +156,14 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         uint8 dailyLimitPercent,
         FeedRule feedRule
     ) external override nonReentrant whenNotPaused returns (uint256 orderId) {
-        require(notionalUSDT > 0, "OptionsCore: notional must be positive");
-        require(expiryTimestamp > block.timestamp, "OptionsCore: expiry must be in future");
+        if (notionalUSDT <= 0) revert NotionalMustBePositive();
+        if (expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
 
         // Config 约束校验
-        require(
-            minMarginRate >= config.minMarginRate(),
-            "OptionsCore: minMarginRate below config minimum"
-        );
-        require(
-            arbitrationWindow >= config.minArbitrationWindow() && arbitrationWindow <= config.maxArbitrationWindow(),
-            "OptionsCore: arbitrationWindow out of config range"
-        );
-        require(
-            marginCallDeadline >= config.minMarginCallDeadline() && marginCallDeadline <= config.maxMarginCallDeadline(),
-            "OptionsCore: marginCallDeadline out of config range"
-        );
-        require(
-            consecutiveDays <= config.maxConsecutiveDays(),
-            "OptionsCore: consecutiveDays exceeds config maximum"
-        );
+        if (minMarginRate < config.minMarginRate()) revert MinMarginRateBelowConfigMinimum();
+        if (arbitrationWindow < config.minArbitrationWindow() || arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
+        if (marginCallDeadline < config.minMarginCallDeadline() || marginCallDeadline > config.maxMarginCallDeadline()) revert MarginCallDeadlineOutOfConfigRange();
+        if (consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
 
         // 收取建仓手续费 1U（通过 VaultManager 正式入账到利润池）
         vaultManager.collectFee(msg.sender, address(usdt), config.creationFee(), "creation_fee");
@@ -187,11 +214,11 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
      */
     function acceptQuote(uint256 quoteId) external override nonReentrant whenNotPaused {
         Quote storage quote = quotes[quoteId];
-        require(quote.status == QuoteStatus.Active, "OptionsCore: quote not active");
-        require(block.timestamp <= quote.expiresAt, "OptionsCore: quote expired");
+        if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
+        if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
         Order storage order = orders[quote.orderId];
-        require(msg.sender == order.buyer, "OptionsCore: not buyer");
+        if (msg.sender != order.buyer) revert NotBuyer();
 
         OrderStatus oldStatus = order.status;
         order.status = OrderStatus.MATCHED;
@@ -220,6 +247,11 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
             }
         }
 
+        // H4: Update seat exposure for seat-based sellers
+        if (address(seatManager) != address(0)) {
+            try seatManager.updateExposure(order.seller, order.notionalUSDT, true) {} catch {}
+        }
+
         emit OrderMatched(order.orderId, order.buyer, order.seller, block.timestamp);
         emit OrderStatusChanged(order.orderId, oldStatus, OrderStatus.MATCHED, "quote accepted", block.timestamp);
     }
@@ -233,9 +265,9 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         whenNotPaused 
     {
         Order storage order = orders[orderId];
-        require(order.status == OrderStatus.RFQ_CREATED, "OptionsCore: order not available");
-        require(order.seller != address(0), "OptionsCore: not a seller order");
-        require(msg.sender != order.seller, "OptionsCore: cannot accept own order");
+        if (order.status != OrderStatus.RFQ_CREATED) revert OrderNotAvailable();
+        if (order.seller == address(0)) revert NotASellerOrder();
+        if (msg.sender == order.seller) revert CannotAcceptOwnOrder();
 
         order.buyer = msg.sender;
         OrderStatus oldStatus = order.status;
@@ -250,6 +282,11 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
 
         buyerOrders[msg.sender].push(orderId);
         
+        // H4: Update seat exposure for seat-based sellers
+        if (address(seatManager) != address(0)) {
+            try seatManager.updateExposure(order.seller, order.notionalUSDT, true) {} catch {}
+        }
+
         emit OrderMatched(order.orderId, order.buyer, order.seller, block.timestamp);
         emit OrderStatusChanged(order.orderId, oldStatus, OrderStatus.MATCHED, "seller order accepted", block.timestamp);
     }
@@ -303,10 +340,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         whenNotPaused 
     {
         Order storage order = orders[orderId];
-        require(
-            order.status == OrderStatus.RFQ_CREATED || order.status == OrderStatus.QUOTING,
-            "OptionsCore: cannot cancel after match"
-        );
+        if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert CannotCancelAfterMatch();
 
         // QUOTING 状态下退还所有卖方报价保证金
         if (order.status == OrderStatus.QUOTING) {
@@ -330,14 +364,8 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         whenNotPaused 
     {
         Order storage order = orders[orderId];
-        require(
-            order.status == OrderStatus.RFQ_CREATED || order.status == OrderStatus.QUOTING,
-            "OptionsCore: not in RFQ phase"
-        );
-        require(
-            block.timestamp > order.createdAt + config.rfqValidityPeriod(),
-            "OptionsCore: RFQ not expired yet"
-        );
+        if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert NotInRFQPhase();
+        if (!(block.timestamp > order.createdAt + config.rfqValidityPeriod())) revert RFQNotExpiredYet();
 
         // 退还所有卖方报价保证金
         if (order.status == OrderStatus.QUOTING) {
@@ -390,22 +418,13 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         uint8 exerciseDelay,
         FeedRule feedRule
     ) external override nonReentrant whenNotPaused returns (uint256 orderId) {
-        require(notionalUSDT > 0, "OptionsCore: notional must be positive");
-        require(expiryTimestamp > block.timestamp, "OptionsCore: expiry must be in future");
+        if (notionalUSDT <= 0) revert NotionalMustBePositive();
+        if (expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
 
         // Config 约束校验
-        require(
-            exerciseDelay >= config.minExerciseDelay() && exerciseDelay <= config.maxExerciseDelay(),
-            "OptionsCore: exerciseDelay out of config range"
-        );
-        require(
-            consecutiveDays <= config.maxConsecutiveDays(),
-            "OptionsCore: consecutiveDays exceeds config maximum"
-        );
-        require(
-            arbitrationWindow >= config.minArbitrationWindow() && arbitrationWindow <= config.maxArbitrationWindow(),
-            "OptionsCore: arbitrationWindow out of config range"
-        );
+        if (exerciseDelay < config.minExerciseDelay() || exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
+        if (consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
+        if (arbitrationWindow < config.minArbitrationWindow() || arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
 
         // 手续费入利润池，保证金入卖方保证金账户
         vaultManager.collectFee(msg.sender, address(usdt), config.creationFee(), "creation_fee");
@@ -459,10 +478,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         uint8 dailyLimitPercent
     ) external override validOrder(orderId) nonReentrant whenNotPaused returns (uint256 quoteId) {
         Order storage order = orders[orderId];
-        require(
-            order.status == OrderStatus.RFQ_CREATED || order.status == OrderStatus.QUOTING,
-            "OptionsCore: order not accepting quotes"
-        );
+        if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
 
         // 报价数量限制
         uint256 activeQuoteCount = 0;
@@ -472,30 +488,21 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
                 activeQuoteCount++;
             }
         }
-        require(
-            activeQuoteCount < config.maxQuotesPerBuyerOrder(),
-            "OptionsCore: max active quotes reached for this order"
-        );
+        if (activeQuoteCount >= config.maxQuotesPerBuyerOrder()) revert MaxActiveQuotesReachedForThisOrder();
 
         // consecutiveDays 校验
-        require(
-            consecutiveDays <= config.maxConsecutiveDays(),
-            "OptionsCore: consecutiveDays exceeds config maximum"
-        );
+        if (consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
 
         // marginRate 必须 >= Config 最低保证金率
-        require(
-            marginRate >= config.minMarginRate(),
-            "OptionsCore: marginRate below config minimum"
-        );
+        if (marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
 
         uint256 premiumAmount = (order.notionalUSDT * premiumRate) / 10000;
         uint256 marginAmount = (order.notionalUSDT * marginRate) / 10000;
 
         if (order.maxPremiumRate > 0) {
-            require(premiumRate <= order.maxPremiumRate, "OptionsCore: premium rate too high");
+            if (premiumRate > order.maxPremiumRate) revert PremiumRateTooHigh();
         }
-        require(marginRate >= order.minMarginRate, "OptionsCore: margin rate too low");
+        if (marginRate < order.minMarginRate) revert MarginRateTooLow();
 
         // 报价保证金入卖方保证金账户
         vaultManager.depositMargin(msg.sender, address(usdt), marginAmount);
@@ -531,7 +538,24 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         return quoteId;
     }
 
-    // ==================== Settlement 跨合约写入接口 ====================
+    /**
+     * @notice Cancel a quote (only quote owner)
+     */
+    function cancelQuote(uint256 quoteId) external override nonReentrant whenNotPaused {
+        Quote storage quote = quotes[quoteId];
+        if (quote.quoteId <= 0) revert InvalidQuote();
+        if (msg.sender != quote.seller) revert NotQuoteOwner();
+        if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
+
+        quote.status = QuoteStatus.Rejected;
+
+        // Refund margin
+        if (quote.marginAmount > 0) {
+            vaultManager.withdrawMargin(quote.seller, address(usdt), quote.marginAmount);
+        }
+    }
+
+    // ==================== Settlement Cross-Contract Write Interface ====================
 
     /**
      * @notice 更新订单状态（仅 Settlement 合约可调用）
@@ -641,6 +665,10 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         vaultManager = VaultManager(_vaultManager);
     }
 
+    function setSeatManager(address _seatManager) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        seatManager = ISeatManager(_seatManager);
+    }
+
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _pause();
     }
@@ -735,13 +763,10 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
         uint256 finalPrice
     ) internal {
         Order storage order = orders[orderId];
-        require(finalPrice > 0, "OptionsCore: invalid price");
+        if (finalPrice <= 0) revert InvalidPrice();
 
         if (feedType == FeedType.Initial) {
-            require(
-                order.status == OrderStatus.MATCHED || order.status == OrderStatus.WAITING_INITIAL_FEED,
-                "OptionsCore: not awaiting initial feed"
-            );
+            if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert NotAwaitingInitialFeed();
             order.strikePrice = finalPrice;
             order.lastFeedPrice = finalPrice;
             OrderStatus oldStatus = order.status;
@@ -749,10 +774,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
             emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIVE, "initial feed callback", block.timestamp);
 
         } else if (feedType == FeedType.Dynamic) {
-            require(
-                order.status == OrderStatus.LIVE,
-                "OptionsCore: dynamic feed only for LIVE orders"
-            );
+            if (order.status != OrderStatus.LIVE) revert DynamicFeedOnlyForLIVEOrders();
             order.lastFeedPrice = finalPrice;
 
             // ==============================
@@ -777,10 +799,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
 
 
         } else if (feedType == FeedType.Final) {
-            require(
-                order.status == OrderStatus.LIVE || order.status == OrderStatus.WAITING_FINAL_FEED,
-                "OptionsCore: not awaiting final feed"
-            );
+            if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert NotAwaitingFinalFeed();
             order.lastFeedPrice = finalPrice;
             OrderStatus oldStatus = order.status;
             order.status = OrderStatus.PENDING_SETTLEMENT;
@@ -788,10 +807,7 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
             emit OrderStatusChanged(orderId, oldStatus, OrderStatus.PENDING_SETTLEMENT, "final feed callback", block.timestamp);
 
         } else if (feedType == FeedType.Arbitration) {
-            require(
-                order.status == OrderStatus.ARBITRATION,
-                "OptionsCore: not in arbitration"
-            );
+            if (order.status != OrderStatus.ARBITRATION) revert NotInArbitration();
             order.lastFeedPrice = finalPrice;
             OrderStatus oldStatus = order.status;
             order.status = OrderStatus.PENDING_SETTLEMENT;

@@ -38,6 +38,7 @@ describe("FeedProtocol", function () {
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
         const optionsCore = await OptionsCore.deploy(
             await config.getAddress(), await vaultManager.getAddress(),
+            ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(), admin.address
         );
         await optionsCore.waitForDeployment();
@@ -130,7 +131,7 @@ describe("FeedProtocol", function () {
             const { feedProtocol, feeder1 } = await loadFixture(deployFeedProtocolFixture);
             await expect(
                 feedProtocol.connect(feeder1).registerFeeder(ethers.parseUnits("10", 18))
-            ).to.be.revertedWith("FeedProtocol: insufficient stake");
+            ).to.be.revertedWithCustomError(feedProtocol, "InsufficientStake");
         });
 
         it("重复注册 revert", async function () {
@@ -140,7 +141,7 @@ describe("FeedProtocol", function () {
 
             await expect(
                 feedProtocol.connect(feeder1).registerFeeder(stake)
-            ).to.be.revertedWith("FeedProtocol: already registered");
+            ).to.be.revertedWithCustomError(feedProtocol, "AlreadyRegistered");
         });
 
         it("追加质押", async function () {
@@ -284,7 +285,7 @@ describe("FeedProtocol", function () {
 
             await expect(
                 feedProtocol.connect(feeder1).submitFeed(reqId, ethers.parseUnits("2000", 18))
-            ).to.be.revertedWith("FeedProtocol: already submitted");
+            ).to.be.revertedWithCustomError(feedProtocol, "AlreadySubmitted");
         });
 
         it("price=0 revert", async function () {
@@ -300,7 +301,7 @@ describe("FeedProtocol", function () {
 
             await expect(
                 feedProtocol.connect(feeder1).submitFeed(reqId, 0)
-            ).to.be.revertedWith("FeedProtocol: price must be positive");
+            ).to.be.revertedWithCustomError(feedProtocol, "PriceMustBePositive");
         });
     });
 
@@ -427,7 +428,7 @@ describe("FeedProtocol", function () {
             // 外部调用 finalizeFeed → 应被拒绝（deadline not reached）
             await expect(
                 feedProtocol.finalizeFeed(reqId)
-            ).to.be.revertedWith("FeedProtocol: deadline not reached");
+            ).to.be.revertedWithCustomError(feedProtocol, "DeadlineNotReached");
         });
 
         it("有效报价数不足 effectiveFeeds 时 finalize 被拒绝", async function () {
@@ -453,7 +454,7 @@ describe("FeedProtocol", function () {
             // 外部调用 finalizeFeed → 应被拒绝（insufficient valid feeds）
             await expect(
                 feedProtocol.finalizeFeed(reqId)
-            ).to.be.revertedWith("FeedProtocol: insufficient valid feeds for tier");
+            ).to.be.revertedWithCustomError(feedProtocol, "InsufficientValidFeedsForTier");
         });
 
         it("deadline 后且满足门槛可以 finalize", async function () {

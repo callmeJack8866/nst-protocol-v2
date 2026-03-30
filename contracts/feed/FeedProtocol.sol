@@ -19,6 +19,35 @@ import "../core/Config.sol";
 contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
+    // ==================== Custom Errors ====================
+    error AlreadyFinalized();
+    error AlreadyProcessed();
+    error AlreadyRegistered();
+    error AlreadySubmitted();
+    error DeadlineNotReached();
+    error EvidenceRequired();
+    error FeederIsBlacklisted();
+    error InsufficientStake();
+    error InsufficientValidFeedsForTier();
+    error InvalidFeeder();
+    error InvalidRequest();
+    error InvalidSlashPercent();
+    error MustMaintainMinStakeOrWithdrawAll();
+    error NoSubmissions();
+    error NotActiveFeeder();
+    error NotAuthorizedProtocol();
+    error NotEnoughActiveFeedersForSelectedTier();
+    error NotOperator();
+    error NotRegistered();
+    error OrderDoesNotExist();
+    error OrderNotInARBITRATIONForArbitrationFeed();
+    error OrderNotInLIVEWAITINGFINALFEEDForFinalFeed();
+    error OrderNotInMATCHEDWAITINGINITIALFEEDForInitialFeed();
+    error OrderNotLIVEForDynamicFeed();
+    error OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
+    error PriceMustBePositive();
+    error RequestExpired();
+
     // ==================== 角色定义 ====================
     bytes32 public constant FEED_OPERATOR_ROLE = keccak256("FEED_OPERATOR_ROLE");
     bytes32 public constant PROTOCOL_ROLE = keccak256("PROTOCOL_ROLE");  // 可调用的协议合约
@@ -201,27 +230,24 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
 
     // ==================== 修改器 ====================
     modifier onlyOperator() {
-        require(hasRole(FEED_OPERATOR_ROLE, msg.sender), "FeedProtocol: not operator");
+        if (!(hasRole(FEED_OPERATOR_ROLE, msg.sender))) revert NotOperator();
         _;
     }
 
     modifier onlyProtocol() {
-        require(hasRole(PROTOCOL_ROLE, msg.sender), "FeedProtocol: not authorized protocol");
+        if (!(hasRole(PROTOCOL_ROLE, msg.sender))) revert NotAuthorizedProtocol();
         _;
     }
 
     modifier onlyActiveFeeder() {
-        require(feeders[msg.sender].isActive, "FeedProtocol: not active feeder");
-        require(!feeders[msg.sender].isBlacklisted, "FeedProtocol: feeder blacklisted");
-        require(
-            feeders[msg.sender].stakedAmount >= config.minFeederStake(),
-            "FeedProtocol: insufficient stake"
-        );
+        if (!(feeders[msg.sender].isActive)) revert NotActiveFeeder();
+        if (feeders[msg.sender].isBlacklisted) revert FeederIsBlacklisted();
+        if (feeders[msg.sender].stakedAmount < config.minFeederStake()) revert InsufficientStake();
         _;
     }
 
     modifier validRequest(uint256 requestId) {
-        require(requestId > 0 && requestId < nextRequestId, "FeedProtocol: invalid request");
+        if (!(requestId > 0 && requestId < nextRequestId)) revert InvalidRequest();
         _;
     }
 
@@ -232,8 +258,8 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      * @param stakeAmount 质押金额（最低100U）
      */
     function registerFeeder(uint256 stakeAmount) external nonReentrant whenNotPaused {
-        require(feeders[msg.sender].feederAddress == address(0), "FeedProtocol: already registered");
-        require(stakeAmount >= config.minFeederStake(), "FeedProtocol: insufficient stake");
+        if (feeders[msg.sender].feederAddress != address(0)) revert AlreadyRegistered();
+        if (stakeAmount < config.minFeederStake()) revert InsufficientStake();
 
         usdt.safeTransferFrom(msg.sender, address(this), stakeAmount);
 
@@ -256,7 +282,7 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      * @notice 追加质押
      */
     function addStake(uint256 amount) external nonReentrant whenNotPaused {
-        require(feeders[msg.sender].feederAddress != address(0), "FeedProtocol: not registered");
+        if (feeders[msg.sender].feederAddress == address(0)) revert NotRegistered();
         
         usdt.safeTransferFrom(msg.sender, address(this), amount);
         feeders[msg.sender].stakedAmount += amount;
@@ -267,11 +293,8 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      */
     function withdrawStake(uint256 amount) external nonReentrant whenNotPaused {
         Feeder storage feeder = feeders[msg.sender];
-        require(feeder.stakedAmount >= amount, "FeedProtocol: insufficient stake");
-        require(
-            feeder.stakedAmount - amount >= config.minFeederStake() || amount == feeder.stakedAmount,
-            "FeedProtocol: must maintain min stake or withdraw all"
-        );
+        if (feeder.stakedAmount < amount) revert InsufficientStake();
+        if (feeder.stakedAmount - amount < config.minFeederStake() || amount == feeder.stakedAmount) revert MustMaintainMinStakeOrWithdrawAll();
 
         feeder.stakedAmount -= amount;
         if (feeder.stakedAmount == 0) {
@@ -349,26 +372,20 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
 
         // ① 订单有效性校验：不存在的 orderId 返回空 struct（buyer = address(0)）
         Order memory order = optionsCore.getOrder(orderId);
-        require(order.buyer != address(0), "FeedProtocol: order does not exist");
+        if (order.buyer == address(0)) revert OrderDoesNotExist();
 
         // ② feedType 与订单状态匹配校验
         _validateFeedTypeForStatus(feedType, order.status);
 
         // ②b feedRule 路由校验：跟量成交订单应走 VolumeBasedFeed，不走 FeedProtocol
-        require(
-            order.feedRule == FeedRule.NormalFeed,
-            "FeedProtocol: order uses VolumeBasedFeed, use VolumeBasedFeed contract instead"
-        );
+        if (order.feedRule != FeedRule.NormalFeed) revert OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
 
         // ③ 重复请求检查：同一 orderId + feedType 不能有未 finalized 的活跃请求
         _requireNoActiveFeedRequest(orderId, feedType);
 
         // ④ 活跃喂价员数量校验：必须有足够的喂价员支撑所选档位
         uint256 activeFeederCount = _countActiveFeeders();
-        require(
-            activeFeederCount >= tierConfig.totalFeeders,
-            "FeedProtocol: not enough active feeders for selected tier"
-        );
+        if (activeFeederCount < tierConfig.totalFeeders) revert NotEnoughActiveFeedersForSelectedTier();
 
         // 收取喂价费用
         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
@@ -420,10 +437,10 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
         uint256 price
     ) external override validRequest(requestId) onlyActiveFeeder nonReentrant whenNotPaused {
         FeedRequest storage request = feedRequests[requestId];
-        require(!request.finalized, "FeedProtocol: already finalized");
-        require(block.timestamp <= request.deadline, "FeedProtocol: request expired");
-        require(!hasSubmitted[requestId][msg.sender], "FeedProtocol: already submitted");
-        require(price > 0, "FeedProtocol: price must be positive");
+        if (request.finalized) revert AlreadyFinalized();
+        if (block.timestamp > request.deadline) revert RequestExpired();
+        if (hasSubmitted[requestId][msg.sender]) revert AlreadySubmitted();
+        if (price <= 0) revert PriceMustBePositive();
 
         hasSubmitted[requestId][msg.sender] = true;
         request.submittedCount++;
@@ -454,8 +471,8 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
         string calldata reason
     ) external override validRequest(requestId) onlyActiveFeeder nonReentrant whenNotPaused {
         FeedRequest storage request = feedRequests[requestId];
-        require(!request.finalized, "FeedProtocol: already finalized");
-        require(!hasSubmitted[requestId][msg.sender], "FeedProtocol: already submitted");
+        if (request.finalized) revert AlreadyFinalized();
+        if (hasSubmitted[requestId][msg.sender]) revert AlreadySubmitted();
 
         hasSubmitted[requestId][msg.sender] = true;
         request.submittedCount++;
@@ -492,9 +509,9 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      */
     function finalizeFeed(uint256 requestId) external override returns (uint256 finalPrice) {
         FeedRequest storage request = feedRequests[requestId];
-        require(!request.finalized, "FeedProtocol: already finalized");
+        if (request.finalized) revert AlreadyFinalized();
         // 外部调用必须等 deadline 过期，防止提前被任意地址抢跑
-        require(block.timestamp > request.deadline, "FeedProtocol: deadline not reached");
+        if (block.timestamp <= request.deadline) revert DeadlineNotReached();
         return _finalizeFeed(requestId);
     }
 
@@ -504,10 +521,10 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      */
     function _finalizeFeed(uint256 requestId) internal returns (uint256 finalPrice) {
         FeedRequest storage request = feedRequests[requestId];
-        require(!request.finalized, "FeedProtocol: already finalized");
+        if (request.finalized) revert AlreadyFinalized();
 
         FeedSubmission[] storage submissions = requestSubmissions[requestId];
-        require(submissions.length > 0, "FeedProtocol: no submissions");
+        if (submissions.length <= 0) revert NoSubmissions();
 
         // ── 收集有效价格 ──
         uint256[] memory prices = new uint256[](submissions.length);
@@ -522,10 +539,7 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
 
         // ── 强制执行档位门槛：有效报价数 >= effectiveFeeds ──
         FeedTierConfig memory tierConfig = tierConfigs[request.tier];
-        require(
-            validCount >= tierConfig.effectiveFeeds,
-            "FeedProtocol: insufficient valid feeds for tier"
-        );
+        if (validCount < tierConfig.effectiveFeeds) revert InsufficientValidFeedsForTier();
 
         // ── 排序价格 ──
         for (uint256 i = 0; i < validCount - 1; i++) {
@@ -762,8 +776,8 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
         uint256 requestId,
         string calldata evidence
     ) external nonReentrant whenNotPaused returns (uint256 reportId) {
-        require(feeders[feeder].feederAddress != address(0), "FeedProtocol: invalid feeder");
-        require(bytes(evidence).length > 0, "FeedProtocol: evidence required");
+        if (feeders[feeder].feederAddress == address(0)) revert InvalidFeeder();
+        if (bytes(evidence).length <= 0) revert EvidenceRequired();
 
         reportId = nextReportId++;
         maliciousReports[reportId] = MaliciousReport({
@@ -793,8 +807,8 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
         uint256 slashPercent
     ) external onlyOperator nonReentrant {
         MaliciousReport storage report = maliciousReports[reportId];
-        require(!report.processed, "FeedProtocol: already processed");
-        require(slashPercent <= 10000, "FeedProtocol: invalid slash percent");
+        if (report.processed) revert AlreadyProcessed();
+        if (slashPercent > 10000) revert InvalidSlashPercent();
 
         report.processed = true;
         report.confirmed = confirmed;
@@ -852,25 +866,13 @@ contract FeedProtocol is IFeedProtocol, AccessControl, ReentrancyGuard, Pausable
      */
     function _validateFeedTypeForStatus(FeedType feedType, OrderStatus status) internal pure {
         if (feedType == FeedType.Initial) {
-            require(
-                status == OrderStatus.MATCHED || status == OrderStatus.WAITING_INITIAL_FEED,
-                "FeedProtocol: order not in MATCHED/WAITING_INITIAL_FEED for Initial feed"
-            );
+            if (status != OrderStatus.MATCHED && status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotInMATCHEDWAITINGINITIALFEEDForInitialFeed();
         } else if (feedType == FeedType.Dynamic) {
-            require(
-                status == OrderStatus.LIVE,
-                "FeedProtocol: order not LIVE for Dynamic feed"
-            );
+            if (status != OrderStatus.LIVE) revert OrderNotLIVEForDynamicFeed();
         } else if (feedType == FeedType.Final) {
-            require(
-                status == OrderStatus.LIVE || status == OrderStatus.WAITING_FINAL_FEED,
-                "FeedProtocol: order not in LIVE/WAITING_FINAL_FEED for Final feed"
-            );
+            if (status != OrderStatus.LIVE && status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotInLIVEWAITINGFINALFEEDForFinalFeed();
         } else if (feedType == FeedType.Arbitration) {
-            require(
-                status == OrderStatus.ARBITRATION,
-                "FeedProtocol: order not in ARBITRATION for Arbitration feed"
-            );
+            if (status != OrderStatus.ARBITRATION) revert OrderNotInARBITRATIONForArbitrationFeed();
         }
     }
 

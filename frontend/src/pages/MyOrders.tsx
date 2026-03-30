@@ -14,7 +14,7 @@ import { getContractAddresses } from '../contracts/config';
 export function MyOrders() {
     const { isConnected, account, provider, chainId } = useWalletContext();
     const { t } = useTranslation();
-    const { perspective: viewMode } = usePerspective();
+    const { perspective: viewMode, setPerspective } = usePerspective();
     const {
 
         getBuyerOrders,
@@ -796,6 +796,40 @@ export function MyOrders() {
                         {t('portfolio.portfolio_management')}
                     </h1>
                 </div>
+
+                {/* 买方/卖方切换 Tab */}
+                <div className="flex bg-white/[0.03] p-1.5 rounded-2xl border border-white/[0.06] shadow-lg">
+                    <button
+                        onClick={() => setPerspective('buyer')}
+                        className={`px-6 py-3 rounded-xl text-[12px] font-black uppercase tracking-[0.3em] transition-all duration-300 ${
+                            viewMode === 'buyer'
+                                ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-[0_0_20px_rgba(59,130,246,0.15)]'
+                                : 'text-white/30 hover:text-white/60 hover:bg-white/[0.03]'
+                        }`}
+                    >
+                        {t('sidebar.buyer_section') || '买方'}
+                        <span className={`ml-2 px-2 py-0.5 rounded-md text-[10px] ${
+                            viewMode === 'buyer' ? 'bg-blue-500/20 text-blue-300' : 'bg-white/5 text-white/20'
+                        }`}>
+                            {buyerOrders.length}
+                        </span>
+                    </button>
+                    <button
+                        onClick={() => setPerspective('seller')}
+                        className={`px-6 py-3 rounded-xl text-[12px] font-black uppercase tracking-[0.3em] transition-all duration-300 ${
+                            viewMode === 'seller'
+                                ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30 shadow-[0_0_20px_rgba(168,85,247,0.15)]'
+                                : 'text-white/30 hover:text-white/60 hover:bg-white/[0.03]'
+                        }`}
+                    >
+                        {t('sidebar.seller_section') || '卖方'}
+                        <span className={`ml-2 px-2 py-0.5 rounded-md text-[10px] ${
+                            viewMode === 'seller' ? 'bg-purple-500/20 text-purple-300' : 'bg-white/5 text-white/20'
+                        }`}>
+                            {sellerOrders.length}
+                        </span>
+                    </button>
+                </div>
             </div>
 
             {/* Performance Stats */}
@@ -912,7 +946,11 @@ export function MyOrders() {
                                         </div>
                                         <div className="flex flex-col gap-1">
                                             <span className="section-label">{t('portfolio.strike')}</span>
-                                            <span className="text-sm font-black text-white/60 italic tracking-tight">${order.refPrice}</span>
+                                            <span className="text-sm font-black text-white/60 italic tracking-tight">
+                                                {order.strikePrice && Number(order.strikePrice) > 0
+                                                    ? `$${Number(formatUnits(BigInt(order.strikePrice), 18)).toLocaleString()}`
+                                                    : (order.refPrice ? `$${order.refPrice}` : '--')}
+                                            </span>
                                         </div>
                                         <div className="flex flex-col gap-1">
                                             <span className="section-label">{t('portfolio.pnl')}</span>

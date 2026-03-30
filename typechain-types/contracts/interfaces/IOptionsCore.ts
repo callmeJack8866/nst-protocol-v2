@@ -188,6 +188,7 @@ export interface IOptionsCoreInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "acceptQuote"
+      | "cancelQuote"
       | "cancelRFQ"
       | "createBuyerRFQ"
       | "createSellerOrder"
@@ -214,6 +215,10 @@ export interface IOptionsCoreInterface extends Interface {
 
   encodeFunctionData(
     functionFragment: "acceptQuote",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelQuote",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -308,6 +313,10 @@ export interface IOptionsCoreInterface extends Interface {
 
   decodeFunctionResult(
     functionFragment: "acceptQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelQuote",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "cancelRFQ", data: BytesLike): Result;
@@ -592,6 +601,12 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
 
+  cancelQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   cancelRFQ: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
   createBuyerRFQ: TypedContractMethod<
@@ -701,6 +716,9 @@ export interface IOptionsCore extends BaseContract {
 
   getFunction(
     nameOrSignature: "acceptQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "cancelQuote"
   ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "cancelRFQ"
