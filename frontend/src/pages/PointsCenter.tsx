@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { usePoints } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
 import { formatUnits } from 'ethers';
@@ -54,7 +54,7 @@ export function PointsCenter() {
       await loadAirdropInfo();
       setTimeout(() => setClaimSuccess(false), 3000);
     } catch (e) {
-      setClaimError(e instanceof Error ? e.message : 'Claiming failed');
+      setClaimError(e instanceof Error ? e.message : '领取失败，请检查网络或稍后重试');
     }
   };
 
@@ -65,10 +65,10 @@ export function PointsCenter() {
 
   if (!isConnected) {
     return (
-      <div className="max-w-[1200px] mx-auto px-10 py-40 animate-elite-entry">
-        <div className="glass-panel p-16 rounded-[56px] border-white/5 text-center relative overflow-hidden">
+      <div className="max-w-[1200px] mx-auto px-10 py-40 animate-in fade-in duration-500">
+        <div className="obsidian-glass p-16 rounded-3xl border-white/5 text-center relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/5 blur-[100px] pointer-events-none" />
-          <div className="w-24 h-24 rounded-[32px] bg-emerald-500/10 border border-emerald-500/20 mx-auto mb-10 flex items-center justify-center animate-pulse">
+          <div className="w-24 h-24 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 mx-auto mb-10 flex items-center justify-center animate-pulse">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-500">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
               <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
@@ -88,150 +88,140 @@ export function PointsCenter() {
 
 
   return (
-    <div className="max-w-[1500px] mx-auto pt-16 pb-20 px-6 animate-elite-entry">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-12 mb-20">
+    <div className="max-w-[1500px] mx-auto pt-12 pb-20 px-6 animate-in fade-in duration-500">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-12 mb-16">
         <div className="space-y-4">
           <div className="flex items-center space-x-3">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_12px_rgba(16,185,129,0.8)]" />
-            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.4em]">{t('points.protocol_value_matrix')}</span>
+            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.4em]">{t('points.protocol_value_matrix') || '协议激励网络'}</span>
           </div>
-          <h1 className="text-4xl lg:text-5xl font-black text-white tracking-tighter uppercase italic">{t('points.rewards_terminal')}</h1>
-          <p className="text-gray-500 text-xl max-w-2xl font-bold leading-relaxed italic">
-            {t('points.page_description')}
+          <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tighter uppercase">账户权益与奖励中心</h1>
+          <p className="text-gray-500 text-sm max-w-2xl font-bold leading-relaxed">
+            协议会持续记录您的资金贡献与交互活跃度。累积积分将作为空投权重，允许您在活跃的结算周期内按比例兑换代币分红。
           </p>
-        </div>
-
-        <div className="bg-obsidian-900/50 border border-white/5 p-1.5 rounded-2xl flex shadow-2xl">
-          <div className="px-10 py-3 rounded-xl bg-white/5 border border-white/5">
-            <p className="text-[9px] font-black text-gray-700 uppercase tracking-widest mb-1 text-center italic">{t('points.yield_acceleration')}</p>
-            <p className="text-lg font-black text-emerald-500 italic text-center tracking-tighter">{t('points.boost_matrix')}</p>
-          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-20">
-        <div className="xl:col-span-2 glass-panel rounded-[56px] p-16 relative overflow-hidden group border-white/5">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-emerald-500/[0.03] blur-[160px] pointer-events-none" />
-
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-12 mb-20 relative z-10">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-16">
+        <div className="xl:col-span-2 obsidian-glass grid-bg rounded-3xl p-10 lg:p-14 relative overflow-hidden border-t border-white/5">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-12 mb-16 relative z-10">
             <div>
-              <p className="text-[10px] font-black text-gray-700 uppercase tracking-widest mb-4 italic">{t('points.captured_score')}</p>
+              <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4">当前持有可用积分</p>
               <div className="flex items-baseline space-x-3">
-                <h2 className="text-7xl font-black text-white tracking-tighter leading-none italic">{formatPoints(availablePoints)}</h2>
-                <span className="text-xl font-black text-emerald-500 uppercase tracking-widest opacity-60">{t('points.pts')}</span>
+                <h2 className="text-5xl md:text-6xl font-black text-white tracking-tighter leading-none">{formatPoints(availablePoints)}</h2>
+                <span className="text-lg font-black text-emerald-500 uppercase tracking-widest opacity-60">PTS</span>
               </div>
             </div>
-            <div className="w-32 h-32 rounded-[32px] bg-obsidian-950 border border-white/5 flex items-center justify-center text-7xl shadow-2xl group-hover:scale-110 transition-transform duration-700">🥇</div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 pt-12 border-t border-white/5 relative z-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8 border-t border-white/5 relative z-10">
             <div className="grid grid-cols-2 gap-8">
-              <div className="space-y-1">
-                <p className="text-[8px] font-black text-gray-700 uppercase italic">{t('points.cumulative_accrual')}</p>
-                <p className="text-xl font-black text-white italic tracking-tighter">{formatPoints(totalPoints)} <span className="text-[8px] opacity-30 text-emerald-500 uppercase">{t('points.pts')}</span></p>
+              <div className="space-y-2">
+                <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">历史累计获取</p>
+                <p className="text-xl font-black text-white tracking-tighter">{formatPoints(totalPoints)} <span className="text-[10px] opacity-40">PTS</span></p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[8px] font-black text-gray-700 uppercase italic">{t('points.reward_realized')}</p>
-                <p className="text-xl font-black text-white italic tracking-tighter">{formatPoints(claimedPoints)} <span className="text-[8px] opacity-30 text-emerald-500 uppercase">{t('points.pts')}</span></p>
+              <div className="space-y-2">
+                <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">已兑换提取</p>
+                <p className="text-xl font-black text-white tracking-tighter">{formatPoints(claimedPoints)} <span className="text-[10px] opacity-40">PTS</span></p>
               </div>
             </div>
             <div className="flex flex-col justify-center md:items-end">
-              <p className="text-[9px] font-black text-gray-700 uppercase tracking-[0.3em] italic mb-3">{t('points.protocol_loyalty_tier')}</p>
-              <div className="bg-emerald-500/10 border border-emerald-500/20 px-8 py-2.5 rounded-full shadow-xl shadow-emerald-500/5">
-                <span className="text-[10px] font-black text-emerald-400 tracking-[0.2em] uppercase italic">Platinum Prime Contributor</span>
+              <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3">当前激励评估费率</p>
+              <div className="bg-white/[0.02] border border-white/10 px-6 py-2 rounded-lg">
+                <span className="text-[11px] font-black text-white tracking-widest uppercase">基准积分产出 1x</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="glass-panel border-emerald-500/20 rounded-[56px] p-16 relative overflow-hidden flex flex-col justify-between shadow-2xl">
-          <div className="absolute inset-0 bg-emerald-500/[0.01]" />
+        <div className="obsidian-glass border-t border-white/5 rounded-3xl p-10 lg:p-14 relative overflow-hidden flex flex-col justify-between">
+          <div className="absolute inset-0 bg-white/[0.01]" />
           <div>
-            <div className="flex items-center justify-between mb-16">
-              <h3 className="text-[10px] font-black text-white italic tracking-[0.4em] uppercase">{t('points.distribution_center')}</h3>
-              <span className="text-[9px] font-black text-emerald-500 bg-emerald-500/10 px-4 py-1.5 rounded-full uppercase tracking-widest border border-emerald-500/20 italic animate-pulse">{t('points.cycle_active')}</span>
+            <div className="flex items-center justify-between mb-12">
+              <h3 className="text-[12px] font-black text-white tracking-widest uppercase">可提取代币空投</h3>
+              <span className={`text-[9px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${airdropInfo?.isActive ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20 animate-pulse' : 'text-gray-500 bg-white/5 border-white/10'}`}>
+                {airdropInfo?.isActive ? '开放结算中' : '等待周期开启'}
+              </span>
             </div>
 
-            <div className="space-y-12">
-              <div className="bg-obsidian-950/80 border border-white/5 rounded-[40px] p-10 flex flex-col items-center shadow-inner">
-                <p className="text-[9px] font-black text-gray-700 uppercase tracking-widest mb-6 italic">{t('points.claimable_allocation')}</p>
-                <div className="flex items-baseline space-x-3">
-                  <p className="text-6xl font-black text-emerald-500 tracking-tighter italic">{parseFloat(claimableNST).toFixed(2)}</p>
-                  <p className="text-xl font-black text-white opacity-20 italic">NST</p>
+            <div className="space-y-8">
+              <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-8 flex flex-col items-center">
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-4">当前可索取 (NST)</p>
+                <div className="flex items-baseline space-x-2">
+                  <p className={`text-4xl md:text-5xl font-black tracking-tighter ${parseFloat(claimableNST) > 0 ? 'text-emerald-500' : 'text-white/40'}`}>{parseFloat(claimableNST).toFixed(2)}</p>
                 </div>
               </div>
 
               {airdropInfo && airdropInfo.isActive && (
-                <div className="space-y-5 px-4">
-                  <div className="flex justify-between items-center"><span className="text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Protocol Round</span><span className="text-xs font-black text-white uppercase italic">#{airdropInfo.airdropId}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Total Pool Liquid</span><span className="text-xs font-black text-white italic tracking-tighter">{Number(formatUnits(airdropInfo.totalPool, 18)).toLocaleString()} NST</span></div>
+                <div className="space-y-4 px-2">
+                  <div className="flex justify-between items-center"><span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">当前分发轮次</span><span className="text-xs font-black text-white uppercase">#{airdropInfo.airdropId}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">剩余池子总量</span><span className="text-xs font-black text-white tracking-widest">{Number(formatUnits(airdropInfo.totalPool, 18)).toLocaleString()} NST</span></div>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="pt-16">
-            {claimError && <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest text-center mb-6 animate-shake italic">{claimError}</p>}
-            <button onClick={handleClaim} disabled={isLoading || parseFloat(claimableNST) === 0 || !airdropInfo?.isActive || claimSuccess} className="w-full btn-gold h-20 rounded-[32px] text-[12px] tracking-[0.4em] italic font-black shadow-2xl shadow-gold-500/10">
-              {isLoading ? 'TRANSMITTING REQUEST...' : claimSuccess ? 'ALLOCATION SECURED' : 'CLAIM NST ALLOCATION'}
+          <div className="pt-10">
+            {claimError && <p className="text-[10px] font-bold text-red-500 uppercase tracking-widest text-center mb-4">{claimError}</p>}
+            <button onClick={handleClaim} disabled={isLoading || parseFloat(claimableNST) === 0 || !airdropInfo?.isActive || claimSuccess} className={`w-full h-16 rounded-xl text-[12px] tracking-widest font-black uppercase transition-all ${isLoading || parseFloat(claimableNST) === 0 || !airdropInfo?.isActive ? 'bg-white/5 text-white/20 cursor-not-allowed' : claimSuccess ? 'bg-emerald-500 text-obsidian-950' : 'bg-white text-obsidian-950 hover:bg-white/90'}`}>
+              {isLoading ? '核准中...' : claimSuccess ? '提取成功' : '签名提取分红'}
             </button>
           </div>
         </div>
       </div>
 
-      <div className="space-y-10 mb-20">
-        <div className="flex items-center justify-between pb-6 border-b border-white/5 px-2">
-          <h4 className="text-[10px] font-black text-gray-700 uppercase tracking-[0.5em] italic">Institutional Contribution Log</h4>
-          <button className="text-[9px] font-black text-emerald-500 uppercase tracking-widest hover:text-white transition-all underline underline-offset-8 decoration-emerald-500/20 italic">EXPORT CSV RECORD</button>
+      <div className="space-y-8 mb-16">
+        <div className="flex items-center justify-between pb-4 border-b border-white/5 px-2">
+          <h4 className="text-[12px] font-black text-white uppercase tracking-widest">奖励分发流水</h4>
+          <span className="text-[10px] font-bold text-gray-500">仅展示近期 20 条事件记录</span>
         </div>
 
-        <div className="glass-panel rounded-[48px] overflow-hidden border-white/5">
+        <div className="obsidian-glass rounded-3xl overflow-hidden border-t border-white/5">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="bg-white/5 border-b border-white/5">
-                  <th className="px-10 py-6 text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Signal Type</th>
-                  <th className="px-10 py-6 text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Provenance Hash</th>
-                  <th className="px-10 py-6 text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Yield Score</th>
-                  <th className="px-10 py-6 text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Status</th>
-                  <th className="px-10 py-6 text-[9px] font-black text-gray-700 uppercase tracking-widest italic">Synchronized</th>
+                  <th className="px-8 py-5 text-[10px] font-black text-gray-500 uppercase tracking-widest">奖励事由</th>
+                  <th className="px-8 py-5 text-[10px] font-black text-gray-500 uppercase tracking-widest">链上依据 (Tx Hash)</th>
+                  <th className="px-8 py-5 text-[10px] font-black text-gray-500 uppercase tracking-widest">变动额度</th>
+                  <th className="px-8 py-5 text-[10px] font-black text-gray-500 uppercase tracking-widest">状态</th>
+                  <th className="px-8 py-5 text-[10px] font-black text-gray-500 uppercase tracking-widest">时间截点</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
                 {historyLoading ? (
-                  <tr><td colSpan={5} className="px-10 py-24 text-center"><div className="flex flex-col items-center space-y-6"><div className="w-10 h-10 border-4 border-emerald-500/10 border-t-emerald-500 rounded-full animate-spin" /><p className="text-[10px] font-black text-gray-700 uppercase tracking-[0.4em] italic">Indexing Chain State...</p></div></td></tr>
+                  <tr><td colSpan={5} className="px-8 py-20 text-center"><span className="text-[10px] font-bold text-gray-500 tracking-widest uppercase">拉取链上数据中...</span></td></tr>
                 ) : pointsHistory.length === 0 ? (
-                  <tr><td colSpan={5} className="px-10 py-24 text-center"><div className="space-y-6"><p className="text-4xl grayscale opacity-20">📊</p><p className="text-[11px] font-black text-gray-800 uppercase tracking-[0.6em] italic leading-loose">No institutional contribution metadata detected in current window</p></div></td></tr>
+                  <tr><td colSpan={5} className="px-8 py-20 text-center"><span className="text-[10px] font-bold text-gray-500 tracking-widest uppercase">当前账户无流水记录</span></td></tr>
                 ) : pointsHistory.map((log, i) => (
                   <tr key={i} className="group hover:bg-white/[0.02] transition-colors">
-                    <td className="px-10 py-8"><div className="flex items-center gap-4"><div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]" /><span className="text-[11px] font-black text-white italic tracking-widest uppercase">{log.type}</span></div></td>
-                    <td className="px-10 py-8"><a href={`https://testnet.bscscan.com/tx/${log.txHash}`} target="_blank" rel="noopener noreferrer" className="text-[10px] font-mono font-bold text-gray-600 transition-all hover:text-emerald-500 uppercase tracking-tighter">{log.source}</a></td>
-                    <td className="px-10 py-8"><span className="text-2xl font-black text-emerald-500 italic tracking-tighter">{log.points}</span></td>
-                    <td className="px-10 py-8"><span className="px-4 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-black text-emerald-400 uppercase tracking-widest italic">{log.status}</span></td>
-                    <td className="px-10 py-8 text-[11px] font-bold text-gray-700 group-hover:text-gray-400 transition-colors italic uppercase">{log.time}</td>
+                    <td className="px-8 py-6"><span className="text-[11px] font-bold text-white uppercase">{log.type}</span></td>
+                    <td className="px-8 py-6"><a href={`https://testnet.bscscan.com/tx/${log.txHash}`} target="_blank" rel="noopener noreferrer" className="text-[10px] font-mono font-bold text-gray-500 hover:text-white transition-colors">{log.source}</a></td>
+                    <td className="px-8 py-6"><span className="text-sm font-black text-emerald-500">+{log.points}</span></td>
+                    <td className="px-8 py-6"><span className="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-[9px] font-bold text-emerald-500 uppercase tracking-widest">{log.status}</span></td>
+                    <td className="px-8 py-6 text-[11px] font-bold text-gray-500 uppercase">{log.time}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="p-10 bg-white/[0.02] border-t border-white/5 flex justify-center"><button className="text-[10px] font-black text-gray-800 uppercase tracking-[0.5em] hover:text-white transition-all italic">LOAD EXTENDED METADATA</button></div>
         </div>
       </div>
 
-      <div className="space-y-20">
-        <h4 className="text-[10px] font-black text-gray-700 uppercase tracking-[0.6em] text-center italic underline underline-offset-8 decoration-white/5">Ecosystem Contribution Yield Matrix</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="space-y-12">
+        <h4 className="text-[12px] font-black text-white uppercase tracking-widest text-center">标准行动奖励基准</h4>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[
-            { title: 'Liquidity Provision (LP)', rate: '100 PTS / $1 FEE', desc: 'Secure protocol solvency by providing underlying collateral for OTC desks.' },
-            { title: 'RFQ Initiation', rate: '50 PTS / $1 FEE', desc: 'Activate execution layers by broadcasting high-density institutional orders.' },
-            { title: 'Governance Staking', rate: 'STAKING_BOOST', desc: 'Lock capital to amplify your reward matrix and capture governance yield.' },
+            { title: '提供流动性承销 (LP)', rate: '100 PTS / 操作', desc: '作为做市商向市场注入流动性池深度' },
+            { title: '发起独立看跌意向 (RFQ)', rate: '50 PTS / 操作', desc: '提交针对市场报价缺口的买方锁定期报价池' },
+            { title: '提交专业喂价判定 (Oracle)', rate: '未知 / 后续上线', desc: '部署作为 Feed 节点的定价权重判断' },
           ].map((rule, i) => (
-            <div key={i} className="glass-panel rounded-[56px] p-12 text-center group border-white/5 hover:border-emerald-500/20 transition-all duration-700 relative overflow-hidden">
-              <div className="absolute inset-0 bg-emerald-500/[0.01] opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="text-5xl mb-8 group-hover:scale-110 transition-transform duration-700 inline-block">🛡️</div>
-              <h5 className="text-xl font-black text-white italic tracking-tighter uppercase mb-4 leading-tight">{rule.title}</h5>
-              <p className="text-gray-500 font-bold text-[10px] leading-relaxed mb-10 italic uppercase tracking-widest">{rule.desc}</p>
-              <span className="text-[9px] font-black text-emerald-400 bg-emerald-400/10 border border-emerald-500/20 px-8 py-3 rounded-full uppercase tracking-[0.2em] italic shadow-xl shadow-emerald-500/5">{rule.rate}</span>
+            <div key={i} className="obsidian-glass rounded-3xl p-10 text-center border-t border-white/5 transition-all">
+              <h5 className="text-[12px] font-black text-white uppercase mb-3">{rule.title}</h5>
+              <p className="text-gray-500 font-bold text-[10px] leading-relaxed mb-8">{rule.desc}</p>
+              <div className="bg-white/5 px-4 py-2 rounded-lg inline-block">
+                <span className="text-[10px] font-black text-white/60 tracking-widest uppercase">{rule.rate}</span>
+              </div>
             </div>
           ))}
         </div>

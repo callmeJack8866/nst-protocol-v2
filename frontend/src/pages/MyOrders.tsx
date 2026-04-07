@@ -9,7 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { formatUSDTAmount, usdtToNumber } from '../utils/transformers';
 import { ORDER_STATUS, FEED_TYPE, FEED_TIER } from '../constants/orderStatus';
 import { getContractAddresses } from '../contracts/config';
-
+import { StatusPill, MetricItem } from '../components/UI';
+import { Link } from 'react-router-dom';
 
 export function MyOrders() {
     const { isConnected, account, provider, chainId } = useWalletContext();
@@ -487,64 +488,6 @@ export function MyOrders() {
         return `${hours}h ${minutes}m`;
     };
 
-    /**
-     * 获取初始喂价倒计时 (10分钟时限)
-     * @param order 订单对象
-     * @returns 倒计时字符串 或 null（不适用）
-     */
-    const getInitialFeedCountdown = (order: any): string | null => {
-        if (getStatusNum(order) !== ORDER_STATUS.MATCHED) {
-            return null;
-        }
-
-        const matchedAt = Number(order.matchedAt || 0);
-        const FEED_DEADLINE = 10 * 60; // 10分钟
-
-        if (matchedAt === 0) return null;
-
-        const deadline = matchedAt + FEED_DEADLINE;
-        const now = Math.floor(Date.now() / 1000);
-
-        if (now >= deadline) {
-            return '已超时';
-        }
-
-        const remaining = deadline - now;
-        const minutes = Math.floor(remaining / 60);
-        const seconds = remaining % 60;
-
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-    };
-
-    /**
-     * 获取平仓喂价倒计时 (10分钟时限) - 卖方专用
-     * @param order 订单对象
-     * @returns 倒计时字符串 或 null（不适用）
-     */
-    const getFinalFeedCountdown = (order: any): string | null => {
-        if (getStatusNum(order) !== ORDER_STATUS.WAITING_FINAL_FEED) {
-            return null;
-        }
-
-        // 使用链上真实字段 finalFeedRequestedAt 作为起始时间
-        const requestedAt = Number(order.finalFeedRequestedAt || 0);
-        const FEED_DEADLINE = 10 * 60; // 10分钟
-
-        if (requestedAt === 0) return null;
-
-        const deadline = requestedAt + FEED_DEADLINE;
-        const now = Math.floor(Date.now() / 1000);
-
-        if (now >= deadline) {
-            return '已超时';
-        }
-
-        const remaining = deadline - now;
-        const minutes = Math.floor(remaining / 60);
-        const seconds = remaining % 60;
-
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-    };
 
     /**
      * 打开喂价档位选择弹窗
@@ -833,56 +776,31 @@ export function MyOrders() {
             </div>
 
             {/* Performance Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {(() => {
-                    // Helper to safely sum values that may be BigInt or Number
                     const safeSum = (orders: any[], field: string): number => {
                         return orders.reduce((acc, o) => {
                             const val = o[field];
-                            if (typeof val === 'bigint') {
-                                return acc + usdtToNumber(val);
-                            } else if (typeof val === 'number') {
-                                return acc + val;
-                            }
+                            if (typeof val === 'bigint') return acc + usdtToNumber(val);
+                            if (typeof val === 'number') return acc + val;
                             return acc;
                         }, 0);
                     };
 
-                    const stats = [
-                        {
-                            label: t('portfolio.active_exposure'),
-                            value: `$${safeSum(activeOrders, 'notionalUSDT').toLocaleString()}`,
-                            icon: '⚡'
-                        },
-                        {
-                            label: t('portfolio.pending_orders'),
-                            value: String(activeOrders.filter(o => o.status === 'Pending' || o.status === 0).length),
-                            icon: '⏳',
-                            color: 'text-amber-500'
-                        },
-                        {
-                            label: t('portfolio.total_margin'),
-                            value: `$${safeSum(activeOrders, 'marginAmount').toLocaleString()}`,
-                            icon: '🔒',
-                            color: 'text-blue-400'
-                        },
-                        {
-                            label: t('portfolio.pnl_estimate'),
-                            value: '+$4.2K',
-                            icon: viewMode === 'buyer' ? '📈' : '💎',
-                            color: 'text-emerald-500'
-                        }
-                    ];
+                    const totalPnL = activeOrders.reduce((acc, order) => {
+                       const settlement = calculateSettlementPnL(order);
+                       const profitNum = viewMode === 'buyer' ? settlement.buyerProfit : settlement.sellerProfit;
+                       return acc + profitNum;
+                    }, 0);
 
-                    return stats.map((stat, i) => (
-                        <div key={i} className="obsidian-glass grid-bg p-8 flex flex-col group hover:border-white/20">
-                            <div className="flex justify-between items-center mb-6">
-                                <span className="section-label">{stat.label}</span>
-                                <span className="text-xl">{stat.icon}</span>
-                            </div>
-                            <span className={`text-4xl font-black italic tracking-tighter ${stat.color || 'text-white'}`}>{stat.value}</span>
-                        </div>
-                    ));
+                    return (
+                        <>
+                            <MetricItem label="在途风险敞口 (Notional)" value={`$${safeSum(activeOrders, 'notionalUSDT').toLocaleString(undefined, {maximumFractionDigits: 0})}`} className={`border-l-4 ${viewMode === 'buyer' ? 'border-l-blue-500' : 'border-l-purple-500'}`} />
+                            <MetricItem label="待排队订单 (Pending)" value={String(activeOrders.filter(o => getStatusNum(o) < ORDER_STATUS.LIVE).length)} />
+                            <MetricItem label="锁定抵押金 (Locked Margin)" value={`$${safeSum(activeOrders, 'marginAmount').toLocaleString()}`} />
+                            <MetricItem label="实时浮动盈亏 (Est. PnL)" value={<span className={totalPnL >= 0 ? 'text-emerald-500' : 'text-red-500'}>{`${totalPnL >= 0 ? '+' : '-'}$${Math.abs(totalPnL).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`}</span>} />
+                        </>
+                    );
                 })()}
             </div>
 
@@ -917,196 +835,154 @@ export function MyOrders() {
                 </div>
                 <div className="grid grid-cols-1 gap-6">
                     {loading ? (
-                        <div className="h-64 obsidian-glass animate-pulse bg-white/5 border-dashed" />
+                        <div className="h-64 flex items-center justify-center obsidian-glass border-dashed animate-pulse rounded-3xl">
+                            <span className="text-white/20 font-black tracking-widest uppercase flex items-center gap-3">
+                                <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-gold-500 animate-spin" />
+                                Syncing Portfolio...
+                            </span>
+                        </div>
                     ) : activeOrders.length === 0 ? (
-                        <div className="obsidian-glass p-24 text-center border-white/5">
-                            <span className="text-white/10 font-black italic tracking-[0.5em]">No strategies active in current mode</span>
+                        <div className="obsidian-glass border border-white/5 border-dashed rounded-3xl p-12 text-center h-[300px] flex flex-col justify-center items-center gap-4">
+                            <span className="text-4xl opacity-20">📭</span>
+                            <h3 className="text-white/40 font-black tracking-widest uppercase text-sm">暂无{
+                                statusFilter === 'rfq' ? '询价中' :
+                                statusFilter === 'pending_feed' ? '待喂价' :
+                                statusFilter === 'live' ? '持仓中' :
+                                statusFilter === 'settlement' ? '待结算/仲裁' :
+                                statusFilter === 'history' ? '历史' : '相关'
+                            }订单</h3>
+                            <p className="text-[10px] font-bold text-white/20 uppercase tracking-widest max-w-xs leading-loose">
+                                Your portfolio for this specific lifecycle stage is currently empty.
+                            </p>
                         </div>
                     ) : (
                         activeOrders.map((order, i) => (
-                            <div key={i} className={`obsidian-glass p-8 flex flex-col lg:flex-row lg:items-center gap-10 group relative overflow-hidden transition-all duration-500 border-l-4 ${viewMode === 'buyer' ? 'border-l-blue-500' : 'border-l-purple-500'}`}>
-                                <div className="flex-1 space-y-6 relative z-10">
-                                    <div className="flex items-center gap-4">
-                                        <span className={`px-4 py-1.5 rounded-full text-[9px] font-black border tracking-[0.2em] italic ${order.status === 'Active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-white/5 text-white/40 border-white/10'}`}>
-                                            {String(order.status).toUpperCase()}
-                                        </span>
+                            <div key={i} className="obsidian-glass p-6 md:p-8 flex flex-col xl:flex-row xl:items-center gap-8 xl:gap-10 border-white/5 hover:border-gold-500/20 transition-all duration-300">
+                                
+                                {/* 核心信息列 */}
+                                <div className="flex-1 space-y-5">
+                                    <div className="flex items-center flex-wrap gap-3">
+                                        <StatusPill status={getStatusLabel(order)} />
                                         {Number(order.feedRule) === 1 && (
-                                            <span className="px-3 py-1 rounded-full text-[8px] font-black bg-amber-500/10 text-amber-400 border border-amber-500/20 tracking-[0.15em] italic">跟量成交</span>
+                                            <span className="px-2.5 py-1 rounded-md text-[8px] font-black bg-purple-500/10 text-purple-400 border border-purple-500/20 uppercase tracking-widest">
+                                                跟量成交
+                                            </span>
                                         )}
-                                        <span className="text-[10px] font-mono font-bold text-white/20">ORD_REF_{order.orderId}</span>
+                                        <Link to={`/order/${order.orderId}`} className="text-[10px] font-mono font-bold text-white/30 hover:text-gold-500 transition-colors uppercase tracking-widest ml-auto xl:ml-0">
+                                            ID: NST-{order.orderId} →
+                                        </Link>
                                     </div>
-                                    <div className="flex items-end gap-6">
-                                        <h4 className="text-3xl font-black text-white italic tracking-tighter">{order.underlyingName}</h4>
-                                        <span className={`text-xl font-black italic ${getDirectionStr(order.direction) === 'Call' ? 'text-emerald-500' : 'text-red-500'}`}>{getDirectionStr(order.direction).toUpperCase()}</span>
-                                    </div>
-                                    <div className="grid grid-cols-2 md:grid-cols-5 gap-8 pt-4">
-                                        <div className="flex flex-col gap-1">
-                                            <span className="section-label">{t('portfolio.notional')}</span>
-                                            <span className="text-sm font-black text-white italic tracking-tight">{formatAmount(order.notionalUSDT)}</span>
+                                    
+                                    <div className="flex items-baseline flex-wrap gap-4">
+                                        <h4 className="text-2xl md:text-3xl font-black text-white italic tracking-tighter uppercase">{order.underlyingName}</h4>
+                                        <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/[0.03] border border-white/5">
+                                            <span className={`text-sm font-black italic uppercase ${getDirectionStr(order.direction) === 'Call' ? 'text-emerald-500' : 'text-red-500'}`}>
+                                                {getDirectionStr(order.direction)}
+                                            </span>
+                                            <span className="text-white/20">|</span>
+                                            <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">
+                                                T+{Number(order.exerciseDelay || 0)}
+                                            </span>
                                         </div>
-                                        <div className="flex flex-col gap-1">
-                                            <span className="section-label">{t('portfolio.strike')}</span>
-                                            <span className="text-sm font-black text-white/60 italic tracking-tight">
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 md:grid-cols-6 gap-4 pt-2">
+                                        <div className="flex flex-col gap-1.5">
+                                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest">{t('portfolio.notional') || '名义本金'}</span>
+                                            <span className="text-sm font-black text-white italic">{formatAmount(order.notionalUSDT)}</span>
+                                        </div>
+                                        <div className="flex flex-col gap-1.5">
+                                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest">{t('portfolio.strike') || '执行价格'}</span>
+                                            <span className="text-sm font-black text-white/60 italic">
                                                 {order.strikePrice && Number(order.strikePrice) > 0
                                                     ? `$${Number(formatUnits(BigInt(order.strikePrice), 18)).toLocaleString()}`
                                                     : (order.refPrice ? `$${order.refPrice}` : '--')}
                                             </span>
                                         </div>
-                                        <div className="flex flex-col gap-1">
-                                            <span className="section-label">{t('portfolio.pnl')}</span>
-                                            <span className={`text-sm font-black italic tracking-tight ${getPnLColor(order)}`}>{calculatePnL(order)}</span>
-                                        </div>
-                                        <div className="flex flex-col gap-1">
-                                            <span className="section-label">{t('portfolio.feed_price') || '喂价'}</span>
-                                            <span className="text-sm font-black text-cyan-400 italic tracking-tight">
+                                        <div className="flex flex-col gap-1.5">
+                                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest">{t('portfolio.feed_price') || '最新喂价'}</span>
+                                            <span className="text-sm font-black text-cyan-400 italic">
                                                 {order.lastFeedPrice && Number(order.lastFeedPrice) > 0
                                                     ? `$${Number(formatUnits(order.lastFeedPrice, 18)).toLocaleString()}`
                                                     : '--'}
                                             </span>
                                         </div>
-                                        <div className="flex flex-col gap-1">
-                                            <span className="section-label">{t('portfolio.expires_in')}</span>
-                                            <span className="text-sm font-black text-amber-400 italic tracking-tight">{getExpiryCountdown(order.expiryTimestamp || 0)}</span>
+                                        <div className="flex flex-col gap-1.5 p-3 bg-white/[0.01] rounded-xl border border-white/5 hover:border-white/10 transition-colors">
+                                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest px-1">{t('portfolio.expires_in') || '到期时间'}</span>
+                                            <span className="text-sm font-black text-gold-500/80 italic px-1">{getExpiryCountdown(order.expiryTimestamp || 0)}</span>
+                                        </div>
+                                        <div className="flex flex-col gap-1.5 p-3 bg-gradient-to-br from-white/[0.03] to-transparent rounded-xl border border-white/5">
+                                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-widest px-1">{t('portfolio.pnl') || '盈亏结算'}</span>
+                                            <span className={`text-sm font-black italic px-1 ${getPnLColor(order)}`}>{calculatePnL(order)}</span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="flex flex-wrap lg:flex-nowrap gap-4 relative z-10 items-center">
-                                    {/* Status Badge */}
-                                    <span className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider ${getStatusNum(order) === ORDER_STATUS.LIVE ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                        getStatusNum(order) === ORDER_STATUS.PENDING_SETTLEMENT ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                            getStatusNum(order) === ORDER_STATUS.MATCHED ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
-                                                getStatusNum(order) === ORDER_STATUS.ARBITRATION ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' :
-                                                    getStatusNum(order) === ORDER_STATUS.LIQUIDATED ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                                                        getStatusNum(order) === ORDER_STATUS.SETTLED ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                                            'bg-white/10 text-white/60 border border-white/10'
-                                        }`}>
-                                        {getStatusNum(order) === ORDER_STATUS.ARBITRATION && '⚖️ '}
-                                        {getStatusNum(order) === ORDER_STATUS.LIQUIDATED && '💀 '}
-                                        {getStatusNum(order) === ORDER_STATUS.SETTLED && '✓ '}
-                                        {getStatusLabel(order)}
-                                    </span>
-
-                                    {/* 结算详情 - SETTLED/PENDING_SETTLEMENT状态 */}
+                                {/* 生命指示器与操作面板 - 合并一侧 */}
+                                <div className="flex flex-col gap-4 border-t xl:border-t-0 xl:border-l border-white/5 pt-4 xl:pt-0 xl:pl-8 min-w-[180px] justify-between">
+                                    <div className="space-y-2">
                                     {(getStatusNum(order) === ORDER_STATUS.SETTLED || getStatusNum(order) === ORDER_STATUS.PENDING_SETTLEMENT) && (
-                                        <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-white/5 border border-white/10">
-                                            <span className="text-[9px] font-black text-white/40 uppercase">
-                                                {viewMode === 'buyer' ? '买方盈亏' : '卖方盈亏'}:
+                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-green-500/10 border border-green-500/20">
+                                            <span className="text-[10px] font-black text-green-400/60 uppercase tracking-widest">
+                                                {viewMode === 'buyer' ? 'B-PnL' : 'S-PnL'}
                                             </span>
-                                            <span className={`text-[10px] font-black ${getPnLColor(order)}`}>
+                                            <span className={`text-xs font-black ${getPnLColor(order)}`}>
                                                 {calculatePnL(order)}
                                             </span>
                                         </div>
                                     )}
 
-                                    {/* 强平原因提示 - LIQUIDATED状态 */}
-                                    {getStatusNum(order) === ORDER_STATUS.LIQUIDATED && (
-                                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-red-500/10 border border-red-500/30">
-                                            <span className="text-[9px] font-black text-red-400 uppercase">
-                                                保证金不足强平
-                                            </span>
-                                        </div>
-                                    )}
-
-                                    {/* 仲裁中提示 - ARBITRATION状态 */}
                                     {getStatusNum(order) === ORDER_STATUS.ARBITRATION && (
-                                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 animate-pulse">
-                                            <span className="text-[9px] font-black text-purple-400 uppercase">
-                                                等待高级喂价员重新喂价
-                                            </span>
+                                        <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/30 animate-pulse">
+                                            <span className="text-[10px] font-black text-purple-400 uppercase tracking-widest">Waiting Oracle Refresh</span>
                                         </div>
                                     )}
 
-                                    {/* 仲裁窗口倒计时 - PENDING_SETTLEMENT状态 */}
                                     {getArbitrationCountdown(order) && (
-                                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg ${getArbitrationCountdown(order) === '已过期'
-                                            ? 'bg-red-500/10 border border-red-500/30'
-                                            : 'bg-amber-500/10 border border-amber-500/30'
-                                            }`}>
-                                            <span className="text-amber-400">⏱️</span>
-                                            <span className={`text-[9px] font-black uppercase ${getArbitrationCountdown(order) === '已过期' ? 'text-red-400' : 'text-amber-400'
-                                                }`}>
-                                                仲裁窗口 {getArbitrationCountdown(order)}
+                                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${getArbitrationCountdown(order) === '已过期' ? 'bg-red-500/10 border border-red-500/20' : 'bg-amber-500/10 border border-amber-500/20'}`}>
+                                            <span className={`text-[10px] font-black uppercase tracking-widest ${getArbitrationCountdown(order) === '已过期' ? 'text-red-400' : 'text-amber-400'}`}>
+                                                Arbitration: {getArbitrationCountdown(order)}
                                             </span>
                                         </div>
                                     )}
 
-                                    {/* 初始喂价倒计时 - MATCHED状态 (10分钟时限) */}
-                                    {getInitialFeedCountdown(order) && (
-                                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg ${getInitialFeedCountdown(order) === '已超时'
-                                            ? 'bg-red-500/10 border border-red-500/30 animate-pulse'
-                                            : 'bg-cyan-500/10 border border-cyan-500/30'
-                                            }`}>
-                                            <span className="text-cyan-400">📡</span>
-                                            <span className={`text-[9px] font-black uppercase ${getInitialFeedCountdown(order) === '已超时' ? 'text-red-400' : 'text-cyan-400'
-                                                }`}>
-                                                喂价时限 {getInitialFeedCountdown(order)}
-                                            </span>
-                                        </div>
-                                    )}
-
-                                    {/* 平仓喂价倒计时 - WAITING_FINAL_FEED状态 (卖方10分钟时限) */}
-                                    {getFinalFeedCountdown(order) && (
-                                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg ${getFinalFeedCountdown(order) === '已超时'
-                                            ? 'bg-red-500/10 border border-red-500/30 animate-pulse'
-                                            : 'bg-orange-500/10 border border-orange-500/30'
-                                            }`}>
-                                            <span className="text-orange-400">🔔</span>
-                                            <span className={`text-[9px] font-black uppercase ${getFinalFeedCountdown(order) === '已超时' ? 'text-red-400' : 'text-orange-400'
-                                                }`}>
-                                                平仓喂价 {getFinalFeedCountdown(order)}
-                                            </span>
-                                        </div>
-                                    )}
-                                    {/* 卖方保证金健康度指示器 */}
                                     {viewMode === 'seller' && getStatusNum(order) === ORDER_STATUS.LIVE && (
-                                        <div className="flex items-center gap-3">
-                                            {/* 健康度条 */}
+                                        <div className="flex items-center gap-3 bg-white/[0.02] p-2 rounded-lg border border-white/5">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-[9px] font-black text-white/40 uppercase tracking-wider">保证金</span>
-                                                <div className="w-20 h-2 bg-white/5 rounded-full overflow-hidden">
+                                                <span className="text-[9px] font-black text-white/40 uppercase tracking-widest">Margin</span>
+                                                <div className="w-16 h-1.5 bg-white/5 rounded-full overflow-hidden">
                                                     <div
-                                                        className={`h-full rounded-full transition-all duration-500 ${getMarginHealthStatus(order) === 'healthy' ? 'bg-emerald-500' :
-                                                            getMarginHealthStatus(order) === 'warning' ? 'bg-amber-500' : 'bg-red-500'
-                                                            }`}
+                                                        className={`h-full rounded-full transition-all duration-500 ${getMarginHealthStatus(order) === 'healthy' ? 'bg-emerald-500' : getMarginHealthStatus(order) === 'warning' ? 'bg-amber-500' : 'bg-red-500'}`}
                                                         style={{ width: `${Math.min(100, getMarginHealthPercent(order))}%` }}
                                                     />
                                                 </div>
-                                                <span className={`text-[10px] font-black ${getMarginHealthStatus(order) === 'healthy' ? 'text-emerald-400' :
-                                                    getMarginHealthStatus(order) === 'warning' ? 'text-amber-400' : 'text-red-400'
-                                                    }`}>
+                                                <span className={`text-[10px] font-black ${getMarginHealthStatus(order) === 'healthy' ? 'text-emerald-400' : getMarginHealthStatus(order) === 'warning' ? 'text-amber-400' : 'text-red-400'}`}>
                                                     {getMarginHealthPercent(order).toFixed(0)}%
                                                 </span>
                                             </div>
-
-                                            {/* 追保倒计时警告 */}
-                                            {getMarginCallCountdown(order) && (
-                                                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-red-500/10 border border-red-500/30 animate-pulse">
-                                                    <span className="text-red-500">⚠️</span>
-                                                    <span className="text-[9px] font-black text-red-400 uppercase">
-                                                        追保 {getMarginCallCountdown(order)}
-                                                    </span>
-                                                </div>
-                                            )}
                                         </div>
                                     )}
+                                    {getMarginCallCountdown(order) && viewMode === 'seller' && (
+                                        <div className="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 animate-pulse">
+                                            <span className="text-[10px] font-black text-red-500 uppercase tracking-widest">Margin Call: {getMarginCallCountdown(order)}</span>
+                                        </div>
+                                    )}
+                                    </div>
 
-                                    {/* Initiate Feed button for MATCHED orders */}
-                                    {canInitiateFeed(order) && (
+                                    {/* 控制面板 (Action Board) */}
+                                    <div className="flex flex-wrap xl:flex-col gap-2 mt-auto">
+                                        {canInitiateFeed(order) && (
                                         feedRequestedOrders.has(Number(order.orderId)) ? (
-                                            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
-                                                <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
-                                                <span className="text-[11px] font-bold text-cyan-400 tracking-wider">
-                                                    ⏳ 喂价请求已发起，等待喂价员提交价格...
-                                                </span>
+                                            <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/20 rounded-xl">
+                                                <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest animate-pulse">Requesting...</span>
                                             </div>
                                         ) : (
                                             <button
                                                 onClick={() => handleInitiateFeed(Number(order.orderId))}
                                                 disabled={initFeedLoading === Number(order.orderId) || feedLoading}
-                                                className="btn-gold min-w-[160px] h-12 text-[11px] tracking-widest"
+                                                className="w-full py-2.5 px-4 bg-gold-500/10 hover:bg-gold-500/20 text-gold-500 text-[10px] font-black uppercase tracking-widest rounded-xl border border-gold-500/20 transition-all"
                                             >
-                                                {initFeedLoading === Number(order.orderId) ? t('portfolio.requesting') : t('portfolio.initiate_feed')}
+                                                {initFeedLoading === Number(order.orderId) ? '···' : 'Initiate Feed'}
                                             </button>
                                         )
                                     )}
@@ -1116,71 +992,56 @@ export function MyOrders() {
                                             <button
                                                 onClick={() => handleExerciseWithFeed(order.orderId)}
                                                 disabled={!canExercise(order) || feedLoading}
-                                                title={!canExercise(order)
-                                                    ? (getStatusNum(order) === ORDER_STATUS.LIVE
-                                                        ? `${getTplusXCountdown(order)}`
-                                                        : t('portfolio.hint.need_live_status'))
-                                                    : t('portfolio.hint.exercise_enabled') || '可提前行权'}
-                                                className={`min-w-[100px] h-11 px-4 rounded-xl font-bold text-sm transition-all ${!canExercise(order) || feedLoading
-                                                    ? 'bg-gray-700/30 text-gray-500 border border-gray-600/30 cursor-not-allowed'
-                                                    : 'bg-emerald-500/20 text-emerald-400 border-2 border-emerald-500/60 hover:bg-emerald-500/30 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/20'
-                                                    }`}
+                                                className={`w-full py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                                                    !canExercise(order) || feedLoading
+                                                    ? 'bg-white/5 text-white/20 cursor-not-allowed'
+                                                    : 'bg-emerald-500 text-obsidian-950 hover:bg-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
+                                                }`}
                                             >
-                                                {getStatusNum(order) === ORDER_STATUS.LIVE && !isExerciseDelayMet(order)
-                                                    ? `⏳ ${getTplusXCountdown(order)}`
-                                                    : '行权'}
+                                                {getStatusNum(order) === ORDER_STATUS.LIVE && !isExerciseDelayMet(order) ? getTplusXCountdown(order) : 'Exercise'}
                                             </button>
                                             <button
                                                 onClick={() => handleAction(() => settleOrder(order.orderId), 'Settle')}
                                                 disabled={!canSettle(order)}
-                                                title={!canSettle(order) ? t('portfolio.hint.need_pending_settlement') : ''}
-                                                className={`min-w-[100px] h-11 px-4 rounded-xl font-bold text-sm transition-all ${!canSettle(order)
-                                                    ? 'bg-gray-700/30 text-gray-500 border border-gray-600/30 cursor-not-allowed'
-                                                    : 'bg-blue-500/20 text-blue-400 border-2 border-blue-500/60 hover:bg-blue-500/30 hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20'
-                                                    }`}
+                                                className={`w-full py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                                                    !canSettle(order)
+                                                    ? 'bg-white/5 text-white/20 cursor-not-allowed'
+                                                    : 'bg-obsidian-800 text-white border border-white/20 hover:bg-white hover:text-black'
+                                                }`}
                                             >
-                                                结算
+                                                Settle
                                             </button>
                                         </>
                                     ) : (
                                         <>
-                                            <button
-                                                onClick={() => openMarginModal(order.orderId, 'add')}
-                                                disabled={!canAddMargin(order)}
-                                                title={!canAddMargin(order) ? t('portfolio.hint.need_live_status') : ''}
-                                                className={`btn-seller min-w-[140px] ${!canAddMargin(order) ? 'opacity-30 cursor-not-allowed' : ''}`}
-                                            >
-                                                追加保证金
-                                            </button>
-                                            <button
-                                                onClick={() => openMarginModal(order.orderId, 'withdraw')}
-                                                disabled={!canWithdraw(order)}
-                                                title={!canWithdraw(order) ? t('portfolio.hint.need_live_status') : ''}
-                                                className={`btn-elite-secondary min-w-[140px] h-12 ${!canWithdraw(order) ? 'opacity-30 cursor-not-allowed' : ''}`}
-                                            >
-                                                提取
-                                            </button>
-                                            <button
-                                                onClick={() => handleDynamicFeed(order.orderId)}
-                                                disabled={!canAddMargin(order) || dynamicFeedLoading === order.orderId}
-                                                title={!canAddMargin(order) ? t('portfolio.hint.need_live_status') : ''}
-                                                className={`btn-elite-secondary min-w-[140px] h-12 ${!canAddMargin(order) ? 'opacity-30 cursor-not-allowed' : 'border-cyan-500/30 text-cyan-400 hover:border-cyan-500/50'}`}
-                                            >
-                                                {dynamicFeedLoading === order.orderId ? '...' : '⚡ 动态喂价'}
-                                            </button>
+                                            {/* Seller Actions */}
+                                            {canAddMargin(order) && (
+                                                <>
+                                                    <button onClick={() => openMarginModal(order.orderId, 'add')} className="w-full py-2 px-4 rounded-lg bg-purple-500/20 text-purple-400 hover:bg-purple-500 hover:text-white text-[10px] font-black uppercase tracking-widest transition-all">
+                                                        Add Margin
+                                                    </button>
+                                                    <button onClick={() => handleDynamicFeed(order.orderId)} disabled={dynamicFeedLoading === order.orderId} className="w-full py-2 px-4 rounded-lg border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 text-[10px] font-black uppercase tracking-widest transition-all">
+                                                        {dynamicFeedLoading === order.orderId ? '...' : 'Dyn-Feed'}
+                                                    </button>
+                                                </>
+                                            )}
+                                            {canWithdraw(order) && (
+                                                <button onClick={() => openMarginModal(order.orderId, 'withdraw')} className="w-full py-2 px-4 rounded-lg bg-white/5 text-white/60 hover:text-white hover:bg-white/10 border border-white/10 text-[10px] font-black uppercase tracking-widest transition-all">
+                                                    Withdraw
+                                                </button>
+                                            )}
                                         </>
                                     )}
-                                    <button
-                                        onClick={() => openArbitrationModal(order.orderId)}
-                                        disabled={!canArbitrate(order)}
-                                        title={!canArbitrate(order) ? t('portfolio.hint.need_pending_settlement') : ''}
-                                        className={`min-w-[100px] h-11 px-4 rounded-xl font-bold text-sm transition-all ${!canArbitrate(order)
-                                            ? 'bg-gray-700/30 text-gray-500 border border-gray-600/30 cursor-not-allowed'
-                                            : 'bg-red-500/20 text-red-400 border-2 border-red-500/60 hover:bg-red-500/30 hover:border-red-400 hover:shadow-lg hover:shadow-red-500/20'
-                                            }`}
-                                    >
-                                        仲裁
-                                    </button>
+                                    
+                                    {canArbitrate(order) && (
+                                        <button
+                                            onClick={() => openArbitrationModal(order.orderId)}
+                                            className="w-full mt-2 py-2.5 px-4 bg-red-500/20 hover:bg-red-500/40 text-red-400 text-[10px] font-black uppercase tracking-widest rounded-xl border border-red-500/30 transition-all"
+                                        >
+                                            Arbitrate
+                                        </button>
+                                    )}
+                                    </div>
                                 </div>
                             </div>
                         ))
@@ -1281,7 +1142,7 @@ export function MyOrders() {
             {/* 跟量成交喂价弹窗 */}
             {vbfModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-                    <div className="obsidian-glass w-full max-w-lg p-8 rounded-[32px] border border-purple-500/20 shadow-2xl space-y-6 animate-in zoom-in-95 duration-300">
+                    <div className="obsidian-glass w-full max-w-lg p-8 rounded-2xl border border-purple-500/20 shadow-2xl space-y-6 animate-in zoom-in-95 duration-300">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <span className="text-purple-500 text-2xl">📊</span>

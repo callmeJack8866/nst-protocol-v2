@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StatusPill, MetricItem } from './UI';
 
 interface OrderCardProps {
     order: {
@@ -13,7 +14,7 @@ interface OrderCardProps {
         status: string;
         sellerType: string;
         refPrice?: string;
-        createdAt?: number; // RFQ 创建时间，用于计算有效期倒计时
+        createdAt?: number; // RFQ creation time for countdown
     };
     onAction?: (orderId: number) => void;
     actionLabel?: string;
@@ -22,13 +23,13 @@ interface OrderCardProps {
 export function OrderCard({ order, onAction, actionLabel }: OrderCardProps) {
     const [isHovered, setIsHovered] = useState(false);
 
-    // Safe direction conversion: handles both string and number
+    // Safe direction conversion
     const getDirectionStr = (direction: any): string => {
         if (typeof direction === 'string') return direction;
-        return Number(direction) === 0 ? 'Call' : 'Put';
+        return Number(direction) === 0 ? 'CALL' : 'PUT';
     };
 
-    // 格式化金额
+    // Format amount
     const formatAmount = (amount: number) => {
         if (amount >= 1e12) return `$${(amount / 1e12).toFixed(2)}T`;
         if (amount >= 1e9) return `$${(amount / 1e9).toFixed(2)}B`;
@@ -47,165 +48,126 @@ export function OrderCard({ order, onAction, actionLabel }: OrderCardProps) {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
-        });
+        }).toUpperCase();
     };
 
-    const getStatusLabel = (status: string) => {
-        switch (status) {
-            case 'RFQ_CREATED': return 'QUOTING';
-            case 'QUOTING': return 'QUOTING';
-            case 'LIVE': return 'ACTIVE';
-            case 'MATCHED': return 'MATCHED';
-            case 'SETTLED': return 'SETTLED';
-            case 'CANCELLED': return 'CANCELLED';
-            default: return 'UNKNOWN';
-        }
-    };
-
-    const getStatusStyles = (status: string) => {
-        switch (status) {
-            case 'RFQ_CREATED':
-            case 'QUOTING':
-                return 'text-gold-500 bg-gold-500/10 border-gold-500/30';
-            case 'LIVE':
-                return 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30';
-            case 'SETTLED':
-                return 'text-gray-500 bg-obsidian-800 border-white/5';
-            case 'CANCELLED':
-                return 'text-red-500 bg-red-500/10 border-red-500/30';
-            default:
-                return 'text-gray-400 bg-white/5 border-white/5';
-        }
-    };
-
-    // RFQ 有效期（秒），必须与合约 Config.rfqValidityPeriod() 保持同步
-    const RFQ_VALIDITY_SECONDS = 7200; // 2h = 7200s
+    const RFQ_VALIDITY_SECONDS = 7200; // 2h
 
     const getRfqRemaining = (): { text: string; isUrgent: boolean; isExpired: boolean } | null => {
         if (!order.createdAt) return null;
         if (order.status !== 'RFQ_CREATED' && order.status !== 'QUOTING') return null;
 
-        const rfqValiditySeconds = RFQ_VALIDITY_SECONDS;
         const now = Math.floor(Date.now() / 1000);
-        const deadline = order.createdAt + rfqValiditySeconds;
+        const deadline = order.createdAt + RFQ_VALIDITY_SECONDS;
         const remaining = deadline - now;
 
-        if (remaining <= 0) return { text: 'EXPIRED', isUrgent: false, isExpired: true };
+        if (remaining <= 0) return { text: '已失效', isUrgent: false, isExpired: true };
 
         const mins = Math.floor(remaining / 60);
         const isUrgent = remaining < 1800; // 30 mins
 
-        return { text: `${mins}M Remaining`, isUrgent, isExpired: false };
+        return { text: `${mins}分钟`, isUrgent, isExpired: false };
     };
+
+    const directionLabel = getDirectionStr(order.direction).toUpperCase();
+    const isCall = directionLabel === 'CALL';
 
     return (
         <div
-            className="group relative"
+            className={`obsidian-glass p-6 md:p-8 relative transition-all duration-300 ${isHovered ? 'border-gold-500/30 shadow-[0_4px_30px_rgba(234,179,8,0.1)] -translate-y-[2px]' : ''}`}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
-            {/* Background Glow */}
-            <div className={`absolute -inset-2 bg-gold-500/5 blur-[60px] rounded-[40px] transition-opacity duration-1000 ${isHovered ? 'opacity-100' : 'opacity-0'}`} />
-
-            <div className={`relative glass-panel p-8 rounded-[40px] transition-all duration-500 ${isHovered ? 'border-gold-500/30 -translate-y-1' : ''}`}>
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-10">
-
-                    {/* Left: Asset Identity */}
-                    <div className="flex items-center space-x-6 min-w-[280px]">
-                        <div className={`w-14 h-14 rounded-2xl bg-obsidian-950 border border-white/5 flex items-center justify-center text-2xl transition-all duration-500 ${isHovered ? 'shadow-[0_0_20px_rgba(234,179,8,0.2)] border-gold-500/20' : ''}`}>
-                            {getDirectionStr(order.direction) === 'Call' ? '📈' : '📉'}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                {/* Left: Asset Identity (Institutional clean) */}
+                <div className="flex items-start space-x-5 min-w-[240px]">
+                    <div className="flex flex-col">
+                        <div className="flex items-center gap-3 mb-2">
+                            <h3 className="text-xl font-black text-white tracking-widest">{order.underlyingName}</h3>
+                            <StatusPill status={order.status} />
                         </div>
-                        <div>
-                            <div className="flex items-center gap-3 mb-1.5">
-                                <h3 className="text-xl font-black text-white tracking-tighter italic">{order.underlyingName}</h3>
-                                <div className={`px-2.5 py-0.5 rounded-lg text-[8px] font-black tracking-[0.2em] border uppercase ${getStatusStyles(order.status)}`}>
-                                    {getStatusLabel(order.status)}
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.15em] text-gray-600">
-                                <span>{order.market}</span>
-                                <span className="opacity-20">•</span>
-                                <span className={getDirectionStr(order.direction) === 'Call' ? 'text-emerald-500' : 'text-red-500'}>{getDirectionStr(order.direction).toUpperCase()}</span>
-                                <span className="opacity-20">•</span>
-                                <span className="opacity-40">#{order.orderId}</span>
-                            </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
+                            <span>{order.market}</span>
+                            <span className="opacity-30">/</span>
+                            <span className={isCall ? 'text-emerald-500' : 'text-red-500'}>{directionLabel}</span>
+                            <span className="opacity-30">/</span>
+                            <span>ID: #{order.orderId}</span>
                         </div>
-                    </div>
-
-                    {/* Center: Metrics Grid */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-8 flex-1 border-white/5 xl:border-x xl:px-8">
-                        <div className="flex flex-col">
-                            <span className="data-label mb-1.5 opacity-40">Notional</span>
-                            <span className="text-lg font-black text-white tracking-tight">{formatAmount(order.notionalUSDT)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="data-label mb-1.5 opacity-40">Max Rate</span>
-                            <span className="text-lg font-black text-gold-500 italic">{(order.premiumRate / 100).toFixed(2)}%</span>
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="data-label mb-1.5 opacity-40">Settlement</span>
-                            <span className="text-lg font-black text-gray-500 italic tracking-tighter">{formatDate(order.expiryTimestamp)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="data-label mb-1.5 opacity-40">Mark Price</span>
-                            <span className="text-lg font-black text-gray-700 italic">${order.refPrice || '--'}</span>
-                        </div>
-                    </div>
-
-                    {/* Right: Actions */}
-                    <div className="min-w-[160px] flex justify-end">
-                        {onAction ? (
-                            <button
-                                onClick={(e) => { e.stopPropagation(); onAction(order.orderId); }}
-                                className="w-full btn-gold text-[10px] py-4 tracking-widest uppercase font-black shadow-2xl"
-                            >
-                                {actionLabel || 'Execute'}
-                            </button>
-                        ) : (
-                            <div className="w-full flex justify-end">
-                                <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-600 group-hover:text-gold-500 group-hover:border-gold-500/40 group-hover:bg-gold-500/5 transition-all duration-500">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5"><path d="m9 18 6-6-6-6" /></svg>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
 
-                {/* Footer Metadata */}
-                <div className="mt-8 pt-6 border-t border-white/5 flex flex-wrap items-center justify-between gap-4 text-[9px] font-black uppercase tracking-[0.2em] text-gray-700">
-                    <div className="flex items-center gap-6">
-                        <div className="flex items-center gap-2">
-                            <span className="opacity-30">COUNTERPARTY:</span>
-                            <span className="text-gray-500">{order.sellerType === 'Open Market' ? 'GLOBAL LIQUIDITY' : 'DIRECT P2P'}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <span className="opacity-30">CLEARING:</span>
-                            <span className="text-gray-500">REAL-TIME T+0</span>
-                        </div>
-                    </div>
+                {/* Center: Metrics Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 flex-1 lg:border-x lg:border-white/[0.04] lg:px-8">
+                    <MetricItem 
+                        label="名义本金" 
+                        value={formatAmount(order.notionalUSDT)} 
+                    />
+                    <MetricItem 
+                        label="最高费率" 
+                        value={`${(order.premiumRate / 100).toFixed(2)}%`} 
+                        highlight 
+                    />
+                    <MetricItem 
+                        label="到期日" 
+                        value={formatDate(order.expiryTimestamp)} 
+                        className="opacity-80"
+                    />
+                    <MetricItem 
+                        label="参考价" 
+                        value={order.refPrice ? `$${order.refPrice}` : '--'} 
+                        className="opacity-80"
+                    />
+                </div>
 
-                    <div className="flex items-center gap-4">
-                        {(() => {
-                            const rem = getRfqRemaining();
-                            if (rem) {
-                                return (
-                                    <span className={`px-2.5 py-1 rounded-full text-[8px] font-black border tracking-widest ${rem.isExpired
-                                        ? 'bg-red-500/10 text-red-500 border-red-500/10'
-                                        : rem.isUrgent
-                                            ? 'bg-gold-500/10 text-gold-500 border-gold-500/10 animate-pulse'
-                                            : 'bg-obsidian-800 text-gray-500 border-white/5'
-                                        }`}>
-                                        VALIDITY: {rem.text}
-                                    </span>
-                                );
-                            }
-                            return null;
-                        })()}
-                        <div className="flex items-center gap-2 text-emerald-500/40">
-                            <div className="w-1.5 h-1.5 rounded-full bg-current animate-pulse shadow-[0_0_8px_currentColor]" />
-                            <span>ON-CHAIN VERIFIED</span>
+                {/* Right: Actions */}
+                <div className="lg:min-w-[140px] flex justify-end shrink-0">
+                    {onAction ? (
+                        <button
+                            onClick={(e) => { e.stopPropagation(); onAction(order.orderId); }}
+                            disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || getRfqRemaining()?.isExpired}
+                            className="w-full btn-gold text-[10px] py-3.5 px-6 tracking-[0.2em]"
+                        >
+                            {actionLabel || '操作'}
+                        </button>
+                    ) : (
+                        <div className="w-10 h-10 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-center text-gray-400">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m9 18 6-6-6-6" /></svg>
                         </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Footer Metadata */}
+            <div className="mt-6 pt-5 border-t border-white/[0.04] flex flex-wrap items-center justify-between gap-4 text-[9px] font-black uppercase tracking-[0.2em] text-gray-600">
+                <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                        <span className="opacity-40">对手方:</span>
+                        <span className="text-gray-400">{order.sellerType === 'Open Market' ? '全网接单' : '定向匹配'}</span>
                     </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-2">
+                        <span className="opacity-40">清算时效:</span>
+                        <span className="text-gray-400">T+0</span>
+                    </div>
+                    {(() => {
+                        const rem = getRfqRemaining();
+                        if (rem) {
+                            return (
+                                <span className={`px-2 py-0.5 rounded text-[9px] font-black border tracking-widest ${
+                                    rem.isExpired
+                                        ? 'bg-red-500/10 text-red-500 border-red-500/20'
+                                        : rem.isUrgent
+                                            ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 animate-pulse'
+                                            : 'bg-white/5 text-gray-400 border-white/10'
+                                }`}>
+                                    有效期: {rem.text}
+                                </span>
+                            );
+                        }
+                        return null;
+                    })()}
                 </div>
             </div>
         </div>

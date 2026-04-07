@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useOptions } from '../hooks';
+import { useWalletContext } from '../context/WalletContext';
 import { OrderCard } from '../components/OrderCard';
+import { PageHeader, EmptyState, LoadingState, MetricItem as UIMetricItem } from '../components/UI';
 import { Link } from 'react-router-dom';
 import { usdtToNumber } from '../utils/transformers';
-import { useTranslation } from 'react-i18next';
 
-// Safe direction conversion: handles both string and number
+// Safe direction conversion
 const getDirectionStr = (direction: any): string => {
   if (typeof direction === 'string') return direction;
-  return Number(direction) === 0 ? 'Call' : 'Put';
+  return Number(direction) === 0 ? 'CALL' : 'PUT';
 };
 
 interface RFQOrder {
@@ -27,25 +28,24 @@ interface RFQOrder {
   createdAt: number;
 }
 
-
-
-
-// Liquidation Rules
+// Structured Liquidation Rules mapping
 const LIQUIDATION_OPTIONS = [
-  { value: 0, label: 'NONE', desc: 'No Auto-Liq' },
-  { value: 1, label: 'LIMIT', desc: 'Consecutive Limit' },
-  { value: 2, label: 'PRICE', desc: 'Price Surge' },
+  { value: 0, label: '无自动强平', desc: '到期前无干预' },
+  { value: 1, label: '连续单边触发', desc: '到达指定天数强平' },
+  { value: 2, label: '价格暴涨/暴跌', desc: '超过极值阈值强平' },
 ];
 
 export function SellerHall() {
+  const { connect } = useWalletContext();
   const { getAllActiveRFQs, submitQuote, isConnected } = useOptions();
-  const { t } = useTranslation();
+  
   const [filter, setFilter] = useState('ALL');
+  const [directionFilter, setDirectionFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [rfqs, setRfqs] = useState<RFQOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Quote Modal State
+  // Quote Workflow Form State
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [quoteForm, setQuoteForm] = useState({
@@ -55,6 +55,7 @@ export function SellerHall() {
     consecutiveDays: 3,
     dailyLimitPercent: 10,
   });
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -72,6 +73,7 @@ export function SellerHall() {
 
   const filteredRFQs = rfqs.filter(r => {
     if (filter !== 'ALL' && !r.market.toUpperCase().includes(filter) && !r.country.toUpperCase().includes(filter)) return false;
+    if (directionFilter !== 'ALL' && getDirectionStr(r.direction).toUpperCase() !== directionFilter) return false;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       return r.underlyingName.toLowerCase().includes(q) || r.underlyingCode.toLowerCase().includes(q);
@@ -112,65 +114,94 @@ export function SellerHall() {
         setShowQuoteModal(false);
         getAllActiveRFQs().then(data => setRfqs(data));
       }, 1500);
-    } catch (err: any) { setSubmitError(err.message || 'Failed to submit quote'); }
+    } catch (err: any) { 
+      setSubmitError(err.message || '提交报价失败：请检查质押额度配比或合约状态'); 
+    }
     finally { setIsSubmitting(false); }
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-12">
-      {/* Header Section */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10 mb-16">
-        <div className="space-y-4">
-          <div className="flex items-center space-x-3">
-            <span className="w-1.5 h-1.5 rounded-full bg-gold-500 animate-pulse shadow-[0_0_8px_rgba(234,179,8,0.8)]" />
-            <span className="text-[10px] font-black text-gold-500/80 uppercase tracking-[0.3em]">Provider Liquidity Terminal</span>
-          </div>
-          <h1 className="text-4xl lg:text-6xl font-black text-white tracking-tighter">{t('seller_hall.title')}</h1>
-          <p className="text-gray-500 text-lg max-w-2xl font-bold leading-relaxed">
-            As a licensed provider, hedge institutional risks and capture premium yields through secure OTC underwriting.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-center gap-6">
-          <div className="flex items-center space-x-12 px-8 py-6 glass-panel rounded-3xl">
-            <div>
-              <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-1">Underwritten</p>
-              <p className="text-2xl font-black text-white tracking-tight">$1.2M</p>
+    <div className="max-w-[1400px] mx-auto px-6 py-10 md:py-16">
+      {/* Header与挂载公共组件 */}
+      <PageHeader 
+        title="卖方大厅" 
+        description="作为流动性做市商 (MM)，您可在此筛选全网期权买方的询价单，提供报价承保并赚取期权收益。"
+        action={
+          <div className="flex items-center gap-6">
+            <div className="hidden md:flex items-center space-x-8 px-6 py-4 obsidian-glass rounded-2xl">
+              <UIMetricItem label="待承接单" value={loading ? '--' : filteredRFQs.length} className="items-center" />
             </div>
-            <div className="w-px h-8 bg-white/5" />
-            <div>
-              <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-1">Pending Requests</p>
-              <p className="text-2xl font-black text-white tracking-tight">{filteredRFQs.length}</p>
+            <Link to="/create-seller-order" className="btn-gold py-4 px-8 tracking-widest text-[11px]">
+              + 发布卖方限价单
+            </Link>
+          </div>
+        }
+      />
+
+      <div className="space-y-8 mt-12">
+        {/* 检索流与过滤器 */}
+        <div className="flex flex-col xl:flex-row justify-between items-center gap-6 pb-6 border-b border-white/[0.04]">
+          <div className="relative w-full xl:w-[380px]">
+            <input 
+              type="text" 
+              placeholder="检索资产名称、代码..." 
+              className="obsidian-input pl-11 pr-4 py-3.5 text-sm" 
+              value={searchQuery} 
+              onChange={e => setSearchQuery(e.target.value)} 
+            />
+            <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex bg-white/[0.02] border border-white/5 p-1 rounded-xl">
+              {[
+                { label: '所有市场', value: 'ALL' },
+                { label: '美股', value: 'US' },
+                { label: 'A股/港股', value: 'CN' },
+                { label: '加密资产', value: 'CRYPTO' }
+              ].map(m => (
+                <button 
+                  key={m.value} 
+                  onClick={() => setFilter(m.value)} 
+                  className={`px-4 py-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-colors ${filter === m.value ? 'bg-white/10 text-white shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex bg-white/[0.02] border border-white/5 p-1 rounded-xl">
+              {[
+                { label: '全部方向', value: 'ALL' },
+                { label: '看涨单 (CALL)', value: 'CALL' },
+                { label: '看跌单 (PUT)', value: 'PUT' }
+              ].map(d => (
+                <button 
+                  key={d.value} 
+                  onClick={() => setDirectionFilter(d.value)} 
+                  className={`px-4 py-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-colors ${directionFilter === d.value ? 'bg-white/10 text-white shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
+                >
+                  {d.label}
+                </button>
+              ))}
             </div>
           </div>
-          <Link to="/create-seller-order" className="btn-gold px-10 h-16 flex items-center justify-center text-xs tracking-widest gap-3">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5"><path d="M12 5v14M5 12h14" /></svg>
-            {t('seller_hall.post_order')}
-          </Link>
-        </div>
-      </div>
-
-      <div className="space-y-12">
-        {/* Filter Toolbar */}
-        <div className="flex flex-col xl:flex-row justify-between items-center gap-8 pb-8 border-b border-white/5">
-          <div className="relative w-full xl:w-[420px]">
-            <input type="text" placeholder="Search markets, nodes or assets..." className="obsidian-input w-full pl-12 pr-6 h-14 text-sm font-bold" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-            <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-          </div>
-          <div className="bg-obsidian-900 border border-white/5 p-1.5 rounded-2xl flex">
-            {['ALL', 'CN', 'US', 'CRYPTO'].map(m => (
-              <button key={m} onClick={() => setFilter(m)} className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase transition-all tracking-widest ${filter === m ? 'bg-gold-500/10 text-gold-500' : 'text-gray-500 hover:text-gray-300'}`}>
-                {m === 'ALL' ? t('seller_hall.all_markets') : m}
-              </button>
-            ))}
-          </div>
         </div>
 
-        {/* Market Grid */}
+        {/* 市场列表与状态隔离 */}
         <div className="min-h-[400px]">
-          {!loading && isConnected && (
-            <div className="grid grid-cols-1 gap-6">
+          {!isConnected ? (
+            <EmptyState 
+              icon={<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>}
+              title="未连接钱包" 
+              message="请连接钱包以查看当前可承接的买方询价单。"
+              action={<button onClick={() => connect()} className="btn-gold mt-6 tracking-widest text-[11px]">连接钱包</button>}
+            />
+          ) : loading ? (
+            <LoadingState text="正在加载询价数据..." />
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
               <div className="flex items-center justify-between px-2 mb-2">
-                <h2 className="text-[10px] font-black text-gray-700 uppercase tracking-[0.4em] italic">Active Request Stream ({filteredRFQs.length})</h2>
+                <h2 className="text-[10px] font-black text-gray-700 uppercase tracking-[0.4em] italic">活跃请求流 ({filteredRFQs.length})</h2>
               </div>
               {filteredRFQs.map((rfq) => (
                 <OrderCard
@@ -190,28 +221,15 @@ export function SellerHall() {
                     createdAt: rfq.createdAt
                   }}
                   onAction={() => handleOpenQuoteModal(rfq)}
-                  actionLabel={t('seller_hall.submit_quote')}
+                  actionLabel="制定报价"
                 />
               ))}
               {filteredRFQs.length === 0 && (
-                <div className="py-32 text-center glass-panel border-dashed rounded-[40px]">
-                  <p className="text-[12px] font-black text-gray-700 uppercase tracking-[0.3em] italic">No pending signals found</p>
-                </div>
+                <EmptyState 
+                  title="无带单信号" 
+                  message="当前筛选过滤下无待承接的活跃 RFQ 请求，您可以清空搜索条件或稍后再试。"
+                />
               )}
-            </div>
-          )}
-          {!isConnected && !loading && (
-            <div className="py-32 glass-panel border-dashed rounded-[40px] text-center flex flex-col items-center">
-              <div className="text-6xl opacity-20 mb-8">🛡️</div>
-              <h3 className="text-xl font-black text-gray-500 uppercase tracking-[0.4em] mb-4">Access Restricted</h3>
-              <p className="text-gray-600 font-bold max-w-sm leading-relaxed mb-10">Authorize your trading identity to access live protocol pulses.</p>
-              <button onClick={() => { }} className="btn-gold px-12 h-14 text-[10px] tracking-widest">{t('common.authenticate')}</button>
-            </div>
-          )}
-          {loading && (
-            <div className="py-32 flex flex-col items-center space-y-6">
-              <div className="w-10 h-10 border-4 border-gold-500/10 border-t-gold-500 rounded-full animate-spin" />
-              <p className="text-[10px] font-black text-gray-700 uppercase tracking-[0.4em]">Decoding Protocol Stream...</p>
             </div>
           )}
         </div>
@@ -219,132 +237,129 @@ export function SellerHall() {
 
       <div className="h-24" />
 
-      {/* Quote Modal */}
+      {/* Quote Formulation Modal / 报价工作流表单 */}
       {showQuoteModal && selectedRFQ && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-          <div className="absolute inset-0 bg-obsidian-950/95 backdrop-blur-3xl animate-in fade-in duration-500" onClick={() => setShowQuoteModal(false)} />
-          <div className="w-full max-w-[700px] glass-panel rounded-[48px] p-10 relative z-10 shadow-[0_0_100px_rgba(0,0,0,0.8)] overflow-hidden animate-in zoom-in-95 duration-500 border-white/10" onClick={(e) => e.stopPropagation()}>
-            <div className="absolute top-0 right-0 w-72 h-72 bg-gold-500/5 blur-[100px] -mr-36 -mt-36 pointer-events-none" />
-
-            <div className="text-center mb-10">
-              <p className="text-[10px] font-black text-gold-500 uppercase tracking-[0.5em] mb-3">Transmission Terminal</p>
-              <h3 className="text-2xl font-black text-white tracking-tighter italic">Quote Detail / {selectedRFQ.underlyingCode}</h3>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="w-full max-w-3xl obsidian-glass rounded-2xl md:rounded-3xl p-6 md:p-10 shadow-2xl overflow-hidden relative" onClick={(e) => e.stopPropagation()}>
+            
+            {/* Header */}
+            <div className="flex items-center justify-between mb-8 pb-6 border-b border-white/[0.04]">
+              <div>
+                <h3 className="text-xl md:text-2xl font-black text-white tracking-tight">制定期权承接报价</h3>
+                <p className="text-xs text-gray-500 mt-1.5 uppercase tracking-widest">{selectedRFQ.underlyingName} · 单号 #{selectedRFQ.orderId}</p>
+              </div>
+              <button 
+                onClick={() => setShowQuoteModal(false)} 
+                className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                ✕
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 py-6 border-y border-white/5">
-              <div className="flex flex-col">
-                <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest mb-1">Notional</span>
-                <span className="text-base font-black text-white">${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest mb-1">Direction</span>
-                <span className={`text-base font-black ${getDirectionStr(selectedRFQ.direction) === 'Call' ? 'text-emerald-500 italic' : 'text-red-500 italic'}`}>{getDirectionStr(selectedRFQ.direction).toUpperCase()}</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest mb-1">Reference</span>
-                <span className="text-base font-black text-white">${selectedRFQ.refPrice}</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest mb-1">Target Rate</span>
-                <span className="text-base font-black text-gold-500 italic">{(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%</span>
-              </div>
+            {/* Step 1: Base Parameters (View Only) */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 bg-white/[0.01] p-6 rounded-2xl border border-dashed border-white/[0.05]">
+              <UIMetricItem label="核准本金" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} />
+              <UIMetricItem label="标的方向" value={getDirectionStr(selectedRFQ.direction).toUpperCase()} highlight={getDirectionStr(selectedRFQ.direction).toUpperCase() === 'CALL'} />
+              <UIMetricItem label="买方限价" value={`${(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%`} className="opacity-80" />
+              <UIMetricItem label="触发基准点" value={`$${selectedRFQ.refPrice}`} className="opacity-80" />
             </div>
 
-            <div className="space-y-6 mb-10 max-h-[450px] overflow-y-auto pr-2 custom-scroll">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-gray-600 uppercase tracking-widest ml-1">Premium Rate (%)</label>
-                  <input type="text" className="obsidian-input w-full h-14 text-xl font-black text-gold-500 italic" value={quoteForm.premiumRate} onChange={e => setQuoteForm({ ...quoteForm, premiumRate: e.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-gray-600 uppercase tracking-widest ml-1">Margin Rate (%)</label>
-                  <input type="text" className="obsidian-input w-full h-14 text-xl font-black text-white italic" value={quoteForm.marginRate} onChange={e => setQuoteForm({ ...quoteForm, marginRate: e.target.value })} />
-                  {selectedRFQ && <p className="text-[8px] text-gray-600 ml-1">≈ {(usdtToNumber(selectedRFQ.notionalUSDT) * parseFloat(quoteForm.marginRate || '0') / 100).toLocaleString()} USDT</p>}
-                </div>
-              </div>
-
-
-
-              {/* Liquidation Rules */}
+            {/* Step 2: Rate Configurations */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
               <div className="space-y-3">
-                <label className="text-[10px] font-black text-gray-600 uppercase tracking-widest ml-1">Liquidation Protocol</label>
-                <div className="grid grid-cols-3 gap-3">
-                  {LIQUIDATION_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setQuoteForm({ ...quoteForm, liquidationRule: opt.value })}
-                      className={`p-3 rounded-2xl border transition-all text-left ${quoteForm.liquidationRule === opt.value
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-                        : 'bg-obsidian-900 border-white/5 text-gray-500 hover:border-white/10'
-                        }`}
-                    >
-                      <p className="text-xs font-black">{opt.label}</p>
-                      <p className="text-[8px] font-bold opacity-50 mt-0.5">{opt.desc}</p>
-                    </button>
-                  ))}
-                </div>
-
-                {quoteForm.liquidationRule === 1 && (
-                  <div className="flex items-center gap-4 mt-2 p-3 bg-obsidian-900/50 rounded-xl border border-white/5">
-                    <span className="text-[9px] font-black text-gray-600 uppercase">Limit Days:</span>
-                    <select
-                      className="bg-transparent text-xs font-black text-white focus:outline-none"
-                      value={quoteForm.consecutiveDays}
-                      onChange={e => setQuoteForm({ ...quoteForm, consecutiveDays: Number(e.target.value) })}
-                    >
-                      {[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} SESSIONS</option>)}
-                    </select>
-                  </div>
-                )}
-                {quoteForm.liquidationRule === 2 && (
-                  <div className="flex items-center gap-4 mt-2 p-3 bg-obsidian-900/50 rounded-xl border border-white/5">
-                    <span className="text-[9px] font-black text-gray-600 uppercase">Threshold:</span>
-                    <select
-                      className="bg-transparent text-xs font-black text-white focus:outline-none"
-                      value={quoteForm.dailyLimitPercent}
-                      onChange={e => setQuoteForm({ ...quoteForm, dailyLimitPercent: Number(e.target.value) })}
-                    >
-                      {[5, 10, 15, 20].map(n => <option key={n} value={n}>{n}% SURGE</option>)}
-                    </select>
-                  </div>
-                )}
+                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest pl-1">收割期权费率 (%)</label>
+                <input 
+                  type="text" 
+                  className="obsidian-input w-full md:text-lg font-black text-gold-500" 
+                  value={quoteForm.premiumRate} 
+                  onChange={e => setQuoteForm({ ...quoteForm, premiumRate: e.target.value })} 
+                />
               </div>
-
-              {/* Cost Summary */}
-              <div className="p-4 bg-gold-500/5 rounded-3xl border border-gold-500/10">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-[9px] font-black text-gold-500 uppercase tracking-widest">📋 Cost breakdown</p>
-                  <div className="px-2 py-0.5 rounded bg-gold-500 text-obsidian-950 text-[8px] font-black">L2 SPEED</div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pl-1">
+                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">提供质押率 (%)</label>
+                  {selectedRFQ && <span className="text-[10px] font-bold text-gray-600">质押物: {(usdtToNumber(selectedRFQ.notionalUSDT) * parseFloat(quoteForm.marginRate || '0') / 100).toLocaleString()} USDT</span>}
                 </div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <p className="text-[8px] font-black text-gray-600 uppercase mb-0.5">Protocol Fee</p>
-                    <p className="text-xs font-black text-white">1 USDT</p>
-                  </div>
-                  <div>
-                    <p className="text-[8px] font-black text-gray-600 uppercase mb-0.5">Locked Margin</p>
-                    <p className="text-xs font-black text-white">{selectedRFQ ? (usdtToNumber(selectedRFQ.notionalUSDT) * parseFloat(quoteForm.marginRate || '0') / 100).toLocaleString() : '---'} USDT</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[8px] font-black text-gray-600 uppercase mb-0.5">Total Commitment</p>
-                    <p className="text-xs font-black text-gold-500">{selectedRFQ ? (usdtToNumber(selectedRFQ.notionalUSDT) * parseFloat(quoteForm.marginRate || '0') / 100 + 1).toLocaleString() : '---'} USDT</p>
-                  </div>
-                </div>
+                <input 
+                  type="text" 
+                  className="obsidian-input w-full md:text-lg font-black text-white" 
+                  value={quoteForm.marginRate} 
+                  onChange={e => setQuoteForm({ ...quoteForm, marginRate: e.target.value })} 
+                />
               </div>
             </div>
 
-            {submitError && <div className="mb-6 p-4 bg-red-500/5 border border-red-500/20 rounded-2xl text-red-500 text-[9px] font-black text-center tracking-widest uppercase">{submitError}</div>}
-            {submitSuccess && <div className="mb-6 p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl text-emerald-500 text-[9px] font-black text-center tracking-[0.2em] uppercase">{t('seller_hall.transmission_successful')}</div>}
+            {/* Step 3: Risk Rule Adjustments */}
+            <div className="space-y-4 mb-10 pb-8 border-b border-white/[0.04]">
+              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest pl-1">自动清算保护阀门 (Risk Lock)</label>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {LIQUIDATION_OPTIONS.map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setQuoteForm({ ...quoteForm, liquidationRule: opt.value })}
+                    className={`p-4 rounded-2xl border transition-all text-left ${quoteForm.liquidationRule === opt.value
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500 shadow-[inset_0_0_15px_rgba(16,185,129,0.05)]'
+                      : 'bg-white/[0.02] border-white/5 text-gray-500 hover:border-white/10 hover:bg-white/[0.04]'
+                      }`}
+                  >
+                    <p className="text-[13px] font-black tracking-wide">{opt.label}</p>
+                    <p className={`text-[10px] mt-1 font-bold ${quoteForm.liquidationRule === opt.value ? 'opacity-80' : 'opacity-40'}`}>{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <button onClick={() => setShowQuoteModal(false)} className="h-14 rounded-2xl text-[10px] font-black tracking-widest text-gray-600 hover:text-white transition-all border border-white/5">{t('common.cancel')}</button>
+              {quoteForm.liquidationRule === 1 && (
+                <div className="flex items-center gap-4 mt-3 p-4 bg-white/[0.02] rounded-xl border border-white/5 animate-in slide-in-from-top-2 duration-200">
+                  <span className="text-[11px] font-black text-gray-500 uppercase tracking-widest">设定连续触发天数:</span>
+                  <select
+                    className="bg-transparent text-sm font-black text-white focus:outline-none custom-select"
+                    value={quoteForm.consecutiveDays}
+                    onChange={e => setQuoteForm({ ...quoteForm, consecutiveDays: Number(e.target.value) })}
+                  >
+                    {[2, 3, 4, 5].map(n => <option key={n} value={n} className="bg-obsidian-900">{n} 天 (Sessions)</option>)}
+                  </select>
+                </div>
+              )}
+              {quoteForm.liquidationRule === 2 && (
+                <div className="flex items-center gap-4 mt-3 p-4 bg-white/[0.02] rounded-xl border border-white/5 animate-in slide-in-from-top-2 duration-200">
+                  <span className="text-[11px] font-black text-gray-500 uppercase tracking-widest">强平突破阈值:</span>
+                  <select
+                    className="bg-transparent text-sm font-black text-white focus:outline-none custom-select"
+                    value={quoteForm.dailyLimitPercent}
+                    onChange={e => setQuoteForm({ ...quoteForm, dailyLimitPercent: Number(e.target.value) })}
+                  >
+                    {[5, 10, 15, 20].map(n => <option key={n} value={n} className="bg-obsidian-900">{n}% 幅度 (Surge)</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* Error / Success Messaging */}
+            {submitError && (
+              <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold text-center">
+                {submitError}
+              </div>
+            )}
+            {submitSuccess && (
+              <div className="mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-bold text-center">
+                成功上送做市价单至协议核心节点
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <button 
+                onClick={() => setShowQuoteModal(false)} 
+                className="py-4 rounded-xl text-xs font-black tracking-widest text-gray-500 hover:text-white transition-all border border-white/5 bg-white/[0.02] hover:bg-white/[0.05]"
+              >
+                放弃撰写
+              </button>
               <button
                 onClick={handleSubmitQuote}
                 disabled={isSubmitting || submitSuccess}
-                className={`h-14 rounded-2xl text-[10px] font-black tracking-widest transition-all ${isSubmitting || submitSuccess ? 'bg-obsidian-800 text-gray-700' : 'bg-gold-500 text-obsidian-950 hover:bg-gold-400 shadow-2xl shadow-gold-500/20'}`}
+                className={`py-4 rounded-xl text-xs font-black tracking-widest transition-all ${isSubmitting || submitSuccess ? 'bg-white/5 text-gray-600 cursor-not-allowed border border-white/5' : 'btn-gold shadow-lg shadow-gold-500/20'}`}
               >
-                {isSubmitting ? t('common.transmitting') : submitSuccess ? 'SENT' : t('seller_hall.transmit_quote')}
+                {isSubmitting ? '区块链验证中...' : submitSuccess ? '上链成功 ✔' : '签名并发布报价单'}
               </button>
             </div>
           </div>
@@ -353,3 +368,5 @@ export function SellerHall() {
     </div>
   );
 }
+
+export default SellerHall;

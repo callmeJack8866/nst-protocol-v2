@@ -1,4 +1,4 @@
-﻿import { useTranslation } from 'react-i18next';
+
 import { useWalletContext } from '../context/WalletContext';
 
 /**
@@ -13,7 +13,6 @@ const FEED_ENGINE_URL = import.meta.env.VITE_FEED_ENGINE_URL || 'http://localhos
 
 export function FeederPanel() {
   const { isConnected, connect } = useWalletContext();
-  const { t } = useTranslation();
 
   /** 打开 FeedEngine 前端 */
   const openFeedEngine = () => {
@@ -22,107 +21,98 @@ export function FeederPanel() {
 
   if (!isConnected) {
     return (
-      <div className="w-full h-[60vh] flex flex-col items-center justify-center p-12">
-        <div className="obsidian-glass p-20 rounded-[64px] border-white/5 text-center relative overflow-hidden grid-bg max-w-2xl">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-premium-gold/5 blur-[100px] pointer-events-none" />
-          <div className="w-24 h-24 rounded-[36px] bg-premium-gold/10 border border-premium-gold/20 mx-auto mb-10 flex items-center justify-center animate-pulse">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#EAB308" strokeWidth="2.5">
-              <path d="M2.27 19a10 10 0 0 1 0-14M5.66 17.34a6 6 0 0 1 0-10.68M12 12l0 1M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+      <div className="w-full flex-1 flex flex-col items-center justify-center p-12">
+        <div className="obsidian-glass p-16 rounded-3xl border-t border-white/5 text-center max-w-xl">
+          <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 mx-auto mb-8 flex items-center justify-center">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/40">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
           </div>
-          <h3 className="text-4xl font-black text-white italic tracking-tighter uppercase mb-4">{t('feeder.node_link_offline')}</h3>
-          <p className="text-white/20 font-bold italic mb-12 max-w-sm mx-auto uppercase text-[10px] tracking-[0.3em] leading-relaxed">{t('feeder.authorize_credentials')}</p>
-          <button onClick={() => connect()} className="btn-gold h-16 px-14 rounded-2xl text-[11px] tracking-widest italic font-black shadow-2xl">{t('points.establish_elite_link')}</button>
+          <h3 className="text-2xl font-black text-white tracking-widest uppercase mb-4">节点链接未建立</h3>
+          <p className="text-white/30 font-bold mb-10 text-[11px] tracking-widest leading-relaxed">需要获取链上身份的授权签名，以建立与节点引擎的底层 RPC 链路连接。</p>
+          <button onClick={() => connect()} className="w-full h-14 rounded-xl bg-white text-obsidian-950 font-black tracking-widest uppercase text-xs hover:bg-white/90 transition-all">连接钱包以完成鉴权</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full flex flex-col pb-20 space-y-20">
+    <div className="max-w-[1500px] mx-auto pt-12 pb-20 px-6 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="flex flex-col 2xl:flex-row 2xl:items-end justify-between gap-12">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-end justify-between gap-12 mb-16">
         <div className="space-y-4">
           <div className="flex items-center space-x-3">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_12px_#10b981]" />
-            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.4em]">FEED ENGINE — 开放喂价平台</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_12px_#10b981]" />
+            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.4em]">独立协议组件</span>
           </div>
-          <h1 className="text-4xl lg:text-5xl font-black text-white tracking-tight italic">
-            {t('feeder.price')} <span className="text-emerald-500">Engine</span> Portal
+          <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tighter uppercase">
+            喂价引擎集成门户
           </h1>
-          <p className="text-white/40 text-lg max-w-2xl font-bold leading-snug">
-            喂价功能已迁移到独立的 FeedEngine 开放平台。FeedEngine 支持完整的 Commit-Reveal 共识、FEED 代币质押、NFT 执照体系和分级奖惩机制。
+          <p className="text-gray-500 text-sm max-w-2xl font-bold leading-relaxed">
+            协议的核心喂价与清算驱动层已被剥离为独立的模块化组件。Feed Engine 为协议提供双向数据防篡改共识，以及针对机构节点的奖惩分配机制。
           </p>
         </div>
       </div>
 
       {/* 功能介绍卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
         {[
-          { emoji: '🔐', label: 'Commit-Reveal 共识', desc: '两阶段密封提交，防止抄袭和操纵', color: 'text-blue-500' },
-          { emoji: '🏆', label: 'FEED 代币激励', desc: '喂价即挖矿，70/10/10/10 分配', color: 'text-emerald-500' },
-          { emoji: '🎖️', label: 'NFT 执照体系', desc: '铜/银/金/铂/钻五档执照', color: 'text-premium-gold' },
-          { emoji: '⚖️', label: '分级奖惩', desc: '偏差检测 + 质押罚没机制', color: 'text-purple-400' },
+          { label: '二阶段安全共识', desc: 'Commit / Reveal 执行机制以避免 MEV 与数据抄袭。', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
+          { label: '核心代币激励', desc: '参与喂价与清算节点即可分享系统手续费与代币权重池。', icon: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' },
+          { label: '链上信誉执照', desc: '基于准确率动态分配的五档执照（铜牌至最高级钻石评级）。', icon: 'M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' },
+          { label: '作恶惩罚机制', desc: '严格偏差检查架构，针对恶意偏差进行自动化资金清退。', icon: 'M12 2 L22 20 H2 L12 2 Z' },
         ].map((item, i) => (
-          <div key={i} className="obsidian-glass p-10 rounded-[48px] group border-white/5 relative overflow-hidden grid-bg">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 blur-[80px] opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="text-4xl mb-6">{item.emoji}</div>
-            <p className={`text-[11px] font-black uppercase tracking-widest mb-2 italic ${item.color}`}>{item.label}</p>
-            <p className="text-white/30 text-sm font-bold">{item.desc}</p>
+          <div key={i} className="obsidian-glass p-8 rounded-3xl border-t border-white/5 transition-colors hover:bg-white/[0.02]">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/20 mb-6 font-bold">
+              <path d={item.icon} />
+            </svg>
+            <p className="text-xs font-black uppercase tracking-widest text-white mb-3">{item.label}</p>
+            <p className="text-white/40 text-[11px] font-bold leading-relaxed">{item.desc}</p>
           </div>
         ))}
       </div>
 
-      {/* 跳转按钮 */}
-      <div className="obsidian-glass rounded-[64px] p-16 text-center relative overflow-hidden grid-bg border-emerald-500/20 bg-emerald-500/[0.03]">
-        <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/10 to-transparent pointer-events-none" />
-        <div className="relative z-10 space-y-10">
-          <div className="w-24 h-24 rounded-[36px] bg-emerald-500/10 border border-emerald-500/30 mx-auto flex items-center justify-center text-5xl shadow-xl">
-            🚀
-          </div>
-          <h2 className="text-4xl font-black text-white italic tracking-tighter uppercase">
-            进入 <span className="text-emerald-500">FeedEngine</span> 平台
-          </h2>
-          <p className="text-white/30 text-sm font-bold max-w-lg mx-auto">
-            注册喂价员 → 质押 FEED 代币 → 抢单 → 提交价格 → 获取奖励
-          </p>
-          <button
-            onClick={openFeedEngine}
-            className="h-20 px-20 rounded-[32px] bg-emerald-600 text-white font-black text-[13px] tracking-[0.3em] uppercase italic shadow-2xl shadow-emerald-600/30 hover:bg-emerald-500 transition-all duration-300 inline-flex items-center gap-4"
-          >
-            打开 FEED ENGINE
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-            </svg>
-          </button>
-          <p className="text-white/10 text-[10px] font-bold uppercase tracking-[0.3em]">
-            {FEED_ENGINE_URL}
-          </p>
-        </div>
-      </div>
-
-      {/* 数据流说明 */}
-      <div className="obsidian-glass rounded-[48px] p-12 border-white/5 grid-bg">
-        <h3 className="text-[11px] font-black text-white/20 uppercase tracking-[0.5em] mb-8 italic">NST × FeedEngine 数据流</h3>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-center">
-          {[
-            { step: '①', text: 'NST 买方发起喂价', icon: '📋' },
-            { step: '→', text: '事件广播', icon: '📡' },
-            { step: '②', text: 'FeedEngine 接收任务', icon: '⚡' },
-            { step: '→', text: '共识回写', icon: '🔄' },
-            { step: '③', text: 'NST 价格更新', icon: '✅' },
-          ].map((item, i) => (
-            <div key={i} className={`text-center ${item.step === '→' ? 'hidden md:block' : ''}`}>
-              {item.step === '→' ? (
-                <div className="text-white/10 text-3xl">→</div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="text-3xl">{item.icon}</div>
-                  <p className="text-[10px] font-black text-white/40 uppercase tracking-widest">{item.text}</p>
-                </div>
-              )}
+      {/* 跳转动作板块 */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-16">
+        <div className="xl:col-span-2 obsidian-glass rounded-3xl p-12 relative overflow-hidden bg-white/[0.01] border-white/5 flex flex-col justify-center">
+            <h2 className="text-3xl font-black text-white tracking-widest uppercase mb-4">
+                接入节点终端
+            </h2>
+            <p className="text-gray-500 text-xs font-bold max-w-lg mb-10 leading-relaxed uppercase tracking-widest">
+                使用独立的界面注册为法定喂价员。在 FeedEngine 中，您将能够质押 FEED 代币、接收主协议的待响应任务并获取收益。
+            </p>
+            <div className="flex items-center gap-4">
+                <button
+                    onClick={openFeedEngine}
+                    className="h-14 px-8 rounded-xl bg-white text-obsidian-950 font-black text-[11px] tracking-widest uppercase hover:bg-white/90 transition-all inline-flex items-center gap-3"
+                >
+                    前往喂价引擎
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </button>
             </div>
-          ))}
+            
+            {/* Debug URL hidden from UI */}
+        </div>
+
+        {/* 数据流说明并入同一行 */}
+        <div className="obsidian-glass rounded-3xl p-10 border-white/5 flex flex-col justify-center">
+            <h3 className="text-[10px] font-black text-white/30 uppercase tracking-widest mb-8">协议数据流转模型</h3>
+            <div className="flex flex-col space-y-6 relative">
+                <div className="absolute left-1 top-4 bottom-4 w-px bg-white/5"></div>
+                {[
+                    { step: 'A', text: '主体清算任务广播' },
+                    { step: 'B', text: '节点网关接收事件' },
+                    { step: 'C', text: '多重共识机制聚合' },
+                    { step: 'D', text: '数据最终回写生效' }
+                ].map((item, i) => (
+                    <div key={i} className="flex items-center gap-4 relative z-10">
+                        <div className="w-2 h-2 rounded-full bg-white/20"></div>
+                        <span className="text-[10px] font-black text-white/50">{item.text}</span>
+                    </div>
+                ))}
+            </div>
         </div>
       </div>
     </div>
