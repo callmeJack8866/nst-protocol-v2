@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { WalletProvider } from './context/WalletContext';
 import { PerspectiveProvider } from './context/PerspectiveContext';
 import Header from './components/Header';
-import Sidebar from './components/Sidebar';
 import FeederPanel from './pages/FeederPanel';
 import MyOrders from './pages/MyOrders';
 import OrderDetail from './pages/OrderDetail';
@@ -26,18 +25,13 @@ function App() {
       <WalletProvider>
         <PerspectiveProvider>
           <BrowserRouter>
-            <div className="flex h-screen bg-[#050505] text-white overflow-hidden relative font-['Outfit'] cursor-default">
+            <div className="flex flex-col h-screen bg-[#0A0E17] text-white overflow-hidden relative font-['Outfit'] cursor-default">
               
-              {/* Sidebar - Fixed width, full height */}
-              <Sidebar />
+              {/* Header - Top Navigation */}
+              <Header />
 
-              {/* Main Interface Area */}
-              <div className="flex-1 flex flex-col relative z-10 min-w-0 h-full">
-                {/* Header - Horizontal status bar */}
-                <Header />
-
-                {/* Scrollable Content Viewport */}
-                <main className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar">
+              {/* Scrollable Content Viewport */}
+              <main className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar bg-transparent">
                   <div className="max-w-[1400px] mx-auto px-6 lg:px-12 py-10 min-h-full">
                     <Routes>
                       <Route path="/" element={<Navigate to="/market" replace />} />
@@ -64,7 +58,6 @@ function App() {
                     </div>
                   </footer>
                 </main>
-              </div>
             </div>
           </BrowserRouter>
         </PerspectiveProvider>

@@ -2,98 +2,205 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
 
 :root {
-  /* Obsidian Translucent Foundation - Enhanced Contrast */
-  --obsidian-bg: #050505;
-  --obsidian-card: rgba(12, 12, 12, 0.85);
-  --obsidian-border: rgba(255, 255, 255, 0.1);
+  /* =========================================
+     GLOBAL DESIGN TOKENS (NST Finance Style)
+     ========================================= */
 
-  /* Dynamic Accent */
-  --accent-primary: #EAB308;
-  --accent-rgb: 234, 179, 8;
+  /* 1. Backgrounds & Surfaces */
+  --bg-main: #0B0E14;          /* 极暗蓝灰背景 */
+  --bg-card: rgba(19, 24, 33, 0.6);  /* 暗色玻璃面板 */
+  --bg-card-hover: rgba(26, 33, 44, 0.8);
+  --bg-surface: #141A23;       /* 实体表面 */
+  --bg-input: rgba(0, 0, 0, 0.4);
   
-  /* Text Brightness (Optimized for Clarity) */
-  --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.8);
-  --text-dim: rgba(255, 255, 255, 0.55);
-  --text-label: rgba(255, 255, 255, 0.25);
+  /* 2. Accents & Highlighting (青翠绿系列) */
+  --accent-primary: #10B981;   /* 主绿 (Emerald 500) */
+  --accent-hover: #059669;     /* 悬浮绿 (Emerald 600) */
+  --accent-glow: rgba(16, 185, 129, 0.15); /* 绿色辉光 */
+  --accent-rgb: 16, 185, 129;
 
-  font-family: 'Outfit', sans-serif;
+  /* 3. Borders & Dividers */
+  --border-light: rgba(255, 255, 255, 0.04);
+  --border-medium: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(16, 185, 129, 0.4);
+
+  /* 4. Typography (文字层级色值) */
+  --text-h1: #FFFFFF;                     /* 主标题（极其明亮） */
+  --text-h2: rgba(255, 255, 255, 0.9);    /* 二级标题 */
+  --text-body: rgba(255, 255, 255, 0.65); /* 正文/说明文字 */
+  --text-muted: rgba(255, 255, 255, 0.4); /* 极弱提示文字 */
+  --text-brand: #10B981;                  /* 品牌色重点文字 */
+
+  /* 5. Geometry (系统级圆角) */
+  --radius-sm: 0.5rem;    /* 小型控件、标签 */
+  --radius-md: 0.75rem;   /* 按钮、输入框 */
+  --radius-lg: 1.25rem;   /* 常规卡片 */
+  --radius-xl: 1.75rem;   /* 大尺寸背景卡片 */
+  
+  /* 6. Shadows */
+  --shadow-card: 0 10px 40px -10px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 4px 20px var(--accent-glow);
+
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
 }
 
+/* =========================================
+   BASE STYLES
+   ========================================= */
 @layer base {
   body {
-    background-color: var(--obsidian-bg);
-    color: var(--text-primary);
+    background-color: var(--bg-main);
+    background-image: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.03) 0%, transparent 70%);
+    color: var(--text-body);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
     position: relative;
     min-height: 100vh;
   }
+
+  /* Typography Base Sets */
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--text-h1);
+    font-weight: 800;
+  }
 }
 
+/* =========================================
+   COMPONENTS (UI 基础系统)
+   ========================================= */
 @layer components {
-  /* Obsidian Glass - Enhanced for visibility and unity */
-  .obsidian-glass {
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    background: var(--obsidian-card);
-    border: 1px solid var(--obsidian-border);
-    border-radius: 1rem;
+  /* --- 1. 卡片系统 (Cards) --- */
+  .obsidian-glass, .nst-card {
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    background: var(--bg-card);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .obsidian-glass:hover {
-    background: rgba(18, 18, 18, 0.95);
-    border-color: rgba(255, 255, 255, 0.15);
+  .obsidian-glass:hover, .nst-card:hover {
+    background: var(--bg-card-hover);
+    border-color: rgba(255, 255, 255, 0.12);
   }
 
-  /* Strategic Buttons */
-  .btn-gold {
+  /* --- 2. 按钮系统 (Buttons) --- */
+  .btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: var(--accent-primary);
-    color: #000000;
-    font-weight: 800;
-    border-radius: 0.75rem;
-    text-transform: uppercase;
-    transition: all 0.2s ease-in-out;
-    border: none;
+    color: #FFFFFF;
+    font-weight: 700;
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1.5rem;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid transparent;
     cursor: pointer;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
   }
 
-  .btn-gold:hover:not(:disabled) {
-    filter: brightness(1.1);
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
     transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 234, 179, 8), 0.25);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.3);
   }
 
-  .btn-gold:disabled {
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+  }
+
+  .btn-primary:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
     color: rgba(255, 255, 255, 0.3);
+    box-shadow: none;
+    border-color: var(--border-light);
   }
 
-  /* Form UI */
-  .obsidian-input {
+  /* 次级/透明幽灵按钮 */
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border-medium);
+    color: var(--text-h2);
+    border-radius: var(--radius-md);
+    transition: all 0.2s ease;
+  }
+  
+  .btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: var(--text-h1);
+  }
+
+  /* --- 3. 表单与输入 (Forms) --- */
+  .obsidian-input, .nst-input {
     width: 100%;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid var(--obsidian-border);
-    border-radius: 0.75rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
     padding: 0.875rem 1.25rem;
-    color: white;
+    color: var(--text-h1);
     font-size: 0.95rem;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   }
 
-  .obsidian-input:focus {
+  .obsidian-input:focus, .nst-input:focus {
     outline: none;
     border-color: var(--accent-primary);
     background: rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
-  /* === Elite Toast System === */
+  .obsidian-input::placeholder, .nst-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  /* --- 4. 标签系统 (Labels & Badges) --- */
+  .nst-badge-active {
+    background: var(--accent-glow);
+    color: var(--accent-primary);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: var(--radius-sm);
+    padding: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .nst-badge-neutral {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-body);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  /* --- 5. 滚动条美化 (Custom Scrollbar) --- */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* =========================================
+     LEGACY SYSTEM (Elite Toast 保留区域)
+     ========================================= */
   .elite-toast-container {
     position: fixed;
     top: 2rem;
@@ -109,7 +216,7 @@
     pointer-events: auto;
     min-width: 320px;
     padding: 1.25rem 1.5rem;
-    border-radius: 1rem;
+    border-radius: var(--radius-lg);
     display: flex;
     align-items: center;
     gap: 1rem;
@@ -117,21 +224,16 @@
     font-size: 0.875rem;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-    animation: toast-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    color: white;
+    border: 1px solid var(--border-medium);
+    box-shadow: var(--shadow-card);
+    animation: toast-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    color: var(--text-h1);
+    background: var(--bg-card);
   }
 
   @keyframes toast-in {
-    from {
-      transform: translateX(100%) scale(0.9);
-      opacity: 0;
-    }
-    to {
-      transform: translateX(0) scale(1);
-      opacity: 1;
-    }
+    from { transform: translateX(100%) scale(0.9); opacity: 0; }
+    to { transform: translateX(0) scale(1); opacity: 1; }
   }
 
   .elite-toast-success {
@@ -139,42 +241,29 @@
     border-color: rgba(16, 185, 129, 0.2);
     box-shadow: 0 0 30px rgba(16, 185, 129, 0.1);
   }
-
-  .elite-toast-success span:first-child {
-    color: #10b981;
-  }
+  .elite-toast-success span:first-child { color: #10b981; }
 
   .elite-toast-error {
     background: rgba(239, 68, 68, 0.1);
     border-color: rgba(239, 68, 68, 0.2);
     box-shadow: 0 0 30px rgba(239, 68, 68, 0.1);
   }
-
-  .elite-toast-error span:first-child {
-    color: #ef4444;
-  }
+  .elite-toast-error span:first-child { color: #ef4444; }
 
   .elite-toast-warning {
     background: rgba(245, 158, 11, 0.1);
     border-color: rgba(245, 158, 11, 0.2);
     box-shadow: 0 0 30px rgba(245, 158, 11, 0.1);
   }
-
-  .elite-toast-warning span:first-child {
-    color: #f59e0b;
-  }
+  .elite-toast-warning span:first-child { color: #f59e0b; }
 
   .elite-toast-info {
     background: rgba(59, 130, 246, 0.1);
     border-color: rgba(59, 130, 246, 0.2);
     box-shadow: 0 0 30px rgba(59, 130, 246, 0.1);
   }
+  .elite-toast-info span:first-child { color: #3b82f6; }
 
-  .elite-toast-info span:first-child {
-    color: #3b82f6;
-  }
-
-  /* Spinner & Animations */
   .elite-spinner {
     width: 1.5rem;
     height: 1.5rem;
@@ -185,8 +274,6 @@
   }
 
   @keyframes spinner {
-    to {
-      transform: rotate(360deg);
-    }
+    to { transform: rotate(360deg); }
   }
 }
