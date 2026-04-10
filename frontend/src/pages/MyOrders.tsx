@@ -1,777 +1,651 @@
-import { useState, useEffect } from 'react';
-import { useOptions, useFeedProtocol, useVolumeBasedFeed } from '../hooks';
-import { useToast } from '../components/Toast';
-import FeedTierModal from '../components/FeedTierModal';
-import { useWalletContext } from '../context/WalletContext';
-import { usePerspective } from '../context/PerspectiveContext';
-import { formatUnits, Contract } from 'ethers';
-
-import { formatUSDTAmount, usdtToNumber } from '../utils/transformers';
-import { ORDER_STATUS, FEED_TYPE, FEED_TIER } from '../constants/orderStatus';
-import { getContractAddresses } from '../contracts/config';
-import { PageHeader, SectionCard, StatusBadge, ActionButton, PillTab } from '../components/UI';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatUnits } from 'ethers';
+
+import { useFeedProtocol, useOptions, useVolumeBasedFeed } from '../hooks';
+import { useToast } from '../components/Toast';
+import { usePerspective } from '../context/PerspectiveContext';
+import { useWalletContext } from '../context/WalletContext';
+import { FEED_TIER, FEED_TYPE, ORDER_STATUS } from '../constants/orderStatus';
+import { ActionButton, EmptyState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
+
+type StatusFilter = 'all' | 'rfq' | 'pending_feed' | 'live' | 'settlement' | 'history';
+
+const statusFilterOptions: { label: string; value: StatusFilter }[] = [
+  { label: '全部', value: 'all' },
+  { label: '询价中', value: 'rfq' },
+  { label: '待喂价', value: 'pending_feed' },
+  { label: '持仓中', value: 'live' },
+  { label: '待结算', value: 'settlement' },
+  { label: '历史', value: 'history' },
+];
+
+const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} />
+  </svg>
+);
+
+function toNumber(value: any) {
+  if (typeof value === 'bigint') return Number(formatUnits(value, 18));
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return Number(value || 0);
+  return 0;
+}
+
+function formatMoney(value: any) {
+  const num = toNumber(value);
+  return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
+
+function formatDate(value: any) {
+  const timestamp = typeof value === 'bigint' ? Number(value) : Number(value || 0);
+  if (!timestamp) return '--';
+  return new Date(timestamp * 1000).toLocaleDateString('zh-CN', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getStatusValue(order: any) {
+  return typeof order.status === 'bigint' ? Number(order.status) : Number(order.status || 0);
+}
+
+function getStatusLabel(status: number) {
+  switch (status) {
+    case ORDER_STATUS.RFQ_CREATED:
+      return 'RFQ_CREATED';
+    case ORDER_STATUS.QUOTING:
+      return 'QUOTING';
+    case ORDER_STATUS.MATCHED:
+      return 'MATCHED';
+    case ORDER_STATUS.WAITING_INITIAL_FEED:
+      return 'WAITING_INITIAL_FEED';
+    case ORDER_STATUS.LIVE:
+      return 'LIVE';
+    case ORDER_STATUS.WAITING_FINAL_FEED:
+      return 'WAITING_FINAL_FEED';
+    case ORDER_STATUS.PENDING_SETTLEMENT:
+      return 'PENDING_SETTLEMENT';
+    case ORDER_STATUS.ARBITRATION:
+      return 'ARBITRATION';
+    case ORDER_STATUS.SETTLED:
+      return 'SETTLED';
+    case ORDER_STATUS.LIQUIDATED:
+      return 'LIQUIDATED';
+    case ORDER_STATUS.CANCELLED:
+      return 'CANCELLED';
+    default:
+      return 'UNKNOWN';
+  }
+}
+
+function getDirectionLabel(order: any) {
+  return Number(order.direction || 0) === 0 ? '看涨 Call' : '看跌 Put';
+}
+
+function getExerciseReady(order: any) {
+  const matchedAt = Number(order.matchedAt || 0);
+  const exerciseDelay = Number(order.exerciseDelay || 0);
+  if (!matchedAt) return false;
+  const enableAt = matchedAt + exerciseDelay * 24 * 60 * 60;
+  return Math.floor(Date.now() / 1000) >= enableAt;
+}
+
+function getExerciseText(order: any) {
+  const matchedAt = Number(order.matchedAt || 0);
+  const exerciseDelay = Number(order.exerciseDelay || 0);
+  if (!matchedAt) return '--';
+  const enableAt = matchedAt + exerciseDelay * 24 * 60 * 60;
+  const remaining = enableAt - Math.floor(Date.now() / 1000);
+  if (remaining <= 0) return '已满足 T+X 条件';
+  const hours = Math.ceil(remaining / 3600);
+  return `T+${exerciseDelay}，剩余约 ${hours} 小时`;
+}
+
+function calculatePnL(order: any, view: 'buyer' | 'seller') {
+  const notional = toNumber(order.notionalUSDT);
+  const strikePrice = toNumber(order.strikePrice);
+  const lastFeedPrice = toNumber(order.lastFeedPrice);
+  const currentMargin = toNumber(order.currentMargin);
+  const premium = toNumber(order.premiumAmount);
+
+  if (!strikePrice || !lastFeedPrice || !notional) {
+    return { value: 0, positive: true };
+  }
+
+  const direction = Number(order.direction || 0);
+  const raw =
+    direction === 0
+      ? ((lastFeedPrice - strikePrice) / strikePrice) * notional
+      : ((strikePrice - lastFeedPrice) / strikePrice) * notional;
+
+  const buyerProfit = raw > 0 ? Math.min(raw, currentMargin) : 0;
+  const sellerProfit = premium - buyerProfit;
+  const result = view === 'buyer' ? buyerProfit : sellerProfit;
+  return { value: result, positive: result >= 0 };
+}
+
+function filterOrders(orders: any[], filter: StatusFilter) {
+  return orders.filter((order) => {
+    const status = getStatusValue(order);
+    if (filter === 'all') return true;
+    if (filter === 'rfq') return status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING;
+    if (filter === 'pending_feed') return status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED;
+    if (filter === 'live') return status === ORDER_STATUS.LIVE || status === ORDER_STATUS.WAITING_FINAL_FEED;
+    if (filter === 'settlement') return status === ORDER_STATUS.PENDING_SETTLEMENT || status === ORDER_STATUS.ARBITRATION;
+    if (filter === 'history') return status === ORDER_STATUS.SETTLED || status === ORDER_STATUS.LIQUIDATED || status === ORDER_STATUS.CANCELLED;
+    return true;
+  });
+}
+
+function Modal({
+  open,
+  title,
+  children,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border px-4 py-4">
+          <div className="text-base font-semibold text-foreground">{title}</div>
+          <button type="button" onClick={onClose} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            关闭
+          </button>
+        </div>
+        <div className="p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export function MyOrders() {
-    const { isConnected, account, provider, chainId } = useWalletContext();
-    const { perspective: viewMode, setPerspective } = usePerspective();
-    const {
-        getBuyerOrders,
-        getSellerOrders,
-        getOrder,
-        earlyExercise,
-        settleOrder,
-        initiateArbitration,
-        addMargin,
-        withdrawExcessMargin,
-    } = useOptions();
+  const { isConnected, account } = useWalletContext();
+  const { perspective, setPerspective } = usePerspective();
+  const { showToast } = useToast();
 
-    const { requestFeed, isLoading: feedLoading } = useFeedProtocol();
-    const { submitSuggestedPrice, isLoading: vbfLoading } = useVolumeBasedFeed();
-    const { showToast } = useToast();
+  const {
+    getBuyerOrders,
+    getSellerOrders,
+    getOrder,
+    earlyExercise,
+    settleOrder,
+    initiateArbitration,
+    addMargin,
+    withdrawExcessMargin,
+  } = useOptions();
 
-    const [buyerOrders, setBuyerOrders] = useState<any[]>([]);
-    const [sellerOrders, setSellerOrders] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [refreshKey, setRefreshKey] = useState(0);
-    const [initFeedLoading, setInitFeedLoading] = useState<number | null>(null);
+  const { requestFeed, isLoading: feedLoading } = useFeedProtocol();
+  const { submitSuggestedPrice, isLoading: vbfLoading } = useVolumeBasedFeed();
 
-    const [marginModalOpen, setMarginModalOpen] = useState(false);
-    const [marginModalType, setMarginModalType] = useState<'add' | 'withdraw'>('add');
-    const [marginAmount, setMarginAmount] = useState('');
-    const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [buyerOrders, setBuyerOrders] = useState<any[]>([]);
+  const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [workingOrderId, setWorkingOrderId] = useState<number | null>(null);
 
-    const [arbitrationModalOpen, setArbitrationModalOpen] = useState(false);
-    const [arbitrationOrderId, setArbitrationOrderId] = useState<number | null>(null);
+  const [marginModalOpen, setMarginModalOpen] = useState(false);
+  const [marginAction, setMarginAction] = useState<'add' | 'withdraw'>('add');
+  const [marginOrderId, setMarginOrderId] = useState<number | null>(null);
+  const [marginAmount, setMarginAmount] = useState('');
 
-    const [dynamicFeedLoading, setDynamicFeedLoading] = useState<number | null>(null);
-    const [tierModalOpen, setTierModalOpen] = useState(false);
-    const [tierModalOrderId, setTierModalOrderId] = useState<number | null>(null);
+  const [arbitrationOrderId, setArbitrationOrderId] = useState<number | null>(null);
 
-    const [vbfModalOpen, setVbfModalOpen] = useState(false);
-    const [vbfOrderId, setVbfOrderId] = useState<number | null>(null);
-    const [vbfFeedType, setVbfFeedType] = useState(0); 
-    const [vbfIsInitial, setVbfIsInitial] = useState(true);
-    const [vbfPrice, setVbfPrice] = useState('');
-    const [vbfEvidence, setVbfEvidence] = useState('');
-    const [feedFees, setFeedFees] = useState<string[]>(['', '', '']);
+  const [vbfModalOpen, setVbfModalOpen] = useState(false);
+  const [vbfOrderId, setVbfOrderId] = useState<number | null>(null);
+  const [vbfFeedType, setVbfFeedType] = useState<number>(FEED_TYPE.INITIAL);
+  const [vbfSuggestedPrice, setVbfSuggestedPrice] = useState('');
+  const [vbfEvidence, setVbfEvidence] = useState('');
 
-    const [feedRequestedOrders, setFeedRequestedOrders] = useState<Set<number>>(() => {
-        try {
-            const cached = localStorage.getItem('nst_feed_requested_orders');
-            if (cached) return new Set(JSON.parse(cached) as number[]);
-        } catch {}
-        return new Set();
-    });
+  useEffect(() => {
+    if (!isConnected) return;
+    const timer = setInterval(() => setRefreshKey((prev) => prev + 1), 30000);
+    return () => clearInterval(timer);
+  }, [isConnected]);
 
-    useEffect(() => {
-        try {
-            localStorage.setItem('nst_feed_requested_orders', JSON.stringify([...feedRequestedOrders]));
-        } catch {}
-    }, [feedRequestedOrders]);
-
-    type StatusFilter = 'all' | 'rfq' | 'pending_feed' | 'live' | 'settlement' | 'history';
-    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-
-    useEffect(() => {
-        if (!isConnected) return;
-        const interval = setInterval(() => setRefreshKey(prev => prev + 1), 30000); 
-        return () => clearInterval(interval);
-    }, [isConnected]);
-
-    useEffect(() => {
-        const fetchOrders = async () => {
-            if (!isConnected || !account) return;
-            setLoading(true);
-            try {
-                const bIds = await getBuyerOrders();
-                const sIds = await getSellerOrders();
-                const bData = await Promise.all(bIds.map((id: any) => getOrder(Number(id))));
-                const sData = await Promise.all(sIds.map((id: any) => getOrder(Number(id))));
-                setBuyerOrders(bData);
-                setSellerOrders(sData);
-
-                const allData = [...bData, ...sData];
-                const matchedOrders = allData.filter(o => getStatusNum(o) === 2);
-                
-                const staleIds = matchedOrders.map(o => Number(o.orderId));
-                if (staleIds.length > 0) {
-                    setFeedRequestedOrders(prev => {
-                        const cleaned = new Set(prev);
-                        staleIds.forEach(id => cleaned.delete(id));
-                        return cleaned;
-                    });
-                }
-
-                const advancedOrders = allData.filter(o => getStatusNum(o) >= 3);
-                if (advancedOrders.length > 0) {
-                    const advIds = new Set(advancedOrders.map(o => Number(o.orderId)));
-                    setFeedRequestedOrders(prev => {
-                        const merged = new Set(prev);
-                        advIds.forEach(id => merged.add(id));
-                        return merged;
-                    });
-                }
-            } catch (e) {
-                console.error('Failed to fetch orders:', e);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchOrders();
-    }, [isConnected, account, refreshKey, getBuyerOrders, getOrder, getSellerOrders]);
-
-    const allOrders = viewMode === 'buyer' ? buyerOrders : sellerOrders;
-
-    const filterOrdersByStatus = (orders: any[], filter: StatusFilter): any[] => {
-        if (filter === 'all') return orders;
-        return orders.filter(order => {
-            const status = getStatusNum(order);
-            switch (filter) {
-                case 'rfq': return status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING;
-                case 'pending_feed': return status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED;
-                case 'live': return status === ORDER_STATUS.LIVE || status === ORDER_STATUS.WAITING_FINAL_FEED;
-                case 'settlement': return status === ORDER_STATUS.PENDING_SETTLEMENT || status === ORDER_STATUS.ARBITRATION;
-                case 'history': return status === ORDER_STATUS.SETTLED || status === ORDER_STATUS.LIQUIDATED || status === ORDER_STATUS.CANCELLED;
-                default: return true;
-            }
-        });
+  useEffect(() => {
+    const load = async () => {
+      if (!isConnected || !account) return;
+      setLoading(true);
+      try {
+        const buyerIds = await getBuyerOrders();
+        const sellerIds = await getSellerOrders();
+        const [buyerData, sellerData] = await Promise.all([
+          Promise.all(buyerIds.map((id: number) => getOrder(Number(id)))),
+          Promise.all(sellerIds.map((id: number) => getOrder(Number(id)))),
+        ]);
+        setBuyerOrders(buyerData);
+        setSellerOrders(sellerData);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    const activeOrders = filterOrdersByStatus(allOrders, statusFilter);
+    load();
+  }, [account, getBuyerOrders, getOrder, getSellerOrders, isConnected, refreshKey]);
 
-    const formatAmount = (val: any) => {
-        if (typeof val === 'bigint') return formatUSDTAmount(val);
-        const num = parseFloat(String(val || '0'));
-        if (num >= 1e6) return `$${(num / 1e6).toFixed(1)}M`;
-        return `$${num.toLocaleString()}`;
-    };
+  const sourceOrders = perspective === 'buyer' ? buyerOrders : sellerOrders;
+  const orders = useMemo(() => filterOrders(sourceOrders, statusFilter), [sourceOrders, statusFilter]);
 
-    const getDirectionStr = (direction: any): string => {
-        if (typeof direction === 'string') return direction;
-        return Number(direction) === 0 ? 'CALL' : 'PUT';
-    };
+  const summary = useMemo(() => {
+    const totalNotional = sourceOrders.reduce((sum, order) => sum + toNumber(order.notionalUSDT), 0);
+    const liveCount = sourceOrders.filter((order) => getStatusValue(order) === ORDER_STATUS.LIVE).length;
+    const pendingCount = sourceOrders.filter((order) => {
+      const status = getStatusValue(order);
+      return status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED;
+    }).length;
+    const pnl = sourceOrders.reduce((sum, order) => sum + calculatePnL(order, perspective).value, 0);
 
-    const getExpiryCountdown = (timestamp: any) => {
-        const now = Math.floor(Date.now() / 1000);
-        const ts = typeof timestamp === 'bigint' ? Number(timestamp) : (typeof timestamp === 'number' ? timestamp : 0);
-        const diff = ts - now;
-        if (diff <= 0) return '已到期';
-        const days = Math.floor(diff / 86400);
-        const hours = Math.floor((diff % 86400) / 3600);
-        if (days > 0) return `${days}日 ${hours}时`;
-        return `${hours}时`;
-    };
+    return { totalNotional, liveCount, pendingCount, pnl };
+  }, [sourceOrders, perspective]);
 
-    const calculateSettlementPnL = (order: any): { pnl: number; buyerProfit: number; sellerProfit: number; status: 'profit' | 'loss' | 'neutral' } => {
-        const notional = Number(formatUnits(BigInt(order.notionalUSDT || 0), 18));
-        const strikePrice = Number(formatUnits(BigInt(order.strikePrice || 0), 18));
-        const lastFeedPrice = Number(formatUnits(BigInt(order.lastFeedPrice || 0), 18));
-        const currentMargin = Number(formatUnits(BigInt(order.currentMargin || 0), 18));
-        const premium = Number(formatUnits(BigInt(order.premiumAmount || 0), 18));
-        const direction = Number(order.direction || 0);
+  const refreshOrders = () => setRefreshKey((prev) => prev + 1);
 
-        if (strikePrice === 0 || lastFeedPrice === 0) {
-            return { pnl: 0, buyerProfit: 0, sellerProfit: 0, status: 'neutral' };
-        }
+  const handleStandardFeed = async (orderId: number, feedType: number, successText: string) => {
+    try {
+      setWorkingOrderId(orderId);
+      await requestFeed(orderId, feedType, FEED_TIER.TIER_5_3);
+      showToast('success', successText);
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '喂价请求失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-        let rawPnL = 0;
-        if (direction === 0) {
-            rawPnL = ((lastFeedPrice - strikePrice) / strikePrice) * notional;
-        } else {
-            rawPnL = ((strikePrice - lastFeedPrice) / strikePrice) * notional;
-        }
+  const openVbfModal = (orderId: number, feedType: number) => {
+    setVbfOrderId(orderId);
+    setVbfFeedType(feedType);
+    setVbfSuggestedPrice('');
+    setVbfEvidence('');
+    setVbfModalOpen(true);
+  };
 
-        const buyerProfit = rawPnL > 0 ? Math.min(rawPnL, currentMargin) : 0;
-        const sellerProfit = premium - buyerProfit;
+  const handleInitialFeed = async (order: any) => {
+    const orderId = Number(order.orderId);
+    if (Number(order.feedRule || 0) === 1) {
+      openVbfModal(orderId, FEED_TYPE.INITIAL);
+      return;
+    }
+    await handleStandardFeed(orderId, FEED_TYPE.INITIAL, '已发起初始喂价');
+  };
 
-        return {
-            pnl: rawPnL,
-            buyerProfit,
-            sellerProfit,
-            status: rawPnL > 0 ? 'profit' : rawPnL < 0 ? 'loss' : 'neutral'
-        };
-    };
+  const handleDynamicFeed = async (order: any) => {
+    const orderId = Number(order.orderId);
+    if (Number(order.feedRule || 0) === 1) {
+      openVbfModal(orderId, FEED_TYPE.DYNAMIC);
+      return;
+    }
+    await handleStandardFeed(orderId, FEED_TYPE.DYNAMIC, '已发起动态喂价');
+  };
 
-    const calculatePnL = (order: any) => {
-        const settlement = calculateSettlementPnL(order);
-        const pnl = viewMode === 'buyer' ? settlement.buyerProfit : settlement.sellerProfit;
-        return pnl >= 0 ? `+${pnl.toFixed(2)}` : `-${Math.abs(pnl).toFixed(2)}`;
-    };
+  const handleExercise = async (order: any) => {
+    const orderId = Number(order.orderId);
+    try {
+      setWorkingOrderId(orderId);
+      await earlyExercise(orderId);
+      showToast('success', '已提交提前行权请求');
+      if (Number(order.feedRule || 0) === 1) {
+        openVbfModal(orderId, FEED_TYPE.FINAL);
+      } else {
+        await requestFeed(orderId, FEED_TYPE.FINAL, FEED_TIER.TIER_5_3);
+        showToast('success', '终轮喂价请求已发出');
+      }
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '提前行权失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-    const getPnLColor = (order: any) => {
-        const settlement = calculateSettlementPnL(order);
-        const pnl = viewMode === 'buyer' ? settlement.buyerProfit : settlement.sellerProfit;
-        return pnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
-    };
+  const handleSettle = async (orderId: number) => {
+    try {
+      setWorkingOrderId(orderId);
+      await settleOrder(orderId);
+      showToast('success', '订单已完成结算');
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '结算失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-    const getStatusNum = (order: any): number => {
-        const status = order.status;
-        if (typeof status === 'number') return status;
-        if (typeof status === 'bigint') return Number(status);
-        const statusMap: Record<string, number> = {
-            'RFQ_CREATED': 0, 'QUOTING': 1, 'MATCHED': 2, 'WAITING_INITIAL_FEED': 3,
-            'LIVE': 4, 'WAITING_FINAL_FEED': 5, 'PENDING_SETTLEMENT': 6, 'ARBITRATION': 7,
-            'SETTLED': 8, 'LIQUIDATED': 9, 'CANCELLED': 10,
-        };
-        return statusMap[String(status).toUpperCase()] ?? -1;
-    };
+  const openMarginModal = (orderId: number, action: 'add' | 'withdraw') => {
+    setMarginOrderId(orderId);
+    setMarginAction(action);
+    setMarginAmount('');
+    setMarginModalOpen(true);
+  };
 
-    const getStatusLabel = (order: any): string => {
-        const num = getStatusNum(order);
-        const labels: Record<number, string> = {
-            0: '询价中', 1: '报价中', 2: '已匹配', 3: '等待期初预言', 4: '持仓运作中',
-            5: '等待期末预言', 6: '待结算', 7: '仲裁争执中', 8: '已完结', 9: '已强平', 10: '已撤销'
-        };
-        return labels[num] || '未知网络态';
-    };
+  const handleMarginSubmit = async () => {
+    if (!marginOrderId || !marginAmount || Number(marginAmount) <= 0) return;
+    try {
+      setWorkingOrderId(marginOrderId);
+      if (marginAction === 'add') {
+        await addMargin(marginOrderId, marginAmount);
+        showToast('success', '保证金已追加');
+      } else {
+        await withdrawExcessMargin(marginOrderId, marginAmount);
+        showToast('success', '超额保证金已提取');
+      }
+      setMarginModalOpen(false);
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '保证金操作失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-    const getExerciseEnabledTime = (order: any): number => {
-        const matchedAt = Number(order.matchedAt || 0);
-        const exerciseDelay = Number(order.exerciseDelay || 0); 
-        const DAY_SECONDS = 24 * 60 * 60;
-        return matchedAt + (exerciseDelay * DAY_SECONDS);
-    };
+  const handleArbitration = async () => {
+    if (!arbitrationOrderId) return;
+    try {
+      setWorkingOrderId(arbitrationOrderId);
+      await initiateArbitration(arbitrationOrderId);
+      showToast('success', '仲裁申请已提交');
+      setArbitrationOrderId(null);
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '仲裁申请失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-    const isExerciseDelayMet = (order: any): boolean => {
-        if (!order.matchedAt || Number(order.matchedAt) === 0) return false;
-        const now = Math.floor(Date.now() / 1000);
-        return now >= getExerciseEnabledTime(order);
-    };
+  const handleVbfSubmit = async () => {
+    if (!vbfOrderId || !vbfSuggestedPrice || !vbfEvidence.trim()) return;
+    try {
+      setWorkingOrderId(vbfOrderId);
+      await submitSuggestedPrice(vbfOrderId, vbfSuggestedPrice, vbfEvidence, vbfFeedType, vbfFeedType === FEED_TYPE.INITIAL);
+      showToast('success', '建议价格已提交至跟量成交喂价流程');
+      setVbfModalOpen(false);
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '提交建议价格失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
 
-    const getTplusXCountdown = (order: any): string => {
-        const exerciseEnabledTime = getExerciseEnabledTime(order);
-        const now = Math.floor(Date.now() / 1000);
-        if (now >= exerciseEnabledTime) return '限期许可达成';
-        const remaining = exerciseEnabledTime - now;
-        const hours = Math.floor(remaining / 3600);
-        return `T+${order.exerciseDelay}: 冷置 ${hours}小时`;
-    };
-
-    const canExercise = (order: any) => getStatusNum(order) === ORDER_STATUS.LIVE && isExerciseDelayMet(order);
-    const canSettle = (order: any) => getStatusNum(order) === ORDER_STATUS.PENDING_SETTLEMENT && Number(order.lastFeedPrice || 0) > 0;
-    const canArbitrate = (order: any) => getStatusNum(order) === ORDER_STATUS.PENDING_SETTLEMENT;
-    const canAddMargin = (order: any) => getStatusNum(order) === ORDER_STATUS.LIVE;
-    const canWithdraw = (order: any) => getStatusNum(order) === ORDER_STATUS.LIVE;
-    const canInitiateFeed = (order: any) => getStatusNum(order) === ORDER_STATUS.MATCHED;
-
-    const getMarginHealthPercent = (order: any): number => {
-        const notional = typeof order.notionalUSDT === 'bigint' ? Number(formatUnits(order.notionalUSDT, 18)) : Number(order.notionalUSDT || 0);
-        const currentMargin = typeof order.currentMargin === 'bigint' ? Number(formatUnits(order.currentMargin, 18)) : Number(order.currentMargin || 0);
-        let minMarginRate = Number(order.minMarginRate || 1000);
-        if (minMarginRate < 100) minMarginRate = minMarginRate * 100;
-
-        if (notional === 0 || minMarginRate === 0) return 100;
-        const requiredMargin = notional * minMarginRate / 10000;
-        if (requiredMargin === 0) return 100;
-
-        return Math.min(200, (currentMargin / requiredMargin) * 100);
-    };
-
-    const getMarginHealthStatus = (order: any): 'healthy' | 'warning' | 'danger' => {
-        const health = getMarginHealthPercent(order);
-        if (health >= 120) return 'healthy';
-        if (health >= 80) return 'warning';
-        return 'danger';
-    };
-
-
-
-    const getArbitrationCountdown = (order: any): string | null => {
-        if (getStatusNum(order) !== ORDER_STATUS.PENDING_SETTLEMENT) return null;
-        const settledAt = Number(order.settledAt || 0);
-        const arbitrationWindow = Number(order.arbitrationWindow || 24 * 3600); 
-        if (settledAt === 0) return null;
-        const deadline = settledAt + arbitrationWindow;
-        const now = Math.floor(Date.now() / 1000);
-        if (now >= deadline) return '时效流失';
-        const remaining = deadline - now;
-        const hours = Math.floor(remaining / 3600);
-        const minutes = Math.floor((remaining % 3600) / 60);
-        return `${hours}时 ${minutes}分`;
-    };
-
-    const handleInitiateFeed = async (orderId: number) => {
-        const order = [...buyerOrders, ...sellerOrders].find(o => Number(o.orderId) === orderId);
-        const feedRule = order ? Number(order.feedRule || 0) : 0;
-        if (feedRule === 1) {
-            if (!order || !account || order.seller.toLowerCase() !== account.toLowerCase()) {
-                showToast('error', '流速控制机制：只有核心签发者可申报首切价');
-                return;
-            }
-            setVbfOrderId(orderId);
-            setVbfFeedType(FEED_TYPE.INITIAL); 
-            setVbfIsInitial(true);
-            setVbfPrice('');
-            setVbfEvidence('');
-            setVbfModalOpen(true);
-            return;
-        }
-
-        setTierModalOrderId(orderId);
-        setTierModalOpen(true);
-        try {
-            if (provider) {
-                const addresses = getContractAddresses(chainId || 97);
-                const feedProtocol = new Contract(
-                    addresses.FeedProtocol,
-                    ['function getFeedFee(uint8 tier) view returns (uint256)'],
-                    await provider.getSigner()
-                );
-                const fees = await Promise.all([
-                    feedProtocol.getFeedFee(FEED_TIER.TIER_5_3),
-                    feedProtocol.getFeedFee(FEED_TIER.TIER_7_5),
-                    feedProtocol.getFeedFee(FEED_TIER.TIER_10_7),
-                ]);
-                setFeedFees(fees.map(f => Number(formatUnits(f, 18)).toFixed(2)));
-            }
-        } catch (err) {}
-    };
-
-    const handleConfirmFeed = async (tier: number) => {
-        if (tierModalOrderId === null) return;
-        const orderId = tierModalOrderId;
-        setInitFeedLoading(orderId);
-        try {
-            await requestFeed(orderId, FEED_TYPE.INITIAL, tier);
-            showToast('success', '指令透传成功 — 预言机调度中');
-            setFeedRequestedOrders(prev => new Set(prev).add(orderId));
-            setRefreshKey(k => k + 1);
-            setTierModalOpen(false);
-            setTierModalOrderId(null);
-        } catch (err: any) {
-            showToast('error', `网络中断: ${err?.reason || err?.message || '未知异常'}`);
-        } finally {
-            setInitFeedLoading(null);
-        }
-    };
-
-    const handleAction = async (action: () => Promise<any>, actionName: string) => {
-        try {
-            await action();
-            showToast('success', `${actionName} 数据已敲定`);
-            setRefreshKey(k => k + 1); 
-        } catch (err: any) {
-            showToast('error', `${actionName} 被驳回: ${err?.reason || err?.message}`);
-        }
-    };
-
-    const handleExerciseWithFeed = async (orderId: number | bigint) => {
-        const orderIdNum = Number(orderId);
-        const order = [...buyerOrders, ...sellerOrders].find(o => Number(o.orderId) === orderIdNum);
-        const feedRule = order ? Number(order.feedRule || 0) : 0;
-        try {
-            showToast('info', '正在上行解约请求...');
-            await earlyExercise(orderIdNum);
-            showToast('success', '网络已记录解约意向');
-            if (feedRule === 1) {
-                setVbfOrderId(orderIdNum);
-                setVbfFeedType(2); 
-                setVbfIsInitial(false);
-                setVbfPrice('');
-                setVbfEvidence('');
-                setVbfModalOpen(true);
-            } else {
-                showToast('info', '正在自动追回结案清算馈电...');
-                await requestFeed(orderIdNum, 2, 0);
-            }
-            setRefreshKey(k => k + 1);
-        } catch (err: any) {
-            showToast('error', `权限干涉：${err?.reason || err?.message}`);
-        }
-    };
-
-    const openMarginModal = (orderId: number, type: 'add' | 'withdraw') => {
-        setSelectedOrderId(orderId);
-        setMarginModalType(type);
-        setMarginAmount('');
-        setMarginModalOpen(true);
-    };
-
-    const handleMarginSubmit = async () => {
-        if (!selectedOrderId || !marginAmount || parseFloat(marginAmount) <= 0) return;
-        try {
-            if (marginModalType === 'add') {
-                await addMargin(selectedOrderId, marginAmount);
-                showToast('success', `风控壁垒加固完成: +${marginAmount} USDT`);
-            } else {
-                await withdrawExcessMargin(selectedOrderId, marginAmount);
-                showToast('success', `溢出流通量已回放: ${marginAmount} USDT`);
-            }
-            setMarginModalOpen(false);
-            setRefreshKey(k => k + 1);
-        } catch (err: any) {
-            showToast('error', `金库异常: ${err?.reason || err?.message}`);
-        }
-    };
-
-    const openArbitrationModal = (orderId: number) => {
-        setArbitrationOrderId(orderId);
-        setArbitrationModalOpen(true);
-    };
-
-    const handleArbitrationConfirm = async () => {
-        if (!arbitrationOrderId) return;
-        try {
-            await initiateArbitration(arbitrationOrderId);
-            showToast('success', '仲裁锁定触发生效，协议已硬制止结算流动。');
-            setArbitrationModalOpen(false);
-            setRefreshKey(k => k + 1);
-        } catch (err: any) {
-            showToast('error', `节点越权: ${err?.reason || err?.message}`);
-        }
-    };
-
-    const handleDynamicFeed = async (orderId: number) => {
-        const order = [...buyerOrders, ...sellerOrders].find(o => Number(o.orderId) === orderId);
-        const feedRule = order ? Number(order.feedRule || 0) : 0;
-        if (feedRule === 1) {
-            setVbfOrderId(orderId);
-            setVbfFeedType(1); 
-            setVbfIsInitial(false);
-            setVbfPrice('');
-            setVbfEvidence('');
-            setVbfModalOpen(true);
-            return;
-        }
-        setDynamicFeedLoading(orderId);
-        try {
-            await requestFeed(orderId, 1, 0);
-            showToast('success', '中场刷新快照已签发');
-            setRefreshKey(k => k + 1);
-        } catch (err: any) {
-            showToast('error', `快照签发失败: ${err?.reason || 'Rate limit'}`);
-        } finally {
-            setDynamicFeedLoading(null);
-        }
-    };
-
-    const handleVbfSubmit = async () => {
-        if (!vbfOrderId || !vbfPrice || parseFloat(vbfPrice) <= 0) return;
-        if (!vbfEvidence.trim()) return showToast('error', '流速基准材料不可为空白');
-        try {
-            await submitSuggestedPrice(vbfOrderId, vbfPrice, vbfEvidence, vbfFeedType, vbfIsInitial);
-            showToast('success', '您的价格基调已上抛对冲网络');
-            setVbfModalOpen(false);
-            setFeedRequestedOrders(prev => new Set(prev).add(vbfOrderId));
-            setRefreshKey(k => k + 1);
-        } catch (err: any) {
-            showToast('error', `拦截: ${err?.reason || err?.message}`);
-        }
-    };
-
-    const safeSum = (orders: any[], field: string): number => {
-        return orders.reduce((acc, o) => {
-            const val = o[field];
-            if (typeof val === 'bigint') return acc + usdtToNumber(val);
-            if (typeof val === 'number') return acc + val;
-            return acc;
-        }, 0);
-    };
-
-    const totalPnL = activeOrders.reduce((acc, order) => {
-        const settlement = calculateSettlementPnL(order);
-        const profitNum = viewMode === 'buyer' ? settlement.buyerProfit : settlement.sellerProfit;
-        return acc + profitNum;
-    }, 0);
-
+  if (!isConnected) {
     return (
-        <div className="max-w-[1280px] mx-auto px-6 py-12 flex flex-col pt-8">
-            <PageHeader 
-                title={`${viewMode === 'buyer' ? '我的资产买手队列' : '流动性承接作市表'}`}
-                description="管控您在 NST 网络的活动期权存续状况、预估潜盈极值并向协议主节点下达强制结算交收要求。"
-            />
-
-            <div className="flex flex-col mb-12 border border-white/[0.04] bg-white/[0.01] rounded-2xl p-4">
-               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="p-4 border-r border-white/[0.04]">
-                     <span className="text-[10px] font-bold uppercase text-gray-500 tracking-widest block mb-2">硬绑定在途风险口径</span>
-                     <span className="text-xl font-bold text-white tracking-wide">${safeSum(activeOrders, 'notionalUSDT').toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
-                  </div>
-                  <div className="p-4 border-r border-white/[0.04]">
-                     <span className="text-[10px] font-bold uppercase text-gray-500 tracking-widest block mb-2">排队堵塞 / 队列指令</span>
-                     <span className="text-xl font-bold text-white tracking-wide">{activeOrders.filter(o => getStatusNum(o) < ORDER_STATUS.LIVE).length} 单</span>
-                  </div>
-                  <div className="p-4 border-r border-white/[0.04]">
-                     <span className="text-[10px] font-bold uppercase text-gray-500 tracking-widest block mb-2">绝对锁定期权储备 (Margin)</span>
-                     <span className="text-xl font-bold text-white tracking-wide">${safeSum(activeOrders, 'marginAmount').toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
-                  </div>
-                  <div className="p-4">
-                     <span className="text-[10px] font-bold uppercase text-gray-500 tracking-widest block mb-2">预期清算留底 (Total Est. PnL)</span>
-                     <span className={`text-xl font-bold tracking-wide ${totalPnL >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                        {totalPnL >= 0 ? '+' : '-'}${Math.abs(totalPnL).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                     </span>
-                  </div>
-               </div>
-            </div>
-
-            <SectionCard noPadding className="border-white/[0.03]">
-                <div className="flex flex-col md:flex-row justify-between items-center bg-white/[0.01] p-4 border-b border-white/[0.04] gap-4">
-                    <PillTab 
-                        options={[{label: '核心买入 (CALL/PUT)', value: 'buyer'}, {label: '机构做市承接', value: 'seller'}]}
-                        activeValue={viewMode}
-                        onChange={(v) => setPerspective(v as 'buyer'|'seller')}
-                    />
-
-                    <div className="flex gap-2 bg-black p-1.5 rounded-full overflow-x-auto w-full md:w-auto">
-                        {[
-                            { key: 'all' as StatusFilter, label: '跨域全揽' },
-                            { key: 'rfq' as StatusFilter, label: '磋商' },
-                            { key: 'pending_feed' as StatusFilter, label: '待价' },
-                            { key: 'live' as StatusFilter, label: '活性持仓' },
-                            { key: 'settlement' as StatusFilter, label: '仲裁交收' },
-                            { key: 'history' as StatusFilter, label: '断桥废弃' },
-                        ].map(tab => (
-                            <button
-                                key={tab.key}
-                                onClick={() => setStatusFilter(tab.key)}
-                                className={`px-4 py-2 rounded-full text-[10px] font-bold tracking-widest whitespace-nowrap transition-all ${statusFilter === tab.key ? 'bg-white/10 text-white' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="flex flex-col divide-y divide-white/[0.03]">
-                    {loading ? (
-                       <div className="h-64 flex items-center justify-center text-gray-500 text-sm tracking-widest animate-pulse">
-                           网络状态同步切片获取中 ...
-                       </div>
-                    ) : activeOrders.length === 0 ? (
-                       <div className="h-64 flex flex-col items-center justify-center text-center">
-                           <span className="text-gray-600 block mb-3 text-2xl">⚡</span>
-                           <h3 className="text-gray-500 text-sm tracking-widest font-bold">该维度下暂无触发存续痕迹</h3>
-                       </div>
-                    ) : (
-                        activeOrders.map((order, i) => (
-                           <div key={i} className="p-6 md:p-8 flex flex-col xl:flex-row xl:items-center gap-6 xl:gap-10 hover:bg-white/[0.01] transition-all">
-                               
-                               {/* Row Profile */}
-                               <div className="flex-1 space-y-5">
-                                   <div className="flex items-center flex-wrap gap-3">
-                                       <StatusBadge status={getStatusNum(order) >= 4 ? 'success' : getStatusNum(order) === 10 ? 'ghost' : 'default'} customLabel={getStatusLabel(order)} />
-                                       {Number(order.feedRule) === 1 && (
-                                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase tracking-widest">
-                                               基准流速核对机制
-                                           </span>
-                                       )}
-                                       <Link to={`/order/${order.orderId}`} className="text-[11px] font-bold text-emerald-500 hover:text-emerald-400 transition-colors uppercase ml-auto xl:ml-0 font-mono bg-emerald-500/10 px-3 py-1 rounded-full">
-                                           溯源 #{order.orderId} →
-                                       </Link>
-                                   </div>
-                                   
-                                   <div className="flex items-center gap-4">
-                                       <h4 className="text-2xl font-black text-white tracking-wide">{order.underlyingCode || order.underlyingName}</h4>
-                                       <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/[0.02] border border-white/5">
-                                           <span className={`text-xs font-bold uppercase ${getDirectionStr(order.direction) === 'CALL' ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                               {getDirectionStr(order.direction)}
-                                           </span>
-                                           <span className="text-gray-600">|</span>
-                                           <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                                               T+{Number(order.exerciseDelay || 0)}
-                                           </span>
-                                       </div>
-                                   </div>
-                                   
-                                   <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 pt-2">
-                                       <div className="flex flex-col gap-1.5">
-                                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">极值本金流</span>
-                                           <span className="text-sm font-bold text-white">{formatAmount(order.notionalUSDT)}</span>
-                                       </div>
-                                       <div className="flex flex-col gap-1.5">
-                                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">交割碰撞参照</span>
-                                           <span className="text-sm font-bold text-gray-300">
-                                               {order.strikePrice && Number(order.strikePrice) > 0 ? `$${Number(formatUnits(order.strikePrice, 18)).toLocaleString()}` : (order.refPrice ? `$${order.refPrice}` : '--')}
-                                           </span>
-                                       </div>
-                                       <div className="flex flex-col gap-1.5">
-                                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">末次心跳馈线</span>
-                                           <span className="text-sm font-bold text-sky-400">
-                                               {order.lastFeedPrice && Number(order.lastFeedPrice) > 0 ? `$${Number(formatUnits(order.lastFeedPrice, 18)).toLocaleString()}` : '--'}
-                                           </span>
-                                       </div>
-                                       <div className="flex flex-col gap-1.5">
-                                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">预支清算时限</span>
-                                           <span className="text-sm font-bold text-emerald-500">{getExpiryCountdown(order.expiryTimestamp || 0)}</span>
-                                       </div>
-                                       <div className="flex flex-col gap-1.5 p-3 -mt-2 -mb-2 bg-white/[0.02] rounded-xl border border-white/5">
-                                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">实际交收盈出</span>
-                                           <span className={`text-base font-black ${getPnLColor(order)}`}>{calculatePnL(order)}</span>
-                                       </div>
-                                   </div>
-                               </div>
-
-                               {/* Action Triggers */}
-                               <div className="flex flex-col gap-3 min-w-[200px] border-t xl:border-t-0 xl:border-l border-white/[0.04] pt-4 xl:pt-0 xl:pl-8">
-                                   
-                                   {viewMode === 'seller' && getStatusNum(order) === ORDER_STATUS.LIVE && (
-                                       <div className="flex flex-col gap-1 mb-2 bg-white/[0.01] p-3 rounded-lg border border-white/5">
-                                            <div className="flex justify-between items-center text-[9px] font-bold text-gray-500 uppercase tracking-widest">
-                                                <span>强平风控壁垒量能</span>
-                                                <span className={getMarginHealthStatus(order) === 'healthy' ? 'text-emerald-500' : 'text-rose-500'}>
-                                                    {getMarginHealthPercent(order).toFixed(0)}%
-                                                </span>
-                                            </div>
-                                            <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden mt-1">
-                                                <div 
-                                                    className={`h-full rounded-full ${getMarginHealthStatus(order) === 'healthy' ? 'bg-emerald-500' : 'bg-rose-500'}`} 
-                                                    style={{ width: `${Math.min(100, getMarginHealthPercent(order))}%` }}
-                                                />
-                                            </div>
-                                       </div>
-                                   )}
-
-                                   {getArbitrationCountdown(order) && (
-                                       <div className={`p-2 rounded-lg text-center text-[9px] font-bold uppercase tracking-widest border ${getArbitrationCountdown(order) === '时效流失' ? 'bg-gray-500/10 text-gray-500 border-white/5' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'}`}>
-                                           仲裁窗口保护: {getArbitrationCountdown(order)}
-                                       </div>
-                                   )}
-
-                                   {canInitiateFeed(order) && (
-                                       feedRequestedOrders.has(Number(order.orderId)) ? (
-                                           <div className="w-full py-2.5 bg-sky-500/10 border border-sky-500/20 rounded-lg text-center text-[10px] font-bold text-sky-400 tracking-widest">节点回传中...</div>
-                                       ) : (
-                                           <ActionButton onClick={() => handleInitiateFeed(Number(order.orderId))} disabled={initFeedLoading === Number(order.orderId) || feedLoading} className="w-full">
-                                               {initFeedLoading === Number(order.orderId) ? '···' : '强令快照确认起运'}
-                                           </ActionButton>
-                                       )
-                                   )}
-
-                                   {viewMode === 'buyer' && (
-                                       <>
-                                           <ActionButton 
-                                               onClick={() => handleExerciseWithFeed(order.orderId)} 
-                                               disabled={!canExercise(order) || feedLoading} 
-                                               variant={!canExercise(order) ? 'ghost' : 'primary'}
-                                               className="w-full"
-                                           >
-                                               {getStatusNum(order) === ORDER_STATUS.LIVE && !isExerciseDelayMet(order) ? getTplusXCountdown(order) : '提前锁收请求'}
-                                           </ActionButton>
-                                           <ActionButton 
-                                               onClick={() => handleAction(() => settleOrder(order.orderId), '终端交割结算')} 
-                                               disabled={!canSettle(order)} 
-                                               variant={!canSettle(order) ? 'ghost' : 'ghost'}
-                                               className="w-full"
-                                           >
-                                               签发底层交割清算
-                                           </ActionButton>
-                                       </>
-                                   )}
-                                   
-                                   {viewMode === 'seller' && (
-                                       <>
-                                           {canAddMargin(order) && (
-                                               <div className="flex gap-2">
-                                                   <ActionButton onClick={() => openMarginModal(order.orderId, 'add')} className="flex-1">拔高底池</ActionButton>
-                                                   <ActionButton onClick={() => handleDynamicFeed(order.orderId)} disabled={dynamicFeedLoading === order.orderId} variant="ghost" className="flex-1 border border-white/20">{dynamicFeedLoading === order.orderId ? '...' : '重溯喂源'}</ActionButton>
-                                               </div>
-                                           )}
-                                           {canWithdraw(order) && (
-                                               <ActionButton onClick={() => openMarginModal(order.orderId, 'withdraw')} variant="ghost" className="w-full text-gray-500 hover:text-white">回收超量沉淀资金包</ActionButton>
-                                           )}
-                                       </>
-                                   )}
-
-                                   {canArbitrate(order) && (
-                                       <ActionButton onClick={() => openArbitrationModal(order.orderId)} variant="ghost" className="w-full !border-rose-500/30 !text-rose-500 hover:bg-rose-500/10 border">不服从并要求高阶仲裁</ActionButton>
-                                   )}
-                               </div>
-                           </div>
-                        ))
-                    )}
-                </div>
-            </SectionCard>
-
-
-            {/* Modals 统一为标准拟态 */}
-            {marginModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-                    <SectionCard title={marginModalType === 'add' ? '追调网络存入担保金' : '超限保证金安全回撤'} className="w-full max-w-md mx-4 animate-in zoom-in-95" noPadding>
-                        <div className="p-6">
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3">目标转移量级 (USDT)</label>
-                            <input
-                                type="number"
-                                value={marginAmount}
-                                onChange={(e) => setMarginAmount(e.target.value)}
-                                placeholder="绝对资产基数..."
-                                className="nst-input w-full p-4 mb-6"
-                                autoFocus
-                            />
-                            <div className="flex gap-3">
-                                <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)} className="flex-1">中置弃约</ActionButton>
-                                <ActionButton onClick={handleMarginSubmit} className="flex-1">双信道签名批准交易</ActionButton>
-                            </div>
-                        </div>
-                    </SectionCard>
-                </div>
-            )}
-
-            {arbitrationModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-                    <SectionCard title={<div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"/>特许仲裁机房切入</div>} className="w-full max-w-md mx-4 animate-in zoom-in-95 !border-rose-500/30" noPadding>
-                        <div className="p-6 space-y-6">
-                            <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4 text-center">
-                                <span className="block text-4xl font-black text-white italic tracking-tighter mb-1">-30 <span className="text-xl text-rose-500">USDT</span></span>
-                                <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">单次终局申诉燃烧</span>
-                            </div>
-                            <p className="text-[11px] font-bold text-gray-500 text-center leading-relaxed">
-                                强制命令主从网络脱队，指定最高级喂价员穿透清算底层池数据。若原预言机有罪，将返还并重算交收分红边界！
-                            </p>
-                            <div className="flex gap-3 pt-2">
-                                <ActionButton variant="ghost" onClick={() => setArbitrationModalOpen(false)} className="flex-1">妥协接纳</ActionButton>
-                                <ActionButton onClick={handleArbitrationConfirm} className="flex-1 !bg-rose-600 hover:!bg-rose-500">签立申诉对赌状</ActionButton>
-                            </div>
-                        </div>
-                    </SectionCard>
-                </div>
-            )}
-
-            <FeedTierModal
-                isOpen={tierModalOpen}
-                onClose={() => { setTierModalOpen(false); setTierModalOrderId(null); }}
-                onConfirm={handleConfirmFeed}
-                loading={initFeedLoading !== null}
-                feedFees={feedFees}
-            />
-
-            {vbfModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-                    <SectionCard title={<div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-sky-500"/>{vbfFeedType === 0 ? '期初' : vbfFeedType === 1 ? '动态' : '期末'}流量平推核查申报</div>} className="w-full max-w-lg mx-4 animate-in zoom-in-95 !border-sky-500/30" noPadding>
-                        <div className="p-6 space-y-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">锚点重分配主见价 (USD)</label>
-                                <input
-                                    type="number" step="0.01"
-                                    value={vbfPrice}
-                                    onChange={e => setVbfPrice(e.target.value)}
-                                    placeholder="底层确切金额指引"
-                                    className="nst-input w-full p-4 font-mono text-xl"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">不可篡改的公鉴说明溯源口</label>
-                                <textarea
-                                    value={vbfEvidence}
-                                    onChange={e => setVbfEvidence(e.target.value)}
-                                    placeholder="如: 纽约时段场外结汇交割单快照"
-                                    rows={3}
-                                    className="nst-input w-full p-4 resize-none"
-                                />
-                            </div>
-                            <p className="text-[9px] font-bold text-sky-400/50 uppercase tracking-widest bg-sky-500/5 p-3 rounded-lg text-center border border-sky-500/10">
-                                此基准若遭核验拒绝，本次对撞挂标将被协议自动视作非法破坏并执行终结。
-                            </p>
-                            <div className="flex gap-3 pt-2">
-                                <ActionButton variant="ghost" onClick={() => setVbfModalOpen(false)} className="flex-1">阻断申报流</ActionButton>
-                                <ActionButton onClick={handleVbfSubmit} disabled={vbfLoading || !vbfPrice || !vbfEvidence.trim()} className="flex-1 !bg-sky-600">强制递交给审片组</ActionButton>
-                            </div>
-                        </div>
-                    </SectionCard>
-                </div>
-            )}
-        </div>
+      <div className="mx-auto max-w-4xl">
+        <SectionCard>
+          <div className="space-y-2 text-center">
+            <div className="text-lg font-semibold text-foreground">请先连接钱包</div>
+            <div className="text-sm text-muted-foreground">连接钱包后即可查看订单状态、发起喂价、追加保证金以及执行结算操作。</div>
+          </div>
+        </SectionCard>
+      </div>
     );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        title="订单工作台"
+        description="统一查看买方与卖方订单，处理喂价、行权、保证金、结算与仲裁。"
+        action={
+          <PillTab
+            options={[
+              { label: '买方视角', value: 'buyer' },
+              { label: '卖方视角', value: 'seller' },
+            ]}
+            activeValue={perspective}
+            onChange={(value) => setPerspective(value as 'buyer' | 'seller')}
+          />
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="订单总数" value={sourceOrders.length} icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" />} />
+        <StatCard label="持仓中订单" value={summary.liveCount} highlight icon={<Icon path="M12 3 4 7v10l8 4 8-4V7l-8-4Z" className="h-6 w-6 text-sky-400" />} />
+        <StatCard label="待喂价订单" value={summary.pendingCount} icon={<Icon path="M12 8v5l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" className="h-6 w-6 text-violet-400" />} />
+        <StatCard
+          label="当前名义本金"
+          value={`$${summary.totalNotional.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+          trend={summary.pnl >= 0 ? `PnL +$${summary.pnl.toFixed(2)}` : `PnL -$${Math.abs(summary.pnl).toFixed(2)}`}
+          highlight
+          icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-cyan-400" />}
+        />
+      </div>
+
+      <SectionCard>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <PillTab
+            options={statusFilterOptions}
+            activeValue={statusFilter}
+            onChange={(value) => setStatusFilter(value as StatusFilter)}
+            className="w-full overflow-x-auto sm:w-auto"
+          />
+          <ActionButton variant="ghost" onClick={refreshOrders}>
+            刷新订单
+          </ActionButton>
+        </div>
+      </SectionCard>
+
+      {loading ? (
+        <SectionCard>
+          <div className="py-10 text-center text-sm text-muted-foreground">正在同步链上订单...</div>
+        </SectionCard>
+      ) : orders.length === 0 ? (
+        <EmptyState
+          title="当前筛选下暂无订单"
+          message="您可以先前往买方大厅或卖方大厅创建订单，返回这里统一处理后续生命周期。"
+          action={
+            <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+              <Link to="/buyer-hall">
+                <ActionButton className="w-full">进入买方大厅</ActionButton>
+              </Link>
+              <Link to="/seller-hall">
+                <ActionButton className="w-full" variant="ghost">
+                  进入卖方大厅
+                </ActionButton>
+              </Link>
+            </div>
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {orders.map((order) => {
+            const orderId = Number(order.orderId);
+            const status = getStatusValue(order);
+            const pnl = calculatePnL(order, perspective);
+            const isSellerOrder = perspective === 'seller';
+            const busy = workingOrderId === orderId || feedLoading || vbfLoading;
+
+            return (
+              <SectionCard
+                key={orderId}
+                className="overflow-hidden"
+                title={
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">
+                        {order.underlyingName} ({order.underlyingCode})
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">订单 #{orderId}</div>
+                    </div>
+                    <StatusBadge status={getStatusLabel(status)} />
+                  </div>
+                }
+                action={
+                  <Link className="text-sm font-medium text-primary" to={`/order/${orderId}`}>
+                    查看详情
+                  </Link>
+                }
+              >
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl border border-border bg-secondary/20 p-3">
+                      <div className="text-xs text-muted-foreground">方向</div>
+                      <div className="mt-2 text-base font-semibold text-foreground">{getDirectionLabel(order)}</div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-secondary/20 p-3">
+                      <div className="text-xs text-muted-foreground">名义本金</div>
+                      <div className="mt-2 text-base font-semibold text-foreground">{formatMoney(order.notionalUSDT)}</div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-secondary/20 p-3">
+                      <div className="text-xs text-muted-foreground">最新盈亏</div>
+                      <div className={`mt-2 text-base font-semibold ${pnl.positive ? 'text-primary' : 'text-rose-400'}`}>
+                        {pnl.positive ? '+' : '-'}${Math.abs(pnl.value).toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-secondary/20 p-3">
+                      <div className="text-xs text-muted-foreground">到期时间</div>
+                      <div className="mt-2 text-sm font-semibold text-foreground">{formatDate(order.expiryTimestamp)}</div>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-border bg-secondary/20 p-4 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">期初价格</span>
+                        <span className="font-medium text-foreground">{formatMoney(order.strikePrice || order.refPrice)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-muted-foreground">最新喂价</span>
+                        <span className="font-medium text-foreground">{formatMoney(order.lastFeedPrice)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-muted-foreground">期权费</span>
+                        <span className="font-medium text-foreground">{formatMoney(order.premiumAmount)}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border bg-secondary/20 p-4 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">当前保证金</span>
+                        <span className="font-medium text-foreground">{formatMoney(order.currentMargin || order.marginAmount)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-muted-foreground">T+X 条件</span>
+                        <span className="font-medium text-foreground">{getExerciseText(order)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-muted-foreground">喂价规则</span>
+                        <span className="font-medium text-foreground">{Number(order.feedRule || 0) === 1 ? '跟量成交' : '标准喂价'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {isSellerOrder && status === ORDER_STATUS.MATCHED ? (
+                      <ActionButton onClick={() => handleInitialFeed(order)} disabled={busy}>
+                        {busy ? '处理中...' : '发起初始喂价'}
+                      </ActionButton>
+                    ) : null}
+
+                    {status === ORDER_STATUS.LIVE ? (
+                      <ActionButton variant="ghost" onClick={() => handleDynamicFeed(order)} disabled={busy}>
+                        {busy ? '处理中...' : '发起动态喂价'}
+                      </ActionButton>
+                    ) : null}
+
+                    {!isSellerOrder && status === ORDER_STATUS.LIVE ? (
+                      <ActionButton onClick={() => handleExercise(order)} disabled={busy || !getExerciseReady(order)}>
+                        {getExerciseReady(order) ? '提前行权' : '未满足 T+X'}
+                      </ActionButton>
+                    ) : null}
+
+                    {isSellerOrder && status === ORDER_STATUS.LIVE ? (
+                      <>
+                        <ActionButton variant="ghost" onClick={() => openMarginModal(orderId, 'add')} disabled={busy}>
+                          追加保证金
+                        </ActionButton>
+                        <ActionButton variant="ghost" onClick={() => openMarginModal(orderId, 'withdraw')} disabled={busy}>
+                          提取超额保证金
+                        </ActionButton>
+                      </>
+                    ) : null}
+
+                    {status === ORDER_STATUS.PENDING_SETTLEMENT ? (
+                      <>
+                        <ActionButton onClick={() => handleSettle(orderId)} disabled={busy}>
+                          执行结算
+                        </ActionButton>
+                        <ActionButton variant="ghost" onClick={() => setArbitrationOrderId(orderId)} disabled={busy}>
+                          发起仲裁
+                        </ActionButton>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              </SectionCard>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={marginModalOpen} title={marginAction === 'add' ? '追加保证金' : '提取超额保证金'} onClose={() => setMarginModalOpen(false)}>
+        <div className="space-y-4">
+          <div className="text-sm text-muted-foreground">
+            {marginAction === 'add' ? '输入本次需要追加的保证金额度。' : '仅可提取超出初始保证金的余额。'}
+          </div>
+          <input className="nst-input" value={marginAmount} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
+          <div className="grid grid-cols-2 gap-3">
+            <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)}>
+              取消
+            </ActionButton>
+            <ActionButton onClick={handleMarginSubmit} disabled={!marginAmount || Number(marginAmount) <= 0}>
+              确认提交
+            </ActionButton>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={arbitrationOrderId !== null} title="发起仲裁" onClose={() => setArbitrationOrderId(null)}>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+            发起仲裁将支付 30 USDT 仲裁费，并进入高级喂价复核流程。
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <ActionButton variant="ghost" onClick={() => setArbitrationOrderId(null)}>
+              取消
+            </ActionButton>
+            <ActionButton onClick={handleArbitration}>确认发起</ActionButton>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={vbfModalOpen} title="提交跟量成交价格" onClose={() => setVbfModalOpen(false)}>
+        <div className="space-y-4">
+          <div className="text-sm text-muted-foreground">请输入建议成交价，并补充成交依据或参考说明。</div>
+          <input className="nst-input" value={vbfSuggestedPrice} onChange={(e) => setVbfSuggestedPrice(e.target.value)} placeholder="建议成交价" />
+          <textarea
+            className="nst-input min-h-[120px] resize-none py-3"
+            value={vbfEvidence}
+            onChange={(e) => setVbfEvidence(e.target.value)}
+            placeholder="成交依据、盘口说明、截图摘要等"
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <ActionButton variant="ghost" onClick={() => setVbfModalOpen(false)}>
+              取消
+            </ActionButton>
+            <ActionButton onClick={handleVbfSubmit} disabled={!vbfSuggestedPrice || !vbfEvidence.trim()}>
+              提交建议价格
+            </ActionButton>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
 }
 
 export default MyOrders;

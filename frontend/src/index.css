@@ -1,279 +1,317 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
 :root {
-  /* =========================================
-     GLOBAL DESIGN TOKENS (NST Finance Style)
-     ========================================= */
+  --background: oklch(0.13 0.02 260);
+  --foreground: oklch(0.98 0 0);
+  --card: oklch(0.16 0.02 260);
+  --card-foreground: oklch(0.98 0 0);
+  --popover: oklch(0.16 0.02 260);
+  --popover-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.75 0.18 160);
+  --primary-foreground: oklch(0.13 0.02 260);
+  --secondary: oklch(0.22 0.02 260);
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(0.22 0.02 260);
+  --muted-foreground: oklch(0.65 0 0);
+  --accent: oklch(0.65 0.2 280);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.28 0.02 260);
+  --input: oklch(0.22 0.02 260);
+  --ring: oklch(0.75 0.18 160);
+  --radius: 0.75rem;
 
-  /* 1. Backgrounds & Surfaces */
-  --bg-main: #0B0E14;          /* 极暗蓝灰背景 */
-  --bg-card: rgba(19, 24, 33, 0.6);  /* 暗色玻璃面板 */
-  --bg-card-hover: rgba(26, 33, 44, 0.8);
-  --bg-surface: #141A23;       /* 实体表面 */
-  --bg-input: rgba(0, 0, 0, 0.4);
-  
-  /* 2. Accents & Highlighting (青翠绿系列) */
-  --accent-primary: #10B981;   /* 主绿 (Emerald 500) */
-  --accent-hover: #059669;     /* 悬浮绿 (Emerald 600) */
-  --accent-glow: rgba(16, 185, 129, 0.15); /* 绿色辉光 */
-  --accent-rgb: 16, 185, 129;
-
-  /* 3. Borders & Dividers */
-  --border-light: rgba(255, 255, 255, 0.04);
-  --border-medium: rgba(255, 255, 255, 0.08);
-  --border-focus: rgba(16, 185, 129, 0.4);
-
-  /* 4. Typography (文字层级色值) */
-  --text-h1: #FFFFFF;                     /* 主标题（极其明亮） */
-  --text-h2: rgba(255, 255, 255, 0.9);    /* 二级标题 */
-  --text-body: rgba(255, 255, 255, 0.65); /* 正文/说明文字 */
-  --text-muted: rgba(255, 255, 255, 0.4); /* 极弱提示文字 */
-  --text-brand: #10B981;                  /* 品牌色重点文字 */
-
-  /* 5. Geometry (系统级圆角) */
-  --radius-sm: 0.5rem;    /* 小型控件、标签 */
-  --radius-md: 0.75rem;   /* 按钮、输入框 */
-  --radius-lg: 1.25rem;   /* 常规卡片 */
-  --radius-xl: 1.75rem;   /* 大尺寸背景卡片 */
-  
-  /* 6. Shadows */
-  --shadow-card: 0 10px 40px -10px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 4px 20px var(--accent-glow);
-
-  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  --nst-green: oklch(0.75 0.18 160);
+  --nst-cyan: oklch(0.7 0.15 200);
+  --nst-gold: oklch(0.8 0.15 85);
 }
 
-/* =========================================
-   BASE STYLES
-   ========================================= */
+@theme inline {
+  --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
 @layer base {
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background: var(--background);
+  }
+
   body {
-    background-color: var(--bg-main);
-    background-image: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.03) 0%, transparent 70%);
-    color: var(--text-body);
-    -webkit-font-smoothing: antialiased;
+    @apply bg-background text-foreground font-sans;
+    min-height: 100vh;
+    margin: 0;
     overflow-x: hidden;
-    position: relative;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(circle at top center, rgba(74, 222, 128, 0.07), transparent 38%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 24%);
+  }
+
+  #root {
     min-height: 100vh;
   }
 
-  /* Typography Base Sets */
-  h1, h2, h3, h4, h5, h6 {
-    color: var(--text-h1);
-    font-weight: 800;
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply text-foreground;
+    margin: 0;
   }
 }
 
-/* =========================================
-   COMPONENTS (UI 基础系统)
-   ========================================= */
 @layer components {
-  /* --- 1. 卡片系统 (Cards) --- */
-  .obsidian-glass, .nst-card {
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    background: var(--bg-card);
-    border: 1px solid var(--border-medium);
+  .glass {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+
+  .nst-card,
+  .obsidian-glass {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card);
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .obsidian-glass:hover, .nst-card:hover {
-    background: var(--bg-card-hover);
-    border-color: rgba(255, 255, 255, 0.12);
+  .nst-stat-card {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
 
-  /* --- 2. 按钮系统 (Buttons) --- */
   .btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent-primary);
-    color: #FFFFFF;
-    font-weight: 700;
-    border-radius: var(--radius-md);
-    padding: 0.75rem 1.5rem;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1px solid transparent;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.08), 0 8px 20px rgba(16, 185, 129, 0.14);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: var(--accent-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.3);
-  }
-
-  .btn-primary:active:not(:disabled) {
-    transform: translateY(1px);
-    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+    filter: brightness(1.04);
   }
 
   .btn-primary:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.3);
-    box-shadow: none;
-    border-color: var(--border-light);
+    @apply opacity-50 cursor-not-allowed;
   }
 
-  /* 次级/透明幽灵按钮 */
   .btn-ghost {
-    background: transparent;
-    border: 1px solid var(--border-medium);
-    color: var(--text-h2);
-    border-radius: var(--radius-md);
-    transition: all 0.2s ease;
-  }
-  
-  .btn-ghost:hover {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.15);
-    color: var(--text-h1);
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-input bg-background/70 text-sm font-medium text-foreground transition-colors;
   }
 
-  /* --- 3. 表单与输入 (Forms) --- */
-  .obsidian-input, .nst-input {
-    width: 100%;
-    background: var(--bg-input);
-    border: 1px solid var(--border-medium);
-    border-radius: var(--radius-md);
-    padding: 0.875rem 1.25rem;
-    color: var(--text-h1);
-    font-size: 0.95rem;
-    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  .btn-ghost:hover:not(:disabled) {
+    @apply bg-accent text-accent-foreground;
   }
 
-  .obsidian-input:focus, .nst-input:focus {
+  .glow-green {
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.16);
+  }
+
+  .nst-input,
+  .obsidian-input {
+    @apply flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm text-foreground;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+
+  .nst-input::placeholder,
+  .obsidian-input::placeholder {
+    color: color-mix(in oklab, var(--muted-foreground) 88%, transparent);
+  }
+
+  .nst-input:focus,
+  .obsidian-input:focus {
     outline: none;
-    border-color: var(--accent-primary);
-    background: rgba(0, 0, 0, 0.6);
-    box-shadow: 0 0 0 3px var(--accent-glow);
+    border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
   }
 
-  .obsidian-input::placeholder, .nst-input::placeholder {
-    color: var(--text-muted);
-  }
-
-  /* --- 4. 标签系统 (Labels & Badges) --- */
   .nst-badge-active {
-    background: var(--accent-glow);
-    color: var(--accent-primary);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    border-radius: var(--radius-sm);
-    padding: 0.25rem 0.6rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold;
+    background: rgba(16, 185, 129, 0.1);
+    color: rgb(74, 222, 128);
+    border-color: rgba(16, 185, 129, 0.24);
   }
 
   .nst-badge-neutral {
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-body);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    padding: 0.25rem 0.6rem;
-    font-size: 0.75rem;
-    font-weight: 600;
+    @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium;
+    background: rgba(255, 255, 255, 0.03);
+    color: color-mix(in oklab, var(--foreground) 78%, transparent);
+    border-color: rgba(255, 255, 255, 0.08);
   }
 
-  /* --- 5. 滚动条美化 (Custom Scrollbar) --- */
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
+
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
+
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
   }
 
-  /* =========================================
-     LEGACY SYSTEM (Elite Toast 保留区域)
-     ========================================= */
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateX(100%) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-15px);
+  }
+}
+
+@layer components {
+  .animate-float-slow {
+    animation: float-slow 4s ease-in-out infinite;
+  }
+
   .elite-toast-container {
     position: fixed;
-    top: 2rem;
-    right: 2rem;
+    top: 1.5rem;
+    right: 1rem;
     z-index: 9999;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.75rem;
     pointer-events: none;
   }
 
   .elite-toast-base {
     pointer-events: auto;
-    min-width: 320px;
-    padding: 1.25rem 1.5rem;
-    border-radius: var(--radius-lg);
+    min-width: 280px;
+    padding: 1rem 1.125rem;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    font-weight: 600;
+    gap: 0.75rem;
     font-size: 0.875rem;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--border-medium);
-    box-shadow: var(--shadow-card);
-    animation: toast-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    color: var(--text-h1);
-    background: var(--bg-card);
-  }
-
-  @keyframes toast-in {
-    from { transform: translateX(100%) scale(0.9); opacity: 0; }
-    to { transform: translateX(0) scale(1); opacity: 1; }
+    font-weight: 500;
+    color: var(--foreground);
+    animation: toast-in 0.35s ease forwards;
+    background: color-mix(in oklab, var(--card) 92%, transparent);
+    border: 1px solid color-mix(in oklab, var(--border) 92%, transparent);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: var(--radius-lg);
   }
 
   .elite-toast-success {
-    background: rgba(16, 185, 129, 0.1);
+    background: rgba(16, 185, 129, 0.12);
     border-color: rgba(16, 185, 129, 0.2);
-    box-shadow: 0 0 30px rgba(16, 185, 129, 0.1);
   }
-  .elite-toast-success span:first-child { color: #10b981; }
 
   .elite-toast-error {
-    background: rgba(239, 68, 68, 0.1);
+    background: rgba(239, 68, 68, 0.12);
     border-color: rgba(239, 68, 68, 0.2);
-    box-shadow: 0 0 30px rgba(239, 68, 68, 0.1);
   }
-  .elite-toast-error span:first-child { color: #ef4444; }
 
   .elite-toast-warning {
-    background: rgba(245, 158, 11, 0.1);
+    background: rgba(245, 158, 11, 0.12);
     border-color: rgba(245, 158, 11, 0.2);
-    box-shadow: 0 0 30px rgba(245, 158, 11, 0.1);
   }
-  .elite-toast-warning span:first-child { color: #f59e0b; }
 
   .elite-toast-info {
-    background: rgba(59, 130, 246, 0.1);
-    border-color: rgba(59, 130, 246, 0.2);
-    box-shadow: 0 0 30px rgba(59, 130, 246, 0.1);
+    background: rgba(34, 211, 238, 0.12);
+    border-color: rgba(34, 211, 238, 0.2);
   }
-  .elite-toast-info span:first-child { color: #3b82f6; }
 
   .elite-spinner {
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid rgba(255, 255, 255, 0.1);
-    border-top-color: var(--accent-primary);
-    border-radius: 50%;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    border-top-color: var(--primary);
+    border-radius: 999px;
     animation: spinner 0.8s linear infinite;
-  }
-
-  @keyframes spinner {
-    to { transform: rotate(360deg); }
   }
 }

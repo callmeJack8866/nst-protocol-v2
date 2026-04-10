@@ -1,128 +1,229 @@
-import { useState } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+
 import { useWalletContext } from '../context/WalletContext';
-import { useTranslation } from 'react-i18next';
 
-const Header: React.FC = () => {
+type NavItem = {
+  name: string;
+  path: string;
+  icon: React.ReactNode;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    name: '全网看板',
+    path: '/market',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <rect x="3" y="4" width="7" height="7" rx="1.5" />
+        <rect x="14" y="4" width="7" height="7" rx="1.5" />
+        <rect x="3" y="15" width="7" height="7" rx="1.5" />
+        <rect x="14" y="15" width="7" height="7" rx="1.5" />
+      </svg>
+    ),
+  },
+  {
+    name: '买方大厅',
+    path: '/buyer-hall',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    ),
+  },
+  {
+    name: '卖方大厅',
+    path: '/seller-hall',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M5 12h14M12 5l7 7-7 7" />
+      </svg>
+    ),
+  },
+  {
+    name: '我的订单',
+    path: '/orders',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M6 4h12a2 2 0 0 1 2 2v12H4V6a2 2 0 0 1 2-2Z" />
+        <path d="M8 9h8M8 13h5" />
+      </svg>
+    ),
+  },
+  {
+    name: '喂价节点',
+    path: '/feeder',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 4v16M4 12h16" />
+      </svg>
+    ),
+  },
+  {
+    name: '积分奖励',
+    path: '/points',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="m12 3 2.9 5.87 6.48.94-4.69 4.57 1.11 6.47L12 17.77 6.2 20.85l1.11-6.47L2.62 9.8l6.48-.94L12 3Z" />
+      </svg>
+    ),
+  },
+  {
+    name: '席位管理',
+    path: '/seat',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="m12 3 8 4v5c0 5-3.5 8.74-8 10-4.5-1.26-8-5-8-10V7l8-4Z" />
+      </svg>
+    ),
+  },
+  {
+    name: '我的账户',
+    path: '/profile',
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M5 20a7 7 0 0 1 14 0" />
+      </svg>
+    ),
+  },
+];
+
+const Header = () => {
   const { isConnected, account, connect } = useWalletContext();
-  const { t } = useTranslation();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  const formatAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+  const formattedAddress = useMemo(() => {
+    if (!account) return '';
+    return `${account.slice(0, 6)}...${account.slice(-4)}`;
+  }, [account]);
 
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname]);
 
-  const navLinks = [
-    { name: t('sidebar.market_overview', '全网看板'), path: '/market' },
-    { name: t('sidebar.buyer_hall', '买方大厅'), path: '/buyer-hall' },
-    { name: t('sidebar.seller_hall', '卖方大厅'), path: '/seller-hall' },
-    { name: t('nav.portfolio', '我的订单'), path: '/orders' },
-    { name: t('nav.oracle_node', '喂价节点'), path: '/feeder' },
-    { name: t('nav.rewards_hub', '资金管理'), path: '/points' },
-    { name: t('nav.seat_management', '席位设置'), path: '/seat' },
-    { name: t('nav.my_account', '个人面板'), path: '/profile' }
-  ];
+  useEffect(() => {
+    document.body.style.overflow = isMenuOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMenuOpen]);
+
+  const renderNavLink = (item: NavItem, mobile = false) => {
+    const active = location.pathname.startsWith(item.path);
+
+    return (
+      <Link
+        key={item.path}
+        to={item.path}
+        className={[
+          'flex items-center transition-all duration-200',
+          mobile
+            ? active
+              ? 'gap-3 rounded-xl bg-primary/20 px-4 py-3 text-primary'
+              : 'gap-3 rounded-xl px-4 py-3 text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
+            : active
+              ? 'gap-1.5 rounded-lg bg-primary/20 px-2 py-1.5 text-primary lg:px-3 lg:py-2'
+              : 'gap-1.5 rounded-lg px-2 py-1.5 text-muted-foreground hover:bg-secondary/50 hover:text-foreground lg:px-3 lg:py-2',
+        ].join(' ')}
+      >
+        <span className="shrink-0">{item.icon}</span>
+        <span className={mobile ? 'text-base font-medium' : 'hidden whitespace-nowrap text-xs font-medium lg:inline lg:text-sm'}>
+          {item.name}
+        </span>
+      </Link>
+    );
+  };
 
   return (
-    <header className="h-[76px] shrink-0 px-6 lg:px-8 flex items-center justify-between border-b border-white/[0.04] bg-[#0A0E17]/80 backdrop-blur-xl relative z-[100]">
-      <div className="flex items-center">
-        {/* Mobile menu toggle */}
-        <button
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="lg:hidden w-10 h-10 rounded-xl bg-white/[0.03] border border-white/5 flex items-center justify-center text-white mr-4"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            {isMenuOpen ? <path d="M18 6L6 18M6 6l12 12" /> : <path d="M4 6h16M4 12h16M4 18h16" />}
-          </svg>
-        </button>
-
-        <div className="flex items-center space-x-3 mr-4 sm:mr-8 cursor-pointer" onClick={() => window.location.href = '/market'}>
-          <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-[#0A0E17] font-black text-lg">N</div>
-          <h1 className="text-lg font-bold tracking-wide text-white whitespace-nowrap hidden sm:block">
-            NST Finance
-          </h1>
-          <span className="text-[10px] text-emerald-500 border border-emerald-500/20 bg-emerald-500/5 px-1.5 py-0.5 rounded ml-1 font-semibold hidden md:inline-block">Mainnet</span>
-        </div>
-
-        <div className="hidden lg:flex items-center space-x-1 mr-auto">
-          {navLinks.map(link => {
-            const isActive = location.pathname.startsWith(link.path);
-            return (
-              <Link
-                key={link.path}
-                to={link.path}
-                className={`px-4 py-2 rounded-full text-[14px] font-bold transition-colors ${
-                  isActive 
-                    ? 'bg-white/[0.04] text-emerald-400' 
-                    : 'text-gray-400 hover:text-white hover:bg-white/[0.02]'
-                }`}
-              >
-                {link.name}
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center space-x-2 md:space-x-3">
-          {/* Language Toggle (Mock) */}
-          <button className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.03] border border-white/5 text-gray-400 hover:text-white hover:bg-white/[0.06] transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path><path d="M2 12h20"></path></svg>
-          </button>
-
-          {/* Network Pill */}
-          <div className="hidden sm:flex items-center px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
-            <span className="text-xs font-bold text-gray-300">BSC</span>
-          </div>
-
-          {/* Wallet Pill */}
-          {!isConnected ? (
-            <button
-              onClick={connect}
-              className="flex items-center px-4 md:px-5 py-2 rounded-full bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] transition-colors group"
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-gray-500 mr-2 group-hover:bg-emerald-500 transition-colors" />
-              <span className="text-[12px] md:text-[13px] font-bold text-gray-200">
-                连接钱包
-              </span>
-            </button>
-          ) : (
-            <div className="flex items-center px-4 py-2 bg-white/[0.04] border border-white/10 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)] mr-2" />
-              <span className="text-[13px] font-bold text-gray-200 font-mono tracking-wide">
-                {formatAddress(account!)}
+    <>
+      <header className="glass-strong sticky top-0 z-50">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:h-16 sm:px-4 lg:px-8">
+          <Link to="/market" className="flex shrink-0 items-center gap-2 group">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-linear-to-br from-primary to-accent text-sm font-bold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.18)]">
+              N
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold leading-none text-foreground sm:text-base">NST Finance</span>
+              <span className="hidden rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary sm:inline-flex">
+                Mainnet
               </span>
             </div>
-          )}
-        </div>
-      </div>
+          </Link>
 
-      {/* Mobile Navigation Dropdown */}
-      {isMenuOpen && (
-        <div className="lg:hidden fixed inset-0 top-[72px] bg-obsidian-950/98 backdrop-blur-3xl z-[90] p-6 animate-in fade-in slide-in-from-top-4 duration-300">
-          <nav className="flex flex-col space-y-3">
-            {navLinks.map((link) => (
-              <Link
-                key={link.path}
-                to={link.path}
-                onClick={() => setIsMenuOpen(false)}
-                className={`px-5 py-4 rounded-2xl border transition-all duration-300 ${
-                  location.pathname.startsWith(link.path) 
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' 
-                    : 'bg-transparent border-transparent text-gray-400 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black tracking-widest">{link.name}</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={location.pathname.startsWith(link.path) ? 'opacity-100' : 'opacity-0'}>
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </div>
-              </Link>
-            ))}
+          <nav className="hidden items-center gap-0.5 md:flex lg:gap-1">
+            {NAV_ITEMS.map((item) => renderNavLink(item))}
           </nav>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              className="glass hidden h-8 w-8 items-center justify-center rounded-full bg-transparent text-muted-foreground sm:flex"
+              aria-label="语言切换"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
+              </svg>
+            </button>
+
+            <div className="glass hidden items-center rounded-full bg-transparent px-3 py-1.5 sm:flex">
+              <span className="text-xs font-medium text-foreground">BSC</span>
+            </div>
+
+            {!isConnected ? (
+              <button
+                type="button"
+                onClick={connect}
+                className="glass inline-flex h-8 items-center gap-2 rounded-full bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/8 sm:h-9 sm:px-4"
+              >
+                <span className="h-2 w-2 rounded-full bg-muted-foreground" />
+                连接钱包
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="glass inline-flex h-8 items-center gap-2 rounded-full bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/8 sm:h-9 sm:px-4"
+              >
+                <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(16,185,129,0.45)]" />
+                <span className="font-mono">{formattedAddress}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="glass inline-flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground md:hidden"
+              onClick={() => setIsMenuOpen((value) => !value)}
+              aria-label="打开菜单"
+            >
+              {isMenuOpen ? (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
-      )}
-    </header>
+      </header>
+
+      {isMenuOpen ? (
+        <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden" onClick={() => setIsMenuOpen(false)}>
+          <div
+            className="absolute left-0 right-0 top-14 border-b border-border bg-background px-4 py-4 shadow-xl sm:top-16"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="space-y-1">{NAV_ITEMS.map((item) => renderNavLink(item, true))}</div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 };
 

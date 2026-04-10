@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
+import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
 import { OrderCard } from '../components/OrderCard';
-import { PageHeader, EmptyState, LoadingState, SectionCard, StatCard, PillTab, ActionButton, StatusBadge } from '../components/UI';
-import { useNavigate } from 'react-router-dom';
-import { usdtToNumber } from '../utils/transformers';
 
 interface RFQOrder {
   orderId: number;
@@ -26,38 +27,38 @@ interface Quote {
   quoteId: number;
   orderId: number;
   seller: string;
-  sellerType: number;
   premiumRate: number;
   premiumAmount: bigint;
   marginRate: number;
   marginAmount: bigint;
-  liquidationRule: number;
-  consecutiveDays: number;
-  dailyLimitPercent: number;
-  createdAt: number;
   expiresAt: number;
   status: number;
 }
+
+const formatAddress = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`;
+
+const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} />
+  </svg>
+);
 
 export function BuyerHall() {
   const { account, connect } = useWalletContext();
   const { getAllActiveRFQs, getQuotesForOrder, acceptQuote, isConnected } = useOptions();
   const navigate = useNavigate();
 
-  const [filter, setFilter] = useState('ALL');
+  const [marketFilter, setMarketFilter] = useState('ALL');
   const [directionFilter, setDirectionFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [rfqs, setRfqs] = useState<RFQOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Modal & Logic State
-  const [showQuotesModal, setShowQuotesModal] = useState(false);
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [acceptError, setAcceptError] = useState('');
-  const [acceptSuccess, setAcceptSuccess] = useState(false);
-  const [isAccepting, setIsAccepting] = useState(false);
+  const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -65,251 +66,244 @@ export function BuyerHall() {
       try {
         const data = await getAllActiveRFQs();
         setRfqs(data);
-      } catch (err) { console.error(err); }
-      finally { setLoading(false); }
+      } catch (error) {
+        console.error('Failed to load buyer hall', error);
+      } finally {
+        setLoading(false);
+      }
     };
-    if (isConnected) fetchData(); else setLoading(false);
+
+    if (isConnected) fetchData();
+    else setLoading(false);
   }, [getAllActiveRFQs, isConnected]);
 
-  const handleAccept = async (quote: Quote) => {
-    if (!selectedRFQ) return;
+  const filteredRFQs = useMemo(() => {
+    return rfqs.filter((rfq) => {
+      const direction = typeof rfq.direction === 'string' ? rfq.direction.toUpperCase() : Number(rfq.direction) === 0 ? 'CALL' : 'PUT';
+      const search = searchQuery.trim().toLowerCase();
+
+      if (marketFilter !== 'ALL') {
+        const marketMatch = rfq.market.toUpperCase().includes(marketFilter) || rfq.country.toUpperCase().includes(marketFilter);
+        if (!marketMatch) return false;
+      }
+
+      if (directionFilter !== 'ALL' && direction !== directionFilter) return false;
+
+      if (!search) return true;
+      return rfq.underlyingName.toLowerCase().includes(search) || rfq.underlyingCode.toLowerCase().includes(search);
+    });
+  }, [directionFilter, marketFilter, rfqs, searchQuery]);
+
+  const totalNotional = useMemo(() => filteredRFQs.reduce((sum, item) => sum + usdtToNumber(item.notionalUSDT), 0), [filteredRFQs]);
+
+  const openQuotes = async (rfq: RFQOrder) => {
+    setSelectedRFQ(rfq);
     setAcceptError('');
-    setIsAccepting(true);
+    setLoadingQuotes(true);
+
+    try {
+      const nextQuotes = await getQuotesForOrder(rfq.orderId);
+      setQuotes(nextQuotes.filter((item: Quote) => item.status === 0));
+    } catch (error) {
+      console.error('Failed to load quotes', error);
+      setQuotes([]);
+    } finally {
+      setLoadingQuotes(false);
+    }
+  };
+
+  const handleAcceptQuote = async (quote: Quote) => {
+    if (!selectedRFQ) return;
+    setAcceptingQuoteId(quote.quoteId);
+    setAcceptError('');
     try {
       await acceptQuote(quote.quoteId, quote.premiumAmount, selectedRFQ.notionalUSDT);
-      setAcceptSuccess(true);
-      setTimeout(() => {
-        setShowQuotesModal(false);
-        setAcceptSuccess(false);
-        getAllActiveRFQs().then(data => setRfqs(data));
-      }, 2000);
-    } catch (err: any) {
-      setAcceptError(err.message || '交易失败：请检查钱包授权或询价单状态');
+      setSelectedRFQ(null);
+      const nextOrders = await getAllActiveRFQs();
+      setRfqs(nextOrders);
+    } catch (error: any) {
+      setAcceptError(error?.message || '接受报价失败，请检查钱包授权和余额。');
+    } finally {
+      setAcceptingQuoteId(null);
     }
-    finally { setIsAccepting(false); }
   };
-
-  const getDirectionStr = (direction: any): string => {
-    if (typeof direction === 'string') return direction;
-    return Number(direction) === 0 ? 'CALL' : 'PUT';
-  };
-
-  const filteredRFQs = rfqs.filter((rfq) => {
-    if (filter !== 'ALL' && !rfq.market.toUpperCase().includes(filter) && !rfq.country.toUpperCase().includes(filter)) return false;
-    if (directionFilter !== 'ALL' && getDirectionStr(rfq.direction).toUpperCase() !== directionFilter) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return rfq.underlyingName.toLowerCase().includes(q) || rfq.underlyingCode.toLowerCase().includes(q);
-    }
-    return true;
-  });
 
   return (
-    <div className="w-full flex-1 flex flex-col pt-8">
-      
-      {/* 头部导航与指标区 */}
-      <PageHeader 
-        title="买方大厅" 
-        description="向全网发配带有自定义参数的标的资产询价单 (RFQ)，并比对做市商返回的接单流。"
-        action={
-          <ActionButton onClick={() => navigate('/create-rfq')}>
-            + 创建期权询价
-          </ActionButton>
-        }
+    <div className="pb-10">
+      <PageHeader
+        title="买方大厅"
+        description="向网络发布期权 RFQ，筛选标的与方向，并从返回的卖方报价中选择成交。"
+        action={<ActionButton onClick={() => navigate('/create-rfq')}>创建询价单</ActionButton>}
       />
 
-      <SectionCard className="mb-8 font-mono">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          <StatCard 
-              label="网内待响应询价" 
-              value={loading ? '--' : rfqs.length} 
-              highlight
-          />
-          <StatCard 
-              label="全量流通池市值" 
-              value={'--'} // Derived or backend value reserved
-          />
-        </div>
-      </SectionCard>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="活跃 RFQ" value={loading ? '--' : filteredRFQs.length} highlight icon={<Icon path="M4 7h16M4 12h16M4 17h16" />} />
+        <StatCard label="名义本金" value={`$${Math.round(totalNotional).toLocaleString()}`} icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-sky-400" />} />
+        <StatCard label="市场范围" value={marketFilter === 'ALL' ? '全部' : marketFilter} icon={<Icon path="M3 12h18M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9Z" className="h-6 w-6 text-violet-400" />} />
+        <StatCard label="方向筛选" value={directionFilter === 'ALL' ? '全部' : directionFilter} icon={<Icon path="M7 7h10M5 12h14M8 17h8" className="h-6 w-6 text-cyan-400" />} />
+      </div>
 
-      <div className="space-y-6">
-        {/* 检索流与过滤器 */}
-        <div className="flex flex-col xl:flex-row justify-between items-center gap-6 pb-6 border-b border-white/[0.04]">
-          <div className="relative w-full xl:w-[380px]">
+      <SectionCard className="mt-6">
+        <div className="flex flex-col gap-4">
+          <div className="relative">
             <input
               type="text"
-              placeholder="检索资产名称、代码..."
-              className="nst-input pl-11 pr-4 py-3 text-sm"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="搜索资产名称或代码"
+              className="nst-input pl-11"
             />
-            <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+            <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <PillTab 
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <PillTab
+              className="max-w-full overflow-x-auto hide-scrollbar"
               options={[
-                { label: '所有市场', value: 'ALL' },
+                { label: '全部市场', value: 'ALL' },
                 { label: '美股', value: 'US' },
-                { label: '加密资产', value: 'CRYPTO' }
+                { label: '加密资产', value: 'CRYPTO' },
               ]}
-              activeValue={filter}
-              onChange={setFilter}
+              activeValue={marketFilter}
+              onChange={setMarketFilter}
             />
-            <PillTab 
+
+            <PillTab
+              className="max-w-full overflow-x-auto hide-scrollbar"
               options={[
                 { label: '全部方向', value: 'ALL' },
-                { label: '看涨 (CALL)', value: 'CALL' },
-                { label: '看跌 (PUT)', value: 'PUT' }
+                { label: '看涨 Call', value: 'CALL' },
+                { label: '看跌 Put', value: 'PUT' },
               ]}
               activeValue={directionFilter}
               onChange={setDirectionFilter}
             />
           </div>
         </div>
+      </SectionCard>
 
-        {/* 列表区 */}
-        <div className="min-h-[400px]">
-          {!isConnected ? (
-            <EmptyState 
-              icon={<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
-              title="应用核心已冻结" 
-              message="请连接主要 Web3 钱包以启动流动性捕获查询。"
-              action={<ActionButton onClick={() => connect()} className="mt-6">连接安全钱包</ActionButton>}
-            />
-          ) : loading ? (
-            <LoadingState text="正在索引区块链节点询单网络..." />
-          ) : (
-            <div className="grid grid-cols-1 gap-6">
-              {filteredRFQs.map((rfq) => (
-                <OrderCard
-                  key={rfq.orderId}
-                  order={{
-                    orderId: rfq.orderId,
-                    underlyingName: rfq.underlyingName,
-                    underlyingCode: rfq.underlyingCode,
-                    market: rfq.market,
-                    direction: rfq.direction,
-                    notionalUSDT: usdtToNumber(rfq.notionalUSDT),
-                    premiumRate: rfq.maxPremiumRate,
-                    expiryTimestamp: rfq.expiryTimestamp,
-                    status: rfq.status,
-                    sellerType: 'Open Market',
-                    refPrice: rfq.refPrice,
-                    createdAt: rfq.createdAt
-                  }}
-                  onAction={rfq.buyer.toLowerCase() === account?.toLowerCase() && (rfq.status === 'QUOTING' || rfq.status === 'RFQ_CREATED') ? async (id) => {
-                    setSelectedRFQ(rfq);
-                    setShowQuotesModal(true);
-                    setLoadingQuotes(true);
-                    try {
-                      const q = await getQuotesForOrder(id);
-                      setQuotes(q.filter((item: any) => item.status === 0)); // Only show pending quotes
-                    } finally { setLoadingQuotes(false); }
-                  } : undefined}
-                  actionLabel="检阅并响应报价"
-                />
-              ))}
-              {filteredRFQs.length === 0 && (
-                <EmptyState 
-                  title="未发现流通性线索" 
-                  message="当前条件组合匹配为空，或者网络暂处于非活跃期。请释放部分过滤阀值重新扫描。"
-                />
-              )}
-            </div>
-          )}
-        </div>
+      <div className="mt-6">
+        {!isConnected ? (
+          <EmptyState
+            title="请先连接钱包"
+            message="连接钱包后即可查看全网 RFQ，并在自己的询价单上查看卖方报价。"
+            action={<ActionButton onClick={() => connect()}>连接钱包</ActionButton>}
+          />
+        ) : loading ? (
+          <LoadingState text="正在同步买方询价..." />
+        ) : filteredRFQs.length === 0 ? (
+          <EmptyState title="暂无符合条件的 RFQ" message="当前筛选条件下没有可展示的买方询价单，请尝试放宽筛选。" />
+        ) : (
+          <div className="space-y-4">
+            {filteredRFQs.map((rfq) => (
+              <OrderCard
+                key={rfq.orderId}
+                order={{
+                  orderId: rfq.orderId,
+                  underlyingName: rfq.underlyingName,
+                  underlyingCode: rfq.underlyingCode,
+                  market: rfq.market,
+                  direction: rfq.direction,
+                  notionalUSDT: usdtToNumber(rfq.notionalUSDT),
+                  premiumRate: rfq.maxPremiumRate,
+                  expiryTimestamp: rfq.expiryTimestamp,
+                  status: rfq.status,
+                  sellerType: '开放接单',
+                  refPrice: rfq.refPrice,
+                  createdAt: rfq.createdAt,
+                }}
+                actionLabel={rfq.buyer.toLowerCase() === account?.toLowerCase() ? '查看报价' : '查看详情'}
+                onAction={rfq.buyer.toLowerCase() === account?.toLowerCase() ? () => openQuotes(rfq) : () => navigate(`/order/${rfq.orderId}`)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* 报价确认层弹窗 (Trade Confirmation Modal) */}
-      {showQuotesModal && selectedRFQ && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-[#000000CC] backdrop-blur-md animate-in fade-in duration-200">
-          <SectionCard className="w-full max-w-4xl shadow-2xl overflow-hidden relative border-white/10" noPadding onClick={(e: any) => e.stopPropagation()}>
-            
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 md:p-8 border-b border-white/[0.04]">
+      {selectedRFQ && (
+        <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm" onClick={() => setSelectedRFQ(null)}>
+          <div className="mx-auto flex min-h-full max-w-3xl items-end justify-center p-4 sm:items-center" onClick={(event) => event.stopPropagation()}>
+            <SectionCard className="max-h-[88vh] w-full overflow-hidden">
+              <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-xl md:text-2xl font-bold text-white tracking-wide">核准承接报价</h3>
-                  <p className="text-xs text-gray-500 mt-2 font-mono uppercase tracking-widest">{selectedRFQ.underlyingName} · 单位号 #{selectedRFQ.orderId}</p>
+                  <div className="text-lg font-semibold text-foreground">卖方报价列表</div>
+                  <div className="mt-1 text-sm text-muted-foreground">
+                    {selectedRFQ.underlyingName} · #{selectedRFQ.orderId}
+                  </div>
                 </div>
-                <button 
-                  onClick={() => setShowQuotesModal(false)} 
-                  className="w-10 h-10 rounded-full bg-white/[0.02] border border-white/[0.05] flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-                >
-                  ✕
+                <button type="button" onClick={() => setSelectedRFQ(null)} className="rounded-full border border-border bg-secondary/35 p-2 text-muted-foreground">
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
                 </button>
-            </div>
+              </div>
 
-            <div className="p-6 md:p-8">
-                {/* Quote Context */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 bg-white/[0.01] p-6 rounded-2xl border border-dashed border-white/[0.04]">
-                  <StatCard label="定点方向" value={getDirectionStr(selectedRFQ.direction).toUpperCase()} highlight={getDirectionStr(selectedRFQ.direction).toUpperCase() === 'CALL'} />
-                  <StatCard label="基础保证面值" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} />
-                  <StatCard label="期权费上阀" value={`${(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%`} />
-                  <StatCard label="标记触发价" value={`$${selectedRFQ.refPrice}`} className="opacity-80" />
-                </div>
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatCard label="标的方向" value={selectedRFQ.direction === 'Call' ? '看涨' : '看跌'} icon={<Icon path="M7 7h10M5 12h14M8 17h8" />} />
+                <StatCard label="名义本金" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-sky-400" />} />
+                <StatCard label="参考价格" value={`$${selectedRFQ.refPrice}`} icon={<Icon path="M4 12h16M12 4v16" className="h-6 w-6 text-violet-400" />} />
+                <StatCard label="最高费率" value={`${(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%`} icon={<Icon path="M12 17.5 5.8 21l1.6-6.9L2 9.3l7.1-.6L12 2l2.9 6.7 7.1.6-5.4 4.8 1.6 6.9z" className="h-6 w-6 text-cyan-400" />} />
+              </div>
 
-                {/* Received Quotes Table/List */}
-                <div className="space-y-4 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
-                  {loadingQuotes ? (
-                    <LoadingState text="做市商询流握手中..." />
-                  ) : quotes.length === 0 ? (
-                    <EmptyState title="队列挂起" message="系统处于挂起状态，尚未侦察到有效对冲做市商针对这笔 RFQ 的返回指令。" />
-                  ) : quotes.map(quote => {
-                    const now = Math.floor(Date.now() / 1000);
-                    const remaining = quote.expiresAt - now;
-                    const isExpired = remaining <= 0;
-                    const isUrgent = remaining > 0 && remaining < 600;
-
-                    const formatRemaining = () => {
-                      if (isExpired) return '已失效 (TIMEOUT)';
-                      const mins = Math.floor(remaining / 60);
-                      const secs = remaining % 60;
-                      return mins > 0 ? `${mins}分${secs}秒` : `${secs}秒`;
-                    };
-
+              <div className="mt-5 max-h-[52vh] space-y-3 overflow-y-auto custom-scrollbar pr-1">
+                {loadingQuotes ? (
+                  <LoadingState text="正在加载卖方报价..." />
+                ) : quotes.length === 0 ? (
+                  <EmptyState title="暂无可接受报价" message="当前还没有卖方返回有效报价，请稍后刷新再看。" />
+                ) : (
+                  quotes.map((quote) => {
+                    const remaining = Math.max(quote.expiresAt - Math.floor(Date.now() / 1000), 0);
+                    const expiresIn = `${Math.floor(remaining / 60)}分 ${remaining % 60}秒`;
                     return (
-                      <div key={quote.quoteId} className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 rounded-2xl border border-white/[0.03] bg-white/[0.01] hover:bg-white/[0.03] transition-colors">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">执行机构地址 (MM/Node)</span>
-                          <span className="text-sm font-bold text-gray-300 font-mono tracking-tight">{quote.seller.slice(0, 8)}...{quote.seller.slice(-8)}</span>
+                      <div key={quote.quoteId} className="rounded-xl border border-border bg-secondary/20 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-foreground">{formatAddress(quote.seller)}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">报价单 #{quote.quoteId}</div>
+                          </div>
+                          <StatusBadge status={remaining > 0 ? 'ACTIVE' : 'EXPIRED'} customLabel={remaining > 0 ? '有效报价' : '已过期'} />
                         </div>
 
-                        <div className="flex items-center gap-6 md:gap-10 w-full md:w-auto">
-                          <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">要约存续生命</span>
-                            <StatusBadge 
-                                status={isExpired ? "EXPIRED" : isUrgent ? "ACTIVE" : "PENDING QUOTE"} 
-                                customLabel={formatRemaining()} 
-                            />
+                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          <div>
+                            <div className="text-xs text-muted-foreground">期权费率</div>
+                            <div className="mt-1 text-sm font-medium text-foreground">{(quote.premiumRate / 100).toFixed(2)}%</div>
                           </div>
-
-                          <div className="flex flex-col text-right">
-                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5">机构卖方要求费率</span>
-                            <span className="text-xl font-bold text-emerald-400">{(quote.premiumRate / 100).toFixed(2)}%</span>
+                          <div>
+                            <div className="text-xs text-muted-foreground">保证金率</div>
+                            <div className="mt-1 text-sm font-medium text-foreground">{(quote.marginRate / 100).toFixed(2)}%</div>
                           </div>
+                          <div>
+                            <div className="text-xs text-muted-foreground">保证金额</div>
+                            <div className="mt-1 text-sm font-medium text-foreground">${usdtToNumber(quote.marginAmount).toLocaleString()}</div>
+                          </div>
+                          <div>
+                            <div className="text-xs text-muted-foreground">剩余时间</div>
+                            <div className="mt-1 text-sm font-medium text-foreground">{expiresIn}</div>
+                          </div>
+                        </div>
 
+                        <div className="mt-4 flex justify-end">
                           <ActionButton
-                            onClick={() => handleAccept(quote)}
-                            disabled={isAccepting || acceptSuccess || isExpired}
-                            variant={isExpired ? "ghost" : "primary"}
-                            className="w-[140px]"
+                            size="sm"
+                            disabled={remaining <= 0 || acceptingQuoteId === quote.quoteId}
+                            onClick={() => handleAcceptQuote(quote)}
                           >
-                            {isExpired ? '锁定解除' : isAccepting ? '签署指令中...' : acceptSuccess ? '缔结成功 ✔' : '授权资金并成交'}
+                            {acceptingQuoteId === quote.quoteId ? '确认中...' : '接受报价'}
                           </ActionButton>
                         </div>
                       </div>
                     );
-                  })}
-                </div>
-
-                {acceptError && (
-                  <div className="mt-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold text-center">
-                    {acceptError}
-                  </div>
+                  })
                 )}
-            </div>
-          </SectionCard>
+              </div>
+
+              {acceptError ? <div className="mt-4 text-sm text-destructive">{acceptError}</div> : null}
+            </SectionCard>
+          </div>
         </div>
       )}
     </div>
