@@ -139,15 +139,15 @@ const Header = () => {
 
   return (
     <>
-      <header className="glass-strong sticky top-0 z-50">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:h-16 sm:px-4 lg:px-8">
-          <Link to="/market" className="flex shrink-0 items-center gap-2 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-linear-to-br from-primary to-accent text-sm font-bold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.18)]">
+      <header className="glass-strong sticky top-0 z-50 border-b border-white/10">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:px-4 lg:h-16 lg:px-8">
+          <Link to="/market" className="group flex shrink-0 items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-primary to-accent text-sm font-bold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.18)] lg:h-10 lg:w-10 lg:text-xl">
               N
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold leading-none text-foreground sm:text-base">NST Finance</span>
-              <span className="hidden rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary sm:inline-flex">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="text-[15px] font-semibold leading-tight text-foreground lg:text-lg">NST Finance</span>
+              <span className="inline-flex whitespace-nowrap rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary lg:text-[10px]">
                 Mainnet
               </span>
             </div>
@@ -160,7 +160,7 @@ const Header = () => {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              className="glass hidden h-8 w-8 items-center justify-center rounded-full bg-transparent text-muted-foreground sm:flex"
+              className="glass hidden h-9 w-9 items-center justify-center rounded-full bg-transparent text-muted-foreground sm:flex"
               aria-label="语言切换"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -170,15 +170,15 @@ const Header = () => {
               </svg>
             </button>
 
-            <div className="glass hidden items-center rounded-full bg-transparent px-3 py-1.5 sm:flex">
-              <span className="text-xs font-medium text-foreground">BSC</span>
+            <div className="glass inline-flex h-9 items-center rounded-full bg-transparent px-3">
+              <span className="text-xs font-semibold text-foreground">BSC</span>
             </div>
 
             {!isConnected ? (
               <button
                 type="button"
                 onClick={connect}
-                className="glass inline-flex h-8 items-center gap-2 rounded-full bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/8 sm:h-9 sm:px-4"
+                className="glass inline-flex h-9 items-center gap-1.5 rounded-full bg-transparent px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8"
               >
                 <span className="h-2 w-2 rounded-full bg-muted-foreground" />
                 连接钱包
@@ -186,7 +186,7 @@ const Header = () => {
             ) : (
               <button
                 type="button"
-                className="glass inline-flex h-8 items-center gap-2 rounded-full bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-white/8 sm:h-9 sm:px-4"
+                className="glass inline-flex h-9 items-center gap-1.5 rounded-full bg-transparent px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8"
               >
                 <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(16,185,129,0.45)]" />
                 <span className="font-mono">{formattedAddress}</span>
@@ -195,7 +195,7 @@ const Header = () => {
 
             <button
               type="button"
-              className="glass inline-flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground md:hidden"
+              className="glass inline-flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-foreground md:hidden"
               onClick={() => setIsMenuOpen((value) => !value)}
               aria-label="打开菜单"
             >

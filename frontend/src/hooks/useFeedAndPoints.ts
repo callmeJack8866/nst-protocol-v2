@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { Contract, parseUnits, formatUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses } from '../contracts/config';
-import { FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+import { FeedProtocolABI, OptionsCoreABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
 
 // Types
 export interface FeedRequest {
@@ -143,47 +143,26 @@ export function useFeedProtocol() {
         }
     }, [getReadContract, account]);
 
-    // Request feed (public function for MVP) - with USDT approval
-    const requestFeed = useCallback(async (orderId: number, feedType: number, tier: number) => {
+    // Request feed — calls OptionsCore.requestFeed(orderId, tier)
+    // feedType is auto-determined by OptionsCore based on order.status, NOT passed by caller
+    const requestFeed = useCallback(async (orderId: number, _feedType: number, tier: number) => {
         if (!provider || !chainId) throw new Error('Provider not initialized');
 
         const addresses = getContractAddresses(chainId);
-        const feedProtocolAddress = addresses.FeedProtocol;
-        const usdtAddress = addresses.USDT;
+        const optionsCoreAddress = addresses.OptionsCore;
 
-        if (!feedProtocolAddress || !usdtAddress) throw new Error('Contract addresses not found');
+        if (!optionsCoreAddress) throw new Error('OptionsCore address not found');
 
         setIsLoading(true);
         setError(null);
 
         try {
             const signer = await provider.getSigner();
+            const optionsCore = new Contract(optionsCoreAddress, OptionsCoreABI, signer);
 
-            // Get feed fee for the tier using getFeedFee
-            const feedProtocol = new Contract(feedProtocolAddress, FeedProtocolABI, signer);
-            const feedFee = await feedProtocol.getFeedFee(tier);
-
-            // Step 1: Check and approve USDT
-            const usdtContract = new Contract(
-                usdtAddress,
-                [
-                    'function allowance(address owner, address spender) view returns (uint256)',
-                    'function approve(address spender, uint256 amount) returns (bool)'
-                ],
-                signer
-            );
-
-            const currentAllowance = await usdtContract.allowance(await signer.getAddress(), feedProtocolAddress);
-
-            if (currentAllowance < feedFee) {
-                console.log('Approving USDT for feed fee...', feedFee.toString());
-                const approveTx = await usdtContract.approve(feedProtocolAddress, feedFee);
-                await approveTx.wait();
-                console.log('USDT approved');
-            }
-
-            // Step 2: Request feed
-            const tx = await feedProtocol.requestFeedPublic(orderId, feedType, tier);
+            // OptionsCore.requestFeed is payable but BNB fee may be 0 for testnet
+            // Pass value:0 — if contract requires BNB, MetaMask will show the amount
+            const tx = await optionsCore.requestFeed(orderId, tier, { value: 0 });
             const receipt = await tx.wait();
             return receipt;
         } catch (err) {
@@ -194,6 +173,7 @@ export function useFeedProtocol() {
             setIsLoading(false);
         }
     }, [provider, chainId]);
+
 
     // Register as feeder (with USDT approval)
     const registerFeeder = useCallback(async (stakeAmount: string) => {

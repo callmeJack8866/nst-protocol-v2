@@ -238,7 +238,10 @@ export function MyOrders() {
   }, [account, getBuyerOrders, getOrder, getSellerOrders, isConnected, refreshKey]);
 
   const sourceOrders = perspective === 'buyer' ? buyerOrders : sellerOrders;
-  const orders = useMemo(() => filterOrders(sourceOrders, statusFilter), [sourceOrders, statusFilter]);
+  const orders = useMemo(
+    () => filterOrders(sourceOrders, statusFilter).slice().sort((a, b) => Number(b.orderId) - Number(a.orderId)),
+    [sourceOrders, statusFilter]
+  );
 
   const summary = useMemo(() => {
     const totalNotional = sourceOrders.reduce((sum, order) => sum + toNumber(order.notionalUSDT), 0);
@@ -546,10 +549,16 @@ export function MyOrders() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {isSellerOrder && status === ORDER_STATUS.MATCHED ? (
+                    {!isSellerOrder && status === ORDER_STATUS.MATCHED ? (
                       <ActionButton onClick={() => handleInitialFeed(order)} disabled={busy}>
                         {busy ? '处理中...' : '发起初始喂价'}
                       </ActionButton>
+                    ) : null}
+
+                    {isSellerOrder && status === ORDER_STATUS.MATCHED ? (
+                      <div className="col-span-full rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
+                        ⏳ 等待买方发起初始喂价...
+                      </div>
                     ) : null}
 
                     {status === ORDER_STATUS.LIVE ? (
