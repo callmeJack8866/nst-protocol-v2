@@ -255,6 +255,11 @@ export function MyOrders() {
     return { totalNotional, liveCount, pendingCount, pnl };
   }, [sourceOrders, perspective]);
 
+  const perspectiveOptions = [
+    { label: `买方订单 ${buyerOrders.length}`, value: 'buyer' },
+    { label: `卖方订单 ${sellerOrders.length}`, value: 'seller' },
+  ];
+
   const refreshOrders = () => setRefreshKey((prev) => prev + 1);
 
   const handleStandardFeed = async (orderId: number, feedType: number, successText: string) => {
@@ -430,6 +435,28 @@ export function MyOrders() {
       </div>
 
       <SectionCard>
+        <div className="mb-4 space-y-3 border-b border-border/70 pb-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-semibold text-foreground">订单视角</div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">
+                追加保证金只会在卖方视角显示，并且当前连接钱包必须是该订单的卖方。
+              </div>
+            </div>
+            <PillTab
+              options={perspectiveOptions}
+              activeValue={perspective}
+              onChange={(value) => setPerspective(value as 'buyer' | 'seller')}
+              className="w-full overflow-x-auto sm:w-auto"
+            />
+          </div>
+          {perspective === 'seller' && sellerOrders.length === 0 ? (
+            <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-200">
+              当前钱包没有卖方订单。要验收“卖方追加保证金”，请切到卖方钱包，或先创建/接入一个卖方持仓订单。
+            </div>
+          ) : null}
+        </div>
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <PillTab
             options={statusFilterOptions}
@@ -573,9 +600,9 @@ export function MyOrders() {
                       </ActionButton>
                     ) : null}
 
-                    {isSellerOrder && status === ORDER_STATUS.LIVE ? (
+                    {isSellerOrder && (status === ORDER_STATUS.LIVE || status === ORDER_STATUS.WAITING_FINAL_FEED) ? (
                       <>
-                        <ActionButton variant="ghost" onClick={() => openMarginModal(orderId, 'add')} disabled={busy}>
+                        <ActionButton onClick={() => openMarginModal(orderId, 'add')} disabled={busy}>
                           追加保证金
                         </ActionButton>
                         <ActionButton variant="ghost" onClick={() => openMarginModal(orderId, 'withdraw')} disabled={busy}>

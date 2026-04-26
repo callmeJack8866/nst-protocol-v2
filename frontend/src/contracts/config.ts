@@ -14,13 +14,13 @@ export const SUPPORTED_CHAIN_IDS = new Set([56, 97]);
 
 // ─── Contract Addresses ─────────────────────────────────────────────
 
-// BSC Testnet (ChainID: 97) — 2026-03-08 合约拆分后最新部署
+// BSC Testnet (ChainID: 97) — 2026-03-11 latest deployment
 export const BSC_TESTNET_ADDRESSES = {
     USDT: '0x6ae0833E637D1d99F3FCB6204860386f6a6713C0',
-    Config: '0x63aE7d11Ed0d939DEe6FC67e8bE89De79610c4Ea',
+    Config: '0x9f839C36146c0c8867c2E36E33EA5A024be38e31',
     VaultManager: '0x9214D7f7b532E0fa1e6aFF7a0a6d3b6CE0754454',
-    OptionsCore: '0x98505CE913E9Dc70142Ca6C9ca0c9a1af3EfA19a',
-    OptionsSettlement: '0x8DF881593368FD8be3F40722fcb9f555593a8257',
+    OptionsCore: '0x78F4600D6963044cCE956DC2322A92cB58142129',
+    OptionsSettlement: '0x9B987C29b377F5112Aa5C51773ec9e79374C37bc',
     FeedProtocol: '0x3ADc2a24943d3B9ADd5570A7ad2035Ef547c6E45',
     SeatManager: '0xB364f37b3fD3e1f373907478e532449b4bA09343',
     PointsManager: '0x22074e05314c3A20cdD40C8D127E8306dc919dEC',
@@ -55,7 +55,7 @@ export const CHAINS = {
     BSC_TESTNET: {
         chainId: 97,
         name: 'BSC Testnet',
-        rpcUrl: 'https://lb.drpc.live/bsc-testnet/Ag-nIvHP5U9dvYvuRGoZQwm_IyJyOwAR8ZgNtiKh6MJI',
+        rpcUrl: 'https://data-seed-prebsc-1-s1.binance.org:8545/',
         blockExplorer: 'https://testnet.bscscan.com',
         nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
     },
