@@ -104,11 +104,20 @@ export function useOptions() {
             // 动态获取 USDT 精度 (可能是 6 或 18)
             const decimals = await usdt.decimals();
             const creationFee = parseUnits('1', decimals);
+            const buyerGuarantee = (params.notionalUSDT * BigInt(params.maxPremiumRate)) / 10000n;
+            const totalRequired = creationFee + buyerGuarantee;
             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
+            const balance = await usdt.balanceOf(account);
+            if (balance < totalRequired) {
+                const divisor = 10 ** Number(decimals);
+                const needed = Number(totalRequired) / divisor;
+                const has = Number(balance) / divisor;
+                throw new Error(`USDT 余额不足。需要 ${needed.toFixed(2)} USDT，当前余额 ${has.toFixed(2)} USDT。`);
+            }
             const currentAllowance = await usdt.allowance(account, vaultAddr);
 
-            if (currentAllowance < creationFee) {
+            if (currentAllowance < totalRequired) {
                 const approveTx = await usdt.approve(vaultAddr, parseUnits('1000000', decimals));
                 await approveTx.wait();
             }
@@ -132,7 +141,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [optionsCore, usdt, account, getVaultManagerAddress]);
 
     const createSellerOrder = useCallback(async (params: {
         underlyingName: string;
@@ -246,21 +255,50 @@ export function useOptions() {
                     // Also check if buyer address exists (buyer orders have buyer != 0x0)
                     if (order.buyer !== '0x0000000000000000000000000000000000000000' &&
                         (Number(order.status) === 0 || Number(order.status) === 1)) {
+                        const maxPremiumRate = Number(order.maxPremiumRate);
+                        const minMarginRate = Number(order.minMarginRate);
+                        const notionalUSDT = BigInt(order.notionalUSDT.toString());
+                        const rawPremiumAmount = BigInt((order.premiumAmount || 0n).toString());
+                        const rawMarginAmount = BigInt((order.marginAmount || 0n).toString());
+                        const quotedPremiumCap = (notionalUSDT * BigInt(maxPremiumRate)) / 10000n;
+                        const quotedMinMargin = (notionalUSDT * BigInt(minMarginRate)) / 10000n;
+
                         activeRFQs.push({
                             orderId: Number(order.orderId),
                             buyer: order.buyer,
+                            seller: order.seller,
                             underlyingName: order.underlyingName,
                             underlyingCode: order.underlyingCode,
                             market: order.market,
                             country: order.country,
                             refPrice: order.refPrice,
                             direction: Number(order.direction) === 0 ? 'Call' : 'Put',
-                            notionalUSDT: order.notionalUSDT,
+                            notionalUSDT,
                             premiumRate: Number(order.premiumRate),
-                            maxPremiumRate: Number(order.maxPremiumRate),
+                            premiumAmount: rawPremiumAmount > 0n ? rawPremiumAmount : quotedPremiumCap,
+                            marginAmount: rawMarginAmount > 0n ? rawMarginAmount : quotedMinMargin,
+                            initialMargin: order.initialMargin || 0n,
+                            currentMargin: order.currentMargin || 0n,
+                            maxPremiumRate,
+                            minMarginRate,
+                            liquidationRule: Number(order.liquidationRule),
+                            consecutiveDays: Number(order.consecutiveDays),
+                            dailyLimitPercent: Number(order.dailyLimitPercent),
+                            exerciseDelay: Number(order.exerciseDelay),
+                            sellerType: Number(order.sellerType),
+                            designatedSeller: order.designatedSeller,
+                            arbitrationWindow: Number(order.arbitrationWindow),
+                            marginCallDeadline: Number(order.marginCallDeadline),
+                            dividendAdjustment: Boolean(order.dividendAdjustment),
+                            feedRule: Number(order.feedRule),
                             expiryTimestamp: Number(order.expiryTimestamp),
                             status: Number(order.status) === 0 ? 'RFQ_CREATED' : 'QUOTING',
                             createdAt: Number(order.createdAt),
+                            matchedAt: Number(order.matchedAt),
+                            settledAt: Number(order.settledAt),
+                            finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
+                            lastFeedPrice: order.lastFeedPrice || 0n,
+                            dividendAmount: order.dividendAmount || 0n,
                         });
                     }
                 } catch {

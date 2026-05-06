@@ -6,7 +6,6 @@ import { PerspectiveProvider } from './context/PerspectiveContext';
 import Header from './components/Header';
 import { ToastProvider } from './components/Toast';
 
-import FeederPanel from './pages/FeederPanel';
 import MyOrders from './pages/MyOrders';
 import OrderDetail from './pages/OrderDetail';
 import { PointsCenter } from './pages/PointsCenter';
@@ -28,7 +27,7 @@ function App() {
       <WalletProvider>
         <PerspectiveProvider>
           <BrowserRouter>
-            <div className="relative flex min-h-screen flex-col bg-background font-sans text-foreground">
+            <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
               <Header />
 
               <main className="custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden">
@@ -37,7 +36,7 @@ function App() {
                     <Route path="/" element={<Navigate to="/market" replace />} />
                     <Route path="/market" element={<OrderMarket />} />
                     <Route path="/orders" element={<MyOrders />} />
-                    <Route path="/feeder" element={<FeederPanel />} />
+                    <Route path="/feeder" element={<Navigate to="/market" replace />} />
                     <Route path="/points" element={<PointsCenter />} />
                     <Route path="/leaderboard" element={<Leaderboard />} />
                     <Route path="/order/:orderId" element={<OrderDetail />} />

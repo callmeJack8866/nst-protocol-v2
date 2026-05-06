@@ -6,10 +6,12 @@ import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, FormField, LoadingState, PageHeader, PillTab, SectionCard, StatCard } from '../components/UI';
 import { OrderCard } from '../components/OrderCard';
+import OrderDetailModal from '../components/OrderDetailModal';
 
 interface RFQOrder {
   orderId: number;
   buyer: string;
+  seller?: string;
   underlyingName: string;
   underlyingCode: string;
   market: string;
@@ -17,10 +19,30 @@ interface RFQOrder {
   refPrice: string;
   direction: string;
   notionalUSDT: bigint;
+  premiumAmount?: bigint;
+  marginAmount?: bigint;
+  initialMargin?: bigint;
+  currentMargin?: bigint;
   maxPremiumRate: number;
+  minMarginRate?: number;
+  liquidationRule?: number;
+  consecutiveDays?: number;
+  dailyLimitPercent?: number;
+  exerciseDelay?: number;
+  sellerType?: number;
+  designatedSeller?: string;
+  arbitrationWindow?: number;
+  marginCallDeadline?: number;
+  dividendAdjustment?: boolean;
+  feedRule?: number;
   expiryTimestamp: number;
   status: string;
   createdAt: number;
+  matchedAt?: number;
+  settledAt?: number;
+  finalFeedRequestedAt?: number;
+  lastFeedPrice?: bigint;
+  dividendAmount?: bigint;
 }
 
 const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
@@ -41,6 +63,7 @@ export function SellerHall() {
   const [loading, setLoading] = useState(true);
 
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
+  const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
   const [quoteForm, setQuoteForm] = useState({
     premiumRate: '6.5',
     marginRate: '15',
@@ -131,13 +154,6 @@ export function SellerHall() {
         action={<ActionButton onClick={() => navigate('/create-seller-order')}>创建卖方单</ActionButton>}
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="待响应 RFQ" value={loading ? '--' : filteredRFQs.length} highlight icon={<Icon path="M4 7h16M4 12h16M4 17h16" />} />
-        <StatCard label="默认保证金率" value={`${quoteForm.marginRate}%`} icon={<Icon path="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3Z" className="h-6 w-6 text-sky-400" />} />
-        <StatCard label="默认费率" value={`${quoteForm.premiumRate}%`} icon={<Icon path="M12 17.5 5.8 21l1.6-6.9L2 9.3l7.1-.6L12 2l2.9 6.7 7.1.6-5.4 4.8 1.6 6.9z" className="h-6 w-6 text-violet-400" />} />
-        <StatCard label="市场范围" value={marketFilter === 'ALL' ? '全部' : marketFilter} icon={<Icon path="M3 12h18M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9Z" className="h-6 w-6 text-cyan-400" />} />
-      </div>
-
       <SectionCard className="mt-6">
         <div className="flex flex-col gap-4">
           <div className="relative">
@@ -211,12 +227,42 @@ export function SellerHall() {
                   createdAt: rfq.createdAt,
                 }}
                 actionLabel="立即报价"
+                onOpenDetail={() => setDetailRFQ(rfq)}
                 onAction={() => openQuoteModal(rfq)}
               />
             ))}
           </div>
         )}
       </div>
+
+      <OrderDetailModal
+        open={detailRFQ !== null}
+        order={
+          detailRFQ
+            ? {
+                ...detailRFQ,
+                notionalUSDT: usdtToNumber(detailRFQ.notionalUSDT),
+                premiumRate: detailRFQ.maxPremiumRate,
+                sellerType: detailRFQ.sellerType ?? '待卖方报价',
+              }
+            : null
+        }
+        title="买方 RFQ 详情"
+        onClose={() => setDetailRFQ(null)}
+        actions={
+          detailRFQ ? (
+            <ActionButton
+              onClick={() => {
+                const rfq = detailRFQ;
+                setDetailRFQ(null);
+                openQuoteModal(rfq);
+              }}
+            >
+              立即报价
+            </ActionButton>
+          ) : null
+        }
+      />
 
       {selectedRFQ && (
         <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm" onClick={() => setSelectedRFQ(null)}>

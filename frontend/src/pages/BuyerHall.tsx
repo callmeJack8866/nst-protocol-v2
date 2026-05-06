@@ -6,10 +6,12 @@ import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
 import { OrderCard } from '../components/OrderCard';
+import OrderDetailModal from '../components/OrderDetailModal';
 
 interface RFQOrder {
   orderId: number;
   buyer: string;
+  seller?: string;
   underlyingName: string;
   underlyingCode: string;
   market: string;
@@ -17,10 +19,30 @@ interface RFQOrder {
   refPrice: string;
   direction: string;
   notionalUSDT: bigint;
+  premiumAmount?: bigint;
+  marginAmount?: bigint;
+  initialMargin?: bigint;
+  currentMargin?: bigint;
   maxPremiumRate: number;
+  minMarginRate?: number;
+  liquidationRule?: number;
+  consecutiveDays?: number;
+  dailyLimitPercent?: number;
+  exerciseDelay?: number;
+  sellerType?: number;
+  designatedSeller?: string;
+  arbitrationWindow?: number;
+  marginCallDeadline?: number;
+  dividendAdjustment?: boolean;
+  feedRule?: number;
   expiryTimestamp: number;
   status: string;
   createdAt: number;
+  matchedAt?: number;
+  settledAt?: number;
+  finalFeedRequestedAt?: number;
+  lastFeedPrice?: bigint;
+  dividendAmount?: bigint;
 }
 
 interface Quote {
@@ -55,6 +77,7 @@ export function BuyerHall() {
   const [loading, setLoading] = useState(true);
 
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
+  const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [acceptError, setAcceptError] = useState('');
@@ -93,8 +116,6 @@ export function BuyerHall() {
       return rfq.underlyingName.toLowerCase().includes(search) || rfq.underlyingCode.toLowerCase().includes(search);
     });
   }, [directionFilter, marketFilter, rfqs, searchQuery]);
-
-  const totalNotional = useMemo(() => filteredRFQs.reduce((sum, item) => sum + usdtToNumber(item.notionalUSDT), 0), [filteredRFQs]);
 
   const openQuotes = async (rfq: RFQOrder) => {
     setSelectedRFQ(rfq);
@@ -135,13 +156,6 @@ export function BuyerHall() {
         description="向网络发布期权 RFQ，筛选标的与方向，并从返回的卖方报价中选择成交。"
         action={<ActionButton onClick={() => navigate('/create-rfq')}>创建询价单</ActionButton>}
       />
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="活跃 RFQ" value={loading ? '--' : filteredRFQs.length} highlight icon={<Icon path="M4 7h16M4 12h16M4 17h16" />} />
-        <StatCard label="名义本金" value={`$${Math.round(totalNotional).toLocaleString()}`} icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-sky-400" />} />
-        <StatCard label="市场范围" value={marketFilter === 'ALL' ? '全部' : marketFilter} icon={<Icon path="M3 12h18M12 3a15.3 15.3 0 0 1 4 9 15.3 15.3 0 0 1-4 9 15.3 15.3 0 0 1-4-9 15.3 15.3 0 0 1 4-9Z" className="h-6 w-6 text-violet-400" />} />
-        <StatCard label="方向筛选" value={directionFilter === 'ALL' ? '全部' : directionFilter} icon={<Icon path="M7 7h10M5 12h14M8 17h8" className="h-6 w-6 text-cyan-400" />} />
-      </div>
 
       <SectionCard className="mt-6">
         <div className="flex flex-col gap-4">
@@ -216,12 +230,42 @@ export function BuyerHall() {
                   createdAt: rfq.createdAt,
                 }}
                 actionLabel={rfq.buyer.toLowerCase() === account?.toLowerCase() ? '查看报价' : '查看详情'}
-                onAction={rfq.buyer.toLowerCase() === account?.toLowerCase() ? () => openQuotes(rfq) : () => navigate(`/order/${rfq.orderId}`)}
+                onOpenDetail={() => setDetailRFQ(rfq)}
+                onAction={rfq.buyer.toLowerCase() === account?.toLowerCase() ? () => openQuotes(rfq) : () => setDetailRFQ(rfq)}
               />
             ))}
           </div>
         )}
       </div>
+
+      <OrderDetailModal
+        open={detailRFQ !== null}
+        order={
+          detailRFQ
+            ? {
+                ...detailRFQ,
+                notionalUSDT: usdtToNumber(detailRFQ.notionalUSDT),
+                premiumRate: detailRFQ.maxPremiumRate,
+                sellerType: detailRFQ.sellerType ?? '开放接单',
+              }
+            : null
+        }
+        title="买方询价单详情"
+        onClose={() => setDetailRFQ(null)}
+        actions={
+          detailRFQ && detailRFQ.buyer.toLowerCase() === account?.toLowerCase() ? (
+            <ActionButton
+              onClick={() => {
+                const rfq = detailRFQ;
+                setDetailRFQ(null);
+                openQuotes(rfq);
+              }}
+            >
+              查看卖方报价
+            </ActionButton>
+          ) : null
+        }
+      />
 
       {selectedRFQ && (
         <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm" onClick={() => setSelectedRFQ(null)}>

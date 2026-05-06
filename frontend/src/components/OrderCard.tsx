@@ -1,3 +1,5 @@
+import type { KeyboardEvent, MouseEvent } from 'react';
+
 import { ActionButton, SectionCard, StatusBadge } from './UI';
 
 interface OrderCardProps {
@@ -16,10 +18,11 @@ interface OrderCardProps {
     createdAt?: number;
   };
   onAction?: (orderId: number) => void;
+  onOpenDetail?: (orderId: number) => void;
   actionLabel?: string;
 }
 
-export function OrderCard({ order, onAction, actionLabel }: OrderCardProps) {
+export function OrderCard({ order, onAction, onOpenDetail, actionLabel }: OrderCardProps) {
   const direction = typeof order.direction === 'string' ? order.direction.toUpperCase() : Number(order.direction) === 0 ? 'CALL' : 'PUT';
   const isCall = direction === 'CALL';
 
@@ -37,54 +40,79 @@ export function OrderCard({ order, onAction, actionLabel }: OrderCardProps) {
       year: 'numeric',
     });
 
+  const openDetail = () => {
+    onOpenDetail?.(order.orderId);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!onOpenDetail) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openDetail();
+    }
+  };
+
+  const handleAction = (event: MouseEvent<Element>) => {
+    event.stopPropagation();
+    onAction?.(order.orderId);
+  };
+
   return (
-    <SectionCard>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate text-[18px] font-semibold text-foreground">{order.underlyingName}</h3>
-            <StatusBadge status={order.status} />
+    <div
+      role={onOpenDetail ? 'button' : undefined}
+      tabIndex={onOpenDetail ? 0 : undefined}
+      onClick={openDetail}
+      onKeyDown={handleKeyDown}
+      className={onOpenDetail ? 'cursor-pointer rounded-[28px] outline-none transition focus-visible:ring-2 focus-visible:ring-primary/50' : undefined}
+    >
+      <SectionCard>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-[18px] font-semibold text-foreground">{order.underlyingName}</h3>
+              <StatusBadge status={order.status} />
+            </div>
+            <div className="mt-1 text-[13px] text-muted-foreground">
+              {order.underlyingCode} · {order.market} · #{order.orderId}
+            </div>
           </div>
-          <div className="mt-1 text-[13px] text-muted-foreground">
-            {order.underlyingCode} · {order.market} · #{order.orderId}
+
+          {onAction ? (
+            <ActionButton size="sm" onClick={handleAction} className="shrink-0">
+              {actionLabel || '查看详情'}
+            </ActionButton>
+          ) : null}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div>
+            <div className="text-[12px] text-muted-foreground">方向</div>
+            <div className={`mt-1 text-[14px] font-medium ${isCall ? 'text-primary' : 'text-destructive'}`}>{isCall ? '看涨 Call' : '看跌 Put'}</div>
+          </div>
+          <div>
+            <div className="text-[12px] text-muted-foreground">名义本金</div>
+            <div className="mt-1 text-[14px] font-medium text-foreground">{formatAmount(order.notionalUSDT)}</div>
+          </div>
+          <div>
+            <div className="text-[12px] text-muted-foreground">费率</div>
+            <div className="mt-1 text-[14px] font-medium text-foreground">{(order.premiumRate / 100).toFixed(2)}%</div>
+          </div>
+          <div>
+            <div className="text-[12px] text-muted-foreground">到期日</div>
+            <div className="mt-1 text-[14px] font-medium text-foreground">{formatDate(order.expiryTimestamp)}</div>
           </div>
         </div>
 
-        {onAction ? (
-          <ActionButton size="sm" onClick={() => onAction(order.orderId)} className="shrink-0">
-            {actionLabel || '查看详情'}
-          </ActionButton>
-        ) : null}
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div>
-          <div className="text-[12px] text-muted-foreground">方向</div>
-          <div className={`mt-1 text-[14px] font-medium ${isCall ? 'text-primary' : 'text-destructive'}`}>{isCall ? '看涨 Call' : '看跌 Put'}</div>
+        <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-4">
+          <div className="text-[12px] text-muted-foreground">
+            对手方类型 <span className="text-foreground">{order.sellerType}</span>
+          </div>
+          <div className="text-[12px] text-muted-foreground">
+            参考价 <span className="text-foreground">{order.refPrice ? `$${order.refPrice}` : '--'}</span>
+          </div>
         </div>
-        <div>
-          <div className="text-[12px] text-muted-foreground">名义本金</div>
-          <div className="mt-1 text-[14px] font-medium text-foreground">{formatAmount(order.notionalUSDT)}</div>
-        </div>
-        <div>
-          <div className="text-[12px] text-muted-foreground">费率</div>
-          <div className="mt-1 text-[14px] font-medium text-foreground">{(order.premiumRate / 100).toFixed(2)}%</div>
-        </div>
-        <div>
-          <div className="text-[12px] text-muted-foreground">到期日</div>
-          <div className="mt-1 text-[14px] font-medium text-foreground">{formatDate(order.expiryTimestamp)}</div>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-4">
-        <div className="text-[12px] text-muted-foreground">
-          对手方类型 <span className="text-foreground">{order.sellerType}</span>
-        </div>
-        <div className="text-[12px] text-muted-foreground">
-          参考价 <span className="text-foreground">{order.refPrice ? `$${order.refPrice}` : '--'}</span>
-        </div>
-      </div>
-    </SectionCard>
+      </SectionCard>
+    </div>
   );
 }
 

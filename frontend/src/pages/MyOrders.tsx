@@ -7,7 +7,9 @@ import { useToast } from '../components/Toast';
 import { usePerspective } from '../context/PerspectiveContext';
 import { useWalletContext } from '../context/WalletContext';
 import { FEED_TIER, FEED_TYPE, ORDER_STATUS } from '../constants/orderStatus';
-import { ActionButton, EmptyState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
+import { ActionButton, EmptyState, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
+import OrderDetailModal from '../components/OrderDetailModal';
+import { registerNstArbitrationCase } from '../services/feedEngineArbitration';
 
 type StatusFilter = 'all' | 'rfq' | 'pending_feed' | 'live' | 'settlement' | 'history';
 
@@ -36,6 +38,18 @@ function toNumber(value: any) {
 function formatMoney(value: any) {
   const num = toNumber(value);
   return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
+
+const MONEY_FIELDS = new Set(['notionalUSDT', 'premiumAmount', 'marginAmount', 'initialMargin', 'currentMargin']);
+
+function normalizeOrderForDetail(order: any) {
+  return Object.fromEntries(
+    Object.entries(order).map(([key, value]) => {
+      if (typeof value !== 'bigint') return [key, value];
+      if (MONEY_FIELDS.has(key)) return [key, toNumber(value)];
+      return [key, Number(value)];
+    })
+  );
 }
 
 function formatDate(value: any) {
@@ -194,6 +208,7 @@ export function MyOrders() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [refreshKey, setRefreshKey] = useState(0);
   const [workingOrderId, setWorkingOrderId] = useState<number | null>(null);
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
 
   const [marginModalOpen, setMarginModalOpen] = useState(false);
   const [marginAction, setMarginAction] = useState<'add' | 'withdraw'>('add');
@@ -243,6 +258,12 @@ export function MyOrders() {
     [sourceOrders, statusFilter]
   );
 
+  const detailOrder = useMemo(() => {
+    if (detailOrderId === null) return null;
+    const rawOrder = [...buyerOrders, ...sellerOrders].find((order) => Number(order.orderId) === detailOrderId);
+    return rawOrder ? normalizeOrderForDetail(rawOrder) : null;
+  }, [buyerOrders, detailOrderId, sellerOrders]);
+
   const summary = useMemo(() => {
     const totalNotional = sourceOrders.reduce((sum, order) => sum + toNumber(order.notionalUSDT), 0);
     const liveCount = sourceOrders.filter((order) => getStatusValue(order) === ORDER_STATUS.LIVE).length;
@@ -254,11 +275,6 @@ export function MyOrders() {
 
     return { totalNotional, liveCount, pendingCount, pnl };
   }, [sourceOrders, perspective]);
-
-  const perspectiveOptions = [
-    { label: `买方订单 ${buyerOrders.length}`, value: 'buyer' },
-    { label: `卖方订单 ${sellerOrders.length}`, value: 'seller' },
-  ];
 
   const refreshOrders = () => setRefreshKey((prev) => prev + 1);
 
@@ -363,10 +379,26 @@ export function MyOrders() {
 
   const handleArbitration = async () => {
     if (!arbitrationOrderId) return;
+    const order = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === arbitrationOrderId);
     try {
       setWorkingOrderId(arbitrationOrderId);
-      await initiateArbitration(arbitrationOrderId);
-      showToast('success', '仲裁申请已提交');
+      if (order && getStatusValue(order) === ORDER_STATUS.ARBITRATION) {
+        await registerNstArbitrationCase({ order });
+        showToast('success', 'FeedEngine 仲裁案件已登记');
+        setArbitrationOrderId(null);
+        refreshOrders();
+        return;
+      }
+      const receipt = await initiateArbitration(arbitrationOrderId);
+      try {
+        await registerNstArbitrationCase({
+          order: order || { orderId: arbitrationOrderId },
+          txHash: receipt?.hash || '',
+        });
+        showToast('success', '仲裁申请已提交，FeedEngine 仲裁案件已登记');
+      } catch (registerError: any) {
+        showToast('warning', registerError?.message ? `链上仲裁已成功，订单已进入仲裁中；但 FeedEngine 登记失败：${registerError.message}` : '链上仲裁已成功，订单已进入仲裁中；但 FeedEngine 登记失败');
+      }
       setArbitrationOrderId(null);
       refreshOrders();
     } catch (err: any) {
@@ -406,10 +438,19 @@ export function MyOrders() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        title="订单工作台"
-        description="统一查看买方与卖方订单，处理喂价、行权、保证金、结算与仲裁。"
-        action={
+      <OrderDetailModal
+        open={detailOrderId !== null && detailOrder !== null}
+        order={detailOrder}
+        title={perspective === 'buyer' ? '买方订单详情' : '卖方订单详情'}
+        onClose={() => setDetailOrderId(null)}
+      />
+
+      <div className="sticky top-0 z-40 -mx-1 -mt-4 rounded-2xl border border-border/80 bg-background/95 px-3 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.28)] backdrop-blur sm:px-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">订单工作台</h1>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground sm:text-base">统一查看买方与卖方订单，处理喂价、行权、保证金、结算与仲裁。</p>
+          </div>
           <PillTab
             options={[
               { label: '买方视角', value: 'buyer' },
@@ -417,9 +458,10 @@ export function MyOrders() {
             ]}
             activeValue={perspective}
             onChange={(value) => setPerspective(value as 'buyer' | 'seller')}
+            className="shrink-0"
           />
-        }
-      />
+        </div>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="订单总数" value={sourceOrders.length} icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" />} />
@@ -436,19 +478,8 @@ export function MyOrders() {
 
       <SectionCard>
         <div className="mb-4 space-y-3 border-b border-border/70 pb-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-sm font-semibold text-foreground">订单视角</div>
-              <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                追加保证金只会在卖方视角显示，并且当前连接钱包必须是该订单的卖方。
-              </div>
-            </div>
-            <PillTab
-              options={perspectiveOptions}
-              activeValue={perspective}
-              onChange={(value) => setPerspective(value as 'buyer' | 'seller')}
-              className="w-full overflow-x-auto sm:w-auto"
-            />
+          <div className="text-xs leading-5 text-muted-foreground">
+            追加保证金只会在卖方视角显示，并且当前连接钱包必须是该订单的卖方。
           </div>
           {perspective === 'seller' && sellerOrders.length === 0 ? (
             <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-200">
@@ -516,9 +547,20 @@ export function MyOrders() {
                   </div>
                 }
                 action={
-                  <Link className="text-sm font-medium text-primary" to={`/order/${orderId}`}>
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-primary"
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      setDetailOrderId(orderId);
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setDetailOrderId(orderId);
+                    }}
+                  >
                     查看详情
-                  </Link>
+                  </button>
                 }
               >
                 <div className="space-y-4">
@@ -536,6 +578,10 @@ export function MyOrders() {
                       <div className={`mt-2 text-base font-semibold ${pnl.positive ? 'text-primary' : 'text-rose-400'}`}>
                         {pnl.positive ? '+' : '-'}${Math.abs(pnl.value).toFixed(2)}
                       </div>
+                    </div>
+                    <div className="rounded-xl border border-border bg-secondary/20 p-3">
+                      <div className="text-xs text-muted-foreground">开始日期</div>
+                      <div className="mt-2 text-sm font-semibold text-foreground">{formatDate(order.createdAt)}</div>
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
                       <div className="text-xs text-muted-foreground">到期时间</div>
@@ -621,6 +667,12 @@ export function MyOrders() {
                         </ActionButton>
                       </>
                     ) : null}
+
+                    {status === ORDER_STATUS.ARBITRATION ? (
+                      <ActionButton variant="ghost" onClick={() => setArbitrationOrderId(orderId)} disabled={busy}>
+                        重试 FeedEngine 登记
+                      </ActionButton>
+                    ) : null}
                   </div>
                 </div>
               </SectionCard>
@@ -646,10 +698,20 @@ export function MyOrders() {
         </div>
       </Modal>
 
-      <Modal open={arbitrationOrderId !== null} title="发起仲裁" onClose={() => setArbitrationOrderId(null)}>
+      <Modal
+        open={arbitrationOrderId !== null}
+        title={
+          [...buyerOrders, ...sellerOrders].some((item) => Number(item.orderId) === arbitrationOrderId && getStatusValue(item) === ORDER_STATUS.ARBITRATION)
+            ? '登记 FeedEngine 仲裁'
+            : '发起仲裁'
+        }
+        onClose={() => setArbitrationOrderId(null)}
+      >
         <div className="space-y-4">
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-            发起仲裁将支付 30 USDT 仲裁费，并进入高级喂价复核流程。
+            {[...buyerOrders, ...sellerOrders].some((item) => Number(item.orderId) === arbitrationOrderId && getStatusValue(item) === ORDER_STATUS.ARBITRATION)
+              ? '该订单链上已经进入仲裁中。本次只会重试 FeedEngine 仲裁案件登记，不会再次发起链上交易。'
+              : '发起仲裁将支付 30 USDT 仲裁费，并进入高级喂价复核流程。'}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <ActionButton variant="ghost" onClick={() => setArbitrationOrderId(null)}>

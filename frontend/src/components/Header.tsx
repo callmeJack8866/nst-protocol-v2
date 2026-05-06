@@ -51,16 +51,6 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    name: '喂价节点',
-    path: '/feeder',
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 4v16M4 12h16" />
-      </svg>
-    ),
-  },
-  {
     name: '积分奖励',
     path: '/points',
     icon: (
