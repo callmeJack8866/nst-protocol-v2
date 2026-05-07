@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatUnits } from 'ethers';
 
@@ -10,6 +10,7 @@ import { FEED_TIER, FEED_TYPE, ORDER_STATUS } from '../constants/orderStatus';
 import { ActionButton, EmptyState, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { registerNstArbitrationCase } from '../services/feedEngineArbitration';
+import { formatCountdownToTimestamp } from '../utils/countdown';
 
 type StatusFilter = 'all' | 'rfq' | 'pending_feed' | 'live' | 'settlement' | 'history';
 
@@ -38,6 +39,16 @@ function toNumber(value: any) {
 function formatMoney(value: any) {
   const num = toNumber(value);
   return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
+
+function formatCurrentMarginRatio(order: any) {
+  const notional = toNumber(order.notionalUSDT);
+  const currentMargin = toNumber(order.currentMargin ?? order.marginAmount);
+  if (!notional) return '--';
+  return `${((currentMargin / notional) * 100).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
 }
 
 const MONEY_FIELDS = new Set(['notionalUSDT', 'premiumAmount', 'marginAmount', 'initialMargin', 'currentMargin']);
@@ -96,27 +107,35 @@ function getStatusLabel(status: number) {
   }
 }
 
+function shouldRefreshPnlSnapshot(order: any) {
+  const status = getStatusValue(order);
+  return (
+    status === ORDER_STATUS.LIVE ||
+    status === ORDER_STATUS.WAITING_FINAL_FEED ||
+    status === ORDER_STATUS.PENDING_SETTLEMENT ||
+    status === ORDER_STATUS.ARBITRATION
+  );
+}
+
 function getDirectionLabel(order: any) {
   return Number(order.direction || 0) === 0 ? '看涨 Call' : '看跌 Put';
 }
 
-function getExerciseReady(order: any) {
+function getExerciseReady(order: any, nowTimestamp = Math.floor(Date.now() / 1000)) {
   const matchedAt = Number(order.matchedAt || 0);
   const exerciseDelay = Number(order.exerciseDelay || 0);
   if (!matchedAt) return false;
   const enableAt = matchedAt + exerciseDelay * 24 * 60 * 60;
-  return Math.floor(Date.now() / 1000) >= enableAt;
+  return nowTimestamp >= enableAt;
 }
 
-function getExerciseText(order: any) {
+function getExerciseText(order: any, nowTimestamp = Math.floor(Date.now() / 1000)) {
   const matchedAt = Number(order.matchedAt || 0);
   const exerciseDelay = Number(order.exerciseDelay || 0);
   if (!matchedAt) return '--';
   const enableAt = matchedAt + exerciseDelay * 24 * 60 * 60;
-  const remaining = enableAt - Math.floor(Date.now() / 1000);
-  if (remaining <= 0) return '已满足 T+X 条件';
-  const hours = Math.ceil(remaining / 3600);
-  return `T+${exerciseDelay}，剩余约 ${hours} 小时`;
+  if (nowTimestamp >= enableAt) return '已满足 T+X 条件';
+  return `T+${exerciseDelay}，剩余 ${formatCountdownToTimestamp(enableAt, nowTimestamp)}`;
 }
 
 function calculatePnL(order: any, view: 'buyer' | 'seller') {
@@ -136,9 +155,10 @@ function calculatePnL(order: any, view: 'buyer' | 'seller') {
       ? ((lastFeedPrice - strikePrice) / strikePrice) * notional
       : ((strikePrice - lastFeedPrice) / strikePrice) * notional;
 
-  const buyerProfit = raw > 0 ? Math.min(raw, currentMargin) : 0;
-  const sellerProfit = premium - buyerProfit;
-  const result = view === 'buyer' ? buyerProfit : sellerProfit;
+  const buyerPayout = raw > 0 ? Math.min(raw, currentMargin) : 0;
+  const buyerPnl = buyerPayout - premium;
+  const sellerPnl = premium - buyerPayout;
+  const result = view === 'buyer' ? buyerPnl : sellerPnl;
   return { value: result, positive: result >= 0 };
 }
 
@@ -197,6 +217,8 @@ export function MyOrders() {
     initiateArbitration,
     addMargin,
     withdrawExcessMargin,
+    cancelBuyerRFQ,
+    cancelSellerOrder,
   } = useOptions();
 
   const { requestFeed, isLoading: feedLoading } = useFeedProtocol();
@@ -222,12 +244,50 @@ export function MyOrders() {
   const [vbfFeedType, setVbfFeedType] = useState<number>(FEED_TYPE.INITIAL);
   const [vbfSuggestedPrice, setVbfSuggestedPrice] = useState('');
   const [vbfEvidence, setVbfEvidence] = useState('');
+  const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
+  const pnlRefreshInFlightRef = useRef(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!isConnected) return;
     const timer = setInterval(() => setRefreshKey((prev) => prev + 1), 30000);
     return () => clearInterval(timer);
   }, [isConnected]);
+
+  useEffect(() => {
+    if (!isConnected || !account) return;
+
+    const refreshPnlSnapshots = async () => {
+      if (pnlRefreshInFlightRef.current) return;
+
+      const sourceOrders = perspective === 'buyer' ? buyerOrders : sellerOrders;
+      const activeOrderIds = sourceOrders.filter(shouldRefreshPnlSnapshot).map((order) => Number(order.orderId));
+      if (activeOrderIds.length === 0) return;
+
+      pnlRefreshInFlightRef.current = true;
+      try {
+        const updatedOrders = await Promise.all(activeOrderIds.map((orderId) => getOrder(orderId)));
+        const updatedById = new Map(updatedOrders.map((order) => [Number(order.orderId), order]));
+
+        if (perspective === 'buyer') {
+          setBuyerOrders((prev) => prev.map((order) => updatedById.get(Number(order.orderId)) ?? order));
+        } else {
+          setSellerOrders((prev) => prev.map((order) => updatedById.get(Number(order.orderId)) ?? order));
+        }
+      } catch (err) {
+        console.error('Failed to refresh order PnL snapshots:', err);
+      } finally {
+        pnlRefreshInFlightRef.current = false;
+      }
+    };
+
+    const timer = setInterval(refreshPnlSnapshots, 1000);
+    return () => clearInterval(timer);
+  }, [account, buyerOrders, getOrder, isConnected, perspective, sellerOrders]);
 
   useEffect(() => {
     const load = async () => {
@@ -350,6 +410,27 @@ export function MyOrders() {
     }
   };
 
+  const handleCancelOrder = async (order: any, isSellerOrder: boolean) => {
+    const orderId = Number(order.orderId);
+    const confirmed = window.confirm(isSellerOrder ? '确认取消这个卖方挂单？取消后会退还当前保证金。' : '确认取消这个买方询价单？');
+    if (!confirmed) return;
+
+    try {
+      setWorkingOrderId(orderId);
+      if (isSellerOrder) {
+        await cancelSellerOrder(orderId);
+      } else {
+        await cancelBuyerRFQ(orderId);
+      }
+      showToast('success', '订单已取消');
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '取消订单失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
+
   const openMarginModal = (orderId: number, action: 'add' | 'withdraw') => {
     setMarginOrderId(orderId);
     setMarginAction(action);
@@ -448,8 +529,9 @@ export function MyOrders() {
       <div className="sticky top-0 z-40 -mx-1 -mt-4 rounded-2xl border border-border/80 bg-background/95 px-3 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.28)] backdrop-blur sm:px-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">订单工作台</h1>
-            <p className="mt-2 text-sm leading-5 text-muted-foreground sm:text-base">统一查看买方与卖方订单，处理喂价、行权、保证金、结算与仲裁。</p>
+            <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+              {perspective === 'buyer' ? '买方视角' : '卖方视角'}
+            </h1>
           </div>
           <PillTab
             options={[
@@ -478,9 +560,6 @@ export function MyOrders() {
 
       <SectionCard>
         <div className="mb-4 space-y-3 border-b border-border/70 pb-4">
-          <div className="text-xs leading-5 text-muted-foreground">
-            追加保证金只会在卖方视角显示，并且当前连接钱包必须是该订单的卖方。
-          </div>
           {perspective === 'seller' && sellerOrders.length === 0 ? (
             <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-200">
               当前钱包没有卖方订单。要验收“卖方追加保证金”，请切到卖方钱包，或先创建/接入一个卖方持仓订单。
@@ -529,6 +608,9 @@ export function MyOrders() {
             const status = getStatusValue(order);
             const pnl = calculatePnL(order, perspective);
             const isSellerOrder = perspective === 'seller';
+            const canCancelOrder = isSellerOrder
+              ? status === ORDER_STATUS.RFQ_CREATED
+              : status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING;
             const busy = workingOrderId === orderId || feedLoading || vbfLoading;
 
             return (
@@ -608,11 +690,15 @@ export function MyOrders() {
                     <div className="rounded-xl border border-border bg-secondary/20 p-4 text-sm">
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">当前保证金</span>
-                        <span className="font-medium text-foreground">{formatMoney(order.currentMargin || order.marginAmount)}</span>
+                        <span className="font-medium text-foreground">{formatMoney(order.currentMargin ?? order.marginAmount)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span className="text-muted-foreground">当前保证金比例</span>
+                        <span className="font-medium text-foreground">{formatCurrentMarginRatio(order)}</span>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">T+X 条件</span>
-                        <span className="font-medium text-foreground">{getExerciseText(order)}</span>
+                        <span className="font-medium text-foreground">{getExerciseText(order, currentTime)}</span>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">喂价规则</span>
@@ -622,6 +708,12 @@ export function MyOrders() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {canCancelOrder ? (
+                      <ActionButton variant="ghost" onClick={() => handleCancelOrder(order, isSellerOrder)} disabled={busy}>
+                        {busy ? '处理中...' : '取消订单'}
+                      </ActionButton>
+                    ) : null}
+
                     {!isSellerOrder && status === ORDER_STATUS.MATCHED ? (
                       <ActionButton onClick={() => handleInitialFeed(order)} disabled={busy}>
                         {busy ? '处理中...' : '发起初始喂价'}
@@ -641,8 +733,8 @@ export function MyOrders() {
                     ) : null}
 
                     {!isSellerOrder && status === ORDER_STATUS.LIVE ? (
-                      <ActionButton onClick={() => handleExercise(order)} disabled={busy || !getExerciseReady(order)}>
-                        {getExerciseReady(order) ? '提前行权' : '未满足 T+X'}
+                      <ActionButton onClick={() => handleExercise(order)} disabled={busy || !getExerciseReady(order, currentTime)}>
+                        {getExerciseReady(order, currentTime) ? '提前行权' : '未满足 T+X'}
                       </ActionButton>
                     ) : null}
 

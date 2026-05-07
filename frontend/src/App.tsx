@@ -26,7 +26,7 @@ function App() {
     <ToastProvider>
       <WalletProvider>
         <PerspectiveProvider>
-          <BrowserRouter>
+          <BrowserRouter basename="/nst">
             <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
               <Header />
 

@@ -118,6 +118,8 @@ interface IOptionsCore {
         FeedRule feedRule
     ) external returns (uint256 orderId);
 
+    function cancelSellerOrder(uint256 orderId) external;
+
     function submitQuote(
         uint256 orderId,
         uint256 premiumRate,

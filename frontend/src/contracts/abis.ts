@@ -14,6 +14,7 @@ export const OptionsCoreABI = [
     'function acceptSellerOrder(uint256 orderId)',
     'function buyerOrders(address, uint256) view returns (uint256)',
     'function cancelRFQ(uint256 orderId)',
+    'function cancelSellerOrder(uint256 orderId)',
     'function cancelRFQDueToTimeout(uint256 orderId)',
     'function config() view returns (address)',
     'function createBuyerRFQ(string underlyingName, string underlyingCode, string market, string country, string refPrice, uint8 direction, uint256 notionalUSDT, uint256 expiryTimestamp, uint256 maxPremiumRate, uint256 minMarginRate, uint8 acceptedSellerType, address designatedSeller, uint256 arbitrationWindow, uint256 marginCallDeadline, bool dividendAdjustment, uint8 liquidationRule, uint8 consecutiveDays, uint8 dailyLimitPercent, uint8 feedRule) returns (uint256 orderId)',

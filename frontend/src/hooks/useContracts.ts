@@ -143,6 +143,44 @@ export function useOptions() {
         }
     }, [optionsCore, usdt, account, getVaultManagerAddress]);
 
+    const cancelBuyerRFQ = useCallback(async (orderId: number) => {
+        if (!optionsCore) {
+            throw new Error('OptionsCore contract not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const tx = await optionsCore.cancelRFQ(orderId);
+            return await tx.wait();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Cancel RFQ failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [optionsCore]);
+
+    const cancelSellerOrder = useCallback(async (orderId: number) => {
+        if (!optionsCore) {
+            throw new Error('OptionsCore contract not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const tx = await optionsCore.cancelSellerOrder(orderId);
+            return await tx.wait();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Cancel seller order failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [optionsCore]);
+
     const createSellerOrder = useCallback(async (params: {
         underlyingName: string;
         underlyingCode: string;
@@ -735,6 +773,8 @@ export function useOptions() {
         isConnected,
         createBuyerRFQ,
         createSellerOrder,
+        cancelBuyerRFQ,
+        cancelSellerOrder,
         submitQuote,
         acceptQuote,
         addMargin,

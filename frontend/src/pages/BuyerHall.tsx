@@ -7,6 +7,7 @@ import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
 import { OrderCard } from '../components/OrderCard';
 import OrderDetailModal from '../components/OrderDetailModal';
+import { formatCountdownToTimestamp } from '../utils/countdown';
 
 interface RFQOrder {
   orderId: number;
@@ -82,6 +83,12 @@ export function BuyerHall() {
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [acceptError, setAcceptError] = useState('');
   const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
+  const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -299,8 +306,8 @@ export function BuyerHall() {
                   <EmptyState title="暂无可接受报价" message="当前还没有卖方返回有效报价，请稍后刷新再看。" />
                 ) : (
                   quotes.map((quote) => {
-                    const remaining = Math.max(quote.expiresAt - Math.floor(Date.now() / 1000), 0);
-                    const expiresIn = `${Math.floor(remaining / 60)}分 ${remaining % 60}秒`;
+                    const remaining = Math.max(quote.expiresAt - currentTime, 0);
+                    const expiresIn = formatCountdownToTimestamp(quote.expiresAt, currentTime);
                     return (
                       <div key={quote.quoteId} className="rounded-xl border border-border bg-secondary/20 p-4">
                         <div className="flex items-start justify-between gap-3">

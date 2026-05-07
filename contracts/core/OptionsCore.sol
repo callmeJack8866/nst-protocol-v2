@@ -382,6 +382,33 @@ contract OptionsCore is IOptionsCore, AccessControl, ReentrancyGuard, Pausable {
     /**
      * @notice 内部函数：退还订单所有报价的卖方保证金
      */
+    /**
+     * @notice 卖方取消未成交的卖方挂单
+     * @dev 仅限尚未被买方承接的卖方订单，取消后退还卖方初始保证金
+     */
+    function cancelSellerOrder(uint256 orderId) external override
+        validOrder(orderId)
+        nonReentrant
+        whenNotPaused
+    {
+        Order storage order = orders[orderId];
+        if (order.seller != msg.sender) revert NotSeller();
+        if (order.buyer != address(0)) revert CannotCancelAfterMatch();
+        if (order.status != OrderStatus.RFQ_CREATED) revert CannotCancelAfterMatch();
+
+        uint256 refundAmount = order.currentMargin;
+        OrderStatus oldStatus = order.status;
+        order.currentMargin = 0;
+        order.status = OrderStatus.CANCELLED;
+
+        if (refundAmount > 0) {
+            vaultManager.withdrawMargin(msg.sender, address(usdt), refundAmount);
+        }
+
+        emit OrderCancelled(orderId, "seller cancelled", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "seller cancelled", block.timestamp);
+    }
+
     function _refundAllQuoteMargins(uint256 orderId) internal {
         Quote[] storage allQuotes = orderQuotes[orderId];
         for (uint256 i = 0; i < allQuotes.length; i++) {
