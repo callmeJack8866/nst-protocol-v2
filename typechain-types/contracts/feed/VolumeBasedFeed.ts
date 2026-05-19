@@ -97,6 +97,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "grantProtocolRole"
       | "grantRole"
       | "hasRole"
+      | "initialize"
       | "isExpired"
       | "markExpired"
       | "modifyPrice"
@@ -105,6 +106,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "orderVolumeRequests"
       | "pause"
       | "paused"
+      | "proxiableUUID"
       | "rejectPrice"
       | "renounceRole"
       | "requests"
@@ -116,13 +118,18 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "submitSuggestedPrice"
       | "supportsInterface"
       | "unpause"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "usdt"
       | "verificationTimeout"
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "CallbackFailed"
+      | "Initialized"
       | "OptionsCoreUpdated"
       | "Paused"
       | "PriceApproved"
@@ -135,6 +142,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "RoleRevoked"
       | "SuggestedPriceSubmitted"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -203,6 +211,10 @@ export interface VolumeBasedFeedInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike, AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "isExpired",
     values: [BigNumberish]
   ): string;
@@ -228,6 +240,10 @@ export interface VolumeBasedFeedInterface extends Interface {
   ): string;
   encodeFunctionData(functionFragment: "pause", values?: undefined): string;
   encodeFunctionData(functionFragment: "paused", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
+  ): string;
   encodeFunctionData(
     functionFragment: "rejectPrice",
     values: [BigNumberish, BigNumberish, string]
@@ -269,6 +285,14 @@ export interface VolumeBasedFeedInterface extends Interface {
     values: [BytesLike]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(functionFragment: "usdt", values?: undefined): string;
   encodeFunctionData(
     functionFragment: "verificationTimeout",
@@ -331,6 +355,7 @@ export interface VolumeBasedFeedInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "isExpired", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "markExpired",
@@ -354,6 +379,10 @@ export interface VolumeBasedFeedInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "pause", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "paused", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "rejectPrice",
     data: BytesLike
@@ -386,11 +415,41 @@ export interface VolumeBasedFeedInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "usdt", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "verificationTimeout",
     data: BytesLike
   ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace CallbackFailedEvent {
@@ -408,6 +467,18 @@ export namespace CallbackFailedEvent {
     requestId: bigint;
     orderId: bigint;
     reason: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -666,6 +737,18 @@ export namespace UnpausedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface VolumeBasedFeed extends BaseContract {
   connect(runner?: ContractRunner | null): VolumeBasedFeed;
   waitForDeployment(): Promise<this>;
@@ -787,6 +870,12 @@ export interface VolumeBasedFeed extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [_config: AddressLike, _usdt: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   isExpired: TypedContractMethod<[requestId: BigNumberish], [boolean], "view">;
 
   markExpired: TypedContractMethod<
@@ -815,6 +904,8 @@ export interface VolumeBasedFeed extends BaseContract {
 
   paused: TypedContractMethod<[], [boolean], "view">;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   rejectPrice: TypedContractMethod<
     [requestId: BigNumberish, reason: BigNumberish, description: string],
     [void],
@@ -822,7 +913,7 @@ export interface VolumeBasedFeed extends BaseContract {
   >;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -913,6 +1004,18 @@ export interface VolumeBasedFeed extends BaseContract {
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
 
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+
   usdt: TypedContractMethod<[], [string], "view">;
 
   verificationTimeout: TypedContractMethod<[], [bigint], "view">;
@@ -989,6 +1092,13 @@ export interface VolumeBasedFeed extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [_config: AddressLike, _usdt: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "isExpired"
   ): TypedContractMethod<[requestId: BigNumberish], [boolean], "view">;
   getFunction(
@@ -1021,6 +1131,9 @@ export interface VolumeBasedFeed extends BaseContract {
     nameOrSignature: "paused"
   ): TypedContractMethod<[], [boolean], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "rejectPrice"
   ): TypedContractMethod<
     [requestId: BigNumberish, reason: BigNumberish, description: string],
@@ -1030,7 +1143,7 @@ export interface VolumeBasedFeed extends BaseContract {
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1114,6 +1227,20 @@ export interface VolumeBasedFeed extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "usdt"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -1121,11 +1248,32 @@ export interface VolumeBasedFeed extends BaseContract {
   ): TypedContractMethod<[], [bigint], "view">;
 
   getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
+  getEvent(
     key: "CallbackFailed"
   ): TypedContractEvent<
     CallbackFailedEvent.InputTuple,
     CallbackFailedEvent.OutputTuple,
     CallbackFailedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "OptionsCoreUpdated"
@@ -1211,8 +1359,37 @@ export interface VolumeBasedFeed extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "CallbackFailed(uint256,uint256,string)": TypedContractEvent<
       CallbackFailedEvent.InputTuple,
       CallbackFailedEvent.OutputTuple,
@@ -1222,6 +1399,17 @@ export interface VolumeBasedFeed extends BaseContract {
       CallbackFailedEvent.InputTuple,
       CallbackFailedEvent.OutputTuple,
       CallbackFailedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "OptionsCoreUpdated(address,address)": TypedContractEvent<
@@ -1354,6 +1542,17 @@ export interface VolumeBasedFeed extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

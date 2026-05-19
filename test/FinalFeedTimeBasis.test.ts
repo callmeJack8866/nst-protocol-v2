@@ -7,7 +7,7 @@
  *  3. updateOrderFinalFeedRequestedAt 权限检查（非 SETTLEMENT_ROLE revert）
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 const UNITS = (n: number | string) => ethers.parseUnits(String(n), 18);
@@ -28,32 +28,37 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
         }
 
         const Config = await ethers.getContractFactory("Config");
-        const config = await Config.deploy(admin.address);
+        const config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
         await config.waitForDeployment();
 
         const VaultManager = await ethers.getContractFactory("VaultManager");
-        const vaultManager = await VaultManager.deploy(await config.getAddress(), admin.address);
+        const vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
+
         await vaultManager.waitForDeployment();
 
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
-        const optionsCore = await OptionsCore.deploy(
+        const optionsCore = await upgrades.deployProxy(OptionsCore, [
             await config.getAddress(), await vaultManager.getAddress(),
             ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(), admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsCore.waitForDeployment();
 
         const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
-        const optionsSettlement = await OptionsSettlement.deploy(
+        const optionsSettlement = await upgrades.deployProxy(OptionsSettlement, [
             await optionsCore.getAddress(), await config.getAddress(),
             await vaultManager.getAddress(), await usdt.getAddress(), admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsSettlement.waitForDeployment();
 
         const FeedProtocol = await ethers.getContractFactory("FeedProtocol");
-        const feedProtocol = await FeedProtocol.deploy(
+        const feedProtocol = await upgrades.deployProxy(FeedProtocol, [
             await config.getAddress(), await usdt.getAddress(), admin.address
-        );
+        ], { kind: "uups" });
+
         await feedProtocol.waitForDeployment();
 
         // 角色配置
@@ -92,7 +97,8 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "SH", "CN", "600.00",
             0, UNITS(10000), exp,
-            1000, 1000,
+            1000,
+            0, 1000,
             0, ethers.ZeroAddress,
             86400, 7200,
             false, 0, 0, 0, // exerciseDelay=0 (通过 consecutiveDays=0)

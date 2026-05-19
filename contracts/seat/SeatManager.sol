@@ -3,18 +3,20 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 import "../core/Config.sol";
 
 /**
  * @title SeatManager
- * @notice 席位管理合约 - 席位卖方管理：席位注册、押金、敞口控制
+ * @notice 席位管理合约 - 席位卖方管理：席位注册、押金、敞口控�?
  * @dev 席位押金和最大敞口由后端设定
  */
-contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
+contract SeatManager is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     using SafeERC20 for IERC20;
 
     // ==================== Custom Errors ====================
@@ -35,7 +37,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     bytes32 public constant SEAT_OPERATOR_ROLE = keccak256("SEAT_OPERATOR_ROLE");
     bytes32 public constant OPTIONS_CORE_ROLE = keccak256("OPTIONS_CORE_ROLE");
 
-    // ==================== 状态变量 ====================
+    // ==================== 状态变�?====================
     Config public config;
     IERC20 public usdt;
     IERC20 public nstToken;
@@ -97,13 +99,23 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    // ==================== 构造函数 ====================
-    constructor(
+    // ==================== 构造函�?====================
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    function initialize(
         address _config,
         address _usdt,
         address _nstToken,
         address _admin
-    ) {
+    ) public initializer {
+        __AccessControl_init();
+        __ReentrancyGuard_init();
+        __Pausable_init();
+        __UUPSUpgradeable_init();
+
         config = Config(_config);
         usdt = IERC20(_usdt);
         nstToken = IERC20(_nstToken);
@@ -112,7 +124,9 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
         _grantRole(SEAT_OPERATOR_ROLE, _admin);
     }
 
-    // ==================== 修改器 ====================
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    // ==================== 修改�?====================
     modifier onlyOperator() {
         if (!(hasRole(SEAT_OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
         _;
@@ -131,7 +145,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 席位注册 ====================
 
     /**
-     * @notice 注册席位（需要后端设定押金和敞口）
+     * @notice 注册席位（需要后端设定押金和敞口�?
      * @param depositAmount 席位押金（后端设定）
      */
     function registerSeat(uint256 depositAmount) external nonReentrant whenNotPaused {
@@ -148,7 +162,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
             nstStaked: 0,
             stakeStartTime: 0,
             currentExposure: 0,
-            maxExposure: 0,  // 由后端设定
+            maxExposure: 0,  // 由后端设�?
             isActive: true
         });
 
@@ -161,7 +175,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
      * @notice 后端设置席位参数
      * @param seller 卖方地址
      * @param depositAmount 押金金额
-     * @param maxExposure 最大敞口
+     * @param maxExposure 最大敞�?
      */
     function setSeatParams(
         address seller,
@@ -213,7 +227,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 敞口管理 ====================
 
     /**
-     * @notice 更新风险敞口（由 OptionsCore 调用）
+     * @notice 更新风险敞口（由 OptionsCore 调用�?
      * @param seller 卖方地址
      * @param notional 名义本金
      * @param isAdd 是否增加敞口
@@ -277,11 +291,11 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
         emit NSTUnstaked(msg.sender, amount, block.timestamp);
     }
 
-    // ==================== 席位状态管理 ====================
+    // ==================== 席位状态管�?====================
 
     /**
      * @notice 停用席位
-     * @param owner 席位持有人
+     * @param owner 席位持有�?
      * @param reason 停用原因
      */
     function deactivateSeat(address owner, string calldata reason) external onlyOperator validSeatOwner(owner) {
@@ -290,8 +304,8 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 重新激活席位
-     * @param owner 席位持有人
+     * @notice 重新激活席�?
+     * @param owner 席位持有�?
      */
     function reactivateSeat(address owner) external onlyOperator validSeatOwner(owner) {
         seats[owner].isActive = true;
@@ -301,7 +315,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 查询功能 ====================
 
     /**
-     * @notice 检查席位是否有效
+     * @notice 检查席位是否有�?
      */
     function isValidSeat(address seller) external view returns (bool) {
         Seat storage seat = seats[seller];
@@ -323,7 +337,7 @@ contract SeatManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 获取席位持有人数量
+     * @notice 获取席位持有人数�?
      */
     function getSeatCount() external view returns (uint256) {
         return seatOwners.length;

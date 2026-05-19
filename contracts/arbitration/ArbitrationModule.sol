@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 
 /**
@@ -25,7 +27,7 @@ interface IOptionsCoreForArbitration {
  *      - Arbitrators submit independent prices
  *      - Median price determines final result
  */
-contract ArbitrationModule is AccessControl, ReentrancyGuard, Pausable {
+contract ArbitrationModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     // ==================== Custom Errors ====================
     error AlreadyArbitratedOnetimeOnly();
     error AlreadyCompleted();
@@ -46,7 +48,7 @@ contract ArbitrationModule is AccessControl, ReentrancyGuard, Pausable {
     address public config;
     address public usdt;
 
-    uint256 public arbitrationFee = 30 ether;   // 30U fixed
+    uint256 public arbitrationFee;   // 30U fixed
     // Arbitration record
     struct ArbitrationRecord {
         uint256 orderId;
@@ -94,25 +96,38 @@ contract ArbitrationModule is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
     /**
-     * @notice Constructor
+     * @notice Initialize the arbitration module proxy
      * @param _optionsCore OptionsCore address
      * @param _config Config address
      * @param _usdt USDT address
      * @param _admin Admin address
      */
-    constructor(
+    function initialize(
         address _optionsCore,
         address _config,
         address _usdt,
         address _admin
-    ) {
+    ) public initializer {
+        __AccessControl_init();
+        __ReentrancyGuard_init();
+        __Pausable_init();
+        __UUPSUpgradeable_init();
+
         optionsCore = IOptionsCoreForArbitration(_optionsCore);
         config = _config;
         usdt = _usdt;
+        arbitrationFee = 30 ether;
 
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
     }
+
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
     // ==================== Core Functions ====================
 

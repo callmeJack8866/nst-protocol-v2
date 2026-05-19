@@ -138,7 +138,7 @@ const Header = () => {
             <div className="flex items-center gap-1.5 sm:gap-2">
               <span className="text-[15px] font-semibold leading-tight text-foreground lg:text-lg">NST Finance</span>
               <span className="inline-flex whitespace-nowrap rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary lg:text-[10px]">
-                Mainnet
+                测试阶段
               </span>
             </div>
           </Link>

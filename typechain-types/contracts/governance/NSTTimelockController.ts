@@ -38,26 +38,34 @@ export interface NSTTimelockControllerInterface extends Interface {
       | "grantRole"
       | "hasRole"
       | "hashOperation"
+      | "initialize"
       | "isOperationPending"
       | "isOperationReady"
       | "operationCount"
       | "operations"
+      | "proxiableUUID"
       | "renounceRole"
       | "revokeRole"
       | "schedule"
       | "supportsInterface"
       | "updateDelay"
+      | "upgradeTo"
+      | "upgradeToAndCall"
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "DelayUpdated"
+      | "Initialized"
       | "OperationCancelled"
       | "OperationExecuted"
       | "OperationScheduled"
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -97,6 +105,10 @@ export interface NSTTimelockControllerInterface extends Interface {
     values: [AddressLike, BigNumberish, BytesLike, BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [BigNumberish, AddressLike, AddressLike[], AddressLike[]]
+  ): string;
+  encodeFunctionData(
     functionFragment: "isOperationPending",
     values: [BytesLike]
   ): string;
@@ -111,6 +123,10 @@ export interface NSTTimelockControllerInterface extends Interface {
   encodeFunctionData(
     functionFragment: "operations",
     values: [BytesLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "renounceRole",
@@ -131,6 +147,14 @@ export interface NSTTimelockControllerInterface extends Interface {
   encodeFunctionData(
     functionFragment: "updateDelay",
     values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
   ): string;
 
   decodeFunctionResult(
@@ -163,6 +187,7 @@ export interface NSTTimelockControllerInterface extends Interface {
     functionFragment: "hashOperation",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "isOperationPending",
     data: BytesLike
@@ -177,6 +202,10 @@ export interface NSTTimelockControllerInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "operations", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "renounceRole",
     data: BytesLike
   ): Result;
@@ -190,6 +219,36 @@ export interface NSTTimelockControllerInterface extends Interface {
     functionFragment: "updateDelay",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace DelayUpdatedEvent {
@@ -207,6 +266,18 @@ export namespace DelayUpdatedEvent {
     oldDelay: bigint;
     newDelay: bigint;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -338,6 +409,18 @@ export namespace RoleRevokedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface NSTTimelockController extends BaseContract {
   connect(runner?: ContractRunner | null): NSTTimelockController;
   waitForDeployment(): Promise<this>;
@@ -422,6 +505,17 @@ export interface NSTTimelockController extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [
+      _delay: BigNumberish,
+      _admin: AddressLike,
+      _proposers: AddressLike[],
+      _executors: AddressLike[]
+    ],
+    [void],
+    "nonpayable"
+  >;
+
   isOperationPending: TypedContractMethod<
     [operationId: BytesLike],
     [boolean],
@@ -451,8 +545,10 @@ export interface NSTTimelockController extends BaseContract {
     "view"
   >;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -484,6 +580,18 @@ export interface NSTTimelockController extends BaseContract {
     [_newDelay: BigNumberish],
     [void],
     "nonpayable"
+  >;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
   >;
 
   getFunction<T extends ContractMethod = ContractMethod>(
@@ -544,6 +652,18 @@ export interface NSTTimelockController extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [
+      _delay: BigNumberish,
+      _admin: AddressLike,
+      _proposers: AddressLike[],
+      _executors: AddressLike[]
+    ],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "isOperationPending"
   ): TypedContractMethod<[operationId: BytesLike], [boolean], "view">;
   getFunction(
@@ -569,9 +689,12 @@ export interface NSTTimelockController extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -600,13 +723,48 @@ export interface NSTTimelockController extends BaseContract {
   getFunction(
     nameOrSignature: "updateDelay"
   ): TypedContractMethod<[_newDelay: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
 
+  getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
   getEvent(
     key: "DelayUpdated"
   ): TypedContractEvent<
     DelayUpdatedEvent.InputTuple,
     DelayUpdatedEvent.OutputTuple,
     DelayUpdatedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "OperationCancelled"
@@ -650,8 +808,37 @@ export interface NSTTimelockController extends BaseContract {
     RoleRevokedEvent.OutputTuple,
     RoleRevokedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "DelayUpdated(uint256,uint256,uint256)": TypedContractEvent<
       DelayUpdatedEvent.InputTuple,
       DelayUpdatedEvent.OutputTuple,
@@ -661,6 +848,17 @@ export interface NSTTimelockController extends BaseContract {
       DelayUpdatedEvent.InputTuple,
       DelayUpdatedEvent.OutputTuple,
       DelayUpdatedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "OperationCancelled(bytes32,uint256)": TypedContractEvent<
@@ -727,6 +925,17 @@ export interface NSTTimelockController extends BaseContract {
       RoleRevokedEvent.InputTuple,
       RoleRevokedEvent.OutputTuple,
       RoleRevokedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

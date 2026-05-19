@@ -93,12 +93,32 @@ const _abi = [
           },
           {
             internalType: "uint256",
+            name: "buyerPremiumReserve",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
             name: "initialMargin",
             type: "uint256",
           },
           {
             internalType: "uint256",
             name: "currentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerInitialMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerCurrentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginRate",
             type: "uint256",
           },
           {

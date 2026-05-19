@@ -36,8 +36,12 @@ export type OrderStruct = {
   expiryTimestamp: BigNumberish;
   premiumRate: BigNumberish;
   premiumAmount: BigNumberish;
+  buyerPremiumReserve: BigNumberish;
   initialMargin: BigNumberish;
   currentMargin: BigNumberish;
+  buyerInitialMargin: BigNumberish;
+  buyerCurrentMargin: BigNumberish;
+  buyerMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
   liquidationRule: BigNumberish;
@@ -74,8 +78,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint,
   premiumRate: bigint,
   premiumAmount: bigint,
+  buyerPremiumReserve: bigint,
   initialMargin: bigint,
   currentMargin: bigint,
+  buyerInitialMargin: bigint,
+  buyerCurrentMargin: bigint,
+  buyerMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
   liquidationRule: bigint,
@@ -110,8 +118,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint;
   premiumRate: bigint;
   premiumAmount: bigint;
+  buyerPremiumReserve: bigint;
   initialMargin: bigint;
   currentMargin: bigint;
+  buyerInitialMargin: bigint;
+  buyerCurrentMargin: bigint;
+  buyerMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
   liquidationRule: bigint;
@@ -138,6 +150,7 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
     nameOrSignature:
       | "getOrder"
       | "nextOrderId"
+      | "updateBuyerMargin"
       | "updateOrderDividend"
       | "updateOrderFinalFeedRequestedAt"
       | "updateOrderMargin"
@@ -155,6 +168,10 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "nextOrderId",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "updateBuyerMargin",
+    values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "updateOrderDividend",
@@ -192,6 +209,10 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "nextOrderId",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "updateBuyerMargin",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -279,6 +300,12 @@ export interface IOptionsCoreForSettlement extends BaseContract {
 
   nextOrderId: TypedContractMethod<[], [bigint], "view">;
 
+  updateBuyerMargin: TypedContractMethod<
+    [orderId: BigNumberish, newMargin: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   updateOrderDividend: TypedContractMethod<
     [orderId: BigNumberish, amount: BigNumberish],
     [void],
@@ -337,6 +364,13 @@ export interface IOptionsCoreForSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "nextOrderId"
   ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "updateBuyerMargin"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, newMargin: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "updateOrderDividend"
   ): TypedContractMethod<

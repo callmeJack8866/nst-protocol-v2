@@ -125,7 +125,8 @@ async function main() {
             0,                         // direction (Call)
             ethers.parseEther("10"),   // notionalUSDT (10 USDT)
             expiryTimestamp,           // expiryTimestamp
-            500,                       // maxPremiumRate (5%)
+            500,
+            0,                       // maxPremiumRate (5%)
             1000,                      // minMarginRate (10%) — config 最低 10%
             0,                         // acceptedSellerType (FreeSeller)
             ethers.ZeroAddress,        // designatedSeller (any)

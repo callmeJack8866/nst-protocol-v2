@@ -3,19 +3,21 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 import "../core/Config.sol";
 import "../interfaces/IOptionsCore.sol";
 
 /**
  * @title VolumeBasedFeed
- * @notice 跟量成交喂价合约 - 需要真实市场成交量支持的喂价方式
- * @dev 卖方提交建议价格，喂价员验证后确认/修正/拒绝
+ * @notice 跟量成交喂价合约 - 需要真实市场成交量支持的喂价方�?
+ * @dev 卖方提交建议价格，喂价员验证后确�?修正/拒绝
  */
-contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
+contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     using SafeERC20 for IERC20;
 
     // ==================== Custom Errors ====================
@@ -46,14 +48,14 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
 
     // ==================== 数据结构 ====================
     
-    /// @notice 跟量成交喂价请求状态
+    /// @notice 跟量成交喂价请求状�?
     enum VolumeBasedFeedStatus {
-        Pending,        // 待验证
-        Approved,       // 验证通过，价格合理
-        Rejected,       // 验证拒绝，价格不合理或无成交量
-        Modified,       // 喂价员修正价格
-        Expired,        // 已过期
-        Finalized       // 已完成
+        Pending,        // 待验�?
+        Approved,       // 验证通过，价格合�?
+        Rejected,       // 验证拒绝，价格不合理或无成交�?
+        Modified,       // 喂价员修正价�?
+        Expired,        // 已过�?
+        Finalized       // 已完�?
     }
 
     /// @notice 拒绝原因
@@ -62,7 +64,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         NO_TRADING_VOLUME,      // 跟量成交无成交量
         MARKET_CLOSED,          // 市场休市
         PRICE_NOT_AVAILABLE,    // 无法获取价格
-        PRICE_UNREASONABLE,     // 价格不合理
+        PRICE_UNREASONABLE,     // 价格不合�?
         OTHER                   // 其他原因
     }
 
@@ -77,9 +79,9 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         uint256 deadline;               // 验证截止时间
         
         // 验证结果
-        bool isVerified;                // 是否已验证
+        bool isVerified;                // 是否已验�?
         address verifiedBy;             // 验证的喂价员地址
-        uint256 finalPrice;             // 最终确认价格
+        uint256 finalPrice;             // 最终确认价�?
         VolumeBasedFeedStatus status;
         
         // 拒绝信息
@@ -87,25 +89,25 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         string rejectDescription;       // 拒绝详细说明
         
         // 喂价类型
-        FeedType feedType;              // 期初/期末/动态
+        FeedType feedType;              // 期初/期末/动�?
         bool isInitialFeed;             // 是否为期初喂价（拒绝则取消订单）
     }
 
-    // ==================== 状态变量 ====================
+    // ==================== 状态变�?====================
     Config public config;
     IERC20 public usdt;
     IOptionsCore public optionsCore;
 
-    uint256 public nextRequestId = 1;
+    uint256 public nextRequestId;
 
     // 请求存储
     mapping(uint256 => VolumeBasedFeedRequest) public requests;
     
-    // 订单关联的跟量成交请求
+    // 订单关联的跟量成交请�?
     mapping(uint256 => uint256[]) public orderVolumeRequests;
 
-    // 验证超时时间（默认30分钟）
-    uint256 public verificationTimeout = 30 minutes;
+    // 验证超时时间（默�?0分钟�?
+    uint256 public verificationTimeout;
 
     // ==================== 事件 ====================
     
@@ -141,7 +143,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    /// @notice 喂价员修正价格
+    /// @notice 喂价员修正价�?
     event PriceModified(
         uint256 indexed requestId,
         address indexed feeder,
@@ -151,7 +153,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    /// @notice 喂价员拒绝
+    /// @notice 喂价员拒�?
     event PriceRejected(
         uint256 indexed requestId,
         address indexed feeder,
@@ -166,7 +168,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    /// @notice 重新喂价（平仓订单拒绝后）
+    /// @notice 重新喂价（平仓订单拒绝后�?
     event RefeedRequired(
         uint256 indexed requestId,
         uint256 indexed orderId,
@@ -174,20 +176,34 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    // ==================== 构造函数 ====================
-    constructor(
+    // ==================== 构造函�?====================
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    function initialize(
         address _config,
         address _usdt,
         address _admin
-    ) {
+    ) public initializer {
+        __AccessControl_init();
+        __ReentrancyGuard_init();
+        __Pausable_init();
+        __UUPSUpgradeable_init();
+
         config = Config(_config);
         usdt = IERC20(_usdt);
+        nextRequestId = 1;
+        verificationTimeout = 30 minutes;
         
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(FEED_OPERATOR_ROLE, _admin);
     }
 
-    // ==================== 修改器 ====================
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    // ==================== 修改�?====================
     modifier onlyOperator() {
         if (!(hasRole(FEED_OPERATOR_ROLE, msg.sender))) revert NotOperator();
         _;
@@ -221,7 +237,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
      * @param suggestedPrice 建议成交价格
      * @param priceEvidence 价格依据说明（如：上海黄金交易所实时成交价）
      * @param feedType 喂价类型
-     * @param isInitialFeed 是否为期初喂价
+     * @param isInitialFeed 是否为期初喂�?
      */
     function submitSuggestedPrice(
         uint256 orderId,
@@ -234,18 +250,18 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         if (bytes(priceEvidence).length <= 0) revert EvidenceRequired();
 
         // ===== 业务校验 =====
-        // ① 订单必须存在且 orderId 有效
+        // �?订单必须存在�?orderId 有效
         if (address(optionsCore) == address(0)) revert OptionsCoreNotSet();
         Order memory order = optionsCore.getOrder(orderId);
         if (order.orderId <= 0) revert OrderDoesNotExist();
 
-        // ② msg.sender 必须是订单的 seller（买方不得提交建议价格）
+        // �?msg.sender 必须是订单的 seller（买方不得提交建议价格）
         if (msg.sender != order.seller) revert CallerIsNotOrderSeller();
 
-        // ③ 订单的 feedRule 必须是 VolumeBasedFeed
+        // �?订单�?feedRule 必须�?VolumeBasedFeed
         if (order.feedRule != FeedRule.VolumeBasedFeed) revert OrderFeedRuleIsNotVolumeBasedFeed();
 
-        // ④ feedType 必须匹配订单当前状态
+        // �?feedType 必须匹配订单当前状�?
         if (feedType == FeedType.Initial) {
             if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotInCorrectStatusForInitialFeed();
         } else if (feedType == FeedType.Dynamic) {
@@ -254,7 +270,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
             if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotInCorrectStatusForFinalFeed();
         }
 
-        // ⑤ 同一 orderId + feedType 不允许存在未完成（Pending）的请求
+        // �?同一 orderId + feedType 不允许存在未完成（Pending）的请求
         if (_hasPendingRequest(orderId, feedType)) revert PendingRequestAlreadyExistsForThisOrderAndFeedType();
 
         requestId = nextRequestId++;
@@ -292,10 +308,10 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
         return requestId;
     }
 
-    // ==================== 喂价员功能 ====================
+    // ==================== 喂价员功�?====================
 
     /**
-     * @notice 喂价员验证通过，确认使用卖方建议价格
+     * @notice 喂价员验证通过，确认使用卖方建议价�?
      * @param requestId 请求ID
      */
     function approvePrice(uint256 requestId) 
@@ -321,7 +337,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 喂价员修正价格
+     * @notice 喂价员修正价�?
      * @param requestId 请求ID
      * @param modifiedPrice 修正后的价格
      * @param reason 修正原因
@@ -365,7 +381,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 喂价员拒绝喂价
+     * @notice 喂价员拒绝喂�?
      * @param requestId 请求ID
      * @param reason 拒绝原因枚举
      * @param description 详细说明
@@ -395,9 +411,9 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
 
         // 根据喂价类型处理拒绝后的逻辑
         if (request.isInitialFeed) {
-            // 期初订单被拒绝 -> 订单将被自动取消（由 OptionsCore 处理）
+            // 期初订单被拒�?-> 订单将被自动取消（由 OptionsCore 处理�?
         } else {
-            // 平仓订单被拒绝 -> 需要重新喂价（改为正常喂价）
+            // 平仓订单被拒�?-> 需要重新喂价（改为正常喂价�?
             emit RefeedRequired(
                 requestId,
                 request.orderId,
@@ -410,7 +426,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 超时处理 ====================
 
     /**
-     * @notice 标记请求为超时
+     * @notice 标记请求为超�?
      * @param requestId 请求ID
      */
     function markExpired(uint256 requestId) 
@@ -436,7 +452,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 获取订单的所有跟量成交请求
+     * @notice 获取订单的所有跟量成交请�?
      */
     function getOrderVolumeRequests(uint256 orderId) external view returns (uint256[] memory) {
         return orderVolumeRequests[orderId];
@@ -453,7 +469,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 检查请求状态
+     * @notice 检查请求状�?
      */
     function getRequestStatus(uint256 requestId) external view returns (VolumeBasedFeedStatus) {
         return requests[requestId].status;
@@ -483,8 +499,8 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 内部函数 ====================
 
     /**
-     * @dev 检查是否已有相同 orderId + feedType 的 Pending 请求
-     * @return true = 存在未完成请求，不允许重复提交
+     * @dev 检查是否已有相�?orderId + feedType �?Pending 请求
+     * @return true = 存在未完成请求，不允许重复提�?
      */
     function _hasPendingRequest(uint256 orderId, FeedType feedType) internal view returns (bool) {
         uint256[] storage reqIds = orderVolumeRequests[orderId];
@@ -498,19 +514,19 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @dev 回调 OptionsCore，将确认的价格写入订单
-     *      先 onFeedRequested 同步状态，再 processFeedCallback 写价格
+     * @dev 回调 OptionsCore，将确认的价格写入订�?
+     *      �?onFeedRequested 同步状态，�?processFeedCallback 写价�?
      *      任一步骤失败都会 revert，不静默吞掉错误
      */
     function _callbackOptionsCore(VolumeBasedFeedRequest storage request) internal {
         if (address(optionsCore) == address(0)) revert OptionsCoreNotSet();
 
-        // ① 同步订单状态（MATCHED → WAITING_INITIAL_FEED 等）
-        //    不再 try/catch 静默吞掉 — 失败则整个 approve/modify 回滚
+        // �?同步订单状态（MATCHED �?WAITING_INITIAL_FEED 等）
+        //    不再 try/catch 静默吞掉 �?失败则整�?approve/modify 回滚
         optionsCore.onFeedRequested(request.orderId, request.feedType);
 
-        // ② 写入最终价格并推进状态（WAITING_INITIAL_FEED → LIVE 等）
-        //    同样不再 try/catch — 失败则回滚
+        // �?写入最终价格并推进状态（WAITING_INITIAL_FEED �?LIVE 等）
+        //    同样不再 try/catch �?失败则回�?
         optionsCore.processFeedCallback(
             request.orderId,
             request.feedType,
@@ -524,7 +540,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
 
     /**
      * @notice 设置 OptionsCore 合约地址
-     * @dev VolumeBasedFeed 需要 FEED_PROTOCOL_ROLE 权限才能回调
+     * @dev VolumeBasedFeed 需�?FEED_PROTOCOL_ROLE 权限才能回调
      */
     function setOptionsCore(address _optionsCore) external onlyRole(DEFAULT_ADMIN_ROLE) {
         address old = address(optionsCore);
@@ -548,14 +564,14 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 授权喂价员角色
+     * @notice 授权喂价员角�?
      */
     function grantFeederRole(address feeder) external onlyRole(DEFAULT_ADMIN_ROLE) {
         grantRole(FEEDER_ROLE, feeder);
     }
 
     /**
-     * @notice 批量授权喂价员
+     * @notice 批量授权喂价�?
      */
     function grantFeederRoleBatch(address[] calldata feeders) external onlyRole(DEFAULT_ADMIN_ROLE) {
         for (uint256 i = 0; i < feeders.length; i++) {
@@ -564,7 +580,7 @@ contract VolumeBasedFeed is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 撤销喂价员角色
+     * @notice 撤销喂价员角�?
      */
     function revokeFeederRole(address feeder) external onlyRole(DEFAULT_ADMIN_ROLE) {
         revokeRole(FEEDER_ROLE, feeder);

@@ -10,7 +10,7 @@
  * 以及正常流程：approve / modifyPrice / rejectPrice 基础覆盖
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 describe("VolumeBasedFeed", function () {
@@ -31,32 +31,36 @@ describe("VolumeBasedFeed", function () {
 
         // Config
         const Config = await ethers.getContractFactory("Config");
-        const config = await Config.deploy(admin.address);
+        const config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
         await config.waitForDeployment();
 
         // VaultManager
         const VaultManager = await ethers.getContractFactory("VaultManager");
-        const vaultManager = await VaultManager.deploy(await config.getAddress(), admin.address);
+        const vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
+
         await vaultManager.waitForDeployment();
 
         // OptionsCore
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
-        const optionsCore = await OptionsCore.deploy(
+        const optionsCore = await upgrades.deployProxy(OptionsCore, [
             await config.getAddress(),
             await vaultManager.getAddress(),
             ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsCore.waitForDeployment();
 
         // VolumeBasedFeed
         const VBF = await ethers.getContractFactory("VolumeBasedFeed");
-        const vbf = await VBF.deploy(
+        const vbf = await upgrades.deployProxy(VBF, [
             await config.getAddress(),
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await vbf.waitForDeployment();
 
         // 角色配置
@@ -122,7 +126,8 @@ describe("VolumeBasedFeed", function () {
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "SH", "CN", "600.00", 0,
             ethers.parseUnits("1000", 18), exp,
-            800, 1000, 0, ethers.ZeroAddress,
+            800,
+            0, 1000, 0, ethers.ZeroAddress,
             86400, 7200, false, 0, 0, 0,
             1 // feedRule=VolumeBasedFeed
         );
@@ -211,7 +216,8 @@ describe("VolumeBasedFeed", function () {
             await optionsCore.connect(buyer).createBuyerRFQ(
                 "Gold", "XAU", "SH", "CN", "600.00", 0,
                 ethers.parseUnits("1000", 18), exp,
-                800, 1000, 0, ethers.ZeroAddress,
+                800,
+            0, 1000, 0, ethers.ZeroAddress,
                 86400, 7200, false, 0, 0, 0,
                 0 // feedRule=NormalFeed
             );

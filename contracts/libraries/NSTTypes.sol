@@ -112,8 +112,12 @@ struct Order {
     // 费率与保证金
     uint256 premiumRate;        // 期权费率（基点）
     uint256 premiumAmount;      // 期权费金额
+    uint256 buyerPremiumReserve; // 买方预存最高期权费
     uint256 initialMargin;      // 初始保证金
     uint256 currentMargin;      // 当前保证金
+    uint256 buyerInitialMargin; // 买方初始保证金
+    uint256 buyerCurrentMargin; // 买方当前保证金
+    uint256 buyerMarginRate;    // 买方保证金率（基点）
     uint256 minMarginRate;      // 最低保证金率（基点）
     uint256 maxPremiumRate;     // 最高期权费率限制（基点，0=不限）
     

@@ -38,10 +38,12 @@ export interface OptionsSettlementInterface extends Interface {
       | "getRoleAdmin"
       | "grantRole"
       | "hasRole"
+      | "initialize"
       | "initiateArbitration"
       | "optionsCore"
       | "pause"
       | "paused"
+      | "proxiableUUID"
       | "recordDividend"
       | "renounceRole"
       | "resolveArbitration"
@@ -52,6 +54,8 @@ export interface OptionsSettlementInterface extends Interface {
       | "supportsInterface"
       | "triggerMarginCall"
       | "unpause"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "usdt"
       | "vaultManager"
       | "withdrawExcessMargin"
@@ -59,8 +63,11 @@ export interface OptionsSettlementInterface extends Interface {
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
       | "ArbitrationResolved"
+      | "BeaconUpgraded"
       | "DividendRecorded"
+      | "Initialized"
       | "MarginCallRequired"
       | "MarginCallTriggered"
       | "MarginChanged"
@@ -73,6 +80,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "RoleGranted"
       | "RoleRevoked"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -121,6 +129,10 @@ export interface OptionsSettlementInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike, AddressLike, AddressLike, AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "initiateArbitration",
     values: [BigNumberish]
   ): string;
@@ -130,6 +142,10 @@ export interface OptionsSettlementInterface extends Interface {
   ): string;
   encodeFunctionData(functionFragment: "pause", values?: undefined): string;
   encodeFunctionData(functionFragment: "paused", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
+  ): string;
   encodeFunctionData(
     functionFragment: "recordDividend",
     values: [BigNumberish, BigNumberish]
@@ -167,6 +183,14 @@ export interface OptionsSettlementInterface extends Interface {
     values: [BigNumberish, boolean]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(functionFragment: "usdt", values?: undefined): string;
   encodeFunctionData(
     functionFragment: "vaultManager",
@@ -213,6 +237,7 @@ export interface OptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "initiateArbitration",
     data: BytesLike
@@ -223,6 +248,10 @@ export interface OptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "pause", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "paused", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "recordDividend",
     data: BytesLike
@@ -251,6 +280,11 @@ export interface OptionsSettlementInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "usdt", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "vaultManager",
@@ -260,6 +294,19 @@ export interface OptionsSettlementInterface extends Interface {
     functionFragment: "withdrawExcessMargin",
     data: BytesLike
   ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace ArbitrationResolvedEvent {
@@ -299,6 +346,18 @@ export namespace ArbitrationResolvedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace DividendRecordedEvent {
   export type InputTuple = [
     orderId: BigNumberish,
@@ -317,6 +376,18 @@ export namespace DividendRecordedEvent {
     dividendPerShare: bigint;
     totalDividend: bigint;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -593,6 +664,18 @@ export namespace UnpausedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface OptionsSettlement extends BaseContract {
   connect(runner?: ContractRunner | null): OptionsSettlement;
   waitForDeployment(): Promise<this>;
@@ -696,6 +779,18 @@ export interface OptionsSettlement extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [
+      _optionsCore: AddressLike,
+      _config: AddressLike,
+      _vaultManager: AddressLike,
+      _usdt: AddressLike,
+      _admin: AddressLike
+    ],
+    [void],
+    "nonpayable"
+  >;
+
   initiateArbitration: TypedContractMethod<
     [orderId: BigNumberish],
     [void],
@@ -708,6 +803,8 @@ export interface OptionsSettlement extends BaseContract {
 
   paused: TypedContractMethod<[], [boolean], "view">;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   recordDividend: TypedContractMethod<
     [orderId: BigNumberish, dividendPerShare: BigNumberish],
     [void],
@@ -715,7 +812,7 @@ export interface OptionsSettlement extends BaseContract {
   >;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -759,6 +856,18 @@ export interface OptionsSettlement extends BaseContract {
   >;
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
 
   usdt: TypedContractMethod<[], [string], "view">;
 
@@ -823,6 +932,19 @@ export interface OptionsSettlement extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [
+      _optionsCore: AddressLike,
+      _config: AddressLike,
+      _vaultManager: AddressLike,
+      _usdt: AddressLike,
+      _admin: AddressLike
+    ],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "initiateArbitration"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "payable">;
   getFunction(
@@ -835,6 +957,9 @@ export interface OptionsSettlement extends BaseContract {
     nameOrSignature: "paused"
   ): TypedContractMethod<[], [boolean], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "recordDividend"
   ): TypedContractMethod<
     [orderId: BigNumberish, dividendPerShare: BigNumberish],
@@ -844,7 +969,7 @@ export interface OptionsSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -889,6 +1014,20 @@ export interface OptionsSettlement extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "usdt"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -903,6 +1042,13 @@ export interface OptionsSettlement extends BaseContract {
   >;
 
   getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
     key: "ArbitrationResolved"
   ): TypedContractEvent<
     ArbitrationResolvedEvent.InputTuple,
@@ -910,11 +1056,25 @@ export interface OptionsSettlement extends BaseContract {
     ArbitrationResolvedEvent.OutputObject
   >;
   getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
+  getEvent(
     key: "DividendRecorded"
   ): TypedContractEvent<
     DividendRecordedEvent.InputTuple,
     DividendRecordedEvent.OutputTuple,
     DividendRecordedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "MarginCallRequired"
@@ -1000,8 +1160,26 @@ export interface OptionsSettlement extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
     "ArbitrationResolved(uint256,uint256,address,uint256,uint256,bool,uint256,uint256)": TypedContractEvent<
       ArbitrationResolvedEvent.InputTuple,
       ArbitrationResolvedEvent.OutputTuple,
@@ -1013,6 +1191,17 @@ export interface OptionsSettlement extends BaseContract {
       ArbitrationResolvedEvent.OutputObject
     >;
 
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "DividendRecorded(uint256,uint256,uint256,uint256)": TypedContractEvent<
       DividendRecordedEvent.InputTuple,
       DividendRecordedEvent.OutputTuple,
@@ -1022,6 +1211,17 @@ export interface OptionsSettlement extends BaseContract {
       DividendRecordedEvent.InputTuple,
       DividendRecordedEvent.OutputTuple,
       DividendRecordedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "MarginCallRequired(uint256,address,uint256,uint256,uint256)": TypedContractEvent<
@@ -1154,6 +1354,17 @@ export interface OptionsSettlement extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

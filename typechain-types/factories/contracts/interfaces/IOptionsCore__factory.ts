@@ -20,73 +20,6 @@ const _abi = [
       },
       {
         indexed: false,
-        internalType: "string",
-        name: "underlyingCode",
-        type: "string",
-      },
-      {
-        indexed: false,
-        internalType: "string",
-        name: "market",
-        type: "string",
-      },
-      {
-        indexed: false,
-        internalType: "string",
-        name: "country",
-        type: "string",
-      },
-      {
-        indexed: false,
-        internalType: "enum FeedType",
-        name: "feedType",
-        type: "uint8",
-      },
-      {
-        indexed: false,
-        internalType: "enum FeedTier",
-        name: "tier",
-        type: "uint8",
-      },
-      {
-        indexed: true,
-        internalType: "address",
-        name: "requester",
-        type: "address",
-      },
-      {
-        indexed: false,
-        internalType: "uint256",
-        name: "notionalAmount",
-        type: "uint256",
-      },
-      {
-        indexed: false,
-        internalType: "uint256",
-        name: "timestamp",
-        type: "uint256",
-      },
-    ],
-    name: "FeedRequestEmitted",
-    type: "event",
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: true,
-        internalType: "uint256",
-        name: "orderId",
-        type: "uint256",
-      },
-      {
-        indexed: false,
-        internalType: "string",
-        name: "reason",
-        type: "string",
-      },
-      {
-        indexed: false,
         internalType: "uint256",
         name: "timestamp",
         type: "uint256",
@@ -177,12 +110,6 @@ const _abi = [
         internalType: "enum OrderStatus",
         name: "newStatus",
         type: "uint8",
-      },
-      {
-        indexed: false,
-        internalType: "string",
-        name: "reason",
-        type: "string",
       },
       {
         indexed: false,
@@ -285,11 +212,11 @@ const _abi = [
     inputs: [
       {
         internalType: "uint256",
-        name: "quoteId",
+        name: "orderId",
         type: "uint256",
       },
     ],
-    name: "cancelQuote",
+    name: "cancelRFQ",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",
@@ -302,7 +229,7 @@ const _abi = [
         type: "uint256",
       },
     ],
-    name: "cancelRFQ",
+    name: "cancelSellerOrder",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",
@@ -352,6 +279,11 @@ const _abi = [
       {
         internalType: "uint256",
         name: "maxPremiumRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMarginRate",
         type: "uint256",
       },
       {
@@ -618,12 +550,32 @@ const _abi = [
           },
           {
             internalType: "uint256",
+            name: "buyerPremiumReserve",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
             name: "initialMargin",
             type: "uint256",
           },
           {
             internalType: "uint256",
             name: "currentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerInitialMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerCurrentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginRate",
             type: "uint256",
           },
           {
@@ -879,24 +831,6 @@ const _abi = [
     name: "processFeedCallback",
     outputs: [],
     stateMutability: "nonpayable",
-    type: "function",
-  },
-  {
-    inputs: [
-      {
-        internalType: "uint256",
-        name: "orderId",
-        type: "uint256",
-      },
-      {
-        internalType: "enum FeedTier",
-        name: "tier",
-        type: "uint8",
-      },
-    ],
-    name: "requestFeed",
-    outputs: [],
-    stateMutability: "payable",
     type: "function",
   },
   {

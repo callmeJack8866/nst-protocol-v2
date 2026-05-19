@@ -36,8 +36,12 @@ export type OrderStruct = {
   expiryTimestamp: BigNumberish;
   premiumRate: BigNumberish;
   premiumAmount: BigNumberish;
+  buyerPremiumReserve: BigNumberish;
   initialMargin: BigNumberish;
   currentMargin: BigNumberish;
+  buyerInitialMargin: BigNumberish;
+  buyerCurrentMargin: BigNumberish;
+  buyerMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
   liquidationRule: BigNumberish;
@@ -74,8 +78,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint,
   premiumRate: bigint,
   premiumAmount: bigint,
+  buyerPremiumReserve: bigint,
   initialMargin: bigint,
   currentMargin: bigint,
+  buyerInitialMargin: bigint,
+  buyerCurrentMargin: bigint,
+  buyerMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
   liquidationRule: bigint,
@@ -110,8 +118,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint;
   premiumRate: bigint;
   premiumAmount: bigint;
+  buyerPremiumReserve: bigint;
   initialMargin: bigint;
   currentMargin: bigint;
+  buyerInitialMargin: bigint;
+  buyerCurrentMargin: bigint;
+  buyerMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
   liquidationRule: bigint;

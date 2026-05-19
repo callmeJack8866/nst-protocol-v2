@@ -12,7 +12,7 @@
  *   8. 补保证金 / 强平
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import type { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
 
@@ -36,46 +36,51 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
         // --- Config ---
         const Config = await ethers.getContractFactory("Config");
-        const config = await Config.deploy(admin.address);
+        const config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
         await config.waitForDeployment();
 
         // --- VaultManager ---
         const VaultManager = await ethers.getContractFactory("VaultManager");
-        const vaultManager = await VaultManager.deploy(
+        const vaultManager = await upgrades.deployProxy(VaultManager, [
             await config.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await vaultManager.waitForDeployment();
 
         // --- OptionsCore ---
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
-        const optionsCore = await OptionsCore.deploy(
+        const optionsCore = await upgrades.deployProxy(OptionsCore, [
             await config.getAddress(),
             await vaultManager.getAddress(),
             ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsCore.waitForDeployment();
 
         // --- FeedProtocol ---
         const FeedProtocol = await ethers.getContractFactory("FeedProtocol");
-        const feedProtocol = await FeedProtocol.deploy(
+        const feedProtocol = await upgrades.deployProxy(FeedProtocol, [
             await config.getAddress(),
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await feedProtocol.waitForDeployment();
 
         // --- OptionsSettlement ---
         const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
-        const optionsSettlement = await OptionsSettlement.deploy(
+        const optionsSettlement = await upgrades.deployProxy(OptionsSettlement, [
             await optionsCore.getAddress(),
             await config.getAddress(),
             await vaultManager.getAddress(),
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsSettlement.waitForDeployment();
 
         // ==================== Role Grants ====================
@@ -130,7 +135,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         await optionsCore.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "CN", "CN", "2000.00",
             direction, notional, expiryTimestamp,
-            maxPremiumRate, minMarginRate,
+            maxPremiumRate,
+            0, minMarginRate,
             0, ethers.ZeroAddress,
             86400, 7200,
             false,
@@ -220,7 +226,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             await expect(
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    0, exp, 800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
+                    0, exp, 800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "NotionalMustBePositive");
         });
@@ -233,7 +240,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), past,
-                    800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "ExpiryMustBeInFuture");
         });
@@ -246,7 +254,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
                 )
             ).to.emit(optionsCore, "OrderCreated");
         });
@@ -814,7 +823,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 999, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 3, 10, 0
+                    800,
+            0, 999, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 3, 10, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "MinMarginRateBelowConfigMinimum");
         });
@@ -827,7 +837,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 172801, 7200, false, 0, 3, 10, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 172801, 7200, false, 0, 3, 10, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
         });
@@ -840,7 +851,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 3599, 7200, false, 0, 3, 10, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 3599, 7200, false, 0, 3, 10, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
         });
@@ -853,7 +865,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 86400, 86401, false, 0, 3, 10, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 86401, false, 0, 3, 10, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "MarginCallDeadlineOutOfConfigRange");
         });
@@ -866,7 +879,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 11, 10, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 11, 10, 0
                 )
             ).to.be.revertedWithCustomError(optionsCore, "ConsecutiveDaysExceedsConfigMaximum");
         });
@@ -879,7 +893,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 optionsCore.connect(buyer).createBuyerRFQ(
                     "Gold", "XAU", "CN", "CN", "2000.00", 0,
                     ethers.parseUnits("10000", 18), exp,
-                    800, 1000, 0, ethers.ZeroAddress, 3600, 3600, false, 0, 10, 10, 0
+                    800,
+            0, 1000, 0, ethers.ZeroAddress, 3600, 3600, false, 0, 10, 10, 0
                 )
             ).to.emit(optionsCore, "OrderCreated");
         });

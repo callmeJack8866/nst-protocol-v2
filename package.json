@@ -6,11 +6,13 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "coverage": "hardhat coverage",
-    "deploy:testnet": "hardhat run scripts/deploy.ts --network bscTestnet",
-    "deploy:mainnet": "hardhat run scripts/deploy.ts --network bscMainnet"
+    "deploy:testnet": "hardhat run scripts/deploy-uups.ts --network bscTestnet",
+    "deploy:mainnet": "hardhat run scripts/deploy-uups.ts --network bscMainnet",
+    "upgrade:uups": "hardhat run scripts/upgrade-uups.ts"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/hardhat-upgrades": "^3.9.1",
     "@types/node": "^20.0.0",
     "cross-fetch": "^4.1.0",
     "hardhat": "^2.22.0",
@@ -20,6 +22,7 @@
   "dependencies": {
     "@chainlink/contracts": "^1.5.0",
     "@openzeppelin/contracts": "^5.0.0",
+    "@openzeppelin/contracts-upgradeable": "^4.9.6",
     "dotenv": "^16.4.0",
     "isomorphic-fetch": "^3.0.0"
   }

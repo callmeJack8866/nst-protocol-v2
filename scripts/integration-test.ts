@@ -249,6 +249,7 @@ async function main() {
                     notional,              // notionalUSDT
                     expiryTime,            // expiryTimestamp
                     500,                   // maxPremiumRate (5%)
+                    0,                     // buyerMarginRate (0%)
                     1000,                  // minMarginRate (10%)
                     0,                     // acceptedSellerType (FreeSeller)
                     ethers.ZeroAddress,    // designatedSeller

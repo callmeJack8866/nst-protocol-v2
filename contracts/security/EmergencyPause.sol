@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 
 /**
  * @title EmergencyPause
@@ -10,7 +12,7 @@ import "@openzeppelin/contracts/access/AccessControl.sol";
  *      Guardian can only pause, cannot withdraw funds or modify parameters
  *      Includes CircuitBreaker auto-fuse capability
  */
-contract EmergencyPause is AccessControl {
+contract EmergencyPause is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
     // ==================== Custom Errors ====================
     error AlreadyPaused();
     error ModuleAlreadyPaused();
@@ -62,15 +64,25 @@ contract EmergencyPause is AccessControl {
         uint256 timestamp
     );
 
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
     /**
-     * @notice Constructor
+     * @notice Initialize the emergency pause proxy
      * @param _admin Initial admin
      */
-    constructor(address _admin) {
+    function initialize(address _admin) public initializer {
+        __AccessControl_init();
+        __UUPSUpgradeable_init();
+
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(DAO_ROLE, _admin);
         _grantRole(GUARDIAN_ROLE, _admin);
     }
+
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
     // ==================== Global Pause ====================
 

@@ -4,7 +4,7 @@
  * @dev 对照实施方案 §6.3, §6.4, §6.5, §12.4, §15.2, §15.4
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { time } from "@nomicfoundation/hardhat-network-helpers";
 
 describe("SettlementFundFlow", function () {
@@ -24,7 +24,8 @@ describe("SettlementFundFlow", function () {
     [admin, buyer, seller, feeder] = await ethers.getSigners();
 
     const Config = await ethers.getContractFactory("Config");
-    config = await Config.deploy(admin.address);
+    config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
     await config.waitForDeployment();
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
@@ -36,27 +37,30 @@ describe("SettlementFundFlow", function () {
     await usdt.mint(admin.address, HUGE);
 
     const VaultManager = await ethers.getContractFactory("VaultManager");
-    vaultManager = await VaultManager.deploy(await config.getAddress(), admin.address);
+    vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
+
     await vaultManager.waitForDeployment();
 
     const OptionsCore = await ethers.getContractFactory("OptionsCore");
-    optionsCore = await OptionsCore.deploy(
+    optionsCore = await upgrades.deployProxy(OptionsCore, [
       await config.getAddress(),
       await vaultManager.getAddress(),
       ethers.ZeroAddress,
       await usdt.getAddress(),
       admin.address
-    );
+    ], { kind: "uups" });
+
     await optionsCore.waitForDeployment();
 
     const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
-    settlement = await OptionsSettlement.deploy(
+    settlement = await upgrades.deployProxy(OptionsSettlement, [
       await optionsCore.getAddress(),
       await config.getAddress(),
       await vaultManager.getAddress(),
       await usdt.getAddress(),
       admin.address
-    );
+    ], { kind: "uups" });
+
     await settlement.waitForDeployment();
 
     const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
@@ -92,6 +96,7 @@ describe("SettlementFundFlow", function () {
     // createBuyerRFQ(
     //   underlyingName, underlyingCode, market, country, refPrice,
     //   direction, notionalUSDT, expiryTimestamp, maxPremiumRate,
+            0,
     //   minMarginRate, acceptedSellerType, designatedSeller,
     //   arbitrationWindow, marginCallDeadline, dividendAdjustment,
     //   liquidationRule, consecutiveDays, dailyLimitPercent, feedRule
@@ -105,7 +110,8 @@ describe("SettlementFundFlow", function () {
       0,               // direction: Call
       NOTIONAL,        // notionalUSDT: 10000U
       expiryTs,        // expiryTimestamp
-      200,             // maxPremiumRate: 2%
+      200,
+            0,             // maxPremiumRate: 2%
       MIN_MARGIN_RATE, // minMarginRate: 10%
       0,               // sellerType: Free
       ethers.ZeroAddress, // designatedSeller
@@ -145,6 +151,7 @@ describe("SettlementFundFlow", function () {
       await optionsCore.connect(buyer).createBuyerRFQ(
         "Gold", "XAUUSD", "Commodity", "Global", "2000",
         0, NOTIONAL, (await time.latest()) + 86400 * 30, 200,
+            0,
         MIN_MARGIN_RATE, 0, ethers.ZeroAddress, 86400, 43200, false, 0, 3, 0, 0
       );
 
@@ -169,6 +176,7 @@ describe("SettlementFundFlow", function () {
       await optionsCore.connect(buyer).createBuyerRFQ(
         "Gold", "XAUUSD", "Commodity", "Global", "2000",
         0, NOTIONAL, (await time.latest()) + 86400 * 30, 200,
+            0,
         MIN_MARGIN_RATE, 0, ethers.ZeroAddress, 86400, 43200, false, 0, 3, 0, 0
       );
 

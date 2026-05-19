@@ -93,12 +93,32 @@ const _abi = [
           },
           {
             internalType: "uint256",
+            name: "buyerPremiumReserve",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
             name: "initialMargin",
             type: "uint256",
           },
           {
             internalType: "uint256",
             name: "currentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerInitialMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerCurrentMargin",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginRate",
             type: "uint256",
           },
           {
@@ -216,6 +236,24 @@ const _abi = [
       },
     ],
     stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "newMargin",
+        type: "uint256",
+      },
+    ],
+    name: "updateBuyerMargin",
+    outputs: [],
+    stateMutability: "nonpayable",
     type: "function",
   },
   {

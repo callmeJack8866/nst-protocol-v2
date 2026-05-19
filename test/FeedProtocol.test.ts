@@ -4,7 +4,7 @@
  * 覆盖：注册、质押、喂价提交、中位数聚合、finalize 回调、拒绝、档位配置
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import type { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
 
@@ -26,28 +26,32 @@ describe("FeedProtocol", function () {
 
         // Config
         const Config = await ethers.getContractFactory("Config");
-        const config = await Config.deploy(admin.address);
+        const config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
         await config.waitForDeployment();
 
         // VaultManager (needed for OptionsCore)
         const VaultManager = await ethers.getContractFactory("VaultManager");
-        const vaultManager = await VaultManager.deploy(await config.getAddress(), admin.address);
+        const vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
+
         await vaultManager.waitForDeployment();
 
         // OptionsCore (needed for callback)
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
-        const optionsCore = await OptionsCore.deploy(
+        const optionsCore = await upgrades.deployProxy(OptionsCore, [
             await config.getAddress(), await vaultManager.getAddress(),
             ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(), admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsCore.waitForDeployment();
 
         // FeedProtocol
         const FeedProtocol = await ethers.getContractFactory("FeedProtocol");
-        const feedProtocol = await FeedProtocol.deploy(
+        const feedProtocol = await upgrades.deployProxy(FeedProtocol, [
             await config.getAddress(), await usdt.getAddress(), admin.address
-        );
+        ], { kind: "uups" });
+
         await feedProtocol.waitForDeployment();
 
         // Roles
@@ -88,7 +92,8 @@ describe("FeedProtocol", function () {
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "CN", "CN", "2000.00", 0,
             ethers.parseUnits("10000", 18), exp,
-            800, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
+            800,
+            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
         );
         const oid = Number(await oc.nextOrderId()) - 1;
         await oc.connect(seller).submitQuote(oid, 700, 1500, 0, 0, 0);

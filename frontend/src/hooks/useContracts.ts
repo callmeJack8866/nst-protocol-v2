@@ -1,7 +1,8 @@
-import { useState, useCallback } from 'react';
-import { parseUnits } from 'ethers';
+﻿import { useState, useCallback } from 'react';
+import { Contract, parseUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
-import { getContractAddresses } from '../contracts/config';
+import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI } from '../contracts/abis';
 
 // Re-export the wallet context hook for backwards compatibility
 export { useWalletContext as useWallet } from '../context/WalletContext';
@@ -52,7 +53,7 @@ export function useUSDT() {
 
 // Options Core Operations Hook
 export function useOptions() {
-    const { account, chainId, optionsCore, optionsSettlement, usdt, isConnected } = useWalletContext();
+    const { account, chainId, provider, optionsCore, optionsSettlement, usdt, isConnected } = useWalletContext();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -63,14 +64,46 @@ export function useOptions() {
     }, [chainId]);
 
     /**
-     * 获取 VaultManager 合约地址
-     * @dev 资金操作（创建/报价/接单）需要 approve 给 VaultManager
+     * 鑾峰彇 VaultManager 鍚堢害鍦板潃
+     * @dev 璧勯噾鎿嶄綔锛堝垱寤?鎶ヤ环/鎺ュ崟锛夐渶瑕?approve 缁?VaultManager
      */
     const getVaultManagerAddress = useCallback(() => {
         if (!chainId) return '';
         const rawAddress = getContractAddresses(chainId).VaultManager;
         return rawAddress ? rawAddress.toLowerCase() : '';
     }, [chainId]);
+
+    const getRuntimeContracts = useCallback(async () => {
+        if (!provider || !chainId || !account) {
+            throw new Error('钱包已连接但合约还未初始化，请刷新页面或重新连接钱包。');
+        }
+        if (chainId !== TARGET_CHAIN_ID) {
+            const targetChain = getTargetChainConfig();
+            throw new Error(`当前钱包链 ID 为 ${chainId}，NST 当前部署在 ${targetChain.name} (${TARGET_CHAIN_ID})，请切换钱包网络后重试。`);
+        }
+
+        const signer = await provider.getSigner();
+        const addresses = getContractAddresses(TARGET_CHAIN_ID);
+        const activeOptionsCore = optionsCore ?? (
+            addresses.OptionsCore ? new Contract(addresses.OptionsCore.toLowerCase(), OptionsCoreABI, signer) : null
+        );
+        const activeOptionsSettlement = optionsSettlement ?? (
+            addresses.OptionsSettlement ? new Contract(addresses.OptionsSettlement.toLowerCase(), OptionsSettlementABI, signer) : null
+        );
+        const activeUsdt = usdt ?? (
+            addresses.USDT ? new Contract(addresses.USDT.toLowerCase(), ERC20ABI, signer) : null
+        );
+
+        if (!activeOptionsCore || !activeUsdt) {
+            throw new Error(`当前目标链 ${TARGET_CHAIN_ID} 没有配置完整的合约地址，请检查前端合约配置。`);
+        }
+
+        return {
+            optionsCore: activeOptionsCore,
+            optionsSettlement: activeOptionsSettlement,
+            usdt: activeUsdt,
+        };
+    }, [provider, chainId, account, optionsCore, optionsSettlement, usdt]);
 
     const createBuyerRFQ = useCallback(async (params: {
         underlyingName: string;
@@ -82,53 +115,52 @@ export function useOptions() {
         notionalUSDT: bigint;
         expiryTimestamp: number;
         maxPremiumRate: number;
+        buyerMarginRate?: number;
         minMarginRate: number;
         sellerType: number;
         designatedSeller: string;
         arbitrationWindow: number;
         marginCallDeadline: number;
         dividendAdjustment: boolean;
-        // 新增：平仓规则和喂价规则
+        // 鏂板锛氬钩浠撹鍒欏拰鍠備环瑙勫垯
         liquidationRule: number;
         consecutiveDays: number;
         dailyLimitPercent: number;
         feedRule: number;
     }) => {
-        if (!optionsCore || !usdt) {
-            throw new Error('Contracts not initialized. Please connect your wallet first.');
-        }
-
         setLoading(true);
         setError(null);
         try {
-            // 动态获取 USDT 精度 (可能是 6 或 18)
-            const decimals = await usdt.decimals();
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+            // 鍔ㄦ€佽幏鍙?USDT 绮惧害 (鍙兘鏄?6 鎴?18)
+            const decimals = await activeUsdt.decimals();
             const creationFee = parseUnits('1', decimals);
-            const buyerGuarantee = (params.notionalUSDT * BigInt(params.maxPremiumRate)) / 10000n;
-            const totalRequired = creationFee + buyerGuarantee;
-            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
+            const maxPremiumReserve = (params.notionalUSDT * BigInt(params.maxPremiumRate)) / 10000n;
+            const buyerMarginReserve = (params.notionalUSDT * BigInt(params.buyerMarginRate ?? 0)) / 10000n;
+            const totalRequired = creationFee + maxPremiumReserve + buyerMarginReserve;
+            // VaultManager 鎵ц safeTransferFrom锛岄渶瑕?approve 缁?VaultManager
             const vaultAddr = getVaultManagerAddress();
-            const balance = await usdt.balanceOf(account);
+            const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
                 const divisor = 10 ** Number(decimals);
                 const needed = Number(totalRequired) / divisor;
                 const has = Number(balance) / divisor;
-                throw new Error(`USDT 余额不足。需要 ${needed.toFixed(2)} USDT，当前余额 ${has.toFixed(2)} USDT。`);
+                throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
             }
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
 
             if (currentAllowance < totalRequired) {
-                const approveTx = await usdt.approve(vaultAddr, parseUnits('1000000', decimals));
+                const approveTx = await activeUsdt.approve(vaultAddr, parseUnits('1000000', decimals));
                 await approveTx.wait();
             }
 
-            const tx = await optionsCore.createBuyerRFQ(
+            const tx = await activeOptionsCore.createBuyerRFQ(
                 params.underlyingName, params.underlyingCode, params.market, params.country,
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
-                params.maxPremiumRate, params.minMarginRate, params.sellerType,
+                params.maxPremiumRate, params.buyerMarginRate ?? 0, params.minMarginRate, params.sellerType,
                 params.designatedSeller, params.arbitrationWindow, params.marginCallDeadline,
                 params.dividendAdjustment,
-                // 新增参数
+                // 鏂板鍙傛暟
                 params.liquidationRule, params.consecutiveDays, params.dailyLimitPercent,
                 params.feedRule
             );
@@ -141,7 +173,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getVaultManagerAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     const cancelBuyerRFQ = useCallback(async (orderId: number) => {
         if (!optionsCore) {
@@ -195,45 +227,42 @@ export function useOptions() {
         liquidationRule: number;
         consecutiveDays: number;
         dailyLimitPercent: number;
-        exerciseDelay: number;       // T+X 行权延迟
-        feedRule: number;            // 喂价规则: 0=正常, 1=跟量成交
+        exerciseDelay: number;       // T+X 琛屾潈寤惰繜
+        feedRule: number;            // 鍠備环瑙勫垯: 0=姝ｅ父, 1=璺熼噺鎴愪氦
         arbitrationWindow: number;
         dividendAdjustment: boolean;
     }) => {
-        if (!optionsCore || !usdt) {
-            throw new Error('Contracts not initialized. Please connect your wallet first.');
-        }
-
         setLoading(true);
         setError(null);
         try {
-            // 动态获取 USDT 精度 (可能是 6 或 18)
-            const decimals = await usdt.decimals();
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+            // 鍔ㄦ€佽幏鍙?USDT 绮惧害 (鍙兘鏄?6 鎴?18)
+            const decimals = await activeUsdt.decimals();
             const creationFee = parseUnits('1', decimals);
             const totalRequired = creationFee + params.marginAmount;
-            // VaultManager 执行 safeTransferFrom，approve 给 VaultManager
+            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
             const vaultAddr = getVaultManagerAddress();
 
-            // 检查用户 USDT 余额
-            const balance = await usdt.balanceOf(account);
+            // 妫€鏌ョ敤鎴?USDT 浣欓
+            const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
                 const divisor = 10 ** Number(decimals);
                 const needed = Number(totalRequired) / divisor;
                 const has = Number(balance) / divisor;
-                throw new Error(`USDT 余额不足。需要 ${needed.toFixed(2)} USDT，当前余额 ${has.toFixed(2)} USDT。`);
+                throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
             }
 
-            // 检查并设置授权
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            // 妫€鏌ュ苟璁剧疆鎺堟潈
+            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < totalRequired) {
                 console.log('Approving USDT to VaultManager...', { currentAllowance: currentAllowance.toString(), needed: totalRequired.toString() });
-                const approveTx = await usdt.approve(vaultAddr, parseUnits('1000000', decimals));
+                const approveTx = await activeUsdt.approve(vaultAddr, parseUnits('1000000', decimals));
                 await approveTx.wait();
                 console.log('USDT approved to VaultManager successfully');
             }
 
-            // 调用合约创建卖方订单 (已支持 exerciseDelay 和 feedRule)
-            const tx = await optionsCore.createSellerOrder(
+            // 璋冪敤鍚堢害鍒涘缓鍗栨柟璁㈠崟 (宸叉敮鎸?exerciseDelay 鍜?feedRule)
+            const tx = await activeOptionsCore.createSellerOrder(
                 params.underlyingName, params.underlyingCode, params.market, params.country,
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
                 params.premiumRate, params.marginAmount, params.liquidationRule,
@@ -249,7 +278,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     const getOrder = useCallback(async (orderId: number) => {
         if (!optionsCore) throw new Error('Contract not initialized');
@@ -372,6 +401,7 @@ export function useOptions() {
                         activeSellerOrders.push({
                             orderId: Number(order.orderId),
                             seller: order.seller,
+                            buyer: order.buyer,
                             underlyingName: order.underlyingName,
                             underlyingCode: order.underlyingCode,
                             market: order.market,
@@ -380,13 +410,27 @@ export function useOptions() {
                             direction: Number(order.direction) === 0 ? 'Call' : 'Put',
                             notionalUSDT: order.notionalUSDT,
                             premiumRate: Number(order.premiumRate),
+                            premiumAmount: order.premiumAmount || 0n,
                             expiryTimestamp: Number(order.expiryTimestamp),
                             marginAmount: order.marginAmount || 0n,
+                            initialMargin: order.initialMargin || 0n,
+                            currentMargin: order.currentMargin || 0n,
                             status: 'PENDING',
                             createdAt: Number(order.createdAt),
                             // Extended fields for P2
+                            liquidationRule: Number(order.liquidationRule),
+                            consecutiveDays: Number(order.consecutiveDays),
+                            dailyLimitPercent: Number(order.dailyLimitPercent),
                             exerciseDelay: order.exerciseDelay ? Number(order.exerciseDelay) : 1,
                             feedRule: order.feedRule ? Number(order.feedRule) : 0,
+                            arbitrationWindow: Number(order.arbitrationWindow),
+                            marginCallDeadline: Number(order.marginCallDeadline),
+                            dividendAdjustment: Boolean(order.dividendAdjustment),
+                            matchedAt: Number(order.matchedAt),
+                            settledAt: Number(order.settledAt),
+                            finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
+                            lastFeedPrice: order.lastFeedPrice || 0n,
+                            dividendAmount: order.dividendAmount || 0n,
                         });
                     }
                 } catch {
@@ -405,26 +449,23 @@ export function useOptions() {
         orderId: number;
         premiumAmount: bigint;  // Premium to pay
     }) => {
-        if (!optionsCore || !usdt) {
-            throw new Error('Contracts not initialized. Please connect your wallet first.');
-        }
-
         setLoading(true);
         setError(null);
         try {
-            // VaultManager 执行 safeTransferFrom，approve 给 VaultManager
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for premium payment
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < params.premiumAmount) {
-                const approveTx = await usdt.approve(vaultAddr, params.premiumAmount * 10n);
+                const approveTx = await activeUsdt.approve(vaultAddr, params.premiumAmount * 10n);
                 await approveTx.wait();
             }
 
             // Accept the seller order
             // Note: Contract method name may vary (acceptSellerOrder or similar)
-            const tx = await optionsCore.acceptSellerOrder(params.orderId);
+            const tx = await activeOptionsCore.acceptSellerOrder(params.orderId);
             const receipt = await tx.wait();
             return receipt;
         } catch (err) {
@@ -434,7 +475,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     // Submit a quote for a buyer RFQ
     const submitQuote = useCallback(async (params: {
@@ -446,27 +487,24 @@ export function useOptions() {
         dailyLimitPercent: number;
         notionalUSDT: bigint;     // For calculating margin amount
     }) => {
-        if (!optionsCore || !usdt) {
-            throw new Error('Contracts not initialized. Please connect your wallet first.');
-        }
-
         setLoading(true);
         setError(null);
         try {
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             // Calculate margin amount (notional * marginRate / 10000)
             const marginAmount = (params.notionalUSDT * BigInt(params.marginRate)) / 10000n;
-            // VaultManager 执行 safeTransferFrom，approve 给 VaultManager
+            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for margin
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < marginAmount) {
-                const approveTx = await usdt.approve(vaultAddr, marginAmount * 10n);
+                const approveTx = await activeUsdt.approve(vaultAddr, marginAmount * 10n);
                 await approveTx.wait();
             }
 
             // Submit the quote
-            const tx = await optionsCore.submitQuote(
+            const tx = await activeOptionsCore.submitQuote(
                 params.orderId,
                 params.premiumRate,
                 params.marginRate,
@@ -484,14 +522,15 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     // Get all quotes for a specific order
     const getQuotesForOrder = useCallback(async (orderId: number) => {
         if (!optionsCore) return [];
         try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
             // getQuotes returns an array of Quote structs
-            const quotes = await optionsCore.getQuotes(orderId);
+            const quotes = await activeOptionsCore.getQuotes(orderId);
             return quotes.map((quote: any) => ({
                 quoteId: Number(quote.quoteId),
                 orderId: Number(quote.orderId),
@@ -514,30 +553,98 @@ export function useOptions() {
         }
     }, [optionsCore]);
 
+    const getSellerQuotedOrders = useCallback(async () => {
+        if (!optionsCore || !account) return [];
+        try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            const nextId = await activeOptionsCore.nextOrderId();
+            const totalOrders = Number(nextId);
+            const quotedOrders = [];
+            const sellerAddress = account.toLowerCase();
+
+            for (let i = 1; i < totalOrders; i++) {
+                try {
+                    const quotes = await activeOptionsCore.getQuotes(i);
+                    const ownActiveQuote = quotes.find((quote: any) => Number(quote.status) === 0 && quote.seller?.toLowerCase() === sellerAddress);
+                    if (!ownActiveQuote) continue;
+
+                    const order = await activeOptionsCore.getOrder(i);
+                    quotedOrders.push({
+                        orderId: Number(order.orderId),
+                        buyer: order.buyer,
+                        seller: ownActiveQuote.seller,
+                        underlyingName: order.underlyingName,
+                        underlyingCode: order.underlyingCode,
+                        market: order.market,
+                        country: order.country,
+                        refPrice: order.refPrice,
+                        direction: Number(order.direction),
+                        notionalUSDT: order.notionalUSDT,
+                        strikePrice: order.strikePrice || 0n,
+                        expiryTimestamp: Number(order.expiryTimestamp),
+                        premiumRate: Number(ownActiveQuote.premiumRate),
+                        premiumAmount: ownActiveQuote.premiumAmount,
+                        marginAmount: ownActiveQuote.marginAmount,
+                        initialMargin: ownActiveQuote.marginAmount,
+                        currentMargin: ownActiveQuote.marginAmount,
+                        marginRate: Number(ownActiveQuote.marginRate),
+                        minMarginRate: Number(order.minMarginRate),
+                        maxPremiumRate: Number(order.maxPremiumRate),
+                        liquidationRule: Number(ownActiveQuote.liquidationRule),
+                        consecutiveDays: Number(ownActiveQuote.consecutiveDays),
+                        dailyLimitPercent: Number(ownActiveQuote.dailyLimitPercent),
+                        exerciseDelay: Number(order.exerciseDelay),
+                        sellerType: Number(ownActiveQuote.sellerType),
+                        designatedSeller: order.designatedSeller,
+                        arbitrationWindow: Number(order.arbitrationWindow),
+                        marginCallDeadline: Number(order.marginCallDeadline),
+                        dividendAdjustment: Boolean(order.dividendAdjustment),
+                        feedRule: Number(order.feedRule),
+                        status: Number(order.status),
+                        createdAt: Number(ownActiveQuote.createdAt),
+                        matchedAt: Number(order.matchedAt),
+                        settledAt: Number(order.settledAt),
+                        finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
+                        lastFeedPrice: order.lastFeedPrice || 0n,
+                        dividendAmount: order.dividendAmount || 0n,
+                        quoteId: Number(ownActiveQuote.quoteId),
+                        quoteStatus: Number(ownActiveQuote.status),
+                        quoteExpiresAt: Number(ownActiveQuote.expiresAt),
+                        sellerQuotePending: true,
+                    });
+                } catch {
+                    // Skip orders that cannot be read.
+                }
+            }
+
+            return quotedOrders;
+        } catch (err) {
+            console.error('Fetch seller quoted orders error:', err);
+            return [];
+        }
+    }, [account, getRuntimeContracts, optionsCore]);
+
     // Accept a quote (buyer action)
     const acceptQuote = useCallback(async (quoteId: number, premiumAmount: bigint, notionalUSDT: bigint) => {
-        if (!optionsCore || !usdt) {
-            throw new Error('Contracts not initialized. Please connect your wallet first.');
-        }
-
         setLoading(true);
         setError(null);
         try {
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             // Calculate trading fee (0.1% of notional)
             const tradingFee = (notionalUSDT * 10n) / 10000n;
             const totalPayment = premiumAmount + tradingFee;
-            // VaultManager 执行 safeTransferFrom，approve 给 VaultManager
+            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for premium + fee
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < totalPayment) {
-                const approveTx = await usdt.approve(vaultAddr, totalPayment * 2n);
+                const approveTx = await activeUsdt.approve(vaultAddr, totalPayment * 2n);
                 await approveTx.wait();
             }
 
             // Accept the quote
-            const tx = await optionsCore.acceptQuote(quoteId);
+            const tx = await activeOptionsCore.acceptQuote(quoteId);
             const receipt = await tx.wait();
             return receipt;
         } catch (err) {
@@ -547,12 +654,12 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     /**
-     * 卖方追加保证金
-     * @param orderId 订单 ID
-     * @param amountUSDT 追加金额 (USDT, 6位小数)
+     * 鍗栨柟杩藉姞淇濊瘉閲?
+     * @param orderId 璁㈠崟 ID
+     * @param amountUSDT 杩藉姞閲戦 (USDT, 6浣嶅皬鏁?
      */
     const addMargin = useCallback(async (orderId: number, amountUSDT: string) => {
         if (!optionsCore || !optionsSettlement || !usdt) {
@@ -562,10 +669,10 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const amount = parseUnits(amountUSDT, 18); // USDT 18位小数 (BSC)
+            const amount = parseUnits(amountUSDT, 18); // USDT 18浣嶅皬鏁?(BSC)
 
-            // OptionsSettlement.addMargin 调用 usdt.safeTransferFrom
-            // 因此 approve 对象必须是 OptionsSettlement 地址（不是 OptionsCore）
+            // OptionsSettlement.addMargin 璋冪敤 usdt.safeTransferFrom
+            // 鍥犳 approve 瀵硅薄蹇呴』鏄?OptionsSettlement 鍦板潃锛堜笉鏄?OptionsCore锛?
             const settlementAddr = getContractAddresses(chainId || 97).OptionsSettlement?.toLowerCase() || '';
 
             // Check and approve USDT to OptionsSettlement
@@ -589,9 +696,9 @@ export function useOptions() {
     }, [optionsCore, usdt, account, chainId, optionsSettlement]);
 
     /**
-     * 卖方提取超额保证金
-     * @param orderId 订单 ID
-     * @param amountUSDT 提取金额 (USDT, 6位小数)
+     * 鍗栨柟鎻愬彇瓒呴淇濊瘉閲?
+     * @param orderId 璁㈠崟 ID
+     * @param amountUSDT 鎻愬彇閲戦 (USDT, 6浣嶅皬鏁?
      */
     const withdrawExcessMargin = useCallback(async (orderId: number, amountUSDT: string) => {
         if (!optionsCore || !optionsSettlement) {
@@ -601,21 +708,21 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const amount = parseUnits(amountUSDT, 18); // USDT 18位小数 (BSC)
+            const amount = parseUnits(amountUSDT, 18); // USDT 18浣嶅皬鏁?(BSC)
 
-            // 前置检查：读取链上订单，计算可提取超额保证金
+            // 鍓嶇疆妫€鏌ワ細璇诲彇閾句笂璁㈠崟锛岃绠楀彲鎻愬彇瓒呴淇濊瘉閲?
             const order = await optionsCore.getOrder(orderId);
             const currentMargin = BigInt(order.currentMargin.toString());
             const initialMargin = BigInt(order.initialMargin.toString());
 
             if (currentMargin <= initialMargin) {
-                throw new Error('当前保证金未超出初始保证金，无法提取。需先追加保证金后才能提取超额部分。');
+                throw new Error('当前保证金未超出初始保证金，无法提取。请先追加保证金后再提取超额部分。');
             }
 
             const excess = currentMargin - initialMargin;
             if (amount > excess) {
                 const excessUSDT = Number(excess) / 1e18;
-                throw new Error(`提取金额超出可提取上限。可提取超额保证金: ${excessUSDT.toFixed(2)} USDT`);
+                throw new Error('提取金额超出可提取上限。可提取超额保证金 ' + excessUSDT.toFixed(2) + ' USDT');
             }
 
             // Call withdrawExcessMargin
@@ -632,8 +739,8 @@ export function useOptions() {
     }, [optionsCore, optionsSettlement]);
 
     /**
-     * 买方提前行权
-     * @param orderId 订单 ID
+     * 涔版柟鎻愬墠琛屾潈
+     * @param orderId 璁㈠崟 ID
      */
     const earlyExercise = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement) {
@@ -656,9 +763,9 @@ export function useOptions() {
     }, [optionsCore]);
 
     /**
-     * 结算订单
-     * @param orderId 订单 ID
-     * @param finalPrice 最终价格 (由喂价提供)
+     * 缁撶畻璁㈠崟
+     * @param orderId 璁㈠崟 ID
+     * @param finalPrice 鏈€缁堜环鏍?(鐢卞杺浠锋彁渚?
      */
     const settleOrder = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement) {
@@ -681,9 +788,9 @@ export function useOptions() {
     }, [optionsCore]);
 
     /**
-     * 发起仲裁
-     * @param orderId 订单 ID
-     * @description 仅在 PENDING_SETTLEMENT 状态可发起，收取 30 USDT 仲裁费
+     * 鍙戣捣浠茶
+     * @param orderId 璁㈠崟 ID
+     * @description 浠呭湪 PENDING_SETTLEMENT 鐘舵€佸彲鍙戣捣锛屾敹鍙?30 USDT 浠茶璐?
      */
     const initiateArbitration = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement || !usdt) {
@@ -693,10 +800,10 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            // 仲裁费 30 USDT (6位小数)
-            const arbitrationFee = parseUnits('30', 18); // 仲裁费30U (18位)
-            // OptionsSettlement.initiateArbitration 调用 usdt.safeTransferFrom
-            // approve 对象必须是 OptionsSettlement 地址
+            // 浠茶璐??30 USDT (6浣嶅皬鏁?
+            const arbitrationFee = parseUnits('30', 18); // 浠茶璐?0U (18浣?
+            // OptionsSettlement.initiateArbitration 璋冪敤 usdt.safeTransferFrom
+            // approve 瀵硅薄蹇呴』鏄?OptionsSettlement 鍦板潃
             const settlementAddr = getContractAddresses(chainId || 97).OptionsSettlement?.toLowerCase() || '';
 
             // Check and approve USDT for arbitration fee
@@ -717,11 +824,11 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, getOptionsCoreAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     /**
-     * 处理期初喂价结果（管理员功能）
-     * 将订单状态从 MATCHED 更新为 LIVE
+     * 澶勭悊鏈熷垵鍠備环缁撴灉锛堢鐞嗗憳鍔熻兘锛?
+     * 灏嗚鍗曠姸鎬佷粠 MATCHED 鏇存柊涓?LIVE
      */
     const processInitialFeedResult = useCallback(async (orderId: number, initialPrice: bigint) => {
         if (!optionsCore) {
@@ -744,8 +851,8 @@ export function useOptions() {
     }, [optionsCore]);
 
     /**
-     * 处理期末喂价结果（管理员功能）
-     * 将订单状态从 LIVE 更新为 PENDING_SETTLEMENT
+     * 澶勭悊鏈熸湯鍠備环缁撴灉锛堢鐞嗗憳鍔熻兘锛?
+     * 灏嗚鍗曠姸鎬佷粠 LIVE 鏇存柊涓?PENDING_SETTLEMENT
      */
     const processFinalFeedResult = useCallback(async (orderId: number, finalPrice: bigint) => {
         if (!optionsCore) {
@@ -785,6 +892,7 @@ export function useOptions() {
         getOrder,
         getBuyerOrders,
         getSellerOrders,
+        getSellerQuotedOrders,
         getAllActiveRFQs,
         getAllActiveSellerOrders,
         acceptSellerOrder,

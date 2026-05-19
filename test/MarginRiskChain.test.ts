@@ -10,7 +10,7 @@
  * （不是旧错误公式 initialMargin * minMarginRate / 10000）
  */
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 // ==================== 常量 ====================
@@ -35,43 +35,48 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
         // Config
         const Config = await ethers.getContractFactory("Config");
-        const config = await Config.deploy(admin.address);
+        const config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+
         await config.waitForDeployment();
 
         // VaultManager
         const VaultManager = await ethers.getContractFactory("VaultManager");
-        const vaultManager = await VaultManager.deploy(await config.getAddress(), admin.address);
+        const vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
+
         await vaultManager.waitForDeployment();
 
         // OptionsCore
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
-        const optionsCore = await OptionsCore.deploy(
+        const optionsCore = await upgrades.deployProxy(OptionsCore, [
             await config.getAddress(),
             await vaultManager.getAddress(),
             ethers.ZeroAddress,  // SeatManager
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsCore.waitForDeployment();
 
         // OptionsSettlement
         const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
-        const optionsSettlement = await OptionsSettlement.deploy(
+        const optionsSettlement = await upgrades.deployProxy(OptionsSettlement, [
             await optionsCore.getAddress(),
             await config.getAddress(),
             await vaultManager.getAddress(),
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await optionsSettlement.waitForDeployment();
 
         // FeedProtocol（仅用于 Approvals，测试中不走正式路径）
         const FeedProtocol = await ethers.getContractFactory("FeedProtocol");
-        const feedProtocol = await FeedProtocol.deploy(
+        const feedProtocol = await upgrades.deployProxy(FeedProtocol, [
             await config.getAddress(),
             await usdt.getAddress(),
             admin.address
-        );
+        ], { kind: "uups" });
+
         await feedProtocol.waitForDeployment();
 
         // ==================== 角色配置 ====================
@@ -132,6 +137,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             UNITS(notional),    // notionalUSDT
             exp,
             1000,               // maxPremiumRate
+            0,                  // buyerMarginRate
             minMarginRate,      // minMarginRate
             0, ethers.ZeroAddress, // sellerType, designatedSeller
             86400, 7200,        // arbitrationWindow, marginCallDeadline(配置窗口，不再写入order)

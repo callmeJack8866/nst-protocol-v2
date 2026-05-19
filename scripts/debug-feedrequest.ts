@@ -83,7 +83,8 @@ async function main() {
         const tx = await optionsCore.createBuyerRFQ(
             "Debug", "DBG001", "A股", "CN", "100", 0,
             ethers.parseEther("10"), now + 86400 * 30,
-            500, 1000, 0, ethers.ZeroAddress,
+            500,
+            0, 1000, 0, ethers.ZeroAddress,
             12 * 3600, 2 * 3600, false, 0, 3, 10, 0
         );
         await tx.wait();

@@ -68,10 +68,12 @@ export interface SeatManagerInterface extends Interface {
       | "grantOptionsCoreRole"
       | "grantRole"
       | "hasRole"
+      | "initialize"
       | "isValidSeat"
       | "nstToken"
       | "pause"
       | "paused"
+      | "proxiableUUID"
       | "reactivateSeat"
       | "registerSeat"
       | "renounceRole"
@@ -86,14 +88,19 @@ export interface SeatManagerInterface extends Interface {
       | "unpause"
       | "unstakeNST"
       | "updateExposure"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "usdt"
       | "withdrawDeposit"
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "DepositUpdated"
       | "ExposureUpdated"
+      | "Initialized"
       | "NSTStaked"
       | "NSTUnstaked"
       | "Paused"
@@ -105,6 +112,7 @@ export interface SeatManagerInterface extends Interface {
       | "SeatReactivated"
       | "SeatRegistered"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -161,12 +169,20 @@ export interface SeatManagerInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike, AddressLike, AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "isValidSeat",
     values: [AddressLike]
   ): string;
   encodeFunctionData(functionFragment: "nstToken", values?: undefined): string;
   encodeFunctionData(functionFragment: "pause", values?: undefined): string;
   encodeFunctionData(functionFragment: "paused", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
+  ): string;
   encodeFunctionData(
     functionFragment: "reactivateSeat",
     values: [AddressLike]
@@ -217,6 +233,14 @@ export interface SeatManagerInterface extends Interface {
     functionFragment: "updateExposure",
     values: [AddressLike, BigNumberish, boolean]
   ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(functionFragment: "usdt", values?: undefined): string;
   encodeFunctionData(
     functionFragment: "withdrawDeposit",
@@ -264,6 +288,7 @@ export interface SeatManagerInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "isValidSeat",
     data: BytesLike
@@ -271,6 +296,10 @@ export interface SeatManagerInterface extends Interface {
   decodeFunctionResult(functionFragment: "nstToken", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "pause", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "paused", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "reactivateSeat",
     data: BytesLike
@@ -306,11 +335,41 @@ export interface SeatManagerInterface extends Interface {
     functionFragment: "updateExposure",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "usdt", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "withdrawDeposit",
     data: BytesLike
   ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace DepositUpdatedEvent {
@@ -359,6 +418,18 @@ export namespace ExposureUpdatedEvent {
     newExposure: bigint;
     isIncrease: boolean;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -565,6 +636,18 @@ export namespace UnpausedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface SeatManager extends BaseContract {
   connect(runner?: ContractRunner | null): SeatManager;
   waitForDeployment(): Promise<this>;
@@ -660,6 +743,17 @@ export interface SeatManager extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [
+      _config: AddressLike,
+      _usdt: AddressLike,
+      _nstToken: AddressLike,
+      _admin: AddressLike
+    ],
+    [void],
+    "nonpayable"
+  >;
+
   isValidSeat: TypedContractMethod<[seller: AddressLike], [boolean], "view">;
 
   nstToken: TypedContractMethod<[], [string], "view">;
@@ -667,6 +761,8 @@ export interface SeatManager extends BaseContract {
   pause: TypedContractMethod<[], [void], "nonpayable">;
 
   paused: TypedContractMethod<[], [boolean], "view">;
+
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
 
   reactivateSeat: TypedContractMethod<
     [owner: AddressLike],
@@ -681,7 +777,7 @@ export interface SeatManager extends BaseContract {
   >;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -744,6 +840,18 @@ export interface SeatManager extends BaseContract {
     [seller: AddressLike, notional: BigNumberish, isAdd: boolean],
     [void],
     "nonpayable"
+  >;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
   >;
 
   usdt: TypedContractMethod<[], [string], "view">;
@@ -817,6 +925,18 @@ export interface SeatManager extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [
+      _config: AddressLike,
+      _usdt: AddressLike,
+      _nstToken: AddressLike,
+      _admin: AddressLike
+    ],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "isValidSeat"
   ): TypedContractMethod<[seller: AddressLike], [boolean], "view">;
   getFunction(
@@ -829,6 +949,9 @@ export interface SeatManager extends BaseContract {
     nameOrSignature: "paused"
   ): TypedContractMethod<[], [boolean], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "reactivateSeat"
   ): TypedContractMethod<[owner: AddressLike], [void], "nonpayable">;
   getFunction(
@@ -837,7 +960,7 @@ export interface SeatManager extends BaseContract {
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -905,12 +1028,40 @@ export interface SeatManager extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "usdt"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "withdrawDeposit"
   ): TypedContractMethod<[amount: BigNumberish], [void], "nonpayable">;
 
+  getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
   getEvent(
     key: "DepositUpdated"
   ): TypedContractEvent<
@@ -924,6 +1075,13 @@ export interface SeatManager extends BaseContract {
     ExposureUpdatedEvent.InputTuple,
     ExposureUpdatedEvent.OutputTuple,
     ExposureUpdatedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "NSTStaked"
@@ -1002,8 +1160,37 @@ export interface SeatManager extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "DepositUpdated(address,uint256,uint256,uint256)": TypedContractEvent<
       DepositUpdatedEvent.InputTuple,
       DepositUpdatedEvent.OutputTuple,
@@ -1024,6 +1211,17 @@ export interface SeatManager extends BaseContract {
       ExposureUpdatedEvent.InputTuple,
       ExposureUpdatedEvent.OutputTuple,
       ExposureUpdatedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "NSTStaked(address,uint256,uint256)": TypedContractEvent<
@@ -1145,6 +1343,17 @@ export interface SeatManager extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

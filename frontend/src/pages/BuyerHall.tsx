@@ -4,15 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
-import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard, StatCard, StatusBadge } from '../components/UI';
+import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
 import { OrderCard } from '../components/OrderCard';
 import OrderDetailModal from '../components/OrderDetailModal';
-import { formatCountdownToTimestamp } from '../utils/countdown';
 
-interface RFQOrder {
+interface SellerOrder {
   orderId: number;
-  buyer: string;
-  seller?: string;
+  seller: string;
   underlyingName: string;
   underlyingCode: string;
   market: string;
@@ -20,18 +18,18 @@ interface RFQOrder {
   refPrice: string;
   direction: string;
   notionalUSDT: bigint;
+  premiumRate: number;
   premiumAmount?: bigint;
   marginAmount?: bigint;
   initialMargin?: bigint;
   currentMargin?: bigint;
-  maxPremiumRate: number;
+  maxPremiumRate?: number;
   minMarginRate?: number;
   liquidationRule?: number;
   consecutiveDays?: number;
   dailyLimitPercent?: number;
   exerciseDelay?: number;
-  sellerType?: number;
-  designatedSeller?: string;
+  sellerType?: number | string;
   arbitrationWindow?: number;
   marginCallDeadline?: number;
   dividendAdjustment?: boolean;
@@ -46,113 +44,117 @@ interface RFQOrder {
   dividendAmount?: bigint;
 }
 
-interface Quote {
-  quoteId: number;
-  orderId: number;
-  seller: string;
-  premiumRate: number;
-  premiumAmount: bigint;
-  marginRate: number;
-  marginAmount: bigint;
-  expiresAt: number;
-  status: number;
+type SortMode = 'newest' | 'oldest' | 'notional_desc';
+const PAGE_SIZE = 10;
+
+function isZeroAddress(address?: string) {
+  return !address || address.toLowerCase() === '0x0000000000000000000000000000000000000000';
 }
 
-const formatAddress = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`;
+function getPremiumAmount(order: SellerOrder) {
+  if (order.premiumAmount && order.premiumAmount > 0n) return order.premiumAmount;
+  return (order.notionalUSDT * BigInt(order.premiumRate || 0)) / 10000n;
+}
 
-const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
+function getAcceptErrorMessage(error: unknown) {
+  const text = error instanceof Error ? error.message : String(error || '');
+  if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
+  if (/OrderNotAvailable|InvalidStatus|NotASellerOrder/i.test(text)) return '该卖方挂单已经被成交、取消或状态已变化，请刷新后再试。';
+  if (/insufficient|balance|余额不足/i.test(text)) return 'USDT 余额或授权不足，请确认钱包有足够余额后重试。';
+  if (/user rejected|ACTION_REJECTED|4001/i.test(text)) return '钱包已取消交易确认。';
+  return '接单失败，请刷新订单状态后重试。';
+}
 
 export function BuyerHall() {
   const { account, connect } = useWalletContext();
-  const { getAllActiveRFQs, getQuotesForOrder, acceptQuote, isConnected } = useOptions();
+  const { getAllActiveSellerOrders, acceptSellerOrder, isConnected } = useOptions();
   const navigate = useNavigate();
 
   const [marketFilter, setMarketFilter] = useState('ALL');
   const [directionFilter, setDirectionFilter] = useState('ALL');
+  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
-  const [rfqs, setRfqs] = useState<RFQOrder[]>([]);
+  const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
-  const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [loadingQuotes, setLoadingQuotes] = useState(false);
+  const [detailOrder, setDetailOrder] = useState<SellerOrder | null>(null);
+  const [acceptingOrderId, setAcceptingOrderId] = useState<number | null>(null);
   const [acceptError, setAcceptError] = useState('');
-  const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
-  const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
+
+  const loadOrders = async () => {
+    setLoading(true);
+    try {
+      const data = await getAllActiveSellerOrders();
+      setOrders(data as SellerOrder[]);
+    } catch (error) {
+      console.error('Failed to load seller orders for buyer hall', error);
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (isConnected) void loadOrders();
+    else {
+      setOrders([]);
+      setLoading(false);
+    }
+  }, [getAllActiveSellerOrders, isConnected]);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const data = await getAllActiveRFQs();
-        setRfqs(data);
-      } catch (error) {
-        console.error('Failed to load buyer hall', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (isConnected) fetchData();
-    else setLoading(false);
-  }, [getAllActiveRFQs, isConnected]);
-
-  const filteredRFQs = useMemo(() => {
-    return rfqs.filter((rfq) => {
-      const direction = typeof rfq.direction === 'string' ? rfq.direction.toUpperCase() : Number(rfq.direction) === 0 ? 'CALL' : 'PUT';
+  const filteredOrders = useMemo(() => {
+    const filtered = orders.filter((order) => {
+      const direction = typeof order.direction === 'string' ? order.direction.toUpperCase() : Number(order.direction) === 0 ? 'CALL' : 'PUT';
       const search = searchQuery.trim().toLowerCase();
 
       if (marketFilter !== 'ALL') {
-        const marketMatch = rfq.market.toUpperCase().includes(marketFilter) || rfq.country.toUpperCase().includes(marketFilter);
+        const marketMatch = order.market.toUpperCase().includes(marketFilter) || order.country.toUpperCase().includes(marketFilter);
         if (!marketMatch) return false;
       }
 
       if (directionFilter !== 'ALL' && direction !== directionFilter) return false;
 
       if (!search) return true;
-      return rfq.underlyingName.toLowerCase().includes(search) || rfq.underlyingCode.toLowerCase().includes(search);
+      return order.underlyingName.toLowerCase().includes(search) || order.underlyingCode.toLowerCase().includes(search);
     });
-  }, [directionFilter, marketFilter, rfqs, searchQuery]);
 
-  const openQuotes = async (rfq: RFQOrder) => {
-    setSelectedRFQ(rfq);
+    return filtered.slice().sort((a, b) => {
+      const aCreated = Number(a.createdAt || 0);
+      const bCreated = Number(b.createdAt || 0);
+      if (sortMode === 'oldest') return aCreated - bCreated || a.orderId - b.orderId;
+      if (sortMode === 'notional_desc') return usdtToNumber(b.notionalUSDT) - usdtToNumber(a.notionalUSDT) || b.orderId - a.orderId;
+      return bCreated - aCreated || b.orderId - a.orderId;
+    });
+  }, [directionFilter, marketFilter, orders, searchQuery, sortMode]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [directionFilter, marketFilter, searchQuery, sortMode]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedOrders = filteredOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const handleAcceptSellerOrder = async (order: SellerOrder) => {
     setAcceptError('');
-    setLoadingQuotes(true);
 
-    try {
-      const nextQuotes = await getQuotesForOrder(rfq.orderId);
-      setQuotes(nextQuotes.filter((item: Quote) => item.status === 0));
-    } catch (error) {
-      console.error('Failed to load quotes', error);
-      setQuotes([]);
-    } finally {
-      setLoadingQuotes(false);
+    if (account && !isZeroAddress(order.seller) && order.seller.toLowerCase() === account.toLowerCase()) {
+      setAcceptError('不能承接自己发布的卖方挂单。');
+      return;
     }
-  };
 
-  const handleAcceptQuote = async (quote: Quote) => {
-    if (!selectedRFQ) return;
-    setAcceptingQuoteId(quote.quoteId);
-    setAcceptError('');
+    setAcceptingOrderId(order.orderId);
     try {
-      await acceptQuote(quote.quoteId, quote.premiumAmount, selectedRFQ.notionalUSDT);
-      setSelectedRFQ(null);
-      const nextOrders = await getAllActiveRFQs();
-      setRfqs(nextOrders);
-    } catch (error: any) {
-      setAcceptError(error?.message || '接受报价失败，请检查钱包授权和余额。');
+      await acceptSellerOrder({
+        orderId: order.orderId,
+        premiumAmount: getPremiumAmount(order),
+      });
+      setDetailOrder(null);
+      await loadOrders();
+    } catch (error) {
+      setAcceptError(getAcceptErrorMessage(error));
     } finally {
-      setAcceptingQuoteId(null);
+      setAcceptingOrderId(null);
     }
   };
 
@@ -160,7 +162,7 @@ export function BuyerHall() {
     <div className="pb-10">
       <PageHeader
         title="买方大厅"
-        description="向网络发布期权 RFQ，筛选标的与方向，并从返回的卖方报价中选择成交。"
+        description="查看卖方已经发布的挂单，买方可以按当前费率和保证金条件直接接单成交。"
         action={<ActionButton onClick={() => navigate('/create-rfq')}>创建询价单</ActionButton>}
       />
 
@@ -203,160 +205,119 @@ export function BuyerHall() {
               onChange={setDirectionFilter}
             />
           </div>
+
+          <div className="flex justify-end">
+            <PillTab
+              className="max-w-full overflow-x-auto hide-scrollbar"
+              options={[
+                { label: '最新发布', value: 'newest' },
+                { label: '最早发布', value: 'oldest' },
+                { label: '名义本金高', value: 'notional_desc' },
+              ]}
+              activeValue={sortMode}
+              onChange={(value) => setSortMode(value as SortMode)}
+            />
+          </div>
         </div>
       </SectionCard>
+
+      {acceptError ? (
+        <SectionCard className="mt-4 border-destructive/40 bg-destructive/10 text-sm text-destructive">
+          {acceptError}
+        </SectionCard>
+      ) : null}
 
       <div className="mt-6">
         {!isConnected ? (
           <EmptyState
             title="请先连接钱包"
-            message="连接钱包后即可查看全网 RFQ，并在自己的询价单上查看卖方报价。"
+            message="连接钱包后即可查看全网卖方挂单，并作为买方直接接单。"
             action={<ActionButton onClick={() => connect()}>连接钱包</ActionButton>}
           />
         ) : loading ? (
-          <LoadingState text="正在同步买方询价..." />
-        ) : filteredRFQs.length === 0 ? (
-          <EmptyState title="暂无符合条件的 RFQ" message="当前筛选条件下没有可展示的买方询价单，请尝试放宽筛选。" />
+          <LoadingState text="正在同步卖方挂单..." />
+        ) : filteredOrders.length === 0 ? (
+          <EmptyState title="暂无符合条件的卖方挂单" message="当前筛选条件下没有可接单的卖方挂单，请稍后刷新或调整筛选条件。" />
         ) : (
           <div className="space-y-4">
-            {filteredRFQs.map((rfq) => (
+            {paginatedOrders.map((order) => (
               <OrderCard
-                key={rfq.orderId}
+                key={order.orderId}
                 order={{
-                  orderId: rfq.orderId,
-                  underlyingName: rfq.underlyingName,
-                  underlyingCode: rfq.underlyingCode,
-                  market: rfq.market,
-                  direction: rfq.direction,
-                  notionalUSDT: usdtToNumber(rfq.notionalUSDT),
-                  premiumRate: rfq.maxPremiumRate,
-                  expiryTimestamp: rfq.expiryTimestamp,
-                  status: rfq.status,
-                  sellerType: '开放接单',
-                  refPrice: rfq.refPrice,
-                  createdAt: rfq.createdAt,
+                  orderId: order.orderId,
+                  underlyingName: order.underlyingName,
+                  underlyingCode: order.underlyingCode,
+                  market: order.market,
+                  direction: order.direction,
+                  notionalUSDT: usdtToNumber(order.notionalUSDT),
+                  premiumRate: order.premiumRate,
+                  expiryTimestamp: order.expiryTimestamp,
+                  status: order.status,
+                  sellerType: '卖方挂单',
+                  refPrice: order.refPrice,
+                  createdAt: order.createdAt,
                 }}
-                actionLabel={rfq.buyer.toLowerCase() === account?.toLowerCase() ? '查看报价' : '查看详情'}
-                onOpenDetail={() => setDetailRFQ(rfq)}
-                onAction={rfq.buyer.toLowerCase() === account?.toLowerCase() ? () => openQuotes(rfq) : () => setDetailRFQ(rfq)}
+                actionLabel={acceptingOrderId === order.orderId ? '接单中...' : '立即接单'}
+                onOpenDetail={() => setDetailOrder(order)}
+                onAction={() => handleAcceptSellerOrder(order)}
               />
             ))}
+
+            {filteredOrders.length > PAGE_SIZE ? (
+              <SectionCard className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm text-muted-foreground">
+                  共 {filteredOrders.length} 条，每页 {PAGE_SIZE} 条，第 {safePage} / {totalPages} 页
+                </div>
+                <div className="flex items-center gap-2">
+                  <ActionButton
+                    size="sm"
+                    variant="ghost"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  >
+                    上一页
+                  </ActionButton>
+                  <ActionButton
+                    size="sm"
+                    variant="ghost"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  >
+                    下一页
+                  </ActionButton>
+                </div>
+              </SectionCard>
+            ) : null}
           </div>
         )}
       </div>
 
       <OrderDetailModal
-        open={detailRFQ !== null}
+        open={detailOrder !== null}
         order={
-          detailRFQ
+          detailOrder
             ? {
-                ...detailRFQ,
-                notionalUSDT: usdtToNumber(detailRFQ.notionalUSDT),
-                premiumRate: detailRFQ.maxPremiumRate,
-                sellerType: detailRFQ.sellerType ?? '开放接单',
+                ...detailOrder,
+                notionalUSDT: usdtToNumber(detailOrder.notionalUSDT),
+                premiumRate: detailOrder.premiumRate,
+                premiumAmount: getPremiumAmount(detailOrder),
+                sellerType: '卖方挂单',
               }
             : null
         }
-        title="买方询价单详情"
-        onClose={() => setDetailRFQ(null)}
+        title="卖方挂单详情"
+        onClose={() => setDetailOrder(null)}
         actions={
-          detailRFQ && detailRFQ.buyer.toLowerCase() === account?.toLowerCase() ? (
+          detailOrder ? (
             <ActionButton
-              onClick={() => {
-                const rfq = detailRFQ;
-                setDetailRFQ(null);
-                openQuotes(rfq);
-              }}
+              disabled={acceptingOrderId === detailOrder.orderId}
+              onClick={() => handleAcceptSellerOrder(detailOrder)}
             >
-              查看卖方报价
+              {acceptingOrderId === detailOrder.orderId ? '接单中...' : '立即接单'}
             </ActionButton>
           ) : null
         }
       />
-
-      {selectedRFQ && (
-        <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm" onClick={() => setSelectedRFQ(null)}>
-          <div className="mx-auto flex min-h-full max-w-3xl items-end justify-center p-4 sm:items-center" onClick={(event) => event.stopPropagation()}>
-            <SectionCard className="max-h-[88vh] w-full overflow-hidden">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="text-lg font-semibold text-foreground">卖方报价列表</div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    {selectedRFQ.underlyingName} · #{selectedRFQ.orderId}
-                  </div>
-                </div>
-                <button type="button" onClick={() => setSelectedRFQ(null)} className="rounded-full border border-border bg-secondary/35 p-2 text-muted-foreground">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label="标的方向" value={selectedRFQ.direction === 'Call' ? '看涨' : '看跌'} icon={<Icon path="M7 7h10M5 12h14M8 17h8" />} />
-                <StatCard label="名义本金" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-sky-400" />} />
-                <StatCard label="参考价格" value={`$${selectedRFQ.refPrice}`} icon={<Icon path="M4 12h16M12 4v16" className="h-6 w-6 text-violet-400" />} />
-                <StatCard label="最高费率" value={`${(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%`} icon={<Icon path="M12 17.5 5.8 21l1.6-6.9L2 9.3l7.1-.6L12 2l2.9 6.7 7.1.6-5.4 4.8 1.6 6.9z" className="h-6 w-6 text-cyan-400" />} />
-              </div>
-
-              <div className="mt-5 max-h-[52vh] space-y-3 overflow-y-auto custom-scrollbar pr-1">
-                {loadingQuotes ? (
-                  <LoadingState text="正在加载卖方报价..." />
-                ) : quotes.length === 0 ? (
-                  <EmptyState title="暂无可接受报价" message="当前还没有卖方返回有效报价，请稍后刷新再看。" />
-                ) : (
-                  quotes.map((quote) => {
-                    const remaining = Math.max(quote.expiresAt - currentTime, 0);
-                    const expiresIn = formatCountdownToTimestamp(quote.expiresAt, currentTime);
-                    return (
-                      <div key={quote.quoteId} className="rounded-xl border border-border bg-secondary/20 p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-foreground">{formatAddress(quote.seller)}</div>
-                            <div className="mt-1 text-xs text-muted-foreground">报价单 #{quote.quoteId}</div>
-                          </div>
-                          <StatusBadge status={remaining > 0 ? 'ACTIVE' : 'EXPIRED'} customLabel={remaining > 0 ? '有效报价' : '已过期'} />
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          <div>
-                            <div className="text-xs text-muted-foreground">期权费率</div>
-                            <div className="mt-1 text-sm font-medium text-foreground">{(quote.premiumRate / 100).toFixed(2)}%</div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-muted-foreground">保证金率</div>
-                            <div className="mt-1 text-sm font-medium text-foreground">{(quote.marginRate / 100).toFixed(2)}%</div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-muted-foreground">保证金额</div>
-                            <div className="mt-1 text-sm font-medium text-foreground">${usdtToNumber(quote.marginAmount).toLocaleString()}</div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-muted-foreground">剩余时间</div>
-                            <div className="mt-1 text-sm font-medium text-foreground">{expiresIn}</div>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 flex justify-end">
-                          <ActionButton
-                            size="sm"
-                            disabled={remaining <= 0 || acceptingQuoteId === quote.quoteId}
-                            onClick={() => handleAcceptQuote(quote)}
-                          >
-                            {acceptingQuoteId === quote.quoteId ? '确认中...' : '接受报价'}
-                          </ActionButton>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {acceptError ? <div className="mt-4 text-sm text-destructive">{acceptError}</div> : null}
-            </SectionCard>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

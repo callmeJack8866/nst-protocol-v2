@@ -38,8 +38,12 @@ export type OrderStruct = {
   expiryTimestamp: BigNumberish;
   premiumRate: BigNumberish;
   premiumAmount: BigNumberish;
+  buyerPremiumReserve: BigNumberish;
   initialMargin: BigNumberish;
   currentMargin: BigNumberish;
+  buyerInitialMargin: BigNumberish;
+  buyerCurrentMargin: BigNumberish;
+  buyerMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
   liquidationRule: BigNumberish;
@@ -76,8 +80,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint,
   premiumRate: bigint,
   premiumAmount: bigint,
+  buyerPremiumReserve: bigint,
   initialMargin: bigint,
   currentMargin: bigint,
+  buyerInitialMargin: bigint,
+  buyerCurrentMargin: bigint,
+  buyerMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
   liquidationRule: bigint,
@@ -112,8 +120,12 @@ export type OrderStructOutput = [
   expiryTimestamp: bigint;
   premiumRate: bigint;
   premiumAmount: bigint;
+  buyerPremiumReserve: bigint;
   initialMargin: bigint;
   currentMargin: bigint;
+  buyerInitialMargin: bigint;
+  buyerCurrentMargin: bigint;
+  buyerMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
   liquidationRule: bigint;
@@ -188,8 +200,8 @@ export interface IOptionsCoreInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "acceptQuote"
-      | "cancelQuote"
       | "cancelRFQ"
+      | "cancelSellerOrder"
       | "createBuyerRFQ"
       | "createSellerOrder"
       | "getBuyerOrders"
@@ -198,13 +210,11 @@ export interface IOptionsCoreInterface extends Interface {
       | "getSellerOrders"
       | "onFeedRequested"
       | "processFeedCallback"
-      | "requestFeed"
       | "submitQuote"
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
-      | "FeedRequestEmitted"
       | "OrderCancelled"
       | "OrderCreated"
       | "OrderMatched"
@@ -218,11 +228,11 @@ export interface IOptionsCoreInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
-    functionFragment: "cancelQuote",
+    functionFragment: "cancelRFQ",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
-    functionFragment: "cancelRFQ",
+    functionFragment: "cancelSellerOrder",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -233,6 +243,7 @@ export interface IOptionsCoreInterface extends Interface {
       string,
       string,
       string,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -296,10 +307,6 @@ export interface IOptionsCoreInterface extends Interface {
     values: [BigNumberish, BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
-    functionFragment: "requestFeed",
-    values: [BigNumberish, BigNumberish]
-  ): string;
-  encodeFunctionData(
     functionFragment: "submitQuote",
     values: [
       BigNumberish,
@@ -315,11 +322,11 @@ export interface IOptionsCoreInterface extends Interface {
     functionFragment: "acceptQuote",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "cancelRFQ", data: BytesLike): Result;
   decodeFunctionResult(
-    functionFragment: "cancelQuote",
+    functionFragment: "cancelSellerOrder",
     data: BytesLike
   ): Result;
-  decodeFunctionResult(functionFragment: "cancelRFQ", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "createBuyerRFQ",
     data: BytesLike
@@ -347,69 +354,16 @@ export interface IOptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
-    functionFragment: "requestFeed",
-    data: BytesLike
-  ): Result;
-  decodeFunctionResult(
     functionFragment: "submitQuote",
     data: BytesLike
   ): Result;
 }
 
-export namespace FeedRequestEmittedEvent {
-  export type InputTuple = [
-    orderId: BigNumberish,
-    underlyingCode: string,
-    market: string,
-    country: string,
-    feedType: BigNumberish,
-    tier: BigNumberish,
-    requester: AddressLike,
-    notionalAmount: BigNumberish,
-    timestamp: BigNumberish
-  ];
-  export type OutputTuple = [
-    orderId: bigint,
-    underlyingCode: string,
-    market: string,
-    country: string,
-    feedType: bigint,
-    tier: bigint,
-    requester: string,
-    notionalAmount: bigint,
-    timestamp: bigint
-  ];
-  export interface OutputObject {
-    orderId: bigint;
-    underlyingCode: string;
-    market: string;
-    country: string;
-    feedType: bigint;
-    tier: bigint;
-    requester: string;
-    notionalAmount: bigint;
-    timestamp: bigint;
-  }
-  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
-  export type Filter = TypedDeferredTopicFilter<Event>;
-  export type Log = TypedEventLog<Event>;
-  export type LogDescription = TypedLogDescription<Event>;
-}
-
 export namespace OrderCancelledEvent {
-  export type InputTuple = [
-    orderId: BigNumberish,
-    reason: string,
-    timestamp: BigNumberish
-  ];
-  export type OutputTuple = [
-    orderId: bigint,
-    reason: string,
-    timestamp: bigint
-  ];
+  export type InputTuple = [orderId: BigNumberish, timestamp: BigNumberish];
+  export type OutputTuple = [orderId: bigint, timestamp: bigint];
   export interface OutputObject {
     orderId: bigint;
-    reason: string;
     timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
@@ -473,21 +427,18 @@ export namespace OrderStatusChangedEvent {
     orderId: BigNumberish,
     oldStatus: BigNumberish,
     newStatus: BigNumberish,
-    reason: string,
     timestamp: BigNumberish
   ];
   export type OutputTuple = [
     orderId: bigint,
     oldStatus: bigint,
     newStatus: bigint,
-    reason: string,
     timestamp: bigint
   ];
   export interface OutputObject {
     orderId: bigint;
     oldStatus: bigint;
     newStatus: bigint;
-    reason: string;
     timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
@@ -601,13 +552,13 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
 
-  cancelQuote: TypedContractMethod<
-    [quoteId: BigNumberish],
+  cancelRFQ: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+
+  cancelSellerOrder: TypedContractMethod<
+    [orderId: BigNumberish],
     [void],
     "nonpayable"
   >;
-
-  cancelRFQ: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
   createBuyerRFQ: TypedContractMethod<
     [
@@ -620,6 +571,7 @@ export interface IOptionsCore extends BaseContract {
       notionalUSDT: BigNumberish,
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
+      buyerMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
@@ -691,12 +643,6 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
 
-  requestFeed: TypedContractMethod<
-    [orderId: BigNumberish, tier: BigNumberish],
-    [void],
-    "payable"
-  >;
-
   submitQuote: TypedContractMethod<
     [
       orderId: BigNumberish,
@@ -718,10 +664,10 @@ export interface IOptionsCore extends BaseContract {
     nameOrSignature: "acceptQuote"
   ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
   getFunction(
-    nameOrSignature: "cancelQuote"
-  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
-  getFunction(
     nameOrSignature: "cancelRFQ"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "cancelSellerOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "createBuyerRFQ"
@@ -736,6 +682,7 @@ export interface IOptionsCore extends BaseContract {
       notionalUSDT: BigNumberish,
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
+      buyerMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
@@ -806,13 +753,6 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
   getFunction(
-    nameOrSignature: "requestFeed"
-  ): TypedContractMethod<
-    [orderId: BigNumberish, tier: BigNumberish],
-    [void],
-    "payable"
-  >;
-  getFunction(
     nameOrSignature: "submitQuote"
   ): TypedContractMethod<
     [
@@ -827,13 +767,6 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
 
-  getEvent(
-    key: "FeedRequestEmitted"
-  ): TypedContractEvent<
-    FeedRequestEmittedEvent.InputTuple,
-    FeedRequestEmittedEvent.OutputTuple,
-    FeedRequestEmittedEvent.OutputObject
-  >;
   getEvent(
     key: "OrderCancelled"
   ): TypedContractEvent<
@@ -878,18 +811,7 @@ export interface IOptionsCore extends BaseContract {
   >;
 
   filters: {
-    "FeedRequestEmitted(uint256,string,string,string,uint8,uint8,address,uint256,uint256)": TypedContractEvent<
-      FeedRequestEmittedEvent.InputTuple,
-      FeedRequestEmittedEvent.OutputTuple,
-      FeedRequestEmittedEvent.OutputObject
-    >;
-    FeedRequestEmitted: TypedContractEvent<
-      FeedRequestEmittedEvent.InputTuple,
-      FeedRequestEmittedEvent.OutputTuple,
-      FeedRequestEmittedEvent.OutputObject
-    >;
-
-    "OrderCancelled(uint256,string,uint256)": TypedContractEvent<
+    "OrderCancelled(uint256,uint256)": TypedContractEvent<
       OrderCancelledEvent.InputTuple,
       OrderCancelledEvent.OutputTuple,
       OrderCancelledEvent.OutputObject
@@ -922,7 +844,7 @@ export interface IOptionsCore extends BaseContract {
       OrderMatchedEvent.OutputObject
     >;
 
-    "OrderStatusChanged(uint256,uint8,uint8,string,uint256)": TypedContractEvent<
+    "OrderStatusChanged(uint256,uint8,uint8,uint256)": TypedContractEvent<
       OrderStatusChangedEvent.InputTuple,
       OrderStatusChangedEvent.OutputTuple,
       OrderStatusChangedEvent.OutputObject

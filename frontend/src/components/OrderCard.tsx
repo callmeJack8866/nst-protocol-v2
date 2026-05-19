@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
 import { ActionButton, SectionCard, StatusBadge } from './UI';
+import { formatCountdownToTimestamp } from '../utils/countdown';
 
 interface OrderCardProps {
   order: {
@@ -25,6 +27,12 @@ interface OrderCardProps {
 export function OrderCard({ order, onAction, onOpenDetail, actionLabel }: OrderCardProps) {
   const direction = typeof order.direction === 'string' ? order.direction.toUpperCase() : Number(order.direction) === 0 ? 'CALL' : 'PUT';
   const isCall = direction === 'CALL';
+  const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const formatAmount = (amount: number) => {
     if (amount >= 1e9) return `$${(amount / 1e9).toFixed(2)}B`;
@@ -39,6 +47,12 @@ export function OrderCard({ order, onAction, onOpenDetail, actionLabel }: OrderC
       day: 'numeric',
       year: 'numeric',
     });
+
+  const formatExpiryCountdown = (timestamp: number) => {
+    if (!timestamp) return '--';
+    if (currentTime >= timestamp) return '已到期';
+    return `剩余 ${formatCountdownToTimestamp(timestamp, currentTime)}`;
+  };
 
   const openDetail = () => {
     onOpenDetail?.(order.orderId);
@@ -100,6 +114,9 @@ export function OrderCard({ order, onAction, onOpenDetail, actionLabel }: OrderC
           <div>
             <div className="text-[12px] text-muted-foreground">到期日</div>
             <div className="mt-1 text-[14px] font-medium text-foreground">{formatDate(order.expiryTimestamp)}</div>
+            <div className={`mt-1 text-[12px] ${currentTime >= order.expiryTimestamp ? 'text-rose-300' : 'text-amber-200'}`}>
+              {formatExpiryCountdown(order.expiryTimestamp)}
+            </div>
           </div>
         </div>
 

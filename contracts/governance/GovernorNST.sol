@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 
 /**
  * @title GovernorNST
- * @notice DAO ?????? ??????????ï¿½??????? * @dev ?????????????2.2.1????ï¿½?????ï¿½?? Timelock ???
+ * @notice DAO ?????? ??????????ï¿??????? * @dev ?????????????2.2.1????ï¿?????ï¿?? Timelock ???
  *      MVP ??????????????????????????OZ Governor
  */
-contract GovernorNST is AccessControl {
+contract GovernorNST is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
     // ==================== Custom Errors ====================
     error AlreadyVoted();
     error InvalidVoteType();
@@ -25,7 +27,7 @@ contract GovernorNST is AccessControl {
     uint256 public constant VOTING_PERIOD = 3 days;       // ?????????
     uint256 public constant QUORUM_PERCENTAGE = 10;        // ???????????(10%)
     uint256 public constant PROPOSAL_THRESHOLD = 0;        // ????????VP ?????0??
-    // ==================== ??ï¿½????====================
+    // ==================== ??ï¿????====================
     address public timelock;
     uint256 public proposalCount;
 
@@ -77,11 +79,20 @@ contract GovernorNST is AccessControl {
 
     event ProposalExecuted(uint256 indexed proposalId, uint256 timestamp);
     event ProposalCancelled(uint256 indexed proposalId, uint256 timestamp);
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
 
     /**
-     * @notice ??ï¿½????     * @param _timelock Timelock ??????
-     * @param _admin ????$???     */
-    constructor(address _timelock, address _admin) {
+     * @notice Initialize the governance proxy
+     * @param _timelock Timelock controller address
+     * @param _admin Initial admin
+     */
+    function initialize(address _timelock, address _admin) public initializer {
+        __AccessControl_init();
+        __UUPSUpgradeable_init();
+
         if (_timelock == address(0)) revert ZeroTimelock();
 
         timelock = _timelock;
@@ -89,6 +100,8 @@ contract GovernorNST is AccessControl {
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(VOTER_ROLE, _admin);
     }
+
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
     // ==================== ?????? ====================
 
@@ -161,7 +174,7 @@ contract GovernorNST is AccessControl {
     // ==================== ??? ====================
 
     /**
-     * @notice ????????ï¿½?     */
+     * @notice ????????ï¿?     */
     function getProposalState(uint256 proposalId) external view returns (ProposalState) {
         Proposal storage p = proposals[proposalId];
         if (p.state == ProposalState.Cancelled) return ProposalState.Cancelled;

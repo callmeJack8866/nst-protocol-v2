@@ -168,6 +168,7 @@ export interface FeedProtocolInterface extends Interface {
       | "grantSeniorFeederRole"
       | "hasRole"
       | "hasSubmitted"
+      | "initialize"
       | "maliciousReports"
       | "nextReportId"
       | "nextRequestId"
@@ -176,6 +177,7 @@ export interface FeedProtocolInterface extends Interface {
       | "pause"
       | "paused"
       | "processMaliciousReport"
+      | "proxiableUUID"
       | "registerFeeder"
       | "rejectFeed"
       | "renounceRole"
@@ -191,6 +193,8 @@ export interface FeedProtocolInterface extends Interface {
       | "supportsInterface"
       | "tierConfigs"
       | "unpause"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "usdt"
       | "withdrawPlatformFees"
       | "withdrawStake"
@@ -198,6 +202,8 @@ export interface FeedProtocolInterface extends Interface {
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "CallbackFailed"
       | "FeedFinalizeSkipped"
       | "FeedFinalized"
@@ -208,6 +214,7 @@ export interface FeedProtocolInterface extends Interface {
       | "FeederBlacklisted"
       | "FeederDeactivated"
       | "FeederRegistered"
+      | "Initialized"
       | "MaliciousFeedReported"
       | "MaliciousReportProcessed"
       | "OptionsCoreUpdated"
@@ -217,6 +224,7 @@ export interface FeedProtocolInterface extends Interface {
       | "RoleGranted"
       | "RoleRevoked"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -337,6 +345,10 @@ export interface FeedProtocolInterface extends Interface {
     values: [BigNumberish, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike, AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "maliciousReports",
     values: [BigNumberish]
   ): string;
@@ -361,6 +373,10 @@ export interface FeedProtocolInterface extends Interface {
   encodeFunctionData(
     functionFragment: "processMaliciousReport",
     values: [BigNumberish, boolean, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "registerFeeder",
@@ -426,6 +442,14 @@ export interface FeedProtocolInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(functionFragment: "usdt", values?: undefined): string;
   encodeFunctionData(
     functionFragment: "withdrawPlatformFees",
@@ -532,6 +556,7 @@ export interface FeedProtocolInterface extends Interface {
     functionFragment: "hasSubmitted",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "maliciousReports",
     data: BytesLike
@@ -556,6 +581,10 @@ export interface FeedProtocolInterface extends Interface {
   decodeFunctionResult(functionFragment: "paused", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "processMaliciousReport",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -603,6 +632,11 @@ export interface FeedProtocolInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "usdt", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "withdrawPlatformFees",
@@ -612,6 +646,31 @@ export interface FeedProtocolInterface extends Interface {
     functionFragment: "withdrawStake",
     data: BytesLike
   ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace CallbackFailedEvent {
@@ -847,6 +906,18 @@ export namespace FeederRegisteredEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace MaliciousFeedReportedEvent {
   export type InputTuple = [
     reportId: BigNumberish,
@@ -1022,6 +1093,18 @@ export namespace UnpausedEvent {
   export type OutputTuple = [account: string];
   export interface OutputObject {
     account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -1234,6 +1317,12 @@ export interface FeedProtocol extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [_config: AddressLike, _usdt: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   maliciousReports: TypedContractMethod<
     [arg0: BigNumberish],
     [
@@ -1273,6 +1362,8 @@ export interface FeedProtocol extends BaseContract {
     "nonpayable"
   >;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   registerFeeder: TypedContractMethod<
     [stakeAmount: BigNumberish],
     [void],
@@ -1286,7 +1377,7 @@ export interface FeedProtocol extends BaseContract {
   >;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1376,6 +1467,18 @@ export interface FeedProtocol extends BaseContract {
   >;
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
 
   usdt: TypedContractMethod<[], [string], "view">;
 
@@ -1568,6 +1671,13 @@ export interface FeedProtocol extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [_config: AddressLike, _usdt: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "maliciousReports"
   ): TypedContractMethod<
     [arg0: BigNumberish],
@@ -1615,6 +1725,9 @@ export interface FeedProtocol extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "registerFeeder"
   ): TypedContractMethod<[stakeAmount: BigNumberish], [void], "nonpayable">;
   getFunction(
@@ -1627,7 +1740,7 @@ export interface FeedProtocol extends BaseContract {
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1718,6 +1831,20 @@ export interface FeedProtocol extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "usdt"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -1727,6 +1854,20 @@ export interface FeedProtocol extends BaseContract {
     nameOrSignature: "withdrawStake"
   ): TypedContractMethod<[amount: BigNumberish], [void], "nonpayable">;
 
+  getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
   getEvent(
     key: "CallbackFailed"
   ): TypedContractEvent<
@@ -1798,6 +1939,13 @@ export interface FeedProtocol extends BaseContract {
     FeederRegisteredEvent.OutputObject
   >;
   getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
+  >;
+  getEvent(
     key: "MaliciousFeedReported"
   ): TypedContractEvent<
     MaliciousFeedReportedEvent.InputTuple,
@@ -1860,8 +2008,37 @@ export interface FeedProtocol extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "CallbackFailed(uint256,uint256,string)": TypedContractEvent<
       CallbackFailedEvent.InputTuple,
       CallbackFailedEvent.OutputTuple,
@@ -1972,6 +2149,17 @@ export interface FeedProtocol extends BaseContract {
       FeederRegisteredEvent.OutputObject
     >;
 
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+
     "MaliciousFeedReported(uint256,address,address,uint256,uint256)": TypedContractEvent<
       MaliciousFeedReportedEvent.InputTuple,
       MaliciousFeedReportedEvent.OutputTuple,
@@ -2069,6 +2257,17 @@ export interface FeedProtocol extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

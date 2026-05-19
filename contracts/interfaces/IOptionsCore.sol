@@ -34,7 +34,6 @@ interface IOptionsCore {
 
     event OrderCancelled(
         uint256 indexed orderId,
-        string reason,
         uint256 timestamp
     );
 
@@ -42,22 +41,10 @@ interface IOptionsCore {
         uint256 indexed orderId,
         OrderStatus oldStatus,
         OrderStatus newStatus,
-        string reason,
         uint256 timestamp
     );
 
     /// @notice 喂价请求发射事件（供 FeedEngine 监听）
-    event FeedRequestEmitted(
-        uint256 indexed orderId,
-        string underlyingCode,
-        string market,
-        string country,
-        FeedType feedType,
-        FeedTier tier,
-        address indexed requester,
-        uint256 notionalAmount,
-        uint256 timestamp
-    );
 
     /// @notice 报价保证金退还事件
     event QuoteMarginRefunded(
@@ -80,6 +67,7 @@ interface IOptionsCore {
         uint256 notionalUSDT,
         uint256 expiryTimestamp,
         uint256 maxPremiumRate,
+        uint256 buyerMarginRate,
         uint256 minMarginRate,
         SellerType acceptedSellerType,
         address designatedSeller,
@@ -93,7 +81,6 @@ interface IOptionsCore {
     ) external returns (uint256 orderId);
 
     function acceptQuote(uint256 quoteId) external;
-    function requestFeed(uint256 orderId, FeedTier tier) external payable;
     function cancelRFQ(uint256 orderId) external;
 
     // ==================== 卖方功能 ====================
@@ -129,7 +116,6 @@ interface IOptionsCore {
         uint8 dailyLimitPercent
     ) external returns (uint256 quoteId);
 
-    function cancelQuote(uint256 quoteId) external;
 
     // ==================== 查询功能 ====================
 
@@ -151,3 +137,9 @@ interface IOptionsCore {
         FeedType feedType
     ) external;
 }
+
+// Deprecated interface entries kept as comments while OptionsCore is size-reduced.
+// function cancelQuote(uint256 quoteId) external;
+
+// Deprecated interface entry kept as comment while OptionsCore is size-reduced.
+// function requestFeed(uint256 orderId, FeedTier tier) external payable;

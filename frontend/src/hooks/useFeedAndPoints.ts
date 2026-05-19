@@ -17,7 +17,7 @@ export interface FeedRequest {
     finalPrice: bigint;
     finalized: boolean;
     // P2 新增字段
-    exerciseDelay?: number;      // T+X 行权延迟条件
+    exerciseDelay?: number;      // T+X 提前行权条件
     feedRule?: number;           // 喂价规则: 0=正常, 1=跟量成交
     suggestedPrice?: string;     // 跟量成交建议价格
 }

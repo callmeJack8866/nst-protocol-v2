@@ -60,6 +60,7 @@ export interface ConfigInterface extends Interface {
       | "hasRole"
       | "initialFeedDeadline"
       | "initialFeedPenaltyRate"
+      | "initialize"
       | "lpPoolShare"
       | "maxArbitrationWindow"
       | "maxConsecutiveDays"
@@ -82,6 +83,7 @@ export interface ConfigInterface extends Interface {
       | "paused"
       | "pointsManagerAddress"
       | "pointsMultiplier"
+      | "proxiableUUID"
       | "quoteValidityPeriod"
       | "renounceRole"
       | "revokeRole"
@@ -115,6 +117,8 @@ export interface ConfigInterface extends Interface {
       | "tokenBuybackShare"
       | "tradingFeeRate"
       | "unpause"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "usdcAddress"
       | "usdtAddress"
       | "vaultManagerAddress"
@@ -123,12 +127,16 @@ export interface ConfigInterface extends Interface {
   getEvent(
     nameOrSignatureOrTopic:
       | "AddressUpdated"
+      | "AdminChanged"
+      | "BeaconUpgraded"
+      | "Initialized"
       | "ParameterUpdated"
       | "Paused"
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(functionFragment: "DAO_ROLE", values?: undefined): string;
@@ -262,6 +270,10 @@ export interface ConfigInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "lpPoolShare",
     values?: undefined
   ): string;
@@ -341,6 +353,10 @@ export interface ConfigInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "pointsMultiplier",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
     values?: undefined
   ): string;
   encodeFunctionData(
@@ -472,6 +488,14 @@ export interface ConfigInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(
     functionFragment: "usdcAddress",
     values?: undefined
@@ -606,6 +630,7 @@ export interface ConfigInterface extends Interface {
     functionFragment: "initialFeedPenaltyRate",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "lpPoolShare",
     data: BytesLike
@@ -686,6 +711,10 @@ export interface ConfigInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "pointsMultiplier",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -811,6 +840,11 @@ export interface ConfigInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "usdcAddress",
     data: BytesLike
@@ -843,6 +877,43 @@ export namespace AddressUpdatedEvent {
     oldAddress: string;
     newAddress: string;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -950,6 +1021,18 @@ export namespace UnpausedEvent {
   export type OutputTuple = [account: string];
   export interface OutputObject {
     account: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -1088,6 +1171,8 @@ export interface Config extends BaseContract {
 
   initialFeedPenaltyRate: TypedContractMethod<[], [bigint], "view">;
 
+  initialize: TypedContractMethod<[_admin: AddressLike], [void], "nonpayable">;
+
   lpPoolShare: TypedContractMethod<[], [bigint], "view">;
 
   maxArbitrationWindow: TypedContractMethod<[], [bigint], "view">;
@@ -1132,10 +1217,12 @@ export interface Config extends BaseContract {
 
   pointsMultiplier: TypedContractMethod<[], [bigint], "view">;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   quoteValidityPeriod: TypedContractMethod<[], [bigint], "view">;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1290,6 +1377,18 @@ export interface Config extends BaseContract {
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
 
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+
   usdcAddress: TypedContractMethod<[], [string], "view">;
 
   usdtAddress: TypedContractMethod<[], [string], "view">;
@@ -1411,6 +1510,9 @@ export interface Config extends BaseContract {
     nameOrSignature: "initialFeedPenaltyRate"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<[_admin: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "lpPoolShare"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
@@ -1477,12 +1579,15 @@ export interface Config extends BaseContract {
     nameOrSignature: "pointsMultiplier"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "quoteValidityPeriod"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1584,6 +1689,20 @@ export interface Config extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "usdcAddress"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -1599,6 +1718,27 @@ export interface Config extends BaseContract {
     AddressUpdatedEvent.InputTuple,
     AddressUpdatedEvent.OutputTuple,
     AddressUpdatedEvent.OutputObject
+  >;
+  getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "ParameterUpdated"
@@ -1642,6 +1782,13 @@ export interface Config extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
     "AddressUpdated(string,address,address,uint256)": TypedContractEvent<
@@ -1653,6 +1800,39 @@ export interface Config extends BaseContract {
       AddressUpdatedEvent.InputTuple,
       AddressUpdatedEvent.OutputTuple,
       AddressUpdatedEvent.OutputObject
+    >;
+
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "ParameterUpdated(string,uint256,uint256,uint256)": TypedContractEvent<
@@ -1719,6 +1899,17 @@ export interface Config extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

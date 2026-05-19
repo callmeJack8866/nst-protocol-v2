@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 
 /**
  * @title Config
  * @notice 参数配置管理合约 - 所有可调参数唯一存储
- * @dev 所有修改必须通过 Timelock，并 emit 新旧值
+ * @dev 所有修改必须通过 Timelock，并 emit 新旧�?
  */
-contract Config is AccessControl, Pausable {
+contract Config is Initializable, AccessControlUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     // ==================== Custom Errors ====================
     error CallerIsNotDAO();
     error CallerIsNotGuardian();
@@ -22,66 +24,66 @@ contract Config is AccessControl, Pausable {
     bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
 
     // ==================== 时间常量 ====================
-    uint256 public rfqValidityPeriod = 2 hours;              // RFQ有效期
-    uint256 public quoteValidityPeriod = 30 minutes;         // 报价有效期
-    uint256 public initialFeedDeadline = 10 minutes;         // 初始喂价时限
-    uint256 public closingFeedDeadline = 10 minutes;         // 平仓喂价时限
-    uint256 public defaultMarginCallDeadline = 12 hours;     // 默认追保截止时间
-    uint256 public cryptoMarginCallDeadline = 2 hours;       // 加密货币追保截止时间
-    uint256 public settlementArbitrationWindow = 24 hours;   // 平仓结算仲裁窗口
-    uint256 public defaultArbitrationWindow = 12 hours;      // 其他场景仲裁窗口
+    uint256 public rfqValidityPeriod;              // RFQ有效�?
+    uint256 public quoteValidityPeriod;         // 报价有效�?
+    uint256 public initialFeedDeadline;         // 初始喂价时限
+    uint256 public closingFeedDeadline;         // 平仓喂价时限
+    uint256 public defaultMarginCallDeadline;     // 默认追保截止时间
+    uint256 public cryptoMarginCallDeadline;       // 加密货币追保截止时间
+    uint256 public settlementArbitrationWindow;   // 平仓结算仲裁窗口
+    uint256 public defaultArbitrationWindow;      // 其他场景仲裁窗口
 
     // ==================== 费率常量 (基点 1 = 0.01%) ====================
-    uint256 public creationFee = 1 ether;                    // 建仓手续费：1U
-    uint256 public tradingFeeRate = 10;                      // 交易手续费：0.1%
-    uint256 public arbitrationFee = 30 ether;                // 仲裁费：30U
-    uint256 public nstDiscount = 80;                         // NST折扣：80%
+    uint256 public creationFee;                    // 建仓手续费：1U
+    uint256 public tradingFeeRate;                      // 交易手续费：0.1%
+    uint256 public arbitrationFee;                // 仲裁费：30U
+    uint256 public nstDiscount;                         // NST折扣�?0%
 
     // ==================== 喂价费用 ====================
-    uint256 public feedFee_5_3 = 3 ether;                    // 5-3档：3U
-    uint256 public feedFee_7_5 = 5 ether;                    // 7-5档：5U
-    uint256 public feedFee_10_7 = 8 ether;                   // 10-7档：8U
-    uint256 public feedPlatformShare = 10;                   // 平台抽成：10%
-    uint256 public feedFeederShare = 90;                     // 喂价员分配：90%
+    uint256 public feedFee_5_3;                    // 5-3档：3U
+    uint256 public feedFee_7_5;                    // 7-5档：5U
+    uint256 public feedFee_10_7;                   // 10-7档：8U
+    uint256 public feedPlatformShare;                   // 平台抽成�?0%
+    uint256 public feedFeederShare;                     // 喂价员分配：90%
 
-    // ==================== 保证金参数 ====================
-    uint256 public minMarginRate = 1000;                     // 最低保证金率：10%（自由卖方）
-    uint256 public seatSellerInitialMargin = 0;              // 席位卖方初始保证金：0
+    // ==================== 保证金参�?====================
+    uint256 public minMarginRate;                     // 最低保证金率：10%（自由卖方）
+    uint256 public seatSellerInitialMargin;              // 席位卖方初始保证金：0
 
-    // ==================== 喂价员参数 ====================
-    uint256 public minFeederStake = 100 ether;               // 喂价员最低质押：100U
+    // ==================== 喂价员参�?====================
+    uint256 public minFeederStake;               // 喂价员最低质押：100U
 
     // ==================== 限制参数 ====================
-    uint256 public maxQuotesPerBuyerOrder = 5;               // 买方单最大报价数
-    uint256 public maxQuotesPerSellerOrder = 1;              // 卖方单报价即成交
-    uint256 public maxConsecutiveDays = 10;                  // 最大连续天数
-    uint256 public defaultDailyLimitPercent = 30;            // 默认单日涨幅阈值
-    uint256 public minExerciseDelay = 1;                     // 最小行权延迟T+1
-    uint256 public maxExerciseDelay = 5;                     // 最大行权延迟T+5
-    uint256 public minArbitrationWindow = 1 hours;           // 仲裁窗口下限
-    uint256 public maxArbitrationWindow = 48 hours;          // 仲裁窗口上限
-    uint256 public minMarginCallDeadline = 1 hours;          // 追保截止下限
-    uint256 public maxMarginCallDeadline = 24 hours;         // 追保截止上限
+    uint256 public maxQuotesPerBuyerOrder;               // 买方单最大报价数
+    uint256 public maxQuotesPerSellerOrder;              // 卖方单报价即成交
+    uint256 public maxConsecutiveDays;                  // 最大连续天�?
+    uint256 public defaultDailyLimitPercent;            // 默认单日涨幅阈�?
+    uint256 public minExerciseDelay;                     // 最小行权延迟T+1
+    uint256 public maxExerciseDelay;                     // 最大行权延迟T+5
+    uint256 public minArbitrationWindow;           // 仲裁窗口下限
+    uint256 public maxArbitrationWindow;          // 仲裁窗口上限
+    uint256 public minMarginCallDeadline;          // 追保截止下限
+    uint256 public maxMarginCallDeadline;         // 追保截止上限
 
     // ==================== 积分参数 ====================
-    uint256 public pointsMultiplier = 100;                   // 积分倍率：1U = 100分
+    uint256 public pointsMultiplier;                   // 积分倍率�?U = 100�?
 
-    // ==================== 违约金参数 ====================
-    uint256 public initialFeedPenaltyRate = 500;             // 初始喂价超时违约金：5% (基点)
-    uint256 public closingFeedPenaltyRate = 500;             // 平仓喂价超时违约金：5% (基点)
+    // ==================== 违约金参�?====================
+    uint256 public initialFeedPenaltyRate;             // 初始喂价超时违约金：5% (基点)
+    uint256 public closingFeedPenaltyRate;             // 平仓喂价超时违约金：5% (基点)
 
-    // ==================== 资金池分配比例 (基点 100 = 1%) ====================
-    uint256 public nodeRewardShare = 500;                    // 节点奖励：5%
-    uint256 public tokenBuybackShare = 1000;                 // 代币回购：10%
-    uint256 public lpPoolShare = 1000;                       // LP池：10%
-    uint256 public teamFundShare = 3000;                     // 团队：30%
-    uint256 public foundationShare = 2500;                   // 基金会：25%
-    uint256 public daoShare = 1000;                          // DAO：10%
-    uint256 public growthNodeShare = 1000;                   // 成长节点：10%
+    // ==================== 资金池分配比�?(基点 100 = 1%) ====================
+    uint256 public nodeRewardShare;                    // 节点奖励�?%
+    uint256 public tokenBuybackShare;                 // 代币回购�?0%
+    uint256 public lpPoolShare;                       // LP池：10%
+    uint256 public teamFundShare;                     // 团队�?0%
+    uint256 public foundationShare;                   // 基金会：25%
+    uint256 public daoShare;                          // DAO�?0%
+    uint256 public growthNodeShare;                   // 成长节点�?0%
 
     // ==================== NST 代币折扣 (P1) ====================
-    uint256 public nstDiscountRate = 8000;                   // NST支付折扣：80% (8000基点 = 80%)
-    bool public nstDiscountEnabled = true;                   // 启用NST折扣
+    uint256 public nstDiscountRate;                   // NST支付折扣�?0% (8000基点 = 80%)
+    bool public nstDiscountEnabled;                   // 启用NST折扣
 
 
     // ==================== 合约地址 ====================
@@ -116,15 +118,76 @@ contract Config is AccessControl, Pausable {
         uint256 timestamp
     );
 
-    // ==================== 构造函数 ====================
-    constructor(address _admin) {
+    // ==================== 构造函�?====================
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    function initialize(address _admin) public initializer {
+        __AccessControl_init();
+        __Pausable_init();
+        __UUPSUpgradeable_init();
+
+        rfqValidityPeriod = 2 hours;
+        quoteValidityPeriod = 30 minutes;
+        initialFeedDeadline = 10 minutes;
+        closingFeedDeadline = 10 minutes;
+        defaultMarginCallDeadline = 12 hours;
+        cryptoMarginCallDeadline = 2 hours;
+        settlementArbitrationWindow = 24 hours;
+        defaultArbitrationWindow = 12 hours;
+
+        creationFee = 1 ether;
+        tradingFeeRate = 10;
+        arbitrationFee = 30 ether;
+        nstDiscount = 80;
+
+        feedFee_5_3 = 3 ether;
+        feedFee_7_5 = 5 ether;
+        feedFee_10_7 = 8 ether;
+        feedPlatformShare = 10;
+        feedFeederShare = 90;
+
+        minMarginRate = 1000;
+        seatSellerInitialMargin = 0;
+        minFeederStake = 100 ether;
+
+        maxQuotesPerBuyerOrder = 5;
+        maxQuotesPerSellerOrder = 1;
+        maxConsecutiveDays = 10;
+        defaultDailyLimitPercent = 30;
+        minExerciseDelay = 1;
+        maxExerciseDelay = 5;
+        minArbitrationWindow = 1 hours;
+        maxArbitrationWindow = 48 hours;
+        minMarginCallDeadline = 1 hours;
+        maxMarginCallDeadline = 24 hours;
+
+        pointsMultiplier = 100;
+        initialFeedPenaltyRate = 500;
+        closingFeedPenaltyRate = 500;
+
+        nodeRewardShare = 500;
+        tokenBuybackShare = 1000;
+        lpPoolShare = 1000;
+        teamFundShare = 3000;
+        foundationShare = 2500;
+        daoShare = 1000;
+        growthNodeShare = 1000;
+
+        nstDiscountRate = 8000;
+        nstDiscountEnabled = true;
+
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(DAO_ROLE, _admin);
         _grantRole(OPERATOR_ROLE, _admin);
         _grantRole(GUARDIAN_ROLE, _admin);
     }
 
-    // ==================== 修改器 ====================
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    // ==================== 修改�?====================
     modifier onlyDAO() {
         if (!(hasRole(DAO_ROLE, msg.sender))) revert CallerIsNotDAO();
         _;
@@ -152,7 +215,7 @@ contract Config is AccessControl, Pausable {
     // ==================== 参数设置函数 ====================
     
     /**
-     * @notice 设置 RFQ 有效期
+     * @notice 设置 RFQ 有效�?
      */
     function setRfqValidityPeriod(uint256 _value) external onlyDAO {
         uint256 oldValue = rfqValidityPeriod;
@@ -161,7 +224,7 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置报价有效期
+     * @notice 设置报价有效�?
      */
     function setQuoteValidityPeriod(uint256 _value) external onlyDAO {
         uint256 oldValue = quoteValidityPeriod;
@@ -170,7 +233,7 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置建仓手续费
+     * @notice 设置建仓手续�?
      */
     function setCreationFee(uint256 _value) external onlyDAO {
         uint256 oldValue = creationFee;
@@ -188,7 +251,7 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置仲裁费
+     * @notice 设置仲裁�?
      */
     function setArbitrationFee(uint256 _value) external onlyDAO {
         uint256 oldValue = arbitrationFee;
@@ -197,7 +260,7 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置最低保证金率
+     * @notice 设置最低保证金�?
      */
     function setMinMarginRate(uint256 _value) external onlyDAO {
         uint256 oldValue = minMarginRate;
@@ -206,7 +269,7 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置喂价员最低质押
+     * @notice 设置喂价员最低质�?
      */
     function setMinFeederStake(uint256 _value) external onlyDAO {
         uint256 oldValue = minFeederStake;
@@ -285,7 +348,7 @@ contract Config is AccessControl, Pausable {
 
     /**
      * @notice 获取追保截止时间
-     * @param isCrypto 是否为加密货币/外汇
+     * @param isCrypto 是否为加密货�?外汇
      */
     function getMarginCallDeadline(bool isCrypto) external view returns (uint256) {
         return isCrypto ? cryptoMarginCallDeadline : defaultMarginCallDeadline;
@@ -293,7 +356,7 @@ contract Config is AccessControl, Pausable {
 
     /**
      * @notice 获取仲裁窗口
-     * @param isSettlement 是否为平仓结算
+     * @param isSettlement 是否为平仓结�?
      */
     function getArbitrationWindow(bool isSettlement) external view returns (uint256) {
         return isSettlement ? settlementArbitrationWindow : defaultArbitrationWindow;
@@ -304,7 +367,7 @@ contract Config is AccessControl, Pausable {
     /**
      * @notice 计算 NST 折扣后的费用
      * @param originalFee 原始费用
-     * @return 折扣后的费用（使用 NST 支付时为 80%）
+     * @return 折扣后的费用（使�?NST 支付时为 80%�?
      */
     function getDiscountedFee(uint256 originalFee) external view returns (uint256) {
         if (!nstDiscountEnabled) {
@@ -315,8 +378,8 @@ contract Config is AccessControl, Pausable {
     }
 
     /**
-     * @notice 设置 NST 折扣率
-     * @param _rate 折扣率（基点，8000 = 80%）
+     * @notice 设置 NST 折扣�?
+     * @param _rate 折扣率（基点�?000 = 80%�?
      */
     function setNstDiscountRate(uint256 _rate) external onlyDAO {
         if (_rate > 0 && _rate > 10000) revert InvalidDiscountRate();

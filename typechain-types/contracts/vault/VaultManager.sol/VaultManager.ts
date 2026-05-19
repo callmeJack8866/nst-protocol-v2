@@ -48,6 +48,7 @@ export interface VaultManagerInterface extends Interface {
       | "grantOperatorRole"
       | "grantRole"
       | "hasRole"
+      | "initialize"
       | "interactPoolBalance"
       | "lpPoolBalance"
       | "marginPoolBalance"
@@ -55,6 +56,7 @@ export interface VaultManagerInterface extends Interface {
       | "paused"
       | "penaltyToTreasury"
       | "profitPoolBalance"
+      | "proxiableUUID"
       | "refundMargin"
       | "refundPremium"
       | "renounceRole"
@@ -66,6 +68,8 @@ export interface VaultManagerInterface extends Interface {
       | "transferToFeedProtocol"
       | "transferToTreasury"
       | "unpause"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "userMarginBalance"
       | "withdrawFromDonationPool"
       | "withdrawFromInteractPool"
@@ -75,7 +79,10 @@ export interface VaultManagerInterface extends Interface {
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "FeeCollected"
+      | "Initialized"
       | "MarginDeposited"
       | "MarginTransferred"
       | "MarginWithdrawn"
@@ -85,6 +92,7 @@ export interface VaultManagerInterface extends Interface {
       | "RoleGranted"
       | "RoleRevoked"
       | "Unpaused"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(
@@ -173,6 +181,10 @@ export interface VaultManagerInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike, AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "interactPoolBalance",
     values: [AddressLike]
   ): string;
@@ -193,6 +205,10 @@ export interface VaultManagerInterface extends Interface {
   encodeFunctionData(
     functionFragment: "profitPoolBalance",
     values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "refundMargin",
@@ -235,6 +251,14 @@ export interface VaultManagerInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
+  ): string;
   encodeFunctionData(
     functionFragment: "userMarginBalance",
     values: [AddressLike, AddressLike]
@@ -332,6 +356,7 @@ export interface VaultManagerInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "interactPoolBalance",
     data: BytesLike
@@ -352,6 +377,10 @@ export interface VaultManagerInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "profitPoolBalance",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "proxiableUUID",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -389,6 +418,11 @@ export interface VaultManagerInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "userMarginBalance",
     data: BytesLike
@@ -411,6 +445,31 @@ export interface VaultManagerInterface extends Interface {
   ): Result;
 }
 
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace FeeCollectedEvent {
   export type InputTuple = [
     token: AddressLike,
@@ -429,6 +488,18 @@ export namespace FeeCollectedEvent {
     amount: bigint;
     feeType: string;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -624,6 +695,18 @@ export namespace UnpausedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface VaultManager extends BaseContract {
   connect(runner?: ContractRunner | null): VaultManager;
   waitForDeployment(): Promise<this>;
@@ -794,6 +877,12 @@ export interface VaultManager extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<
+    [_config: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   interactPoolBalance: TypedContractMethod<
     [arg0: AddressLike],
     [bigint],
@@ -816,6 +905,8 @@ export interface VaultManager extends BaseContract {
 
   profitPoolBalance: TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   refundMargin: TypedContractMethod<
     [_seller: AddressLike, _amount: BigNumberish],
     [void],
@@ -829,7 +920,7 @@ export interface VaultManager extends BaseContract {
   >;
 
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -879,6 +970,18 @@ export interface VaultManager extends BaseContract {
   >;
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
 
   userMarginBalance: TypedContractMethod<
     [arg0: AddressLike, arg1: AddressLike],
@@ -1048,6 +1151,13 @@ export interface VaultManager extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<
+    [_config: AddressLike, _admin: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "interactPoolBalance"
   ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
   getFunction(
@@ -1073,6 +1183,9 @@ export interface VaultManager extends BaseContract {
     nameOrSignature: "profitPoolBalance"
   ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "refundMargin"
   ): TypedContractMethod<
     [_seller: AddressLike, _amount: BigNumberish],
@@ -1089,7 +1202,7 @@ export interface VaultManager extends BaseContract {
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -1140,6 +1253,20 @@ export interface VaultManager extends BaseContract {
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "userMarginBalance"
   ): TypedContractMethod<
     [arg0: AddressLike, arg1: AddressLike],
@@ -1176,11 +1303,32 @@ export interface VaultManager extends BaseContract {
   >;
 
   getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
+  getEvent(
     key: "FeeCollected"
   ): TypedContractEvent<
     FeeCollectedEvent.InputTuple,
     FeeCollectedEvent.OutputTuple,
     FeeCollectedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "MarginDeposited"
@@ -1245,8 +1393,37 @@ export interface VaultManager extends BaseContract {
     UnpausedEvent.OutputTuple,
     UnpausedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "FeeCollected(address,uint256,string,uint256)": TypedContractEvent<
       FeeCollectedEvent.InputTuple,
       FeeCollectedEvent.OutputTuple,
@@ -1256,6 +1433,17 @@ export interface VaultManager extends BaseContract {
       FeeCollectedEvent.InputTuple,
       FeeCollectedEvent.OutputTuple,
       FeeCollectedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "MarginDeposited(address,address,uint256,uint256)": TypedContractEvent<
@@ -1355,6 +1543,17 @@ export interface VaultManager extends BaseContract {
       UnpausedEvent.InputTuple,
       UnpausedEvent.OutputTuple,
       UnpausedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }

@@ -3,18 +3,20 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 import "../core/Config.sol";
 
 /**
  * @title PointsManager
- * @notice 积分管理合约 - 手续费积分统计、空投领取
- * @dev 积分规则：1U = 100分
+ * @notice 积分管理合约 - 手续费积分统计、空投领�?
+ * @dev 积分规则�?U = 100�?
  */
-contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
+contract PointsManager is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     using SafeERC20 for IERC20;
 
     // ==================== Custom Errors ====================
@@ -38,7 +40,7 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     bytes32 public constant POINTS_OPERATOR_ROLE = keccak256("POINTS_OPERATOR_ROLE");
     bytes32 public constant AIRDROP_ADMIN_ROLE = keccak256("AIRDROP_ADMIN_ROLE");
 
-    // ==================== 状态变量 ====================
+    // ==================== 状态变�?====================
     Config public config;
     IERC20 public nstToken;
 
@@ -49,17 +51,17 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     // 空投配置
     struct AirdropConfig {
         uint256 totalPool;          // 本期空投池总量
-        uint256 startTime;          // 开始领取时间
+        uint256 startTime;          // 开始领取时�?
         uint256 endTime;            // 结束领取时间
-        uint256 totalPointsSnapshot;// 快照时的总积分
-        bool isActive;              // 是否激活
+        uint256 totalPointsSnapshot;// 快照时的总积�?
+        bool isActive;              // 是否激�?
         uint256 airdropId;          // 空投期数
     }
 
     AirdropConfig public currentAirdrop;
     uint256 public airdropCounter;
 
-    // 已领取记录
+    // 已领取记�?
     mapping(uint256 => mapping(address => bool)) public hasClaimed;  // airdropId => user => claimed
     mapping(uint256 => mapping(address => uint256)) public claimedAmount;  // airdropId => user => amount
 
@@ -97,12 +99,22 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
-    // ==================== 构造函数 ====================
-    constructor(
+    // ==================== 构造函�?====================
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    function initialize(
         address _config,
         address _nstToken,
         address _admin
-    ) {
+    ) public initializer {
+        __AccessControl_init();
+        __ReentrancyGuard_init();
+        __Pausable_init();
+        __UUPSUpgradeable_init();
+
         config = Config(_config);
         nstToken = IERC20(_nstToken);
         
@@ -111,7 +123,9 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
         _grantRole(AIRDROP_ADMIN_ROLE, _admin);
     }
 
-    // ==================== 修改器 ====================
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    // ==================== 修改�?====================
     modifier onlyOperator() {
         if (!(hasRole(POINTS_OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
         _;
@@ -125,10 +139,10 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 积分功能 ====================
 
     /**
-     * @notice 记录用户手续费积分
+     * @notice 记录用户手续费积�?
      * @param user 用户地址
-     * @param feeAmount 手续费金额（以最小单位计）
-     * @param feeType 费用类型（"creation", "trading", "arbitration"）
+     * @param feeAmount 手续费金额（以最小单位计�?
+     * @param feeType 费用类型�?creation", "trading", "arbitration"�?
      */
     function recordPoints(
         address user,
@@ -138,7 +152,7 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
         uint256 points = (feeAmount * config.pointsMultiplier()) / 1 ether;
         
         if (userPoints[user].lastUpdateTime == 0) {
-            // 新用户
+            // 新用�?
             pointsUsers.push(user);
         }
 
@@ -168,9 +182,9 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     // ==================== 空投功能 ====================
 
     /**
-     * @notice 创建新一期空投
+     * @notice 创建新一期空�?
      * @param totalPool 空投代币总量
-     * @param startTime 开始时间
+     * @param startTime 开始时�?
      * @param endTime 结束时间
      */
     function createAirdrop(
@@ -213,13 +227,13 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
         if (user.availablePoints <= 0) revert NoPointsToClaim();
 
         // 计算可领取的代币数量
-        // 用户可领取 = 用户可用积分 / 总积分快照 * 总空投池
+        // 用户可领�?= 用户可用积分 / 总积分快�?* 总空投池
         uint256 claimable = (user.availablePoints * currentAirdrop.totalPool) / 
                             currentAirdrop.totalPointsSnapshot;
 
         if (claimable <= 0) revert NothingToClaim();
 
-        // 更新状态
+        // 更新状�?
         uint256 pointsUsed = user.availablePoints;
         user.claimedPoints += pointsUsed;
         user.availablePoints = 0;
@@ -241,7 +255,7 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 查询可领取空投数量
+     * @notice 查询可领取空投数�?
      */
     function getClaimableAirdrop(address user) external view returns (uint256) {
         if (!currentAirdrop.isActive) return 0;
@@ -283,14 +297,14 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 获取所有积分用户数量
+     * @notice 获取所有积分用户数�?
      */
     function getPointsUserCount() external view returns (uint256) {
         return pointsUsers.length;
     }
 
     /**
-     * @notice 获取用户是否已领取指定期数空投
+     * @notice 获取用户是否已领取指定期数空�?
      */
     function hasClaimedAirdrop(uint256 airdropId, address user) external view returns (bool) {
         return hasClaimed[airdropId][user];
@@ -311,7 +325,7 @@ contract PointsManager is AccessControl, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice 紧急提取剩余空投代币（仅空投结束后）
+     * @notice 紧急提取剩余空投代币（仅空投结束后�?
      */
     function withdrawRemainingTokens(address to) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (currentAirdrop.isActive) revert AirdropStillActive();

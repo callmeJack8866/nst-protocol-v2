@@ -37,31 +37,39 @@ export interface EmergencyPauseInterface extends Interface {
       | "globalPaused"
       | "grantRole"
       | "hasRole"
+      | "initialize"
       | "isOperationAllowed"
       | "modulePaused"
       | "opCount"
       | "pauseGlobal"
       | "pauseModule"
       | "pausedModules"
+      | "proxiableUUID"
       | "renounceRole"
       | "revokeRole"
       | "supportsInterface"
       | "unpauseGlobal"
       | "unpauseModule"
+      | "upgradeTo"
+      | "upgradeToAndCall"
       | "windowStart"
   ): FunctionFragment;
 
   getEvent(
     nameOrSignatureOrTopic:
+      | "AdminChanged"
+      | "BeaconUpgraded"
       | "CircuitBreakerConfigured"
       | "CircuitBreakerTriggered"
       | "GlobalPaused"
       | "GlobalUnpaused"
+      | "Initialized"
       | "ModulePaused"
       | "ModuleUnpaused"
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
+      | "Upgraded"
   ): EventFragment;
 
   encodeFunctionData(functionFragment: "DAO_ROLE", values?: undefined): string;
@@ -106,6 +114,10 @@ export interface EmergencyPauseInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialize",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "isOperationAllowed",
     values: [string]
   ): string;
@@ -122,6 +134,10 @@ export interface EmergencyPauseInterface extends Interface {
   encodeFunctionData(
     functionFragment: "pausedModules",
     values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "proxiableUUID",
+    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "renounceRole",
@@ -142,6 +158,14 @@ export interface EmergencyPauseInterface extends Interface {
   encodeFunctionData(
     functionFragment: "unpauseModule",
     values: [string]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeTo",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "upgradeToAndCall",
+    values: [AddressLike, BytesLike]
   ): string;
   encodeFunctionData(functionFragment: "windowStart", values: [string]): string;
 
@@ -180,6 +204,7 @@ export interface EmergencyPauseInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "isOperationAllowed",
     data: BytesLike
@@ -202,6 +227,10 @@ export interface EmergencyPauseInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "renounceRole",
     data: BytesLike
   ): Result;
@@ -218,10 +247,40 @@ export interface EmergencyPauseInterface extends Interface {
     functionFragment: "unpauseModule",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "upgradeTo", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "upgradeToAndCall",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "windowStart",
     data: BytesLike
   ): Result;
+}
+
+export namespace AdminChangedEvent {
+  export type InputTuple = [previousAdmin: AddressLike, newAdmin: AddressLike];
+  export type OutputTuple = [previousAdmin: string, newAdmin: string];
+  export interface OutputObject {
+    previousAdmin: string;
+    newAdmin: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BeaconUpgradedEvent {
+  export type InputTuple = [beacon: AddressLike];
+  export type OutputTuple = [beacon: string];
+  export interface OutputObject {
+    beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace CircuitBreakerConfiguredEvent {
@@ -299,6 +358,18 @@ export namespace GlobalUnpausedEvent {
   export interface OutputObject {
     dao: string;
     timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitializedEvent {
+  export type InputTuple = [version: BigNumberish];
+  export type OutputTuple = [version: bigint];
+  export interface OutputObject {
+    version: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -408,6 +479,18 @@ export namespace RoleRevokedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace UpgradedEvent {
+  export type InputTuple = [implementation: AddressLike];
+  export type OutputTuple = [implementation: string];
+  export interface OutputObject {
+    implementation: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface EmergencyPause extends BaseContract {
   connect(runner?: ContractRunner | null): EmergencyPause;
   waitForDeployment(): Promise<this>;
@@ -505,6 +588,8 @@ export interface EmergencyPause extends BaseContract {
     "view"
   >;
 
+  initialize: TypedContractMethod<[_admin: AddressLike], [void], "nonpayable">;
+
   isOperationAllowed: TypedContractMethod<
     [moduleName: string],
     [boolean],
@@ -521,8 +606,10 @@ export interface EmergencyPause extends BaseContract {
 
   pausedModules: TypedContractMethod<[arg0: BigNumberish], [string], "view">;
 
+  proxiableUUID: TypedContractMethod<[], [string], "view">;
+
   renounceRole: TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -545,6 +632,18 @@ export interface EmergencyPause extends BaseContract {
     [moduleName: string],
     [void],
     "nonpayable"
+  >;
+
+  upgradeTo: TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  upgradeToAndCall: TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
   >;
 
   windowStart: TypedContractMethod<[arg0: string], [bigint], "view">;
@@ -619,6 +718,9 @@ export interface EmergencyPause extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialize"
+  ): TypedContractMethod<[_admin: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "isOperationAllowed"
   ): TypedContractMethod<[moduleName: string], [boolean], "view">;
   getFunction(
@@ -637,9 +739,12 @@ export interface EmergencyPause extends BaseContract {
     nameOrSignature: "pausedModules"
   ): TypedContractMethod<[arg0: BigNumberish], [string], "view">;
   getFunction(
+    nameOrSignature: "proxiableUUID"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
-    [role: BytesLike, callerConfirmation: AddressLike],
+    [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -660,9 +765,37 @@ export interface EmergencyPause extends BaseContract {
     nameOrSignature: "unpauseModule"
   ): TypedContractMethod<[moduleName: string], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "upgradeTo"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "upgradeToAndCall"
+  ): TypedContractMethod<
+    [newImplementation: AddressLike, data: BytesLike],
+    [void],
+    "payable"
+  >;
+  getFunction(
     nameOrSignature: "windowStart"
   ): TypedContractMethod<[arg0: string], [bigint], "view">;
 
+  getEvent(
+    key: "AdminChanged"
+  ): TypedContractEvent<
+    AdminChangedEvent.InputTuple,
+    AdminChangedEvent.OutputTuple,
+    AdminChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "BeaconUpgraded"
+  ): TypedContractEvent<
+    BeaconUpgradedEvent.InputTuple,
+    BeaconUpgradedEvent.OutputTuple,
+    BeaconUpgradedEvent.OutputObject
+  >;
   getEvent(
     key: "CircuitBreakerConfigured"
   ): TypedContractEvent<
@@ -690,6 +823,13 @@ export interface EmergencyPause extends BaseContract {
     GlobalUnpausedEvent.InputTuple,
     GlobalUnpausedEvent.OutputTuple,
     GlobalUnpausedEvent.OutputObject
+  >;
+  getEvent(
+    key: "Initialized"
+  ): TypedContractEvent<
+    InitializedEvent.InputTuple,
+    InitializedEvent.OutputTuple,
+    InitializedEvent.OutputObject
   >;
   getEvent(
     key: "ModulePaused"
@@ -726,8 +866,37 @@ export interface EmergencyPause extends BaseContract {
     RoleRevokedEvent.OutputTuple,
     RoleRevokedEvent.OutputObject
   >;
+  getEvent(
+    key: "Upgraded"
+  ): TypedContractEvent<
+    UpgradedEvent.InputTuple,
+    UpgradedEvent.OutputTuple,
+    UpgradedEvent.OutputObject
+  >;
 
   filters: {
+    "AdminChanged(address,address)": TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+    AdminChanged: TypedContractEvent<
+      AdminChangedEvent.InputTuple,
+      AdminChangedEvent.OutputTuple,
+      AdminChangedEvent.OutputObject
+    >;
+
+    "BeaconUpgraded(address)": TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+    BeaconUpgraded: TypedContractEvent<
+      BeaconUpgradedEvent.InputTuple,
+      BeaconUpgradedEvent.OutputTuple,
+      BeaconUpgradedEvent.OutputObject
+    >;
+
     "CircuitBreakerConfigured(string,uint256,uint256,uint256,uint256)": TypedContractEvent<
       CircuitBreakerConfiguredEvent.InputTuple,
       CircuitBreakerConfiguredEvent.OutputTuple,
@@ -770,6 +939,17 @@ export interface EmergencyPause extends BaseContract {
       GlobalUnpausedEvent.InputTuple,
       GlobalUnpausedEvent.OutputTuple,
       GlobalUnpausedEvent.OutputObject
+    >;
+
+    "Initialized(uint8)": TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
+    >;
+    Initialized: TypedContractEvent<
+      InitializedEvent.InputTuple,
+      InitializedEvent.OutputTuple,
+      InitializedEvent.OutputObject
     >;
 
     "ModulePaused(string,address,uint256)": TypedContractEvent<
@@ -825,6 +1005,17 @@ export interface EmergencyPause extends BaseContract {
       RoleRevokedEvent.InputTuple,
       RoleRevokedEvent.OutputTuple,
       RoleRevokedEvent.OutputObject
+    >;
+
+    "Upgraded(address)": TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
+    >;
+    Upgraded: TypedContractEvent<
+      UpgradedEvent.InputTuple,
+      UpgradedEvent.OutputTuple,
+      UpgradedEvent.OutputObject
     >;
   };
 }
