@@ -28,6 +28,15 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
     error NotSeller();
     error NotionalMustBePositive();
     error OrderNotAvailable();
+    error UnsupportedSettlementToken();
+    error InvalidOptionBuyerMargin();
+    error BuyerMarginRateOutOfRange();
+    error InvalidBuyerMarginLadder();
+    error InvalidProfitShareRate();
+
+    uint256 private constant MIN_STRUCTURED_BUYER_MARGIN_RATE = 500;
+    uint256 private constant MAX_BUYER_MARGIN_RATE = 10000;
+    uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -52,10 +61,19 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         NSTModuleTypes.SellerOrderParams calldata p
     ) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
         if (p.notionalUSDT == 0) revert NotionalMustBePositive();
+        if (p.settlementToken != address(usdt)) revert UnsupportedSettlementToken();
         if (p.expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
         if (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
+        if (p.contractStructure == ContractStructure.OptionStructure) {
+            if (p.buyerMarginRate != 0 || p.buyerMaintenanceMarginRate != 0 || p.buyerLiquidationMarginRate != 0) revert InvalidOptionBuyerMargin();
+        } else {
+            if (p.buyerMarginRate < MIN_STRUCTURED_BUYER_MARGIN_RATE || p.buyerMarginRate > MAX_BUYER_MARGIN_RATE) revert BuyerMarginRateOutOfRange();
+            if (!(p.buyerLiquidationMarginRate < p.buyerMaintenanceMarginRate && p.buyerMaintenanceMarginRate < p.buyerMarginRate)) revert InvalidBuyerMarginLadder();
+        }
+        if (p.contractStructure != ContractStructure.WinWinStructure && p.profitShareRate != 0) revert InvalidProfitShareRate();
+        if (p.profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
 
         vaultManager.collectFee(actor, address(usdt), config.creationFee(), "creation_fee");
         vaultManager.depositMargin(actor, address(usdt), p.marginAmount);
@@ -67,6 +85,8 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         order.market = p.market;
         order.country = p.country;
         order.refPrice = p.refPrice;
+        order.settlementToken = p.settlementToken;
+        order.contractStructure = p.contractStructure;
         order.direction = p.direction;
         order.notionalUSDT = p.notionalUSDT;
         order.expiryTimestamp = p.expiryTimestamp;
@@ -74,6 +94,11 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         order.premiumAmount = (p.notionalUSDT * p.premiumRate) / 10000;
         order.initialMargin = p.marginAmount;
         order.currentMargin = p.marginAmount;
+        order.buyerMarginRate = p.buyerMarginRate;
+        order.buyerMaintenanceMarginRate = p.buyerMaintenanceMarginRate;
+        order.buyerLiquidationMarginRate = p.buyerLiquidationMarginRate;
+        order.overnightRateBp = p.overnightRateBp;
+        order.profitShareRate = p.profitShareRate;
         order.liquidationRule = p.liquidationRule;
         order.consecutiveDays = p.consecutiveDays;
         order.dailyLimitPercent = p.dailyLimitPercent;
@@ -111,9 +136,15 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         order.matchedAt = block.timestamp;
 
         uint256 tradingFee = (order.notionalUSDT * config.tradingFeeRate()) / 10000;
+        uint256 buyerMarginAmount = (order.notionalUSDT * order.buyerMarginRate) / 10000;
         if (order.premiumAmount > 0) {
             vaultManager.depositMargin(actor, address(usdt), order.premiumAmount);
-            vaultManager.transferMargin(actor, order.seller, address(usdt), order.premiumAmount, "premium_payment");
+            order.premiumEscrowAmount = order.premiumAmount;
+        }
+        if (buyerMarginAmount > 0) {
+            vaultManager.depositMargin(actor, address(usdt), buyerMarginAmount);
+            order.buyerInitialMargin = buyerMarginAmount;
+            order.buyerCurrentMargin = buyerMarginAmount;
         }
         vaultManager.collectFee(actor, address(usdt), tradingFee, "trading_fee");
         orderBook.setOrder(orderId, order);

@@ -115,6 +115,15 @@ contract OrderBook is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
         orders[orderId].finalFeedRequestedAt = timestamp;
     }
 
+    function setOrderPremiumAccounting(
+        uint256 orderId,
+        uint256 escrowAmount,
+        uint256 releasedAmount
+    ) external onlyRole(WRITER_ROLE) validOrder(orderId) {
+        orders[orderId].premiumEscrowAmount = escrowAmount;
+        orders[orderId].premiumReleasedAmount = releasedAmount;
+    }
+
     function addBuyerOrder(address buyer, uint256 orderId) external onlyRole(WRITER_ROLE) validOrder(orderId) {
         buyerOrders[buyer].push(orderId);
     }

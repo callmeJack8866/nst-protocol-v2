@@ -28,6 +28,13 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
     error MinMarginRateBelowConfigMinimum();
     error NotBuyer();
     error NotionalMustBePositive();
+    error UnsupportedSettlementToken();
+    error InvalidOptionBuyerMargin();
+    error BuyerMarginRateOutOfRange();
+    error InvalidBuyerMarginLadder();
+
+    uint256 private constant MIN_STRUCTURED_BUYER_MARGIN_RATE = 500;
+    uint256 private constant MAX_BUYER_MARGIN_RATE = 10000;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -52,11 +59,18 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         NSTModuleTypes.BuyerRFQParams calldata p
     ) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
         if (p.notionalUSDT == 0) revert NotionalMustBePositive();
+        if (p.settlementToken != address(usdt)) revert UnsupportedSettlementToken();
         if (p.expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
         if (p.minMarginRate < config.minMarginRate()) revert MinMarginRateBelowConfigMinimum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
         if (p.marginCallDeadline < config.minMarginCallDeadline() || p.marginCallDeadline > config.maxMarginCallDeadline()) revert MarginCallDeadlineOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
+        if (p.contractStructure == ContractStructure.OptionStructure) {
+            if (p.buyerMarginRate != 0 || p.buyerMaintenanceMarginRate != 0 || p.buyerLiquidationMarginRate != 0) revert InvalidOptionBuyerMargin();
+        } else {
+            if (p.buyerMarginRate < MIN_STRUCTURED_BUYER_MARGIN_RATE || p.buyerMarginRate > MAX_BUYER_MARGIN_RATE) revert BuyerMarginRateOutOfRange();
+            if (!(p.buyerLiquidationMarginRate < p.buyerMaintenanceMarginRate && p.buyerMaintenanceMarginRate < p.buyerMarginRate)) revert InvalidBuyerMarginLadder();
+        }
 
         uint256 buyerPremiumReserve = (p.notionalUSDT * p.maxPremiumRate) / 10000;
         uint256 buyerMarginAmount = (p.notionalUSDT * p.buyerMarginRate) / 10000;
@@ -76,6 +90,8 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         order.market = p.market;
         order.country = p.country;
         order.refPrice = p.refPrice;
+        order.settlementToken = p.settlementToken;
+        order.contractStructure = p.contractStructure;
         order.direction = p.direction;
         order.notionalUSDT = p.notionalUSDT;
         order.expiryTimestamp = p.expiryTimestamp;
@@ -84,6 +100,8 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         order.buyerPremiumReserve = buyerPremiumReserve;
         order.buyerInitialMargin = buyerMarginAmount;
         order.buyerCurrentMargin = buyerMarginAmount;
+        order.buyerMaintenanceMarginRate = p.buyerMaintenanceMarginRate;
+        order.buyerLiquidationMarginRate = p.buyerLiquidationMarginRate;
         order.minMarginRate = p.minMarginRate;
         order.sellerType = p.acceptedSellerType;
         order.designatedSeller = p.designatedSeller;

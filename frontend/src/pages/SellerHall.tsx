@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useSeatManager } from '../hooks/useSeatManager';
 import { useWalletContext } from '../context/WalletContext';
-import { ActionButton, EmptyState, FormField, LoadingState, PageHeader, PillTab, SectionCard, StatCard } from '../components/UI';
-import { OrderCard } from '../components/OrderCard';
+import { ActionButton, EmptyState, FormField, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
 import OrderDetailModal from '../components/OrderDetailModal';
 
 interface RFQOrder {
@@ -22,116 +21,140 @@ interface RFQOrder {
   notionalUSDT: bigint;
   premiumAmount?: bigint;
   marginAmount?: bigint;
-  initialMargin?: bigint;
-  currentMargin?: bigint;
   maxPremiumRate: number;
   minMarginRate?: number;
-  liquidationRule?: number;
-  consecutiveDays?: number;
-  dailyLimitPercent?: number;
-  exerciseDelay?: number;
+  contractStructure?: number;
+  overnightRateBp?: number;
+  profitShareRate?: number;
   sellerType?: number;
   designatedSeller?: string;
-  arbitrationWindow?: number;
-  marginCallDeadline?: number;
-  dividendAdjustment?: boolean;
-  feedRule?: number;
   expiryTimestamp: number;
   status: string;
   createdAt: number;
-  matchedAt?: number;
-  settledAt?: number;
-  finalFeedRequestedAt?: number;
-  lastFeedPrice?: bigint;
-  dividendAmount?: bigint;
 }
 
 type SortMode = 'newest' | 'oldest' | 'notional_desc';
 const PAGE_SIZE = 10;
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+const MAX_QUOTES_PER_RFQ = 5;
+const RFQ_QUOTE_WINDOW_SECONDS = 60 * 60;
 
-const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
-
+const structureName = (value?: number) => {
+  if (Number(value) === 1) return '差价结构';
+  if (Number(value) === 2) return '共赢结构';
+  return '期权结构';
+};
 const sanitizePercentInput = (value: string, decimals = 2) => {
   const normalized = value.replace(/[^\d.]/g, '');
   const [integer = '', ...fractionParts] = normalized.split('.');
   const fraction = fractionParts.join('').slice(0, decimals);
-  const cleanInteger = integer.replace(/^0+(?=\d)/, '');
-
-  if (normalized.includes('.')) return `${cleanInteger || '0'}.${fraction}`;
-  return cleanInteger;
+  if (normalized.includes('.')) return `${integer || '0'}.${fraction}`;
+  return integer || '';
 };
-
-const formatPercentInput = (value: string, fallback = '0.00') => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed.toFixed(2) : fallback;
-};
-
-const clampPercentInput = (value: string, minBp: number, maxBp = 10000) => {
+const clampPercentInput = (value: string, minBp = 0, max = 100) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return (minBp / 100).toFixed(2);
+  return Math.min(max, Math.max(minBp / 100, parsed)).toFixed(2);
+};
+const formatDateTime = (timestamp?: number) =>
+  timestamp
+    ? new Date(timestamp * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '--';
 
-  const bp = Math.round(parsed * 100);
-  const clampedBp = Math.min(Math.max(bp, minBp), maxBp);
-  return (clampedBp / 100).toFixed(2);
+const formatShortCountdown = (targetTimestamp: number, nowTimestamp: number) => {
+  const remaining = Math.max(0, targetTimestamp - nowTimestamp);
+  if (remaining <= 0) return '已结束';
+  const minutes = Math.floor(remaining / 60);
+  const seconds = remaining % 60;
+  return `${minutes}分 ${seconds.toString().padStart(2, '0')}秒`;
 };
 
-const getSubmitQuoteErrorMessage = (error: unknown, minMarginRateBp: number, maxPremiumRateBp: number) => {
-  const text = error instanceof Error ? error.message : String(error || '');
-  if (/premium rate too high/i.test(text)) {
-    return `报价费率不能超过买方设置的最高费率 ${(maxPremiumRateBp / 100).toFixed(2)}%。请调低后再提交。`;
-  }
-  if (/marginRateBelowMinimum|margin rate below minimum/i.test(text)) {
-    return `保证金率不能低于买方设置的最低保证金率 ${(minMarginRateBp / 100).toFixed(2)}%。请调高后再提交。`;
-  }
-  if (/NotSeatSeller|seat seller/i.test(text)) return '该 RFQ 仅允许已激活席位的卖方报价。请先激活席位后再提交。';
-  if (/NotDesignatedSeller|designated seller/i.test(text)) return '该 RFQ 仅允许指定卖方地址报价。当前钱包不是指定地址。';
-  if (/user rejected|ACTION_REJECTED|4001/i.test(text)) return '钱包已取消交易确认。';
-  return '报价提交失败，请检查费率、保证金率和钱包授权后重试。';
+const directionName = (value?: string) => {
+  const normalized = String(value || '').toUpperCase();
+  if (normalized === '1' || normalized === 'PUT') return '看跌 Put';
+  return '看涨 Call';
 };
+
+const formatAmount = (value: bigint) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(usdtToNumber(value));
 
 export function SellerHall() {
   const { account, connect } = useWalletContext();
-  const { getAllActiveRFQs, submitQuote, isConnected } = useOptions();
+  const { getAllActiveRFQs, getQuotesForOrder, submitQuote, isConnected } = useOptions();
   const { isSeatActive } = useSeatManager();
   const navigate = useNavigate();
 
-  const [marketFilter, setMarketFilter] = useState('ALL');
-  const [directionFilter, setDirectionFilter] = useState('ALL');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [rfqs, setRfqs] = useState<RFQOrder[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
   const [quoteForm, setQuoteForm] = useState({
-    premiumRate: '6.5',
-    marginRate: '15',
+    premiumRate: '6.50',
+    marginRate: '15.00',
     liquidationRule: 0,
     consecutiveDays: 3,
     dailyLimitPercent: 10,
+    overnightRateBp: '0',
+    profitShareRate: '20.00',
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [seatActive, setSeatActive] = useState(false);
-  const minAllowedMarginRateBp = selectedRFQ ? Math.max(Number(selectedRFQ.minMarginRate || 0), 1000) : 1000;
-  const minAllowedMarginRateText = (minAllowedMarginRateBp / 100).toFixed(2);
+  const [quoteCounts, setQuoteCounts] = useState<Record<number, number>>({});
+  const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
 
-  const getSellerRequirementLabel = (rfq: RFQOrder) => {
-    if (Number(rfq.sellerType || 0) === 1) return '仅席位卖方可报价';
-    if (Number(rfq.sellerType || 0) === 2) return '仅指定地址可报价';
-    return '开放卖方可报价';
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTimestamp(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const loadRFQs = async () => {
+    setLoading(true);
+    try {
+      const orders = await getAllActiveRFQs();
+      setRfqs(orders as RFQOrder[]);
+      const summaries = await Promise.all(
+        (orders as RFQOrder[]).map(async (order) => {
+          const quotes = await getQuotesForOrder(Number(order.orderId));
+          const activeCount = quotes.filter((quote: any) => Number(quote.status || 0) === 0).length;
+          return [Number(order.orderId), activeCount] as const;
+        })
+      );
+      setQuoteCounts(Object.fromEntries(summaries));
+      if (account) setSeatActive(await isSeatActive(account));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const getQuoteBlockedReason = (rfq: RFQOrder) => {
+  useEffect(() => {
+    loadRFQs().catch(console.error);
+  }, [account]);
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const list = rfqs.filter((rfq) => {
+      if (!query) return true;
+      return [rfq.underlyingName, rfq.underlyingCode, rfq.market, rfq.country].some((value) => String(value || '').toLowerCase().includes(query));
+    });
+    return list.sort((a, b) => {
+      if (sortMode === 'oldest') return Number(a.createdAt || 0) - Number(b.createdAt || 0);
+      if (sortMode === 'notional_desc') return usdtToNumber(b.notionalUSDT) - usdtToNumber(a.notionalUSDT);
+      return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+    });
+  }, [rfqs, searchQuery, sortMode]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageOrders = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const minAllowedMarginRateBp = selectedRFQ ? Math.max(Number(selectedRFQ.minMarginRate || 0), 1000) : 1000;
+
+  const quoteBlockedReason = (rfq: RFQOrder) => {
+    if ((quoteCounts[Number(rfq.orderId)] || 0) >= MAX_QUOTES_PER_RFQ) return '报价已满';
     const sellerType = Number(rfq.sellerType || 0);
-    if (sellerType === 1 && !seatActive) return '该 RFQ 仅允许已激活席位的卖方报价。';
+    if (sellerType === 1 && !seatActive) return '该 RFQ 仅允许席位卖方报价。';
     if (sellerType === 2) {
       const designatedSeller = String(rfq.designatedSeller || ZERO_ADDRESS).toLowerCase();
       if (!account || designatedSeller !== account.toLowerCase()) return '该 RFQ 仅允许指定卖方地址报价。';
@@ -139,436 +162,184 @@ export function SellerHall() {
     return '';
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const data = await getAllActiveRFQs();
-        setRfqs(data);
-      } catch (error) {
-        console.error('Failed to load seller hall', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (isConnected) fetchData();
-    else setLoading(false);
-  }, [getAllActiveRFQs, isConnected]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadSeatStatus = async () => {
-      if (!isConnected || !account) {
-        setSeatActive(false);
-        return;
-      }
-      const active = await isSeatActive(account);
-      if (!cancelled) setSeatActive(active);
-    };
-    loadSeatStatus();
-    return () => {
-      cancelled = true;
-    };
-  }, [account, isConnected, isSeatActive]);
-
-  const filteredRFQs = useMemo(() => {
-    const filtered = rfqs.filter((rfq) => {
-      const direction = typeof rfq.direction === 'string' ? rfq.direction.toUpperCase() : Number(rfq.direction) === 0 ? 'CALL' : 'PUT';
-      const search = searchQuery.trim().toLowerCase();
-
-      if (marketFilter !== 'ALL') {
-        const marketMatch = rfq.market.toUpperCase().includes(marketFilter) || rfq.country.toUpperCase().includes(marketFilter);
-        if (!marketMatch) return false;
-      }
-
-      if (directionFilter !== 'ALL' && direction !== directionFilter) return false;
-
-      if (getQuoteBlockedReason(rfq)) return false;
-
-      if (!search) return true;
-      return rfq.underlyingName.toLowerCase().includes(search) || rfq.underlyingCode.toLowerCase().includes(search);
-    });
-
-    return filtered.slice().sort((a, b) => {
-      const aCreated = Number(a.createdAt || 0);
-      const bCreated = Number(b.createdAt || 0);
-      if (sortMode === 'oldest') return aCreated - bCreated || a.orderId - b.orderId;
-      if (sortMode === 'notional_desc') return usdtToNumber(b.notionalUSDT) - usdtToNumber(a.notionalUSDT) || b.orderId - a.orderId;
-      return bCreated - aCreated || b.orderId - a.orderId;
-    });
-  }, [account, directionFilter, marketFilter, rfqs, searchQuery, seatActive, sortMode]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [directionFilter, marketFilter, searchQuery, sortMode]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRFQs.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedRFQs = filteredRFQs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const openQuoteModal = (rfq: RFQOrder) => {
-    const blockedReason = getQuoteBlockedReason(rfq);
-    if (blockedReason) {
-      setSubmitError(blockedReason);
-      return;
-    }
+  const openQuote = (rfq: RFQOrder) => {
+    const blocked = quoteBlockedReason(rfq);
+    if (blocked) return;
+    const maxPremiumRate = Number(rfq.maxPremiumRate || 0);
     setSelectedRFQ(rfq);
     setSubmitError('');
     setQuoteForm({
-      premiumRate: (rfq.maxPremiumRate / 100).toFixed(2),
-      marginRate: '15',
+      premiumRate: maxPremiumRate > 0 ? (maxPremiumRate / 100).toFixed(2) : '5.00',
+      marginRate: (Math.max(Number(rfq.minMarginRate || 0), 1000) / 100).toFixed(2),
       liquidationRule: 0,
       consecutiveDays: 3,
       dailyLimitPercent: 10,
+      overnightRateBp: '0',
+      profitShareRate: '20.00',
     });
   };
 
-  const handleSubmitQuote = async () => {
+  const submitSelectedQuote = async () => {
     if (!selectedRFQ) return;
     setSubmitting(true);
     setSubmitError('');
-
     try {
-      const premiumRateValue = formatPercentInput(quoteForm.premiumRate);
-      const marginRateValue = formatPercentInput(quoteForm.marginRate);
-      const premiumRateBp = Math.round(Number(premiumRateValue) * 100);
-      const marginRateBp = Math.round(Number(marginRateValue) * 100);
+      const premiumRateBp = Math.round(Number(quoteForm.premiumRate || 0) * 100);
+      const marginRateBp = Math.round(Number(quoteForm.marginRate || 0) * 100);
       const maxPremiumRate = Number(selectedRFQ.maxPremiumRate || 0);
-      const minMarginRate = Math.max(Number(selectedRFQ.minMarginRate || 0), 1000);
-
-      setQuoteForm((prev) => ({
-        ...prev,
-        premiumRate: premiumRateValue,
-        marginRate: marginRateValue,
-      }));
-
-      if (!Number.isFinite(premiumRateBp) || premiumRateBp <= 0) {
-        setSubmitError('请输入有效的期权费率。');
-        return;
-      }
-
-      if (maxPremiumRate > 0 && premiumRateBp > maxPremiumRate) {
-        setSubmitError(`报价费率不能超过买方设置的最高费率 ${(maxPremiumRate / 100).toFixed(2)}%。请调低后再提交。`);
-        return;
-      }
-
-      if (!Number.isFinite(marginRateBp) || marginRateBp <= 0) {
-        setSubmitError('请输入有效的保证金率。');
-        return;
-      }
-
-      if (minMarginRate > 0 && marginRateBp < minMarginRate) {
-        setQuoteForm((prev) => ({ ...prev, marginRate: (minMarginRate / 100).toFixed(2) }));
-        setSubmitError(`保证金率不能低于买方设置的最低保证金率 ${(minMarginRate / 100).toFixed(2)}%。请调高后再提交。`);
-        return;
-      }
+      if (!Number.isFinite(premiumRateBp) || premiumRateBp <= 0) throw new Error('请输入有效的期权费率。');
+      if (maxPremiumRate > 0 && premiumRateBp > maxPremiumRate) throw new Error(`期权费率不能超过买方最高费率 ${(maxPremiumRate / 100).toFixed(2)}%。`);
+      if (marginRateBp < minAllowedMarginRateBp) throw new Error(`保证金率不能低于 ${(minAllowedMarginRateBp / 100).toFixed(2)}%。`);
+      const contractStructure = Number(selectedRFQ.contractStructure || 0);
+      const profitShareRate = contractStructure === 2 ? Math.round(Number(quoteForm.profitShareRate || 0) * 100) : 0;
+      if (profitShareRate > 10000) throw new Error('盈利分成不能超过 100%。');
+      const consecutiveDays = Math.max(1, Math.round(Number(quoteForm.consecutiveDays || 1)));
+      const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(quoteForm.dailyLimitPercent || 0))));
 
       await submitQuote({
         orderId: selectedRFQ.orderId,
         premiumRate: premiumRateBp,
         marginRate: marginRateBp,
+        overnightRateBp: Number(quoteForm.overnightRateBp || 0),
+        profitShareRate,
         liquidationRule: quoteForm.liquidationRule,
-        consecutiveDays: quoteForm.consecutiveDays,
-        dailyLimitPercent: quoteForm.dailyLimitPercent,
+        consecutiveDays,
+        dailyLimitPercent,
         notionalUSDT: selectedRFQ.notionalUSDT,
       });
-
       setSelectedRFQ(null);
-      const nextOrders = await getAllActiveRFQs();
-      setRfqs(nextOrders);
-    } catch (error: any) {
-      setSubmitError(getSubmitQuoteErrorMessage(error, Math.max(Number(selectedRFQ.minMarginRate || 0), 1000), Number(selectedRFQ.maxPremiumRate || 0)));
+      await loadRFQs();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : '报价提交失败，请检查参数和钱包授权后重试。');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="pb-10">
+    <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
         title="卖方大厅"
-        description="扫描网络中的买方 RFQ，为标的提供流动性，并按照自己的费率与保证金偏好进行报价。"
+        description="浏览买方发布的 RFQ，按自己的费率和保证金条件提交报价。"
         action={<ActionButton onClick={() => navigate('/create-seller-order')}>创建卖方单</ActionButton>}
       />
 
-      <SectionCard className="mt-6">
-        <div className="flex flex-col gap-4">
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="搜索标的名称或代码"
-              className="nst-input pl-11"
-            />
-            <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
-              options={[
-                { label: '全部市场', value: 'ALL' },
-                { label: '美股', value: 'US' },
-                { label: '加密资产', value: 'CRYPTO' },
-              ]}
-              activeValue={marketFilter}
-              onChange={setMarketFilter}
-            />
-
-            <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
-              options={[
-                { label: '全部方向', value: 'ALL' },
-                { label: '看涨 Call', value: 'CALL' },
-                { label: '看跌 Put', value: 'PUT' },
-              ]}
-              activeValue={directionFilter}
-              onChange={setDirectionFilter}
-            />
-          </div>
-
-          <div className="flex justify-end">
-            <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
-              options={[
-                { label: '最新发布', value: 'newest' },
-                { label: '最早发布', value: 'oldest' },
-                { label: '名义本金高', value: 'notional_desc' },
-              ]}
-              activeValue={sortMode}
-              onChange={(value) => setSortMode(value as SortMode)}
-            />
+      <SectionCard>
+        <div className="space-y-4">
+          <input className="nst-input" placeholder="搜索资产名称、代码、市场或国家" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setCurrentPage(1); }} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <PillTab options={[{ label: '最新发布', value: 'newest' }, { label: '最早发布', value: 'oldest' }, { label: '名义本金高', value: 'notional_desc' }]} activeValue={sortMode} onChange={(value) => setSortMode(value as SortMode)} />
+            <ActionButton variant="ghost" onClick={() => loadRFQs()} disabled={loading}>刷新订单</ActionButton>
           </div>
         </div>
       </SectionCard>
 
-      <div className="mt-6">
-        {!isConnected ? (
-          <EmptyState
-            title="请先连接钱包"
-            message="连接钱包后即可扫描买方 RFQ，并作为卖方在网络中提交报价。"
-            action={<ActionButton onClick={() => connect()}>连接钱包</ActionButton>}
-          />
-        ) : loading ? (
-          <LoadingState text="正在同步买方需求..." />
-        ) : filteredRFQs.length === 0 ? (
-          <EmptyState title="暂无待响应 RFQ" message="当前筛选条件下没有可承接的买方询价，请稍后刷新再试。" />
-        ) : (
-          <div className="space-y-4">
-            {paginatedRFQs.map((rfq) => (
-              <OrderCard
-                key={rfq.orderId}
-                order={{
-                  orderId: rfq.orderId,
-                  underlyingName: rfq.underlyingName,
-                  underlyingCode: rfq.underlyingCode,
-                  market: rfq.market,
-                  direction: rfq.direction,
-                  notionalUSDT: usdtToNumber(rfq.notionalUSDT),
-                  premiumRate: rfq.maxPremiumRate,
-                  expiryTimestamp: rfq.expiryTimestamp,
-                  status: rfq.status,
-                  sellerType: getSellerRequirementLabel(rfq),
-                  refPrice: rfq.refPrice,
-                  createdAt: rfq.createdAt,
-                }}
-                actionLabel="立即报价"
-                onOpenDetail={() => setDetailRFQ(rfq)}
-                onAction={() => openQuoteModal(rfq)}
-              />
-            ))}
+      {!isConnected ? (
+        <SectionCard><div className="flex items-center justify-between gap-4"><span className="text-sm text-muted-foreground">连接钱包后可以提交卖方报价。</span><ActionButton onClick={connect}>连接钱包</ActionButton></div></SectionCard>
+      ) : null}
 
-            {filteredRFQs.length > PAGE_SIZE ? (
-              <SectionCard className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm text-muted-foreground">
-                  共 {filteredRFQs.length} 条，每页 {PAGE_SIZE} 条，第 {safePage} / {totalPages} 页
+      {loading ? <LoadingState text="正在加载买方 RFQ..." /> : pageOrders.length === 0 ? <EmptyState title="暂无可报价 RFQ" message="当前没有匹配的买方询价单。" /> : (
+        <div className="space-y-4">
+          {pageOrders.map((rfq) => {
+            const blocked = quoteBlockedReason(rfq);
+            const quoteCount = quoteCounts[Number(rfq.orderId)] || 0;
+            const quoteDeadline = Number(rfq.createdAt || 0) + RFQ_QUOTE_WINDOW_SECONDS;
+            const quoteWindowText = Number(rfq.createdAt || 0) ? formatShortCountdown(quoteDeadline, nowTimestamp) : '--';
+            return (
+              <SectionCard key={rfq.orderId}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-lg font-semibold text-foreground">{rfq.underlyingName}</h3>
+                      <span className="rounded-full border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 text-xs font-medium text-sky-300">
+                        {structureName(rfq.contractStructure)}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-sm text-muted-foreground">
+                      {rfq.underlyingCode} · {rfq.market} · {rfq.country} · #{rfq.orderId}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
+                    <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected}>{blocked || '立即报价'}</ActionButton>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <ActionButton
-                    size="sm"
-                    variant="ghost"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                  >
-                    上一页
-                  </ActionButton>
-                  <ActionButton
-                    size="sm"
-                    variant="ghost"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                  >
-                    下一页
-                  </ActionButton>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-6">
+                  <Metric label="方向" value={directionName(rfq.direction)} />
+                  <Metric label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
+                  <Metric label="最高期权费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+                  <Metric label="最低保证金率" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} />
+                  <Metric label="报价容量" value={`${quoteCount}/${MAX_QUOTES_PER_RFQ}`} />
+                  <Metric label="报价窗口" value={quoteWindowText} />
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                  <Metric label="标的当前价格" value={rfq.refPrice || '--'} />
+                  <Metric label="合约到期" value={formatDateTime(rfq.expiryTimestamp)} />
+                  <Metric label="卖方要求" value={Number(rfq.sellerType || 0) === 1 ? '仅席位卖方' : Number(rfq.sellerType || 0) === 2 ? '仅指定地址' : '开放卖方'} />
+                  <Metric label="隔夜利息" value={Number(rfq.contractStructure || 0) === 0 ? '--' : `${Number(rfq.overnightRateBp || 0)} BP/天`} />
+                  <Metric label="盈利分成" value={Number(rfq.contractStructure || 0) === 2 ? `${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%` : '--'} />
                 </div>
               </SectionCard>
-            ) : null}
-          </div>
-        )}
-      </div>
-
-      <OrderDetailModal
-        open={detailRFQ !== null}
-        order={
-          detailRFQ
-            ? {
-                ...detailRFQ,
-                notionalUSDT: usdtToNumber(detailRFQ.notionalUSDT),
-                premiumRate: detailRFQ.maxPremiumRate,
-                sellerType: getSellerRequirementLabel(detailRFQ),
-              }
-            : null
-        }
-        title="买方 RFQ 详情"
-        onClose={() => setDetailRFQ(null)}
-        actions={
-          detailRFQ ? (
-            <ActionButton
-              onClick={() => {
-                const rfq = detailRFQ;
-                setDetailRFQ(null);
-                openQuoteModal(rfq);
-              }}
-            >
-              立即报价
-            </ActionButton>
-          ) : null
-        }
-      />
-
-      {selectedRFQ && (
-        <div className="fixed inset-0 z-[70] bg-background/80 backdrop-blur-sm" onClick={() => setSelectedRFQ(null)}>
-          <div className="mx-auto flex min-h-full max-w-3xl items-end justify-center p-4 sm:items-center" onClick={(event) => event.stopPropagation()}>
-            <SectionCard className="max-h-[88vh] w-full overflow-y-auto custom-scrollbar">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="text-lg font-semibold text-foreground">提交卖方报价</div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    {selectedRFQ.underlyingName} · #{selectedRFQ.orderId}
-                  </div>
-                </div>
-                <button type="button" onClick={() => setSelectedRFQ(null)} className="rounded-full border border-border bg-secondary/35 p-2 text-muted-foreground">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label="名义本金" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" />} />
-                <StatCard label="参考价格" value={`$${selectedRFQ.refPrice}`} icon={<Icon path="M4 12h16M12 4v16" className="h-6 w-6 text-sky-400" />} />
-                <StatCard label="方向" value={selectedRFQ.direction === 'Call' ? '看涨' : '看跌'} icon={<Icon path="M7 7h10M5 12h14M8 17h8" className="h-6 w-6 text-violet-400" />} />
-                <StatCard label="费率上限" value={`${(selectedRFQ.maxPremiumRate / 100).toFixed(2)}%`} icon={<Icon path="M12 17.5 5.8 21l1.6-6.9L2 9.3l7.1-.6L12 2l2.9 6.7 7.1.6-5.4 4.8 1.6 6.9z" className="h-6 w-6 text-cyan-400" />} />
-              </div>
-
-              <div className="mt-5 space-y-4">
-                <FormField label="期权费率 (%)">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className="nst-input"
-                    value={quoteForm.premiumRate}
-                    onChange={(event) => {
-                      const nextValue = sanitizePercentInput(event.target.value, 2);
-                      setQuoteForm((prev) => ({ ...prev, premiumRate: nextValue }));
-                    }}
-                    onBlur={() => setQuoteForm((prev) => ({ ...prev, premiumRate: formatPercentInput(prev.premiumRate) }))}
-                  />
-                </FormField>
-
-                <FormField label="保证金率 (%)">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className="nst-input"
-                    value={quoteForm.marginRate}
-                    onChange={(event) => {
-                      const nextValue = sanitizePercentInput(event.target.value, 2);
-                      setQuoteForm((prev) => ({ ...prev, marginRate: nextValue }));
-                    }}
-                    onBlur={() => {
-                      setQuoteForm((prev) => ({
-                        ...prev,
-                        marginRate: clampPercentInput(prev.marginRate, minAllowedMarginRateBp),
-                      }));
-                    }}
-                  />
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    范围：{minAllowedMarginRateText}% - 100.00%。低于最低保证金率时不会提交到钱包。
-                  </div>
-                </FormField>
-
-                <FormField label="强平规则">
-                  <PillTab
-                    options={[
-                      { label: '无自动强平', value: '0' },
-                      { label: '连续天数', value: '1' },
-                      { label: '波动阈值', value: '2' },
-                    ]}
-                    activeValue={String(quoteForm.liquidationRule)}
-                    onChange={(value) => setQuoteForm((prev) => ({ ...prev, liquidationRule: Number(value) }))}
-                  />
-                </FormField>
-
-                {quoteForm.liquidationRule === 1 ? (
-                  <FormField label="连续触发天数">
-                    <PillTab
-                      options={[2, 3, 4, 5].map((day) => ({ label: `${day} 天`, value: String(day) }))}
-                      activeValue={String(quoteForm.consecutiveDays)}
-                      onChange={(value) => setQuoteForm((prev) => ({ ...prev, consecutiveDays: Number(value) }))}
-                    />
-                  </FormField>
-                ) : null}
-
-                {quoteForm.liquidationRule === 2 ? (
-                  <FormField label="单日波动阈值">
-                    <PillTab
-                      options={[5, 10, 15, 20].map((day) => ({ label: `${day}%`, value: String(day) }))}
-                      activeValue={String(quoteForm.dailyLimitPercent)}
-                      onChange={(value) => setQuoteForm((prev) => ({ ...prev, dailyLimitPercent: Number(value) }))}
-                    />
-                  </FormField>
-                ) : null}
-
-                <SectionCard className="bg-secondary/20" title="报价摘要">
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <div className="text-xs text-muted-foreground">锁定保证金额</div>
-                      <div className="mt-1 font-medium text-foreground">
-                        ${(usdtToNumber(selectedRFQ.notionalUSDT) * Number(quoteForm.marginRate || 0) / 100).toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">目标期权费</div>
-                      <div className="mt-1 font-medium text-foreground">
-                        ${(usdtToNumber(selectedRFQ.notionalUSDT) * Number(quoteForm.premiumRate || 0) / 100).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-              </div>
-
-              {submitError ? <div className="mt-4 text-sm text-destructive">{submitError}</div> : null}
-
-              <div className="mt-5 flex justify-end gap-3">
-                <ActionButton variant="ghost" onClick={() => setSelectedRFQ(null)}>
-                  取消
-                </ActionButton>
-                <ActionButton onClick={handleSubmitQuote} disabled={submitting}>
-                  {submitting ? '提交中...' : '确认报价'}
-                </ActionButton>
-              </div>
-            </SectionCard>
+            );
+          })}
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <span>第 {currentPage} / {totalPages} 页</span>
+            <div className="flex gap-2">
+              <ActionButton size="sm" variant="ghost" disabled={currentPage <= 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>上一页</ActionButton>
+              <ActionButton size="sm" variant="ghost" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}>下一页</ActionButton>
+            </div>
           </div>
         </div>
       )}
+
+      {selectedRFQ ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <SectionCard className="w-full max-w-2xl" title={`提交卖方报价 - #${selectedRFQ.orderId}`} action={<button className="text-muted-foreground hover:text-foreground" onClick={() => setSelectedRFQ(null)}>×</button>}>
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-4">
+	                <Metric label="名义本金" value={`$${usdtToNumber(selectedRFQ.notionalUSDT).toLocaleString()}`} />
+	                <Metric label="参考价格" value={selectedRFQ.refPrice || '--'} />
+	                <Metric label="方向" value={selectedRFQ.direction === 'Call' ? '看涨' : '看跌'} />
+	                <Metric label="费率上限" value={`${(Number(selectedRFQ.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+	              </div>
+	              <div className="rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
+	                合约结构：<span className="font-semibold text-foreground">{structureName(selectedRFQ.contractStructure)}</span>
+	              </div>
+	              <div className="grid gap-4 sm:grid-cols-2">
+	                <FormField label="费率 (%)"><input className="nst-input" value={quoteForm.premiumRate} onChange={(e) => setQuoteForm((p) => ({ ...p, premiumRate: sanitizePercentInput(e.target.value) }))} onBlur={() => setQuoteForm((p) => ({ ...p, premiumRate: clampPercentInput(p.premiumRate, 0) }))} /></FormField>
+	                <FormField label="保证金率 (%)"><input className="nst-input" value={quoteForm.marginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, marginRate: sanitizePercentInput(e.target.value) }))} onBlur={() => setQuoteForm((p) => ({ ...p, marginRate: clampPercentInput(p.marginRate, minAllowedMarginRateBp) }))} /></FormField>
+	              </div>
+	              <div className="grid gap-4 sm:grid-cols-2">
+	                <FormField label="仓息 (BP/天)"><input className="nst-input" type="number" min="0" value={quoteForm.overnightRateBp} onChange={(e) => setQuoteForm((p) => ({ ...p, overnightRateBp: e.target.value.replace(/[^\d]/g, '') }))} /></FormField>
+	                {Number(selectedRFQ.contractStructure || 0) === 2 ? <FormField label="盈利分成 (%)"><input className="nst-input" type="number" min="0" max="100" step="0.01" value={quoteForm.profitShareRate} onChange={(e) => setQuoteForm((p) => ({ ...p, profitShareRate: e.target.value }))} /></FormField> : null}
+	              </div>
+	              <FormField label="强平规则"><PillTab options={[{ label: '无自动强平', value: '0' }, { label: '连续触发', value: '1' }, { label: '波动阈值', value: '2' }]} activeValue={String(quoteForm.liquidationRule)} onChange={(value) => setQuoteForm((p) => ({ ...p, liquidationRule: Number(value) }))} /></FormField>
+	              <div className="grid gap-4 sm:grid-cols-2">
+	                <FormField label="连续触发天数"><input className="nst-input" type="number" min="1" step="1" value={quoteForm.consecutiveDays} onChange={(e) => setQuoteForm((p) => ({ ...p, consecutiveDays: Number(e.target.value.replace(/[^\d]/g, '') || 1) }))} /></FormField>
+	                <FormField label="单日波动阈值 (%)"><input className="nst-input" type="number" min="0" step="0.01" value={quoteForm.dailyLimitPercent} onChange={(e) => setQuoteForm((p) => ({ ...p, dailyLimitPercent: Number(sanitizePercentInput(e.target.value) || 0) }))} /></FormField>
+	              </div>
+	              <SectionCard className="bg-secondary/20" title="报价摘要">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <Metric label="锁定保证金" value={`$${(usdtToNumber(selectedRFQ.notionalUSDT) * Number(quoteForm.marginRate || 0) / 100).toLocaleString()}`} />
+                  <Metric label="目标期权费" value={`$${(usdtToNumber(selectedRFQ.notionalUSDT) * Number(quoteForm.premiumRate || 0) / 100).toLocaleString()}`} />
+                </div>
+              </SectionCard>
+              {submitError ? <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError}</div> : null}
+              <div className="flex justify-end gap-3"><ActionButton variant="ghost" onClick={() => setSelectedRFQ(null)}>取消</ActionButton><ActionButton onClick={submitSelectedQuote} disabled={submitting}>{submitting ? '提交中...' : '确认报价'}</ActionButton></div>
+            </div>
+          </SectionCard>
+        </div>
+      ) : null}
+
+      {detailRFQ ? <OrderDetailModal open order={detailRFQ as any} onClose={() => setDetailRFQ(null)} /> : null}
     </div>
   );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-xl border border-border bg-secondary/20 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-sm font-semibold text-foreground">{value}</div></div>;
 }
 
 export default SellerHall;

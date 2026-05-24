@@ -84,7 +84,11 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         uint256 expiryTimestamp,
         uint256 maxPremiumRate,
         uint256 buyerMarginRate,
+        uint256 buyerMaintenanceMarginRate,
+        uint256 buyerLiquidationMarginRate,
         uint256 minMarginRate,
+        address settlementToken,
+        ContractStructure contractStructure,
         SellerType acceptedSellerType,
         address designatedSeller,
         uint256 arbitrationWindow,
@@ -101,11 +105,15 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
             market: market,
             country: country,
             refPrice: refPrice,
+            settlementToken: settlementToken,
+            contractStructure: contractStructure,
             direction: direction,
             notionalUSDT: notionalUSDT,
             expiryTimestamp: expiryTimestamp,
             maxPremiumRate: maxPremiumRate,
             buyerMarginRate: buyerMarginRate,
+            buyerMaintenanceMarginRate: buyerMaintenanceMarginRate,
+            buyerLiquidationMarginRate: buyerLiquidationMarginRate,
             minMarginRate: minMarginRate,
             acceptedSellerType: acceptedSellerType,
             designatedSeller: designatedSeller,
@@ -137,6 +145,13 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         uint256 expiryTimestamp,
         uint256 premiumRate,
         uint256 marginAmount,
+        uint256 buyerMarginRate,
+        uint256 buyerMaintenanceMarginRate,
+        uint256 buyerLiquidationMarginRate,
+        uint256 overnightRateBp,
+        uint256 profitShareRate,
+        address settlementToken,
+        ContractStructure contractStructure,
         LiquidationRule liquidationRule,
         uint8 consecutiveDays,
         uint8 dailyLimitPercent,
@@ -151,11 +166,18 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
             market: market,
             country: country,
             refPrice: refPrice,
+            settlementToken: settlementToken,
+            contractStructure: contractStructure,
             direction: direction,
             notionalUSDT: notionalUSDT,
             expiryTimestamp: expiryTimestamp,
             premiumRate: premiumRate,
             marginAmount: marginAmount,
+            buyerMarginRate: buyerMarginRate,
+            buyerMaintenanceMarginRate: buyerMaintenanceMarginRate,
+            buyerLiquidationMarginRate: buyerLiquidationMarginRate,
+            overnightRateBp: overnightRateBp,
+            profitShareRate: profitShareRate,
             liquidationRule: liquidationRule,
             consecutiveDays: consecutiveDays,
             dailyLimitPercent: dailyLimitPercent,
@@ -177,11 +199,13 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         uint256 orderId,
         uint256 premiumRate,
         uint256 marginRate,
+        uint256 overnightRateBp,
+        uint256 profitShareRate,
         LiquidationRule liquidationRule,
         uint8 consecutiveDays,
         uint8 dailyLimitPercent
     ) external validOrder(orderId) returns (uint256 quoteId) {
-        quoteId = quoteModule.submitQuote(msg.sender, orderId, premiumRate, marginRate, liquidationRule, consecutiveDays, dailyLimitPercent);
+        quoteId = quoteModule.submitQuote(msg.sender, orderId, premiumRate, marginRate, overnightRateBp, profitShareRate, liquidationRule, consecutiveDays, dailyLimitPercent);
         emit QuoteSubmitted(orderId, quoteId, msg.sender, premiumRate, block.timestamp);
     }
 
@@ -260,6 +284,14 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function updateOrderFinalFeedRequestedAt(uint256 orderId, uint256 timestamp) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {
         orderBook.setOrderFinalFeedRequestedAt(orderId, timestamp);
+    }
+
+    function updateOrderPremiumAccounting(
+        uint256 orderId,
+        uint256 escrowAmount,
+        uint256 releasedAmount
+    ) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {
+        orderBook.setOrderPremiumAccounting(orderId, escrowAmount, releasedAmount);
     }
 
     function getOrder(uint256 orderId) external view returns (Order memory) {

@@ -31,6 +31,9 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error PremiumRateTooHigh();
     error QuoteExpired();
     error QuoteNotActive();
+    error InvalidProfitShareRate();
+
+    uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -56,6 +59,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 orderId,
         uint256 premiumRate,
         uint256 marginRate,
+        uint256 overnightRateBp,
+        uint256 profitShareRate,
         LiquidationRule liquidationRule,
         uint8 consecutiveDays,
         uint8 dailyLimitPercent
@@ -80,6 +85,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
         if (premiumRate > order.maxPremiumRate) revert PremiumRateTooHigh();
         if (marginRate < order.minMarginRate) revert MarginRateTooLow();
+        if (order.contractStructure != ContractStructure.WinWinStructure && profitShareRate != 0) revert InvalidProfitShareRate();
+        if (profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
 
         uint256 premiumAmount = (order.notionalUSDT * premiumRate) / 10000;
         uint256 marginAmount = (order.notionalUSDT * marginRate) / 10000;
@@ -92,6 +99,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.premiumAmount = premiumAmount;
         quote.marginRate = marginRate;
         quote.marginAmount = marginAmount;
+        quote.overnightRateBp = overnightRateBp;
+        quote.profitShareRate = profitShareRate;
         quote.liquidationRule = liquidationRule;
         quote.consecutiveDays = consecutiveDays;
         quote.dailyLimitPercent = dailyLimitPercent;
@@ -120,14 +129,14 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order.premiumAmount = quote.premiumAmount;
         order.initialMargin = quote.marginAmount;
         order.currentMargin = quote.marginAmount;
+        order.overnightRateBp = quote.overnightRateBp;
+        order.profitShareRate = quote.profitShareRate;
         order.liquidationRule = quote.liquidationRule;
         order.consecutiveDays = quote.consecutiveDays;
         order.dailyLimitPercent = quote.dailyLimitPercent;
         order.matchedAt = block.timestamp;
 
-        if (quote.premiumAmount > 0) {
-            vaultManager.transferMargin(actor, quote.seller, address(usdt), quote.premiumAmount, "premium_payment");
-        }
+        order.premiumEscrowAmount = quote.premiumAmount;
         if (order.buyerPremiumReserve > quote.premiumAmount) {
             vaultManager.withdrawMargin(actor, address(usdt), order.buyerPremiumReserve - quote.premiumAmount);
         }

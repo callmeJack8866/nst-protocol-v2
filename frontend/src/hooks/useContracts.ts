@@ -4,6 +4,24 @@ import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI } from '../contracts/abis';
 
+const readResultField = (value: any, key: string, index: number) => {
+    if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+    if (typeof value?.getValue === 'function') {
+        try {
+            const named = value.getValue(key);
+            if (named !== undefined && named !== null) return named;
+        } catch {
+            // Some ethers Results only expose tuple indexes for older ABI names.
+        }
+    }
+    return value?.[index];
+};
+
+const readResultNumber = (value: any, key: string, index: number) => Number(readResultField(value, key, index) || 0);
+const readResultBigInt = (value: any, key: string, index: number) => BigInt((readResultField(value, key, index) || 0n).toString());
+const readResultAddress = (value: any, key: string, index: number) => String(readResultField(value, key, index) || '');
+const readResultText = (value: any, key: string, index: number) => String(readResultField(value, key, index) || '');
+
 // Re-export the wallet context hook for backwards compatibility
 export { useWalletContext as useWallet } from '../context/WalletContext';
 
@@ -116,7 +134,11 @@ export function useOptions() {
         expiryTimestamp: number;
         maxPremiumRate: number;
         buyerMarginRate?: number;
+        buyerMaintenanceMarginRate?: number;
+        buyerLiquidationMarginRate?: number;
         minMarginRate: number;
+        settlementToken?: string;
+        contractStructure?: number;
         sellerType: number;
         designatedSeller: string;
         arbitrationWindow: number;
@@ -157,7 +179,14 @@ export function useOptions() {
             const tx = await activeOptionsCore.createBuyerRFQ(
                 params.underlyingName, params.underlyingCode, params.market, params.country,
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
-                params.maxPremiumRate, params.buyerMarginRate ?? 0, params.minMarginRate, params.sellerType,
+                params.maxPremiumRate,
+                params.buyerMarginRate ?? 0,
+                params.buyerMaintenanceMarginRate ?? 0,
+                params.buyerLiquidationMarginRate ?? 0,
+                params.minMarginRate,
+                params.settlementToken || getContractAddresses(TARGET_CHAIN_ID).USDT,
+                params.contractStructure ?? 0,
+                params.sellerType,
                 params.designatedSeller, params.arbitrationWindow, params.marginCallDeadline,
                 params.dividendAdjustment,
                 // 鏂板鍙傛暟
@@ -224,6 +253,13 @@ export function useOptions() {
         expiryTimestamp: number;
         premiumRate: number;
         marginAmount: bigint;
+        buyerMarginRate?: number;
+        buyerMaintenanceMarginRate?: number;
+        buyerLiquidationMarginRate?: number;
+        overnightRateBp?: number;
+        profitShareRate?: number;
+        settlementToken?: string;
+        contractStructure?: number;
         liquidationRule: number;
         consecutiveDays: number;
         dailyLimitPercent: number;
@@ -265,7 +301,16 @@ export function useOptions() {
             const tx = await activeOptionsCore.createSellerOrder(
                 params.underlyingName, params.underlyingCode, params.market, params.country,
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
-                params.premiumRate, params.marginAmount, params.liquidationRule,
+                params.premiumRate,
+                params.marginAmount,
+                params.buyerMarginRate ?? 0,
+                params.buyerMaintenanceMarginRate ?? 0,
+                params.buyerLiquidationMarginRate ?? 0,
+                params.overnightRateBp ?? 0,
+                params.profitShareRate ?? 0,
+                params.settlementToken || getContractAddresses(TARGET_CHAIN_ID).USDT,
+                params.contractStructure ?? 0,
+                params.liquidationRule,
                 params.consecutiveDays, params.dailyLimitPercent, params.arbitrationWindow,
                 params.dividendAdjustment, params.exerciseDelay, params.feedRule
             );
@@ -339,15 +384,26 @@ export function useOptions() {
                             market: order.market,
                             country: order.country,
                             refPrice: order.refPrice,
+                            settlementToken: order.settlementToken,
+                            contractStructure: Number(order.contractStructure),
                             direction: Number(order.direction) === 0 ? 'Call' : 'Put',
                             notionalUSDT,
                             premiumRate: Number(order.premiumRate),
                             premiumAmount: rawPremiumAmount > 0n ? rawPremiumAmount : quotedPremiumCap,
+                            premiumEscrowAmount: order.premiumEscrowAmount || 0n,
+                            premiumReleasedAmount: order.premiumReleasedAmount || 0n,
                             marginAmount: rawMarginAmount > 0n ? rawMarginAmount : quotedMinMargin,
                             initialMargin: order.initialMargin || 0n,
                             currentMargin: order.currentMargin || 0n,
+                            buyerInitialMargin: order.buyerInitialMargin || 0n,
+                            buyerCurrentMargin: order.buyerCurrentMargin || 0n,
+                            buyerMarginRate: Number(order.buyerMarginRate),
+                            buyerMaintenanceMarginRate: Number(order.buyerMaintenanceMarginRate),
+                            buyerLiquidationMarginRate: Number(order.buyerLiquidationMarginRate),
                             maxPremiumRate,
                             minMarginRate,
+                            overnightRateBp: Number(order.overnightRateBp),
+                            profitShareRate: Number(order.profitShareRate),
                             liquidationRule: Number(order.liquidationRule),
                             consecutiveDays: Number(order.consecutiveDays),
                             dailyLimitPercent: Number(order.dailyLimitPercent),
@@ -360,9 +416,9 @@ export function useOptions() {
                             feedRule: Number(order.feedRule),
                             expiryTimestamp: Number(order.expiryTimestamp),
                             status: Number(order.status) === 0 ? 'RFQ_CREATED' : 'QUOTING',
-                            createdAt: Number(order.createdAt),
-                            matchedAt: Number(order.matchedAt),
-                            settledAt: Number(order.settledAt),
+                            createdAt: Number(order.createdAt || order[41] || 0),
+                            matchedAt: Number(order.matchedAt || order[42] || 0),
+                            settledAt: Number(order.settledAt || order[43] || 0),
                             finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
                             lastFeedPrice: order.lastFeedPrice || 0n,
                             dividendAmount: order.dividendAmount || 0n,
@@ -407,16 +463,27 @@ export function useOptions() {
                             market: order.market,
                             country: order.country,
                             refPrice: order.refPrice,
+                            settlementToken: order.settlementToken,
+                            contractStructure: Number(order.contractStructure),
                             direction: Number(order.direction) === 0 ? 'Call' : 'Put',
                             notionalUSDT: order.notionalUSDT,
                             premiumRate: Number(order.premiumRate),
                             premiumAmount: order.premiumAmount || 0n,
+                            premiumEscrowAmount: order.premiumEscrowAmount || 0n,
+                            premiumReleasedAmount: order.premiumReleasedAmount || 0n,
                             expiryTimestamp: Number(order.expiryTimestamp),
                             marginAmount: order.marginAmount || 0n,
                             initialMargin: order.initialMargin || 0n,
                             currentMargin: order.currentMargin || 0n,
+                            buyerInitialMargin: order.buyerInitialMargin || 0n,
+                            buyerCurrentMargin: order.buyerCurrentMargin || 0n,
+                            buyerMarginRate: Number(order.buyerMarginRate),
+                            buyerMaintenanceMarginRate: Number(order.buyerMaintenanceMarginRate),
+                            buyerLiquidationMarginRate: Number(order.buyerLiquidationMarginRate),
+                            overnightRateBp: Number(order.overnightRateBp),
+                            profitShareRate: Number(order.profitShareRate),
                             status: 'PENDING',
-                            createdAt: Number(order.createdAt),
+                            createdAt: Number(order.createdAt || order[41] || 0),
                             // Extended fields for P2
                             liquidationRule: Number(order.liquidationRule),
                             consecutiveDays: Number(order.consecutiveDays),
@@ -426,8 +493,8 @@ export function useOptions() {
                             arbitrationWindow: Number(order.arbitrationWindow),
                             marginCallDeadline: Number(order.marginCallDeadline),
                             dividendAdjustment: Boolean(order.dividendAdjustment),
-                            matchedAt: Number(order.matchedAt),
-                            settledAt: Number(order.settledAt),
+                            matchedAt: Number(order.matchedAt || order[42] || 0),
+                            settledAt: Number(order.settledAt || order[43] || 0),
                             finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
                             lastFeedPrice: order.lastFeedPrice || 0n,
                             dividendAmount: order.dividendAmount || 0n,
@@ -482,6 +549,8 @@ export function useOptions() {
         orderId: number;
         premiumRate: number;      // In basis points (e.g., 650 = 6.5%)
         marginRate: number;       // In basis points (e.g., 1000 = 10%)
+        overnightRateBp?: number;
+        profitShareRate?: number;
         liquidationRule: number;  // 0 = Consecutive, 1 = Single
         consecutiveDays: number;
         dailyLimitPercent: number;
@@ -508,6 +577,8 @@ export function useOptions() {
                 params.orderId,
                 params.premiumRate,
                 params.marginRate,
+                params.overnightRateBp ?? 0,
+                params.profitShareRate ?? 0,
                 params.liquidationRule,
                 params.consecutiveDays,
                 params.dailyLimitPercent
@@ -531,22 +602,24 @@ export function useOptions() {
             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
             // getQuotes returns an array of Quote structs
             const quotes = await activeOptionsCore.getQuotes(orderId);
-            return quotes.map((quote: any) => ({
-                quoteId: Number(quote.quoteId),
-                orderId: Number(quote.orderId),
-                seller: quote.seller,
-                sellerType: Number(quote.sellerType),
-                premiumRate: Number(quote.premiumRate),
-                premiumAmount: quote.premiumAmount,
-                marginRate: Number(quote.marginRate),
-                marginAmount: quote.marginAmount,
-                liquidationRule: Number(quote.liquidationRule),
-                consecutiveDays: Number(quote.consecutiveDays),
-                dailyLimitPercent: Number(quote.dailyLimitPercent),
-                createdAt: Number(quote.createdAt),
-                expiresAt: Number(quote.expiresAt),
-                status: Number(quote.status), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired
-            }));
+	            return quotes.map((quote: any) => ({
+	                quoteId: readResultNumber(quote, 'quoteId', 0),
+	                orderId: readResultNumber(quote, 'orderId', 1),
+	                seller: readResultAddress(quote, 'seller', 2),
+	                sellerType: readResultNumber(quote, 'sellerType', 3),
+	                premiumRate: readResultNumber(quote, 'premiumRate', 4),
+	                premiumAmount: readResultBigInt(quote, 'premiumAmount', 5),
+	                marginRate: readResultNumber(quote, 'marginRate', 6),
+	                marginAmount: readResultBigInt(quote, 'marginAmount', 7),
+	                overnightRateBp: readResultNumber(quote, 'overnightRateBp', 8),
+	                profitShareRate: readResultNumber(quote, 'profitShareRate', 9),
+	                liquidationRule: readResultNumber(quote, 'liquidationRule', 10),
+	                consecutiveDays: readResultNumber(quote, 'consecutiveDays', 11),
+	                dailyLimitPercent: readResultNumber(quote, 'dailyLimitPercent', 12),
+	                createdAt: readResultNumber(quote, 'createdAt', 13),
+	                expiresAt: readResultNumber(quote, 'expiresAt', 14),
+	                status: readResultNumber(quote, 'status', 15), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired
+	            }));
         } catch (err) {
             console.error('Fetch quotes error:', err);
             return [];
@@ -564,54 +637,63 @@ export function useOptions() {
 
             for (let i = 1; i < totalOrders; i++) {
                 try {
-                    const quotes = await activeOptionsCore.getQuotes(i);
-                    const ownActiveQuote = quotes.find((quote: any) => Number(quote.status) === 0 && quote.seller?.toLowerCase() === sellerAddress);
-                    if (!ownActiveQuote) continue;
+	                    const quotes = await activeOptionsCore.getQuotes(i);
+	                    const ownActiveQuote = quotes.find((quote: any) => readResultNumber(quote, 'status', 15) === 0 && readResultAddress(quote, 'seller', 2).toLowerCase() === sellerAddress);
+	                    if (!ownActiveQuote) continue;
 
-                    const order = await activeOptionsCore.getOrder(i);
-                    quotedOrders.push({
-                        orderId: Number(order.orderId),
-                        buyer: order.buyer,
-                        seller: ownActiveQuote.seller,
-                        underlyingName: order.underlyingName,
-                        underlyingCode: order.underlyingCode,
-                        market: order.market,
-                        country: order.country,
-                        refPrice: order.refPrice,
-                        direction: Number(order.direction),
-                        notionalUSDT: order.notionalUSDT,
-                        strikePrice: order.strikePrice || 0n,
-                        expiryTimestamp: Number(order.expiryTimestamp),
-                        premiumRate: Number(ownActiveQuote.premiumRate),
-                        premiumAmount: ownActiveQuote.premiumAmount,
-                        marginAmount: ownActiveQuote.marginAmount,
-                        initialMargin: ownActiveQuote.marginAmount,
-                        currentMargin: ownActiveQuote.marginAmount,
-                        marginRate: Number(ownActiveQuote.marginRate),
-                        minMarginRate: Number(order.minMarginRate),
-                        maxPremiumRate: Number(order.maxPremiumRate),
-                        liquidationRule: Number(ownActiveQuote.liquidationRule),
-                        consecutiveDays: Number(ownActiveQuote.consecutiveDays),
-                        dailyLimitPercent: Number(ownActiveQuote.dailyLimitPercent),
-                        exerciseDelay: Number(order.exerciseDelay),
-                        sellerType: Number(ownActiveQuote.sellerType),
-                        designatedSeller: order.designatedSeller,
-                        arbitrationWindow: Number(order.arbitrationWindow),
-                        marginCallDeadline: Number(order.marginCallDeadline),
-                        dividendAdjustment: Boolean(order.dividendAdjustment),
-                        feedRule: Number(order.feedRule),
-                        status: Number(order.status),
-                        createdAt: Number(ownActiveQuote.createdAt),
-                        matchedAt: Number(order.matchedAt),
-                        settledAt: Number(order.settledAt),
-                        finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
-                        lastFeedPrice: order.lastFeedPrice || 0n,
-                        dividendAmount: order.dividendAmount || 0n,
-                        quoteId: Number(ownActiveQuote.quoteId),
-                        quoteStatus: Number(ownActiveQuote.status),
-                        quoteExpiresAt: Number(ownActiveQuote.expiresAt),
-                        sellerQuotePending: true,
-                    });
+	                    const order = await activeOptionsCore.getOrder(i);
+	                    quotedOrders.push({
+	                        orderId: readResultNumber(order, 'orderId', 0),
+	                        buyer: readResultAddress(order, 'buyer', 1),
+	                        seller: readResultAddress(ownActiveQuote, 'seller', 2),
+	                        underlyingName: readResultText(order, 'underlyingName', 3),
+	                        underlyingCode: readResultText(order, 'underlyingCode', 4),
+	                        market: readResultText(order, 'market', 5),
+	                        country: readResultText(order, 'country', 6),
+	                        refPrice: readResultText(order, 'refPrice', 7),
+	                        settlementToken: readResultAddress(order, 'settlementToken', 8),
+	                        contractStructure: readResultNumber(order, 'contractStructure', 9),
+	                        direction: readResultNumber(order, 'direction', 10),
+	                        notionalUSDT: readResultBigInt(order, 'notionalUSDT', 11),
+	                        strikePrice: readResultBigInt(order, 'strikePrice', 12),
+	                        expiryTimestamp: readResultNumber(order, 'expiryTimestamp', 13),
+	                        premiumRate: readResultNumber(ownActiveQuote, 'premiumRate', 4),
+	                        premiumAmount: readResultBigInt(ownActiveQuote, 'premiumAmount', 5),
+	                        premiumEscrowAmount: readResultBigInt(order, 'premiumEscrowAmount', 26),
+	                        premiumReleasedAmount: readResultBigInt(order, 'premiumReleasedAmount', 27),
+	                        marginAmount: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
+	                        initialMargin: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
+	                        currentMargin: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
+	                        marginRate: readResultNumber(ownActiveQuote, 'marginRate', 6),
+	                        buyerMarginRate: readResultNumber(order, 'buyerMarginRate', 21),
+	                        buyerMaintenanceMarginRate: readResultNumber(order, 'buyerMaintenanceMarginRate', 22),
+	                        buyerLiquidationMarginRate: readResultNumber(order, 'buyerLiquidationMarginRate', 23),
+	                        minMarginRate: readResultNumber(order, 'minMarginRate', 24),
+	                        maxPremiumRate: readResultNumber(order, 'maxPremiumRate', 25),
+	                        overnightRateBp: readResultNumber(ownActiveQuote, 'overnightRateBp', 8),
+	                        profitShareRate: readResultNumber(ownActiveQuote, 'profitShareRate', 9),
+	                        liquidationRule: readResultNumber(ownActiveQuote, 'liquidationRule', 10),
+	                        consecutiveDays: readResultNumber(ownActiveQuote, 'consecutiveDays', 11),
+	                        dailyLimitPercent: readResultNumber(ownActiveQuote, 'dailyLimitPercent', 12),
+	                        exerciseDelay: readResultNumber(order, 'exerciseDelay', 33),
+	                        sellerType: readResultNumber(order, 'sellerType', 34),
+	                        designatedSeller: readResultAddress(order, 'designatedSeller', 35),
+	                        arbitrationWindow: readResultNumber(order, 'arbitrationWindow', 36),
+	                        marginCallDeadline: readResultNumber(order, 'marginCallDeadline', 37),
+	                        dividendAdjustment: Boolean(readResultField(order, 'dividendAdjustment', 38)),
+	                        feedRule: readResultNumber(order, 'feedRule', 39),
+	                        status: readResultNumber(order, 'status', 40),
+	                        createdAt: readResultNumber(order, 'createdAt', 41) || readResultNumber(ownActiveQuote, 'createdAt', 13),
+	                        matchedAt: readResultNumber(order, 'matchedAt', 42),
+	                        settledAt: readResultNumber(order, 'settledAt', 43),
+	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 44),
+	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 45),
+	                        dividendAmount: readResultBigInt(order, 'dividendAmount', 46),
+	                        quoteId: readResultNumber(ownActiveQuote, 'quoteId', 0),
+	                        quoteStatus: readResultNumber(ownActiveQuote, 'status', 15),
+	                        quoteExpiresAt: readResultNumber(ownActiveQuote, 'expiresAt', 14),
+	                        sellerQuotePending: true,
+	                    });
                 } catch {
                     // Skip orders that cannot be read.
                 }

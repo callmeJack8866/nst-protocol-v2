@@ -15,13 +15,13 @@ import "./Config.sol";
 
 /**
  * @title IOptionsCoreForSettlement
- * @notice OptionsCore 暴露�?Settlement 合约的读写接�?
+ * @notice OptionsCore 鏆撮湶缁?Settlement 鍚堢害鐨勮鍐欐帴鍙?
  */
 interface IOptionsCoreForSettlement {
     function getOrder(uint256 orderId) external view returns (Order memory);
     function nextOrderId() external view returns (uint256);
     
-    // 写入接口（由 OptionsCore 新增，仅 SETTLEMENT_ROLE 可调用）
+    // 鍐欏叆鎺ュ彛锛堢敱 OptionsCore 鏂板锛屼粎 SETTLEMENT_ROLE 鍙皟鐢級
     function updateOrderStatus(uint256 orderId, OrderStatus newStatus) external;
     function updateOrderMargin(uint256 orderId, uint256 newMargin) external;
     function updateBuyerMargin(uint256 orderId, uint256 newMargin) external;
@@ -31,12 +31,13 @@ interface IOptionsCoreForSettlement {
     function updateOrderDividend(uint256 orderId, uint256 amount) external;
     function updateOrderStrikePrice(uint256 orderId, uint256 price) external;
     function updateOrderFinalFeedRequestedAt(uint256 orderId, uint256 timestamp) external;
+    function updateOrderPremiumAccounting(uint256 orderId, uint256 escrowAmount, uint256 releasedAmount) external;
 }
 
 /**
  * @title OptionsSettlement
- * @notice 期权结算合约 �?结算、保证金管理、仲裁、清�?
- * @dev �?OptionsCore 拆分出来，通过跨合约调用读写订单数�?
+ * @notice 鏈熸潈缁撶畻鍚堢害 鈥?缁撶畻銆佷繚璇侀噾绠＄悊銆佷徊瑁併€佹竻绠?
+ * @dev 浠?OptionsCore 鎷嗗垎鍑烘潵锛岄€氳繃璺ㄥ悎绾﹁皟鐢ㄨ鍐欒鍗曟暟鎹?
  */
 contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     using SafeERC20 for IERC20;
@@ -74,9 +75,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     error StrikePriceNotSet();
     error StrikePriceNotSetInitialFeedRequired();
 
-    // ==================== 事件 ====================
+    // ==================== 浜嬩欢 ====================
 
-    /// @notice 动态喂价后保证金不足，需触发追保
+    /// @notice 鍔ㄦ€佸杺浠峰悗淇濊瘉閲戜笉瓒筹紝闇€瑙﹀彂杩戒繚
     event MarginCallRequired(
         uint256 indexed orderId,
         address indexed seller,
@@ -85,13 +86,13 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         uint256 lastFeedPrice
     );
 
-    // ==================== 状态变�?====================
+    // ==================== 鐘舵€佸彉閲?====================
     IOptionsCoreForSettlement public optionsCore;
     Config public config;
     VaultManager public vaultManager;
     IERC20 public usdt;
 
-    // ==================== 构造函�?====================
+    // ==================== 鏋勯€犲嚱鏁?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
         _disableInitializers();
@@ -118,10 +119,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
-    // ==================== 内部辅助 ====================
+    // ==================== 鍐呴儴杈呭姪 ====================
 
     /**
-     * @notice 解析价格字符串为 uint256
+     * @notice 瑙ｆ瀽浠锋牸瀛楃涓蹭负 uint256
      */
     function _parsePrice(string memory priceStr) internal pure returns (uint256) {
         bytes memory b = bytes(priceStr);
@@ -145,11 +146,77 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         return result;
     }
 
-    // ==================== 结算功能 ====================
+    // ==================== 缁撶畻鍔熻兘 ====================
 
     /**
-     * @notice 买方提前行权
+     * @notice 涔版柟鎻愬墠琛屾潈
      */
+    function _holdingDays(Order memory order, uint256 endTime) internal pure returns (uint256) {
+        if (order.matchedAt == 0 || endTime <= order.matchedAt) {
+            return 1;
+        }
+        return ((endTime - order.matchedAt) + 1 days - 1) / 1 days;
+    }
+
+    function _normalSellerFees(Order memory order, uint256 buyerProfit) internal view returns (uint256 sellerFee) {
+        if (order.contractStructure == ContractStructure.OptionStructure) {
+            return 0;
+        }
+
+        uint256 daysHeld = _holdingDays(order, block.timestamp);
+        uint256 overnightFee = (order.notionalUSDT * order.overnightRateBp * daysHeld) / 10000;
+        sellerFee = overnightFee;
+
+        if (order.contractStructure == ContractStructure.WinWinStructure && order.profitShareRate > 0) {
+            uint256 shareableProfit = buyerProfit > overnightFee ? buyerProfit - overnightFee : 0;
+            sellerFee += (shareableProfit * order.profitShareRate) / 10000;
+        }
+    }
+
+    function _releasePremiumToSeller(uint256 orderId, Order memory order) internal returns (uint256 premiumReleased) {
+        premiumReleased = order.premiumEscrowAmount;
+        if (premiumReleased > 0) {
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), premiumReleased, "premium_release");
+            optionsCore.updateOrderPremiumAccounting(
+                orderId,
+                0,
+                order.premiumReleasedAmount + premiumReleased
+            );
+        }
+    }
+
+    function _releasePremiumProRata(uint256 orderId, Order memory order) internal returns (uint256 sellerEarned, uint256 buyerRefund) {
+        uint256 escrow = order.premiumEscrowAmount;
+        if (escrow == 0) {
+            return (0, 0);
+        }
+
+        uint256 totalDuration = order.expiryTimestamp > order.matchedAt ? order.expiryTimestamp - order.matchedAt : 1;
+        uint256 elapsed = block.timestamp > order.matchedAt ? block.timestamp - order.matchedAt : 0;
+        if (elapsed > totalDuration) {
+            elapsed = totalDuration;
+        }
+
+        sellerEarned = (escrow * elapsed) / totalDuration;
+        buyerRefund = escrow - sellerEarned;
+        if (sellerEarned > 0) {
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerEarned, "premium_release_prorata");
+            vaultManager.withdrawMargin(order.seller, address(usdt), sellerEarned);
+        }
+        if (buyerRefund > 0) {
+            vaultManager.withdrawMargin(order.buyer, address(usdt), buyerRefund);
+        }
+        optionsCore.updateOrderPremiumAccounting(orderId, 0, order.premiumReleasedAmount + sellerEarned);
+    }
+
+    function _refundPremiumToBuyer(uint256 orderId, Order memory order) internal returns (uint256 refundAmount) {
+        refundAmount = order.premiumEscrowAmount;
+        if (refundAmount > 0) {
+            vaultManager.withdrawMargin(order.buyer, address(usdt), refundAmount);
+            optionsCore.updateOrderPremiumAccounting(orderId, 0, order.premiumReleasedAmount);
+        }
+    }
+
     function _payoutSettlement(uint256 orderId, Order memory order, uint256 buyerProfit, uint256 sellerProfit) internal returns (uint256 buyerPayout, uint256 sellerPayout) {
         uint256 sellerMargin = order.currentMargin;
         uint256 buyerMargin = order.buyerCurrentMargin;
@@ -161,7 +228,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
                 vaultManager.transferMargin(order.seller, order.buyer, address(usdt), fromSeller, "settlement_pnl");
             }
             buyerPayout = fromSeller + buyerMargin;
-            sellerPayout = sellerMargin + order.premiumAmount;
+            sellerPayout = sellerMargin;
         } else if (sellerProfit > 0) {
             uint256 fromBuyer = sellerProfit > buyerMargin ? buyerMargin : sellerProfit;
             if (fromBuyer > 0) {
@@ -169,10 +236,25 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
                 vaultManager.transferMargin(order.buyer, order.seller, address(usdt), fromBuyer, "settlement_pnl");
             }
             buyerPayout = buyerMargin;
-            sellerPayout = sellerMargin + fromBuyer + order.premiumAmount;
+            sellerPayout = sellerMargin + fromBuyer;
         } else {
             buyerPayout = buyerMargin;
-            sellerPayout = sellerMargin + order.premiumAmount;
+            sellerPayout = sellerMargin;
+        }
+
+        uint256 sellerFee = _normalSellerFees(order, buyerProfit);
+        if (sellerFee > buyerPayout) {
+            sellerFee = buyerPayout;
+        }
+        if (sellerFee > 0) {
+            buyerPayout -= sellerFee;
+            sellerPayout += sellerFee;
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerFee, "seller_fee_layer");
+        }
+
+        uint256 premiumReleased = _releasePremiumToSeller(orderId, order);
+        if (premiumReleased > 0) {
+            sellerPayout += premiumReleased;
         }
 
         if (buyerPayout > 0) {
@@ -191,7 +273,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (msg.sender != order.buyer) revert NotBuyer();
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
 
-        // 检�?T+X 条件（exerciseDelay 存储天数，如 1 = T+1，需转换为秒�?
+        // 妫€鏌?T+X 鏉′欢锛坋xerciseDelay 瀛樺偍澶╂暟锛屽 1 = T+1锛岄渶杞崲涓虹锛?
         uint256 requiredDelay = uint256(order.exerciseDelay) * 1 days;
         if (block.timestamp < order.matchedAt + requiredDelay) revert ExerciseDelayNotMet();
 
@@ -203,16 +285,16 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 到期结算
-     * @dev 根据最终喂价与开仓价计算盈亏，划转资�?
-     *      支持分红调整 (§7.2)
+     * @notice 鍒版湡缁撶畻
+     * @dev 鏍规嵁鏈€缁堝杺浠蜂笌寮€浠撲环璁＄畻鐩堜簭锛屽垝杞祫閲?
+     *      鏀寔鍒嗙孩璋冩暣 (搂7.2)
      */
     function settle(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.PENDING_SETTLEMENT) revert NotPendingSettlement();
         if (order.lastFeedPrice <= 0) revert NoFeedPrice();
 
-        // 使用首轮喂价确认的正式行权价（不再用 refPrice 字符串解析）
+        // 浣跨敤棣栬疆鍠備环纭鐨勬寮忚鏉冧环锛堜笉鍐嶇敤 refPrice 瀛楃涓茶В鏋愶級
         if (order.strikePrice <= 0) revert StrikePriceNotSetInitialFeedRequired();
         uint256 strikePrice = order.strikePrice;
         
@@ -254,10 +336,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, "settled", block.timestamp);
     }
 
-    // ==================== 保证金管�?====================
+    // ==================== 淇濊瘉閲戠鐞?====================
 
     /**
-     * @notice 卖方追加保证�?
+     * @notice 鍗栨柟杩藉姞淇濊瘉閲?
      */
     function addMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
         if (amount <= 0) revert AmountMustBePositive();
@@ -267,13 +349,13 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         uint256 oldMargin = order.currentMargin;
         uint256 newMargin = order.currentMargin + amount;
-        // 通过 VaultManager 正式入账（卖方保证金账户�?
+        // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
         vaultManager.depositMargin(msg.sender, address(usdt), amount);
         optionsCore.updateOrderMargin(orderId, newMargin);
 
-        // 追保成功后，如果保证金已恢复到最低要求以上，自动清除追保状�?
+        // 杩戒繚鎴愬姛鍚庯紝濡傛灉淇濊瘉閲戝凡鎭㈠鍒版渶浣庤姹備互涓婏紝鑷姩娓呴櫎杩戒繚鐘舵€?
         if (order.marginCallDeadline > 0) {
-            // �?正确公式：最低保证金 = notionalUSDT * minMarginRate / 10000
+            // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
             uint256 minRequired = _calcMinRequired(order);
             if (newMargin >= minRequired) {
                 optionsCore.updateOrderMarginCallDeadline(orderId, 0);
@@ -284,7 +366,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 卖方提取超额保证�?
+     * @notice 鍗栨柟鎻愬彇瓒呴淇濊瘉閲?
      */
     function withdrawExcessMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
@@ -302,7 +384,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 记录标的分红 (§7.2)
+     * @notice 璁板綍鏍囩殑鍒嗙孩 (搂7.2)
      */
     function recordDividend(uint256 orderId, uint256 dividendPerShare) external override nonReentrant whenNotPaused {
         if (!(hasRole(DEFAULT_ADMIN_ROLE, msg.sender))) revert NotAuthorized();
@@ -316,14 +398,14 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         emit DividendRecorded(orderId, dividendPerShare, order.dividendAmount + dividendPerShare, block.timestamp);
     }
 
-    // ==================== 仲裁 ====================
+    // ==================== 浠茶 ====================
 
-    // 记录仲裁发起人（买方或卖方）
+    // 璁板綍浠茶鍙戣捣浜猴紙涔版柟鎴栧崠鏂癸級
     mapping(uint256 => address) public arbitrationInitiator;
 
     /**
-     * @notice 发起仲裁
-     * @dev 买方或卖方均可发起，需支付仲裁�?
+     * @notice 鍙戣捣浠茶
+     * @dev 涔版柟鎴栧崠鏂瑰潎鍙彂璧凤紝闇€鏀粯浠茶璐?
      */
     function initiateArbitration(uint256 orderId) external payable override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
@@ -331,10 +413,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (msg.sender != order.buyer && msg.sender != order.seller) revert NotPartyToOrder();
         if (block.timestamp > order.settledAt + order.arbitrationWindow) revert ArbitrationWindowClosed();
 
-        // 仲裁费走 VaultManager 正式记账
+        // 浠茶璐硅蛋 VaultManager 姝ｅ紡璁拌处
         vaultManager.collectFee(msg.sender, address(usdt), config.arbitrationFee(), "arbitration_fee");
 
-        // 记录仲裁发起�?
+        // 璁板綍浠茶鍙戣捣浜?
         arbitrationInitiator[orderId] = msg.sender;
 
         OrderStatus oldStatus = order.status;
@@ -344,8 +426,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 解决仲裁 (§15.4)
-     * @dev 如果仲裁价格与原价不同，必须用新价格重新结算资金分配
+     * @notice 瑙ｅ喅浠茶 (搂15.4)
+     * @dev 濡傛灉浠茶浠锋牸涓庡師浠蜂笉鍚岋紝蹇呴』鐢ㄦ柊浠锋牸閲嶆柊缁撶畻璧勯噾鍒嗛厤
      */
     function resolveArbitration(
         uint256 orderId,
@@ -359,20 +441,20 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         uint256 originalPrice = order.lastFeedPrice;
         address initiator = arbitrationInitiator[orderId];
-        if (initiator == address(0)) initiator = order.buyer; // 向后兼容
+        if (initiator == address(0)) initiator = order.buyer; // 鍚戝悗鍏煎
         bool resultChanged = (arbitrationPrice != originalPrice);
         
-        // 仲裁成功奖励发起人（价格改变时）
+        // 浠茶鎴愬姛濂栧姳鍙戣捣浜猴紙浠锋牸鏀瑰彉鏃讹級
         uint256 initiatorReward = 0;
         if (resultChanged) {
             initiatorReward = 11 * 1e18;
             vaultManager.transferReward(initiator, initiatorReward);
 
-            // 用仲裁价格重新结�?
+            // 鐢ㄤ徊瑁佷环鏍奸噸鏂扮粨绠?
             optionsCore.updateOrderPrice(orderId, arbitrationPrice);
             _settleWithPrice(orderId, order, arbitrationPrice);
         } else {
-            // 价格未改变，维持原结�?
+            // 浠锋牸鏈敼鍙橈紝缁存寔鍘熺粨绠?
             optionsCore.updateOrderPrice(orderId, arbitrationPrice);
         }
         
@@ -391,14 +473,14 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 内部函数：用指定价格重新结算（仲裁用�?
-     * @dev 重新计算买卖双方 payout 并转�?
+     * @notice 鍐呴儴鍑芥暟锛氱敤鎸囧畾浠锋牸閲嶆柊缁撶畻锛堜徊瑁佺敤锛?
+     * @dev 閲嶆柊璁＄畻涔板崠鍙屾柟 payout 骞惰浆璐?
      */
     function _settleWithPrice(uint256 orderId, Order memory order, uint256 finalPrice) internal {
         if (order.strikePrice <= 0) revert StrikePriceNotSet();
         uint256 strikePrice = order.strikePrice;
 
-        // 分红调整
+        // 鍒嗙孩璋冩暣
         if (order.dividendAdjustment && order.dividendAmount > 0) {
             if (order.dividendAmount < strikePrice) {
                 strikePrice = strikePrice - order.dividendAmount;
@@ -407,7 +489,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             }
         }
 
-        // 计算盈亏
+        // 璁＄畻鐩堜簭
         uint256 buyerProfit = 0;
         uint256 sellerProfit = 0;
 
@@ -432,24 +514,24 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         emit OrderSettled(orderId, buyerPayout, sellerPayout, block.timestamp);
     }
 
-    // ==================== 清算 ====================
+    // ==================== 娓呯畻 ====================
 
     /**
-     * @notice 强制清算（连续涨�?单日暴涨触发�?
-     * @dev �?ADMIN 可触发，需满足订单�?liquidationRule 条件
+     * @notice 寮哄埗娓呯畻锛堣繛缁定鍋?鍗曟棩鏆存定瑙﹀彂锛?
+     * @dev 浠?ADMIN 鍙Е鍙戯紝闇€婊¤冻璁㈠崟鐨?liquidationRule 鏉′欢
      */
     function forceLiquidate(uint256 orderId) external override nonReentrant whenNotPaused {
         if (!(hasRole(DEFAULT_ADMIN_ROLE, msg.sender))) revert NotAuthorized();
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
-        // 强平规则校验：必须有设定强平条件
+        // 寮哄钩瑙勫垯鏍￠獙锛氬繀椤绘湁璁惧畾寮哄钩鏉′欢
         if (order.liquidationRule == LiquidationRule.NoLiquidation) revert NoLiquidationRuleSet();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.LIQUIDATED);
         optionsCore.updateOrderSettledAt(orderId, block.timestamp);
 
-        // 清算时保证金全部赔付买方（真�?USDT 转账�?
+        // 娓呯畻鏃朵繚璇侀噾鍏ㄩ儴璧斾粯涔版柟锛堢湡瀹?USDT 杞处锛?
         uint256 payout = order.currentMargin;
         if (payout > 0) {
             vaultManager.transferMargin(
@@ -457,9 +539,14 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             );
             vaultManager.withdrawMargin(order.buyer, address(usdt), payout);
         }
+        if (order.buyerCurrentMargin > 0) {
+            vaultManager.withdrawMargin(order.buyer, address(usdt), order.buyerCurrentMargin);
+        }
+        _releasePremiumProRata(orderId, order);
         optionsCore.updateOrderMargin(orderId, 0);
+        optionsCore.updateBuyerMargin(orderId, 0);
 
-        // 清除追保状态（如有�?
+        // 娓呴櫎杩戒繚鐘舵€侊紙濡傛湁锛?
         if (order.marginCallDeadline > 0) {
             optionsCore.updateOrderMarginCallDeadline(orderId, 0);
         }
@@ -469,7 +556,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 初始喂价超时取消订单 (§8.2, §15.2)
+     * @notice 鍒濆鍠備环瓒呮椂鍙栨秷璁㈠崟 (搂8.2, 搂15.2)
      */
     function cancelOrderDueToFeedTimeout(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
@@ -485,18 +572,15 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         uint256 penaltyAmount = (order.currentMargin * penaltyRate) / 10000;
         uint256 sellerRefund = order.currentMargin - penaltyAmount;
 
-        if (order.premiumAmount > 0) {
-            vaultManager.transferMargin(order.seller, order.buyer, address(usdt), order.premiumAmount, "premium_refund");
-            vaultManager.withdrawMargin(order.buyer, address(usdt), order.premiumAmount);
-        }
+        _refundPremiumToBuyer(orderId, order);
         if (order.buyerCurrentMargin > 0) {
             vaultManager.withdrawMargin(order.buyer, address(usdt), order.buyerCurrentMargin);
         }
-        // 违约金从卖方余额转入利润�?
+        // 杩濈害閲戜粠鍗栨柟浣欓杞叆鍒╂鼎姹?
         if (penaltyAmount > 0) {
             vaultManager.penaltyToTreasury(order.seller, address(usdt), penaltyAmount);
         }
-        // 卖方剩余保证金提�?
+        // 鍗栨柟鍓╀綑淇濊瘉閲戞彁鐜?
         if (sellerRefund > 0) {
             vaultManager.withdrawMargin(order.seller, address(usdt), sellerRefund);
         }
@@ -509,9 +593,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 终轮喂价超时取消订单
-     * @dev 终轮喂价超时后双方均无过错：买方权利金退还，卖方保证金全额退�?
-     *      违约金由喂价员承担（�?FeedProtocol 中扣质押），不扣卖方保证�?
+     * @notice 缁堣疆鍠備环瓒呮椂鍙栨秷璁㈠崟
+     * @dev 缁堣疆鍠備环瓒呮椂鍚庡弻鏂瑰潎鏃犺繃閿欙細涔版柟鏉冨埄閲戦€€杩橈紝鍗栨柟淇濊瘉閲戝叏棰濋€€杩?
+     *      杩濈害閲戠敱鍠備环鍛樻壙鎷咃紙鍦?FeedProtocol 涓墸璐ㄦ娂锛夛紝涓嶆墸鍗栨柟淇濊瘉閲?
      */
     function cancelOrderDueFinalFeedTimeout(uint256 orderId) external nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
@@ -523,16 +607,13 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderStatus(orderId, OrderStatus.CANCELLED);
         optionsCore.updateOrderSettledAt(orderId, block.timestamp);
 
-        // 终轮喂价超时，双方无过错，全额退�?
-        // 退还买方权利金
-        if (order.premiumAmount > 0) {
-            vaultManager.transferMargin(order.seller, order.buyer, address(usdt), order.premiumAmount, "premium_refund");
-            vaultManager.withdrawMargin(order.buyer, address(usdt), order.premiumAmount);
-        }
+        // 缁堣疆鍠備环瓒呮椂锛屽弻鏂规棤杩囬敊锛屽叏棰濋€€杩?
+        // 閫€杩樹拱鏂规潈鍒╅噾
+        _refundPremiumToBuyer(orderId, order);
         if (order.buyerCurrentMargin > 0) {
             vaultManager.withdrawMargin(order.buyer, address(usdt), order.buyerCurrentMargin);
         }
-        // 退还卖方全部保证金（无违约金）
+        // 閫€杩樺崠鏂瑰叏閮ㄤ繚璇侀噾锛堟棤杩濈害閲戯級
         if (order.currentMargin > 0) {
             vaultManager.withdrawMargin(order.seller, address(usdt), order.currentMargin);
         }
@@ -545,16 +626,16 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 触发追保 (P0 追保机制)
-     * @param orderId 订单ID
-     * @param isCrypto true=加密货币/外汇�?小时追保），false=其他�?2小时追保�?
+     * @notice 瑙﹀彂杩戒繚 (P0 杩戒繚鏈哄埗)
+     * @param orderId 璁㈠崟ID
+     * @param isCrypto true=鍔犲瘑璐у竵/澶栨眹锛?灏忔椂杩戒繚锛夛紝false=鍏朵粬锛?2灏忔椂杩戒繚锛?
      */
     function triggerMarginCall(uint256 orderId, bool isCrypto) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         if (order.marginCallDeadline != 0) revert MarginCallAlreadyTriggered();
 
-        // �?正确公式：最低保证金 = notionalUSDT * minMarginRate / 10000
+        // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
         uint256 minRequired = _calcMinRequired(order);
         if (order.currentMargin >= minRequired) revert MarginSufficient();
 
@@ -565,7 +646,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     /**
-     * @notice 追保超时强制清算
+     * @notice 杩戒繚瓒呮椂寮哄埗娓呯畻
      */
     function forceLiquidateMarginCall(uint256 orderId) external override nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
@@ -573,7 +654,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (order.marginCallDeadline <= 0) revert NoMarginCallActive();
         if (block.timestamp <= order.marginCallDeadline) revert DeadlineNotReached();
 
-        // �?正确公式：最低保证金 = notionalUSDT * minMarginRate / 10000
+        // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
         uint256 minRequired = _calcMinRequired(order);
         if (order.currentMargin >= minRequired) revert MarginWasRestored();
 
@@ -583,32 +664,37 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         uint256 buyerPayout = order.currentMargin;
         if (buyerPayout > 0) {
-            // 从卖方余额转给买方，然后提现给买方钱�?
+            // 浠庡崠鏂逛綑棰濊浆缁欎拱鏂癸紝鐒跺悗鎻愮幇缁欎拱鏂归挶鍖?
             vaultManager.transferMargin(
                 order.seller, order.buyer, address(usdt), buyerPayout, "margin call liquidation"
             );
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerPayout);
         }
+        if (order.buyerCurrentMargin > 0) {
+            vaultManager.withdrawMargin(order.buyer, address(usdt), order.buyerCurrentMargin);
+        }
+        _releasePremiumProRata(orderId, order);
         optionsCore.updateOrderMargin(orderId, 0);
+        optionsCore.updateBuyerMargin(orderId, 0);
         optionsCore.updateOrderMarginCallDeadline(orderId, 0);
 
         emit OrderLiquidated(orderId, order.buyer, buyerPayout, block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "margin call timeout", block.timestamp);
     }
 
-    // ==================== 内部辅助 ====================
+    // ==================== 鍐呴儴杈呭姪 ====================
 
     /**
-     * @dev 计算订单的最低保证金要求
-     *      公式：notionalUSDT * minMarginRate / 10000
-     *      语义：minMarginRate 是针对名义本金的比率，不是针�?initialMargin
-     *      例：notional=10000, minMarginRate=500 �?minRequired=500 USDT
+     * @dev 璁＄畻璁㈠崟鐨勬渶浣庝繚璇侀噾瑕佹眰
+     *      鍏紡锛歯otionalUSDT * minMarginRate / 10000
+     *      璇箟锛歮inMarginRate 鏄拡瀵瑰悕涔夋湰閲戠殑姣旂巼锛屼笉鏄拡瀵?initialMargin
+     *      渚嬶細notional=10000, minMarginRate=500 鈫?minRequired=500 USDT
      */
     function _calcMinRequired(Order memory order) internal pure returns (uint256) {
         return (order.notionalUSDT * order.minMarginRate) / 10000;
     }
 
-    // ==================== 管理功能 ====================
+    // ==================== 绠＄悊鍔熻兘 ====================
 
     function setOptionsCore(address _optionsCore) external onlyRole(DEFAULT_ADMIN_ROLE) {
         optionsCore = IOptionsCoreForSettlement(_optionsCore);
@@ -626,3 +712,4 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         _unpause();
     }
 }
+

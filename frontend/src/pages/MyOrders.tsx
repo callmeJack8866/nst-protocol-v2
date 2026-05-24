@@ -54,6 +54,10 @@ function formatShortAddress(address?: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
+function isSameAddress(left?: string, right?: string) {
+  return Boolean(left && right && left.toLowerCase() === right.toLowerCase());
+}
+
 function formatCurrentMarginRatio(order: any) {
   const notional = toNumber(order.notionalUSDT);
   const currentMargin = toNumber(order.currentMargin ?? order.marginAmount);
@@ -214,6 +218,21 @@ function getStatusLabel(status: number) {
     default:
       return 'UNKNOWN';
   }
+}
+
+function hasMatched(status: number) {
+  return status >= ORDER_STATUS.MATCHED && status !== ORDER_STATUS.CANCELLED;
+}
+
+function hasInitialFeed(status: number) {
+  return (
+    status === ORDER_STATUS.LIVE ||
+    status === ORDER_STATUS.WAITING_FINAL_FEED ||
+    status === ORDER_STATUS.PENDING_SETTLEMENT ||
+    status === ORDER_STATUS.ARBITRATION ||
+    status === ORDER_STATUS.SETTLED ||
+    status === ORDER_STATUS.LIQUIDATED
+  );
 }
 
 function shouldRefreshPnlSnapshot(order: any) {
@@ -417,8 +436,12 @@ export function MyOrders() {
           Promise.all(sellerIds.map((id: number) => getOrder(Number(id)))),
           getSellerQuotedOrders(),
         ]);
+        const rawBuyerOrders = rawBuyerData.filter((order) => {
+          const buyer = String(order.buyer || ZERO_ADDRESS);
+          return isSameAddress(buyer, account) && toNumber(order.notionalUSDT) > 0;
+        });
         const buyerData = await Promise.all(
-          rawBuyerData.map(async (order) => {
+          rawBuyerOrders.map(async (order) => {
             const status = getStatusValue(order);
             if (status !== ORDER_STATUS.RFQ_CREATED && status !== ORDER_STATUS.QUOTING) return order;
             const quotes = await getQuotesForOrder(Number(order.orderId));
@@ -777,6 +800,17 @@ export function MyOrders() {
             const busy = workingOrderId === orderId || feedLoading || vbfLoading;
             const rfqDeadline = getRfqDeadline(order);
             const activeQuotes = !isSellerOrder ? getActiveQuotes(order) : [];
+            const matched = hasMatched(status);
+            const initialFeedReady = hasInitialFeed(status);
+            const showPnL = initialFeedReady && Number(order.lastFeedPrice || 0) > 0;
+            const isWaitingBuyerAcceptance = isSellerOrder && !matched;
+            const phaseLabel = isWaitingBuyerAcceptance
+              ? '待买方接单'
+              : status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED
+                ? '待初始喂价'
+                : initialFeedReady
+                  ? '持仓/结算阶段'
+                  : '询价/报价阶段';
 
             return (
               <SectionCard
@@ -821,10 +855,14 @@ export function MyOrders() {
                       <div className="mt-2 text-base font-semibold text-foreground">{formatMoney(order.notionalUSDT)}</div>
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
-                      <div className="text-xs text-muted-foreground">最新盈亏</div>
-                      <div className={`mt-2 text-base font-semibold ${pnl.positive ? 'text-primary' : 'text-rose-400'}`}>
-                        {pnl.positive ? '+' : '-'}${Math.abs(pnl.value).toFixed(2)}
-                      </div>
+                      <div className="text-xs text-muted-foreground">{showPnL ? '最新盈亏' : '当前阶段'}</div>
+                      {showPnL ? (
+                        <div className={`mt-2 text-base font-semibold ${pnl.positive ? 'text-primary' : 'text-rose-400'}`}>
+                          {pnl.positive ? '+' : '-'}${Math.abs(pnl.value).toFixed(2)}
+                        </div>
+                      ) : (
+                        <div className="mt-2 text-base font-semibold text-foreground">{phaseLabel}</div>
+                      )}
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
                       <div className="text-xs text-muted-foreground">开始日期</div>
@@ -853,7 +891,7 @@ export function MyOrders() {
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">最新喂价</span>
-                        <span className="font-medium text-foreground">{formatMoney(order.lastFeedPrice)}</span>
+                        <span className="font-medium text-foreground">{initialFeedReady ? formatMoney(order.lastFeedPrice) : '待初始喂价'}</span>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">期权费</span>
@@ -868,11 +906,11 @@ export function MyOrders() {
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">当前保证金比例</span>
-                        <span className="font-medium text-foreground">{formatCurrentMarginRatio(order)}</span>
+                        <span className="font-medium text-foreground">{matched ? formatCurrentMarginRatio(order) : '接单后计算'}</span>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">提前行权</span>
-                        <span className="font-medium text-foreground">{getExerciseText(order, currentTime)}</span>
+                        <span className="font-medium text-foreground">{initialFeedReady ? getExerciseText(order, currentTime) : '持仓后可用'}</span>
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-muted-foreground">喂价规则</span>

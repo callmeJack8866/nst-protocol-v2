@@ -88,6 +88,15 @@ enum FeedRule {
 }
 
 /**
+ * @notice 合约结构
+ */
+enum ContractStructure {
+    OptionStructure,     // 期权结构
+    SpreadStructure,     // 差价结构
+    WinWinStructure      // 共赢结构
+}
+
+/**
  * @notice 订单结构体
  */
 struct Order {
@@ -102,6 +111,8 @@ struct Order {
     string market;              // 市场
     string country;             // 国家
     string refPrice;            // 参考价格
+    address settlementToken;     // 结算币种
+    ContractStructure contractStructure; // 合约结构
     
     // 合约要素
     Direction direction;        // 看涨/看跌
@@ -118,8 +129,14 @@ struct Order {
     uint256 buyerInitialMargin; // 买方初始保证金
     uint256 buyerCurrentMargin; // 买方当前保证金
     uint256 buyerMarginRate;    // 买方保证金率（基点）
+    uint256 buyerMaintenanceMarginRate; // 买方最低维持保证金率（基点）
+    uint256 buyerLiquidationMarginRate; // 买方强平线（基点）
     uint256 minMarginRate;      // 最低保证金率（基点）
     uint256 maxPremiumRate;     // 最高期权费率限制（基点，0=不限）
+    uint256 premiumEscrowAmount; // 锁定期权费
+    uint256 premiumReleasedAmount; // 已释放期权费
+    uint256 overnightRateBp;    // 隔夜利率 BP/天
+    uint256 profitShareRate;    // 盈利分成比例（基点）
     
     // 平仓规则
     LiquidationRule liquidationRule;
@@ -164,6 +181,8 @@ struct Quote {
     uint256 premiumAmount;      // 期权费金额
     uint256 marginRate;         // 保证金比例
     uint256 marginAmount;       // 保证金金额
+    uint256 overnightRateBp;    // 隔夜利率 BP/天
+    uint256 profitShareRate;    // 盈利分成比例（基点）
     
     LiquidationRule liquidationRule;
     uint8 consecutiveDays;
