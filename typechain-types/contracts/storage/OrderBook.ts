@@ -32,6 +32,8 @@ export type OrderStruct = {
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: AddressLike;
+  contractStructure: BigNumberish;
   direction: BigNumberish;
   notionalUSDT: BigNumberish;
   strikePrice: BigNumberish;
@@ -44,8 +46,14 @@ export type OrderStruct = {
   buyerInitialMargin: BigNumberish;
   buyerCurrentMargin: BigNumberish;
   buyerMarginRate: BigNumberish;
+  buyerMaintenanceMarginRate: BigNumberish;
+  buyerLiquidationMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
+  premiumEscrowAmount: BigNumberish;
+  premiumReleasedAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -74,6 +82,8 @@ export type OrderStructOutput = [
   market: string,
   country: string,
   refPrice: string,
+  settlementToken: string,
+  contractStructure: bigint,
   direction: bigint,
   notionalUSDT: bigint,
   strikePrice: bigint,
@@ -86,8 +96,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint,
   buyerCurrentMargin: bigint,
   buyerMarginRate: bigint,
+  buyerMaintenanceMarginRate: bigint,
+  buyerLiquidationMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
+  premiumEscrowAmount: bigint,
+  premiumReleasedAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -114,6 +130,8 @@ export type OrderStructOutput = [
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: string;
+  contractStructure: bigint;
   direction: bigint;
   notionalUSDT: bigint;
   strikePrice: bigint;
@@ -126,8 +144,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint;
   buyerCurrentMargin: bigint;
   buyerMarginRate: bigint;
+  buyerMaintenanceMarginRate: bigint;
+  buyerLiquidationMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
+  premiumEscrowAmount: bigint;
+  premiumReleasedAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -156,6 +180,8 @@ export type QuoteStruct = {
   premiumAmount: BigNumberish;
   marginRate: BigNumberish;
   marginAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -173,6 +199,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint,
   marginRate: bigint,
   marginAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -188,6 +216,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint;
   marginRate: bigint;
   marginAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -225,6 +255,7 @@ export interface OrderBookInterface extends Interface {
       | "setOrderFinalFeedRequestedAt"
       | "setOrderMargin"
       | "setOrderMarginCallDeadline"
+      | "setOrderPremiumAccounting"
       | "setOrderPrice"
       | "setOrderSettledAt"
       | "setOrderStatus"
@@ -351,6 +382,10 @@ export interface OrderBookInterface extends Interface {
     values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "setOrderPremiumAccounting",
+    values: [BigNumberish, BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setOrderPrice",
     values: [BigNumberish, BigNumberish]
   ): string;
@@ -461,6 +496,10 @@ export interface OrderBookInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "setOrderMarginCallDeadline",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setOrderPremiumAccounting",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -765,6 +804,16 @@ export interface OrderBook extends BaseContract {
     "nonpayable"
   >;
 
+  setOrderPremiumAccounting: TypedContractMethod<
+    [
+      orderId: BigNumberish,
+      escrowAmount: BigNumberish,
+      releasedAmount: BigNumberish
+    ],
+    [void],
+    "nonpayable"
+  >;
+
   setOrderPrice: TypedContractMethod<
     [orderId: BigNumberish, price: BigNumberish],
     [void],
@@ -952,6 +1001,17 @@ export interface OrderBook extends BaseContract {
     nameOrSignature: "setOrderMarginCallDeadline"
   ): TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "setOrderPremiumAccounting"
+  ): TypedContractMethod<
+    [
+      orderId: BigNumberish,
+      escrowAmount: BigNumberish,
+      releasedAmount: BigNumberish
+    ],
     [void],
     "nonpayable"
   >;

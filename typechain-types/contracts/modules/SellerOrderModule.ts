@@ -30,11 +30,18 @@ export declare namespace NSTModuleTypes {
     market: string;
     country: string;
     refPrice: string;
+    settlementToken: AddressLike;
+    contractStructure: BigNumberish;
     direction: BigNumberish;
     notionalUSDT: BigNumberish;
     expiryTimestamp: BigNumberish;
     premiumRate: BigNumberish;
     marginAmount: BigNumberish;
+    buyerMarginRate: BigNumberish;
+    buyerMaintenanceMarginRate: BigNumberish;
+    buyerLiquidationMarginRate: BigNumberish;
+    overnightRateBp: BigNumberish;
+    profitShareRate: BigNumberish;
     liquidationRule: BigNumberish;
     consecutiveDays: BigNumberish;
     dailyLimitPercent: BigNumberish;
@@ -50,11 +57,18 @@ export declare namespace NSTModuleTypes {
     market: string,
     country: string,
     refPrice: string,
+    settlementToken: string,
+    contractStructure: bigint,
     direction: bigint,
     notionalUSDT: bigint,
     expiryTimestamp: bigint,
     premiumRate: bigint,
     marginAmount: bigint,
+    buyerMarginRate: bigint,
+    buyerMaintenanceMarginRate: bigint,
+    buyerLiquidationMarginRate: bigint,
+    overnightRateBp: bigint,
+    profitShareRate: bigint,
     liquidationRule: bigint,
     consecutiveDays: bigint,
     dailyLimitPercent: bigint,
@@ -68,11 +82,18 @@ export declare namespace NSTModuleTypes {
     market: string;
     country: string;
     refPrice: string;
+    settlementToken: string;
+    contractStructure: bigint;
     direction: bigint;
     notionalUSDT: bigint;
     expiryTimestamp: bigint;
     premiumRate: bigint;
     marginAmount: bigint;
+    buyerMarginRate: bigint;
+    buyerMaintenanceMarginRate: bigint;
+    buyerLiquidationMarginRate: bigint;
+    overnightRateBp: bigint;
+    profitShareRate: bigint;
     liquidationRule: bigint;
     consecutiveDays: bigint;
     dailyLimitPercent: bigint;

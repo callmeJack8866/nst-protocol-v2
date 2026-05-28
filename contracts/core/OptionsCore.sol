@@ -24,12 +24,18 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     event OrderCreated(uint256 indexed orderId, address indexed creator, bool isBuyerOrder, uint256 timestamp);
     event QuoteSubmitted(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 premiumRate, uint256 timestamp);
+    event QuoteRejected(uint256 indexed orderId, uint256 indexed quoteId, address indexed buyer, uint256 timestamp);
     event OrderMatched(uint256 indexed orderId, address indexed buyer, address indexed seller, uint256 timestamp);
     event OrderCancelled(uint256 indexed orderId, uint256 timestamp);
     event OrderStatusChanged(uint256 indexed orderId, OrderStatus oldStatus, OrderStatus newStatus, uint256 timestamp);
 
     error InvalidOrderId();
     error InvalidStatus();
+    error MaxActiveQuotesReachedForThisOrder();
+    error OrderExpired();
+    error ActiveBuyerRFQAlreadyExists();
+    error ActiveSellerOrderAlreadyExists();
+    error SellerAlreadyQuotedThisRFQ();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -212,6 +218,11 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
     function acceptQuote(uint256 quoteId) external {
         (uint256 orderId, address seller) = quoteModule.acceptQuote(msg.sender, quoteId);
         emit OrderMatched(orderId, msg.sender, seller, block.timestamp);
+    }
+
+    function rejectQuote(uint256 quoteId) external {
+        uint256 orderId = quoteModule.rejectQuote(msg.sender, quoteId);
+        emit QuoteRejected(orderId, quoteId, msg.sender, block.timestamp);
     }
 
     function acceptSellerOrder(uint256 orderId) external validOrder(orderId) {

@@ -32,6 +32,7 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
     error InvalidOptionBuyerMargin();
     error BuyerMarginRateOutOfRange();
     error InvalidBuyerMarginLadder();
+    error ActiveBuyerRFQAlreadyExists();
 
     uint256 private constant MIN_STRUCTURED_BUYER_MARGIN_RATE = 500;
     uint256 private constant MAX_BUYER_MARGIN_RATE = 10000;
@@ -71,6 +72,7 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
             if (p.buyerMarginRate < MIN_STRUCTURED_BUYER_MARGIN_RATE || p.buyerMarginRate > MAX_BUYER_MARGIN_RATE) revert BuyerMarginRateOutOfRange();
             if (!(p.buyerLiquidationMarginRate < p.buyerMaintenanceMarginRate && p.buyerMaintenanceMarginRate < p.buyerMarginRate)) revert InvalidBuyerMarginLadder();
         }
+        if (_hasActiveSameClassRFQ(actor, p)) revert ActiveBuyerRFQAlreadyExists();
 
         uint256 buyerPremiumReserve = (p.notionalUSDT * p.maxPremiumRate) / 10000;
         uint256 buyerMarginAmount = (p.notionalUSDT * p.buyerMarginRate) / 10000;
@@ -143,5 +145,29 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         if (buyerRefund > 0) {
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerRefund);
         }
+    }
+
+    function _hasActiveSameClassRFQ(address actor, NSTModuleTypes.BuyerRFQParams calldata p) internal view returns (bool) {
+        bytes32 newAssetKey = _assetKey(p.underlyingCode, p.underlyingName);
+        uint256 nextId = orderBook.nextOrderId();
+        for (uint256 orderId = 1; orderId < nextId; orderId++) {
+            Order memory existing = orderBook.getOrder(orderId);
+            if (
+                existing.buyer == actor &&
+                existing.seller == address(0) &&
+                (existing.status == OrderStatus.RFQ_CREATED || existing.status == OrderStatus.QUOTING) &&
+                block.timestamp <= existing.createdAt + config.rfqValidityPeriod() &&
+                existing.contractStructure == p.contractStructure &&
+                existing.direction == p.direction &&
+                _assetKey(existing.underlyingCode, existing.underlyingName) == newAssetKey
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function _assetKey(string memory code, string memory name) internal pure returns (bytes32) {
+        return bytes(code).length > 0 ? keccak256(bytes(code)) : keccak256(bytes(name));
     }
 }

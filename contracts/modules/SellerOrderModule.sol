@@ -27,12 +27,14 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
     error ExpiryMustBeInFuture();
     error NotSeller();
     error NotionalMustBePositive();
+    error OrderExpired();
     error OrderNotAvailable();
     error UnsupportedSettlementToken();
     error InvalidOptionBuyerMargin();
     error BuyerMarginRateOutOfRange();
     error InvalidBuyerMarginLadder();
     error InvalidProfitShareRate();
+    error ActiveSellerOrderAlreadyExists();
 
     uint256 private constant MIN_STRUCTURED_BUYER_MARGIN_RATE = 500;
     uint256 private constant MAX_BUYER_MARGIN_RATE = 10000;
@@ -74,6 +76,7 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         }
         if (p.contractStructure != ContractStructure.WinWinStructure && p.profitShareRate != 0) revert InvalidProfitShareRate();
         if (p.profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
+        if (_hasActiveSameClassSellerOrder(actor, p)) revert ActiveSellerOrderAlreadyExists();
 
         vaultManager.collectFee(actor, address(usdt), config.creationFee(), "creation_fee");
         vaultManager.depositMargin(actor, address(usdt), p.marginAmount);
@@ -129,6 +132,7 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
     function acceptSellerOrder(address actor, uint256 orderId) external onlyRole(CORE_ROLE) nonReentrant {
         Order memory order = orderBook.getOrder(orderId);
         if (order.status != OrderStatus.RFQ_CREATED || order.seller == address(0)) revert OrderNotAvailable();
+        if (block.timestamp > order.createdAt + config.rfqValidityPeriod()) revert OrderExpired();
         if (actor == order.seller) revert NotSeller();
 
         order.buyer = actor;
@@ -149,5 +153,29 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         vaultManager.collectFee(actor, address(usdt), tradingFee, "trading_fee");
         orderBook.setOrder(orderId, order);
         orderBook.addBuyerOrder(actor, orderId);
+    }
+
+    function _hasActiveSameClassSellerOrder(address actor, NSTModuleTypes.SellerOrderParams calldata p) internal view returns (bool) {
+        bytes32 newAssetKey = _assetKey(p.underlyingCode, p.underlyingName);
+        uint256 nextId = orderBook.nextOrderId();
+        for (uint256 orderId = 1; orderId < nextId; orderId++) {
+            Order memory existing = orderBook.getOrder(orderId);
+            if (
+                existing.seller == actor &&
+                existing.buyer == address(0) &&
+                existing.status == OrderStatus.RFQ_CREATED &&
+                block.timestamp <= existing.createdAt + config.rfqValidityPeriod() &&
+                existing.contractStructure == p.contractStructure &&
+                existing.direction == p.direction &&
+                _assetKey(existing.underlyingCode, existing.underlyingName) == newAssetKey
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function _assetKey(string memory code, string memory name) internal pure returns (bytes32) {
+        return bytes(code).length > 0 ? keccak256(bytes(code)) : keccak256(bytes(name));
     }
 }

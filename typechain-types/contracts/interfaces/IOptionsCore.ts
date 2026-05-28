@@ -32,6 +32,8 @@ export type OrderStruct = {
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: AddressLike;
+  contractStructure: BigNumberish;
   direction: BigNumberish;
   notionalUSDT: BigNumberish;
   strikePrice: BigNumberish;
@@ -44,8 +46,14 @@ export type OrderStruct = {
   buyerInitialMargin: BigNumberish;
   buyerCurrentMargin: BigNumberish;
   buyerMarginRate: BigNumberish;
+  buyerMaintenanceMarginRate: BigNumberish;
+  buyerLiquidationMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
+  premiumEscrowAmount: BigNumberish;
+  premiumReleasedAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -74,6 +82,8 @@ export type OrderStructOutput = [
   market: string,
   country: string,
   refPrice: string,
+  settlementToken: string,
+  contractStructure: bigint,
   direction: bigint,
   notionalUSDT: bigint,
   strikePrice: bigint,
@@ -86,8 +96,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint,
   buyerCurrentMargin: bigint,
   buyerMarginRate: bigint,
+  buyerMaintenanceMarginRate: bigint,
+  buyerLiquidationMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
+  premiumEscrowAmount: bigint,
+  premiumReleasedAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -114,6 +130,8 @@ export type OrderStructOutput = [
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: string;
+  contractStructure: bigint;
   direction: bigint;
   notionalUSDT: bigint;
   strikePrice: bigint;
@@ -126,8 +144,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint;
   buyerCurrentMargin: bigint;
   buyerMarginRate: bigint;
+  buyerMaintenanceMarginRate: bigint;
+  buyerLiquidationMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
+  premiumEscrowAmount: bigint;
+  premiumReleasedAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -156,6 +180,8 @@ export type QuoteStruct = {
   premiumAmount: BigNumberish;
   marginRate: BigNumberish;
   marginAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -173,6 +199,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint,
   marginRate: bigint,
   marginAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -188,6 +216,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint;
   marginRate: bigint;
   marginAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -210,6 +240,7 @@ export interface IOptionsCoreInterface extends Interface {
       | "getSellerOrders"
       | "onFeedRequested"
       | "processFeedCallback"
+      | "rejectQuote"
       | "submitQuote"
   ): FunctionFragment;
 
@@ -250,6 +281,10 @@ export interface IOptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      AddressLike,
+      BigNumberish,
+      BigNumberish,
       AddressLike,
       BigNumberish,
       BigNumberish,
@@ -272,6 +307,13 @@ export interface IOptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      AddressLike,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -307,8 +349,14 @@ export interface IOptionsCoreInterface extends Interface {
     values: [BigNumberish, BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "rejectQuote",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "submitQuote",
     values: [
+      BigNumberish,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -351,6 +399,10 @@ export interface IOptionsCoreInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "processFeedCallback",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "rejectQuote",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -572,7 +624,11 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
       buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
       arbitrationWindow: BigNumberish,
@@ -599,6 +655,13 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -643,11 +706,19 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
 
+  rejectQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   submitQuote: TypedContractMethod<
     [
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish
@@ -683,7 +754,11 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
       buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
       arbitrationWindow: BigNumberish,
@@ -711,6 +786,13 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -753,12 +835,17 @@ export interface IOptionsCore extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "rejectQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "submitQuote"
   ): TypedContractMethod<
     [
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish

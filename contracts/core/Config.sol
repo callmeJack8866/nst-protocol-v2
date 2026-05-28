@@ -129,8 +129,8 @@ contract Config is Initializable, AccessControlUpgradeable, PausableUpgradeable,
         __Pausable_init();
         __UUPSUpgradeable_init();
 
-        rfqValidityPeriod = 2 hours;
-        quoteValidityPeriod = 30 minutes;
+        rfqValidityPeriod = 60 minutes;
+        quoteValidityPeriod = 60 minutes;
         initialFeedDeadline = 10 minutes;
         closingFeedDeadline = 10 minutes;
         defaultMarginCallDeadline = 12 hours;

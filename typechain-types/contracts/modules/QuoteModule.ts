@@ -36,6 +36,7 @@ export interface QuoteModuleInterface extends Interface {
       | "initialize"
       | "orderBook"
       | "proxiableUUID"
+      | "rejectQuote"
       | "renounceRole"
       | "revokeRole"
       | "seatManager"
@@ -97,6 +98,10 @@ export interface QuoteModuleInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "rejectQuote",
+    values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "renounceRole",
     values: [BytesLike, AddressLike]
   ): string;
@@ -112,6 +117,8 @@ export interface QuoteModuleInterface extends Interface {
     functionFragment: "submitQuote",
     values: [
       AddressLike,
+      BigNumberish,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -158,6 +165,10 @@ export interface QuoteModuleInterface extends Interface {
   decodeFunctionResult(functionFragment: "orderBook", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "proxiableUUID",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "rejectQuote",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -382,6 +393,12 @@ export interface QuoteModule extends BaseContract {
 
   proxiableUUID: TypedContractMethod<[], [string], "view">;
 
+  rejectQuote: TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+
   renounceRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
     [void],
@@ -402,6 +419,8 @@ export interface QuoteModule extends BaseContract {
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish
@@ -490,6 +509,13 @@ export interface QuoteModule extends BaseContract {
     nameOrSignature: "proxiableUUID"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
+    nameOrSignature: "rejectQuote"
+  ): TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
     [role: BytesLike, account: AddressLike],
@@ -514,6 +540,8 @@ export interface QuoteModule extends BaseContract {
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish

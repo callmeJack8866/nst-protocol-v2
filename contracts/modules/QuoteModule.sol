@@ -28,10 +28,12 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error NotBuyer();
     error NotSeller();
     error OrderNotAcceptingQuotes();
+    error OrderExpired();
     error PremiumRateTooHigh();
     error QuoteExpired();
     error QuoteNotActive();
     error InvalidProfitShareRate();
+    error SellerAlreadyQuotedThisRFQ();
 
     uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
 
@@ -67,6 +69,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     ) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 quoteId) {
         Order memory order = orderBook.getOrder(orderId);
         if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
+        uint256 orderExpiresAt = order.createdAt + config.rfqValidityPeriod();
+        if (block.timestamp > orderExpiresAt) revert OrderExpired();
         if (order.sellerType == SellerType.SeatSeller) {
             if (address(seatManager) == address(0) || !seatManager.isValidSeat(actor)) revert NotSeller();
         } else if (order.sellerType == SellerType.DesignatedSeller) {
@@ -77,6 +81,9 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 activeQuoteCount = 0;
         for (uint256 i = 0; i < existingQuotes.length; i++) {
             if (existingQuotes[i].status == QuoteStatus.Active) {
+                if (existingQuotes[i].seller == actor && block.timestamp <= existingQuotes[i].expiresAt) {
+                    revert SellerAlreadyQuotedThisRFQ();
+                }
                 activeQuoteCount++;
             }
         }
@@ -105,7 +112,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.consecutiveDays = consecutiveDays;
         quote.dailyLimitPercent = dailyLimitPercent;
         quote.createdAt = block.timestamp;
-        quote.expiresAt = block.timestamp + config.quoteValidityPeriod();
+        quote.expiresAt = orderExpiresAt;
         quote.status = QuoteStatus.Active;
 
         quoteId = orderBook.createQuote(orderId, quote);
@@ -118,10 +125,11 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     function acceptQuote(address actor, uint256 quoteId) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId, address seller) {
         Quote memory quote = orderBook.getQuote(quoteId);
         if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
-        if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
         Order memory order = orderBook.getOrder(quote.orderId);
         if (actor != order.buyer) revert NotBuyer();
+        if (block.timestamp > order.createdAt + config.rfqValidityPeriod()) revert OrderExpired();
+        if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
         order.status = OrderStatus.MATCHED;
         order.seller = quote.seller;
@@ -161,5 +169,46 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         orderBook.setOrder(order.orderId, order);
         orderBook.addSellerOrder(quote.seller, order.orderId);
         return (order.orderId, quote.seller);
+    }
+
+    function rejectQuote(address actor, uint256 quoteId) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
+        Quote memory quote = orderBook.getQuote(quoteId);
+        if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
+
+        Order memory order = orderBook.getOrder(quote.orderId);
+        if (actor != order.buyer) revert NotBuyer();
+        if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
+        if (block.timestamp > order.createdAt + config.rfqValidityPeriod()) revert OrderExpired();
+        if (block.timestamp > quote.expiresAt) revert QuoteExpired();
+
+        quote.status = QuoteStatus.Rejected;
+        orderBook.setQuote(quoteId, quote);
+        if (quote.marginAmount > 0) {
+            vaultManager.withdrawMargin(quote.seller, address(usdt), quote.marginAmount);
+        }
+
+        Quote[] memory allQuotes = orderBook.getQuotes(order.orderId);
+        uint256 activeQuoteCount = 0;
+        uint256 rejectedQuoteCount = 0;
+        for (uint256 i = 0; i < allQuotes.length; i++) {
+            if (allQuotes[i].status == QuoteStatus.Active) {
+                activeQuoteCount++;
+            } else if (allQuotes[i].status == QuoteStatus.Rejected) {
+                rejectedQuoteCount++;
+            }
+        }
+
+        if (activeQuoteCount == 0 && rejectedQuoteCount >= config.maxQuotesPerBuyerOrder()) {
+            uint256 buyerRefund = order.buyerPremiumReserve + order.buyerCurrentMargin;
+            order.buyerPremiumReserve = 0;
+            order.buyerCurrentMargin = 0;
+            order.status = OrderStatus.CANCELLED;
+            orderBook.setOrder(order.orderId, order);
+            if (buyerRefund > 0) {
+                vaultManager.withdrawMargin(order.buyer, address(usdt), buyerRefund);
+            }
+        }
+
+        return order.orderId;
     }
 }

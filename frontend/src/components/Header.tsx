@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { getTargetChainConfig } from '../contracts/config';
 import { useWalletContext } from '../context/WalletContext';
 
 type NavItem = {
@@ -84,6 +85,7 @@ const Header = () => {
   const { isConnected, account, connect } = useWalletContext();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const targetChain = getTargetChainConfig();
 
   const formattedAddress = useMemo(() => {
     if (!account) return '';
@@ -161,7 +163,7 @@ const Header = () => {
             </button>
 
             <div className="glass inline-flex h-9 items-center rounded-full bg-transparent px-3">
-              <span className="text-xs font-semibold text-foreground">BSC</span>
+              <span className="text-xs font-semibold text-foreground">{targetChain.name}</span>
             </div>
 
             {!isConnected ? (

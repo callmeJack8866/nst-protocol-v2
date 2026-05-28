@@ -85,6 +85,7 @@ interface IOptionsCore {
     ) external returns (uint256 orderId);
 
     function acceptQuote(uint256 quoteId) external;
+    function rejectQuote(uint256 quoteId) external;
     function cancelRFQ(uint256 orderId) external;
 
     // ==================== 卖方功能 ====================

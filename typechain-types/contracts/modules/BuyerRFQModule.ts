@@ -30,11 +30,15 @@ export declare namespace NSTModuleTypes {
     market: string;
     country: string;
     refPrice: string;
+    settlementToken: AddressLike;
+    contractStructure: BigNumberish;
     direction: BigNumberish;
     notionalUSDT: BigNumberish;
     expiryTimestamp: BigNumberish;
     maxPremiumRate: BigNumberish;
     buyerMarginRate: BigNumberish;
+    buyerMaintenanceMarginRate: BigNumberish;
+    buyerLiquidationMarginRate: BigNumberish;
     minMarginRate: BigNumberish;
     acceptedSellerType: BigNumberish;
     designatedSeller: AddressLike;
@@ -53,11 +57,15 @@ export declare namespace NSTModuleTypes {
     market: string,
     country: string,
     refPrice: string,
+    settlementToken: string,
+    contractStructure: bigint,
     direction: bigint,
     notionalUSDT: bigint,
     expiryTimestamp: bigint,
     maxPremiumRate: bigint,
     buyerMarginRate: bigint,
+    buyerMaintenanceMarginRate: bigint,
+    buyerLiquidationMarginRate: bigint,
     minMarginRate: bigint,
     acceptedSellerType: bigint,
     designatedSeller: string,
@@ -74,11 +82,15 @@ export declare namespace NSTModuleTypes {
     market: string;
     country: string;
     refPrice: string;
+    settlementToken: string;
+    contractStructure: bigint;
     direction: bigint;
     notionalUSDT: bigint;
     expiryTimestamp: bigint;
     maxPremiumRate: bigint;
     buyerMarginRate: bigint;
+    buyerMaintenanceMarginRate: bigint;
+    buyerLiquidationMarginRate: bigint;
     minMarginRate: bigint;
     acceptedSellerType: bigint;
     designatedSeller: string;

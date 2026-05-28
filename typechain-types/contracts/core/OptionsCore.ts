@@ -32,6 +32,8 @@ export type OrderStruct = {
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: AddressLike;
+  contractStructure: BigNumberish;
   direction: BigNumberish;
   notionalUSDT: BigNumberish;
   strikePrice: BigNumberish;
@@ -44,8 +46,14 @@ export type OrderStruct = {
   buyerInitialMargin: BigNumberish;
   buyerCurrentMargin: BigNumberish;
   buyerMarginRate: BigNumberish;
+  buyerMaintenanceMarginRate: BigNumberish;
+  buyerLiquidationMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
+  premiumEscrowAmount: BigNumberish;
+  premiumReleasedAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -74,6 +82,8 @@ export type OrderStructOutput = [
   market: string,
   country: string,
   refPrice: string,
+  settlementToken: string,
+  contractStructure: bigint,
   direction: bigint,
   notionalUSDT: bigint,
   strikePrice: bigint,
@@ -86,8 +96,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint,
   buyerCurrentMargin: bigint,
   buyerMarginRate: bigint,
+  buyerMaintenanceMarginRate: bigint,
+  buyerLiquidationMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
+  premiumEscrowAmount: bigint,
+  premiumReleasedAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -114,6 +130,8 @@ export type OrderStructOutput = [
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: string;
+  contractStructure: bigint;
   direction: bigint;
   notionalUSDT: bigint;
   strikePrice: bigint;
@@ -126,8 +144,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint;
   buyerCurrentMargin: bigint;
   buyerMarginRate: bigint;
+  buyerMaintenanceMarginRate: bigint;
+  buyerLiquidationMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
+  premiumEscrowAmount: bigint;
+  premiumReleasedAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -156,6 +180,8 @@ export type QuoteStruct = {
   premiumAmount: BigNumberish;
   marginRate: BigNumberish;
   marginAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -173,6 +199,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint,
   marginRate: bigint,
   marginAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -188,6 +216,8 @@ export type QuoteStructOutput = [
   premiumAmount: bigint;
   marginRate: bigint;
   marginAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -225,6 +255,7 @@ export interface OptionsCoreInterface extends Interface {
       | "processFeedCallback"
       | "proxiableUUID"
       | "quoteModule"
+      | "rejectQuote"
       | "renounceRole"
       | "revokeRole"
       | "sellerOrderModule"
@@ -236,6 +267,7 @@ export interface OptionsCoreInterface extends Interface {
       | "updateOrderFinalFeedRequestedAt"
       | "updateOrderMargin"
       | "updateOrderMarginCallDeadline"
+      | "updateOrderPremiumAccounting"
       | "updateOrderPrice"
       | "updateOrderSettledAt"
       | "updateOrderStatus"
@@ -253,6 +285,7 @@ export interface OptionsCoreInterface extends Interface {
       | "OrderCreated"
       | "OrderMatched"
       | "OrderStatusChanged"
+      | "QuoteRejected"
       | "QuoteSubmitted"
       | "RoleAdminChanged"
       | "RoleGranted"
@@ -307,6 +340,10 @@ export interface OptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      AddressLike,
+      BigNumberish,
+      BigNumberish,
       AddressLike,
       BigNumberish,
       BigNumberish,
@@ -329,6 +366,13 @@ export interface OptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      AddressLike,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -408,6 +452,10 @@ export interface OptionsCoreInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "rejectQuote",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "renounceRole",
     values: [BytesLike, AddressLike]
   ): string;
@@ -426,6 +474,8 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "submitQuote",
     values: [
+      BigNumberish,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -457,6 +507,10 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "updateOrderMarginCallDeadline",
     values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "updateOrderPremiumAccounting",
+    values: [BigNumberish, BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "updateOrderPrice",
@@ -564,6 +618,10 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "rejectQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "renounceRole",
     data: BytesLike
   ): Result;
@@ -599,6 +657,10 @@ export interface OptionsCoreInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "updateOrderMarginCallDeadline",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "updateOrderPremiumAccounting",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -741,6 +803,31 @@ export namespace OrderStatusChangedEvent {
     orderId: bigint;
     oldStatus: bigint;
     newStatus: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace QuoteRejectedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    quoteId: BigNumberish,
+    buyer: AddressLike,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    quoteId: bigint,
+    buyer: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    quoteId: bigint;
+    buyer: string;
     timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
@@ -930,7 +1017,11 @@ export interface OptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
       buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
       arbitrationWindow: BigNumberish,
@@ -957,6 +1048,13 @@ export interface OptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -1040,6 +1138,12 @@ export interface OptionsCore extends BaseContract {
 
   quoteModule: TypedContractMethod<[], [string], "view">;
 
+  rejectQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   renounceRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
     [void],
@@ -1070,6 +1174,8 @@ export interface OptionsCore extends BaseContract {
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish
@@ -1110,6 +1216,16 @@ export interface OptionsCore extends BaseContract {
 
   updateOrderMarginCallDeadline: TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  updateOrderPremiumAccounting: TypedContractMethod<
+    [
+      orderId: BigNumberish,
+      escrowAmount: BigNumberish,
+      releasedAmount: BigNumberish
+    ],
     [void],
     "nonpayable"
   >;
@@ -1192,7 +1308,11 @@ export interface OptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       maxPremiumRate: BigNumberish,
       buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
       minMarginRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
       designatedSeller: AddressLike,
       arbitrationWindow: BigNumberish,
@@ -1220,6 +1340,13 @@ export interface OptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
+      settlementToken: AddressLike,
+      contractStructure: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -1311,6 +1438,9 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "quoteModule"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
+    nameOrSignature: "rejectQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
     [role: BytesLike, account: AddressLike],
@@ -1346,6 +1476,8 @@ export interface OptionsCore extends BaseContract {
       orderId: BigNumberish,
       premiumRate: BigNumberish,
       marginRate: BigNumberish,
+      overnightRateBp: BigNumberish,
+      profitShareRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish
@@ -1388,6 +1520,17 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "updateOrderMarginCallDeadline"
   ): TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "updateOrderPremiumAccounting"
+  ): TypedContractMethod<
+    [
+      orderId: BigNumberish,
+      escrowAmount: BigNumberish,
+      releasedAmount: BigNumberish
+    ],
     [void],
     "nonpayable"
   >;
@@ -1482,6 +1625,13 @@ export interface OptionsCore extends BaseContract {
     OrderStatusChangedEvent.InputTuple,
     OrderStatusChangedEvent.OutputTuple,
     OrderStatusChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "QuoteRejected"
+  ): TypedContractEvent<
+    QuoteRejectedEvent.InputTuple,
+    QuoteRejectedEvent.OutputTuple,
+    QuoteRejectedEvent.OutputObject
   >;
   getEvent(
     key: "QuoteSubmitted"
@@ -1595,6 +1745,17 @@ export interface OptionsCore extends BaseContract {
       OrderStatusChangedEvent.InputTuple,
       OrderStatusChangedEvent.OutputTuple,
       OrderStatusChangedEvent.OutputObject
+    >;
+
+    "QuoteRejected(uint256,uint256,address,uint256)": TypedContractEvent<
+      QuoteRejectedEvent.InputTuple,
+      QuoteRejectedEvent.OutputTuple,
+      QuoteRejectedEvent.OutputObject
+    >;
+    QuoteRejected: TypedContractEvent<
+      QuoteRejectedEvent.InputTuple,
+      QuoteRejectedEvent.OutputTuple,
+      QuoteRejectedEvent.OutputObject
     >;
 
     "QuoteSubmitted(uint256,uint256,address,uint256,uint256)": TypedContractEvent<

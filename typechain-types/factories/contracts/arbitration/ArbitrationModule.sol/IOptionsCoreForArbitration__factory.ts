@@ -62,6 +62,16 @@ const _abi = [
             type: "string",
           },
           {
+            internalType: "address",
+            name: "settlementToken",
+            type: "address",
+          },
+          {
+            internalType: "enum ContractStructure",
+            name: "contractStructure",
+            type: "uint8",
+          },
+          {
             internalType: "enum Direction",
             name: "direction",
             type: "uint8",
@@ -123,12 +133,42 @@ const _abi = [
           },
           {
             internalType: "uint256",
+            name: "buyerMaintenanceMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerLiquidationMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
             name: "minMarginRate",
             type: "uint256",
           },
           {
             internalType: "uint256",
             name: "maxPremiumRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "premiumEscrowAmount",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "premiumReleasedAmount",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "overnightRateBp",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "profitShareRate",
             type: "uint256",
           },
           {

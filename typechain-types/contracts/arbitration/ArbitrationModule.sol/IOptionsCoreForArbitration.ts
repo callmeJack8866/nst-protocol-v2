@@ -30,6 +30,8 @@ export type OrderStruct = {
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: AddressLike;
+  contractStructure: BigNumberish;
   direction: BigNumberish;
   notionalUSDT: BigNumberish;
   strikePrice: BigNumberish;
@@ -42,8 +44,14 @@ export type OrderStruct = {
   buyerInitialMargin: BigNumberish;
   buyerCurrentMargin: BigNumberish;
   buyerMarginRate: BigNumberish;
+  buyerMaintenanceMarginRate: BigNumberish;
+  buyerLiquidationMarginRate: BigNumberish;
   minMarginRate: BigNumberish;
   maxPremiumRate: BigNumberish;
+  premiumEscrowAmount: BigNumberish;
+  premiumReleasedAmount: BigNumberish;
+  overnightRateBp: BigNumberish;
+  profitShareRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -72,6 +80,8 @@ export type OrderStructOutput = [
   market: string,
   country: string,
   refPrice: string,
+  settlementToken: string,
+  contractStructure: bigint,
   direction: bigint,
   notionalUSDT: bigint,
   strikePrice: bigint,
@@ -84,8 +94,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint,
   buyerCurrentMargin: bigint,
   buyerMarginRate: bigint,
+  buyerMaintenanceMarginRate: bigint,
+  buyerLiquidationMarginRate: bigint,
   minMarginRate: bigint,
   maxPremiumRate: bigint,
+  premiumEscrowAmount: bigint,
+  premiumReleasedAmount: bigint,
+  overnightRateBp: bigint,
+  profitShareRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -112,6 +128,8 @@ export type OrderStructOutput = [
   market: string;
   country: string;
   refPrice: string;
+  settlementToken: string;
+  contractStructure: bigint;
   direction: bigint;
   notionalUSDT: bigint;
   strikePrice: bigint;
@@ -124,8 +142,14 @@ export type OrderStructOutput = [
   buyerInitialMargin: bigint;
   buyerCurrentMargin: bigint;
   buyerMarginRate: bigint;
+  buyerMaintenanceMarginRate: bigint;
+  buyerLiquidationMarginRate: bigint;
   minMarginRate: bigint;
   maxPremiumRate: bigint;
+  premiumEscrowAmount: bigint;
+  premiumReleasedAmount: bigint;
+  overnightRateBp: bigint;
+  profitShareRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;

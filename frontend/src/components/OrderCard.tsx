@@ -14,6 +14,7 @@ interface OrderCardProps {
     notionalUSDT: number;
     premiumRate: number;
     expiryTimestamp: number;
+    marketExpiresAt?: number;
     status: string;
     sellerType: string;
     refPrice?: string;
@@ -113,9 +114,9 @@ export function OrderCard({ order, onAction, onOpenDetail, actionLabel }: OrderC
           </div>
           <div>
             <div className="text-[12px] text-muted-foreground">到期日</div>
-            <div className="mt-1 text-[14px] font-medium text-foreground">{formatDate(order.expiryTimestamp)}</div>
-            <div className={`mt-1 text-[12px] ${currentTime >= order.expiryTimestamp ? 'text-rose-300' : 'text-amber-200'}`}>
-              {formatExpiryCountdown(order.expiryTimestamp)}
+            <div className="mt-1 text-[14px] font-medium text-foreground">{formatDate(order.marketExpiresAt || order.expiryTimestamp)}</div>
+            <div className={`mt-1 text-[12px] ${currentTime >= (order.marketExpiresAt || order.expiryTimestamp) ? 'text-rose-300' : 'text-amber-200'}`}>
+              {formatExpiryCountdown(order.marketExpiresAt || order.expiryTimestamp)}
             </div>
           </div>
         </div>

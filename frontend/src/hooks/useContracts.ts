@@ -3,6 +3,7 @@ import { Contract, parseUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI } from '../contracts/abis';
+import { isBuyerRfqOpenForMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
 
 const readResultField = (value: any, key: string, index: number) => {
     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
@@ -352,7 +353,8 @@ export function useOptions() {
         }
     }, [optionsCore, account]);
 
-    // Fetch all active RFQs (orders with status RFQ_CREATED or QUOTING)
+    // Fetch public buyer RFQs. RFQ_CREATED and QUOTING remain public until the
+    // quote capacity is full; MATCHED orders are excluded by status.
     const getAllActiveRFQs = useCallback(async () => {
         if (!optionsCore) return [];
         try {
@@ -363,10 +365,10 @@ export function useOptions() {
             for (let i = 1; i < totalOrders; i++) {
                 try {
                     const order = await optionsCore.getOrder(i);
-                    // Status 0 = RFQ_CREATED, 1 = QUOTING (active buyer orders)
+                    // Status 0 = RFQ_CREATED, 1 = QUOTING.
                     // Also check if buyer address exists (buyer orders have buyer != 0x0)
                     if (order.buyer !== '0x0000000000000000000000000000000000000000' &&
-                        (Number(order.status) === 0 || Number(order.status) === 1)) {
+                        isBuyerRfqOpenForMarket(order)) {
                         const maxPremiumRate = Number(order.maxPremiumRate);
                         const minMarginRate = Number(order.minMarginRate);
                         const notionalUSDT = BigInt(order.notionalUSDT.toString());
@@ -453,7 +455,7 @@ export function useOptions() {
 
                     // Check if status indicates pending seller order
                     // Note: Actual status code depends on contract implementation
-                    if (isSellerOrder && Number(order.status) <= 1) {
+                    if (isSellerOrder && isSellerOrderOpenForMarket(order)) {
                         activeSellerOrders.push({
                             orderId: Number(order.orderId),
                             seller: order.seller,
@@ -638,14 +640,14 @@ export function useOptions() {
             for (let i = 1; i < totalOrders; i++) {
                 try {
 	                    const quotes = await activeOptionsCore.getQuotes(i);
-	                    const ownActiveQuote = quotes.find((quote: any) => readResultNumber(quote, 'status', 15) === 0 && readResultAddress(quote, 'seller', 2).toLowerCase() === sellerAddress);
-	                    if (!ownActiveQuote) continue;
+	                    const ownQuote = quotes.find((quote: any) => readResultAddress(quote, 'seller', 2).toLowerCase() === sellerAddress);
+	                    if (!ownQuote) continue;
 
 	                    const order = await activeOptionsCore.getOrder(i);
 	                    quotedOrders.push({
 	                        orderId: readResultNumber(order, 'orderId', 0),
 	                        buyer: readResultAddress(order, 'buyer', 1),
-	                        seller: readResultAddress(ownActiveQuote, 'seller', 2),
+	                        seller: readResultAddress(ownQuote, 'seller', 2),
 	                        underlyingName: readResultText(order, 'underlyingName', 3),
 	                        underlyingCode: readResultText(order, 'underlyingCode', 4),
 	                        market: readResultText(order, 'market', 5),
@@ -657,24 +659,24 @@ export function useOptions() {
 	                        notionalUSDT: readResultBigInt(order, 'notionalUSDT', 11),
 	                        strikePrice: readResultBigInt(order, 'strikePrice', 12),
 	                        expiryTimestamp: readResultNumber(order, 'expiryTimestamp', 13),
-	                        premiumRate: readResultNumber(ownActiveQuote, 'premiumRate', 4),
-	                        premiumAmount: readResultBigInt(ownActiveQuote, 'premiumAmount', 5),
+	                        premiumRate: readResultNumber(ownQuote, 'premiumRate', 4),
+	                        premiumAmount: readResultBigInt(ownQuote, 'premiumAmount', 5),
 	                        premiumEscrowAmount: readResultBigInt(order, 'premiumEscrowAmount', 26),
 	                        premiumReleasedAmount: readResultBigInt(order, 'premiumReleasedAmount', 27),
-	                        marginAmount: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
-	                        initialMargin: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
-	                        currentMargin: readResultBigInt(ownActiveQuote, 'marginAmount', 7),
-	                        marginRate: readResultNumber(ownActiveQuote, 'marginRate', 6),
+	                        marginAmount: readResultBigInt(ownQuote, 'marginAmount', 7),
+	                        initialMargin: readResultBigInt(ownQuote, 'marginAmount', 7),
+	                        currentMargin: readResultBigInt(ownQuote, 'marginAmount', 7),
+	                        marginRate: readResultNumber(ownQuote, 'marginRate', 6),
 	                        buyerMarginRate: readResultNumber(order, 'buyerMarginRate', 21),
 	                        buyerMaintenanceMarginRate: readResultNumber(order, 'buyerMaintenanceMarginRate', 22),
 	                        buyerLiquidationMarginRate: readResultNumber(order, 'buyerLiquidationMarginRate', 23),
 	                        minMarginRate: readResultNumber(order, 'minMarginRate', 24),
 	                        maxPremiumRate: readResultNumber(order, 'maxPremiumRate', 25),
-	                        overnightRateBp: readResultNumber(ownActiveQuote, 'overnightRateBp', 8),
-	                        profitShareRate: readResultNumber(ownActiveQuote, 'profitShareRate', 9),
-	                        liquidationRule: readResultNumber(ownActiveQuote, 'liquidationRule', 10),
-	                        consecutiveDays: readResultNumber(ownActiveQuote, 'consecutiveDays', 11),
-	                        dailyLimitPercent: readResultNumber(ownActiveQuote, 'dailyLimitPercent', 12),
+	                        overnightRateBp: readResultNumber(ownQuote, 'overnightRateBp', 8),
+	                        profitShareRate: readResultNumber(ownQuote, 'profitShareRate', 9),
+	                        liquidationRule: readResultNumber(ownQuote, 'liquidationRule', 10),
+	                        consecutiveDays: readResultNumber(ownQuote, 'consecutiveDays', 11),
+	                        dailyLimitPercent: readResultNumber(ownQuote, 'dailyLimitPercent', 12),
 	                        exerciseDelay: readResultNumber(order, 'exerciseDelay', 33),
 	                        sellerType: readResultNumber(order, 'sellerType', 34),
 	                        designatedSeller: readResultAddress(order, 'designatedSeller', 35),
@@ -683,15 +685,15 @@ export function useOptions() {
 	                        dividendAdjustment: Boolean(readResultField(order, 'dividendAdjustment', 38)),
 	                        feedRule: readResultNumber(order, 'feedRule', 39),
 	                        status: readResultNumber(order, 'status', 40),
-	                        createdAt: readResultNumber(order, 'createdAt', 41) || readResultNumber(ownActiveQuote, 'createdAt', 13),
+	                        createdAt: readResultNumber(order, 'createdAt', 41) || readResultNumber(ownQuote, 'createdAt', 13),
 	                        matchedAt: readResultNumber(order, 'matchedAt', 42),
 	                        settledAt: readResultNumber(order, 'settledAt', 43),
 	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 44),
 	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 45),
 	                        dividendAmount: readResultBigInt(order, 'dividendAmount', 46),
-	                        quoteId: readResultNumber(ownActiveQuote, 'quoteId', 0),
-	                        quoteStatus: readResultNumber(ownActiveQuote, 'status', 15),
-	                        quoteExpiresAt: readResultNumber(ownActiveQuote, 'expiresAt', 14),
+	                        quoteId: readResultNumber(ownQuote, 'quoteId', 0),
+	                        quoteStatus: readResultNumber(ownQuote, 'status', 15),
+	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 14),
 	                        sellerQuotePending: true,
 	                    });
                 } catch {
@@ -703,6 +705,39 @@ export function useOptions() {
         } catch (err) {
             console.error('Fetch seller quoted orders error:', err);
             return [];
+        }
+    }, [account, getRuntimeContracts, optionsCore]);
+
+    const getUserOrdersByScan = useCallback(async () => {
+        if (!optionsCore || !account) return { buyerOrders: [], sellerOrders: [] };
+        try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            const nextId = await activeOptionsCore.nextOrderId();
+            const totalOrders = Number(nextId);
+            const userAddress = account.toLowerCase();
+            const buyerOrders = [];
+            const sellerOrders = [];
+
+            for (let i = 1; i < totalOrders; i++) {
+                try {
+                    const order = await activeOptionsCore.getOrder(i);
+                    const orderId = readResultNumber(order, 'orderId', 0);
+                    if (!orderId) continue;
+
+                    const buyer = readResultAddress(order, 'buyer', 1).toLowerCase();
+                    const seller = readResultAddress(order, 'seller', 2).toLowerCase();
+
+                    if (buyer === userAddress) buyerOrders.push(order);
+                    if (seller === userAddress) sellerOrders.push(order);
+                } catch {
+                    // Skip unreadable historical orders so one bad slot does not block the portfolio.
+                }
+            }
+
+            return { buyerOrders, sellerOrders };
+        } catch (err) {
+            console.error('Scan user orders error:', err);
+            return { buyerOrders: [], sellerOrders: [] };
         }
     }, [account, getRuntimeContracts, optionsCore]);
 
@@ -737,6 +772,23 @@ export function useOptions() {
             setLoading(false);
         }
     }, [account, getRuntimeContracts, getVaultManagerAddress]);
+
+    const rejectQuote = useCallback(async (quoteId: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            const tx = await activeOptionsCore.rejectQuote(quoteId);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Reject quote failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [getRuntimeContracts]);
 
     /**
      * 鍗栨柟杩藉姞淇濊瘉閲?
@@ -966,6 +1018,7 @@ export function useOptions() {
         cancelSellerOrder,
         submitQuote,
         acceptQuote,
+        rejectQuote,
         addMargin,
         withdrawExcessMargin,
         earlyExercise,
@@ -975,6 +1028,7 @@ export function useOptions() {
         getBuyerOrders,
         getSellerOrders,
         getSellerQuotedOrders,
+        getUserOrdersByScan,
         getAllActiveRFQs,
         getAllActiveSellerOrders,
         acceptSellerOrder,
