@@ -27,6 +27,7 @@ export interface OptionsSettlementInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "DEFAULT_ADMIN_ROLE"
+      | "addBuyerMargin"
       | "addMargin"
       | "arbitrationInitiator"
       | "cancelOrderDueFinalFeedTimeout"
@@ -58,6 +59,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "upgradeToAndCall"
       | "usdt"
       | "vaultManager"
+      | "withdrawBuyerExcessMargin"
       | "withdrawExcessMargin"
   ): FunctionFragment;
 
@@ -86,6 +88,10 @@ export interface OptionsSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "DEFAULT_ADMIN_ROLE",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "addBuyerMargin",
+    values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "addMargin",
@@ -197,12 +203,20 @@ export interface OptionsSettlementInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "withdrawBuyerExcessMargin",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "withdrawExcessMargin",
     values: [BigNumberish, BigNumberish]
   ): string;
 
   decodeFunctionResult(
     functionFragment: "DEFAULT_ADMIN_ROLE",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "addBuyerMargin",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "addMargin", data: BytesLike): Result;
@@ -288,6 +302,10 @@ export interface OptionsSettlementInterface extends Interface {
   decodeFunctionResult(functionFragment: "usdt", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "vaultManager",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "withdrawBuyerExcessMargin",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -721,6 +739,12 @@ export interface OptionsSettlement extends BaseContract {
 
   DEFAULT_ADMIN_ROLE: TypedContractMethod<[], [string], "view">;
 
+  addBuyerMargin: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   addMargin: TypedContractMethod<
     [orderId: BigNumberish, amount: BigNumberish],
     [void],
@@ -873,6 +897,12 @@ export interface OptionsSettlement extends BaseContract {
 
   vaultManager: TypedContractMethod<[], [string], "view">;
 
+  withdrawBuyerExcessMargin: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   withdrawExcessMargin: TypedContractMethod<
     [orderId: BigNumberish, amount: BigNumberish],
     [void],
@@ -886,6 +916,13 @@ export interface OptionsSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "DEFAULT_ADMIN_ROLE"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "addBuyerMargin"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "addMargin"
   ): TypedContractMethod<
@@ -1033,6 +1070,13 @@ export interface OptionsSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "vaultManager"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "withdrawBuyerExcessMargin"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "withdrawExcessMargin"
   ): TypedContractMethod<

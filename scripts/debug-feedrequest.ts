@@ -92,7 +92,7 @@ async function main() {
         console.log("   Created order:", testOrderId);
 
         // Submit quote
-        await (await optionsCore.submitQuote(testOrderId, 300, 1500, 0, 3, 10)).wait();
+        await (await optionsCore.submitQuote(testOrderId, 300, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)).wait();
         const quoteId = Number(await optionsCore.nextQuoteId()) - 1;
         console.log("   Submitted quote:", quoteId);
 

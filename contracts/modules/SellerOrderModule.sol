@@ -25,6 +25,7 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
     error ConsecutiveDaysExceedsConfigMaximum();
     error ExerciseDelayOutOfConfigRange();
     error ExpiryMustBeInFuture();
+    error MarginAmountBelowConfigMinimum();
     error NotSeller();
     error NotionalMustBePositive();
     error OrderExpired();
@@ -35,6 +36,7 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
     error InvalidBuyerMarginLadder();
     error InvalidProfitShareRate();
     error ActiveSellerOrderAlreadyExists();
+    error BuyerMarginCallDeadlineOutOfConfigRange();
 
     uint256 private constant MIN_STRUCTURED_BUYER_MARGIN_RATE = 500;
     uint256 private constant MAX_BUYER_MARGIN_RATE = 10000;
@@ -65,6 +67,8 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         if (p.notionalUSDT == 0) revert NotionalMustBePositive();
         if (p.settlementToken != address(usdt)) revert UnsupportedSettlementToken();
         if (p.expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
+        uint256 sellerMarginRate = (p.marginAmount * 10000) / p.notionalUSDT;
+        if (sellerMarginRate < config.minMarginRate()) revert MarginAmountBelowConfigMinimum();
         if (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
@@ -73,6 +77,7 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         } else {
             if (p.buyerMarginRate < MIN_STRUCTURED_BUYER_MARGIN_RATE || p.buyerMarginRate > MAX_BUYER_MARGIN_RATE) revert BuyerMarginRateOutOfRange();
             if (!(p.buyerLiquidationMarginRate < p.buyerMaintenanceMarginRate && p.buyerMaintenanceMarginRate < p.buyerMarginRate)) revert InvalidBuyerMarginLadder();
+            if (p.buyerMarginCallDeadline != 0 && (p.buyerMarginCallDeadline < config.minMarginCallDeadline() || p.buyerMarginCallDeadline > config.maxMarginCallDeadline())) revert BuyerMarginCallDeadlineOutOfConfigRange();
         }
         if (p.contractStructure != ContractStructure.WinWinStructure && p.profitShareRate != 0) revert InvalidProfitShareRate();
         if (p.profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
@@ -97,11 +102,20 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         order.premiumAmount = (p.notionalUSDT * p.premiumRate) / 10000;
         order.initialMargin = p.marginAmount;
         order.currentMargin = p.marginAmount;
+        order.sellerAdditionalMarginRate = p.sellerAdditionalMarginRate;
+        order.sellerMaintenanceMarginRate = p.sellerMaintenanceMarginRate;
+        order.sellerLiquidationMarginRate = p.sellerLiquidationMarginRate;
+        order.sellerWithdrawableMarginRate = p.sellerWithdrawableMarginRate;
         order.buyerMarginRate = p.buyerMarginRate;
         order.buyerMaintenanceMarginRate = p.buyerMaintenanceMarginRate;
         order.buyerLiquidationMarginRate = p.buyerLiquidationMarginRate;
+        order.buyerAdditionalMarginRate = p.buyerAdditionalMarginRate;
+        order.buyerMarginCallDeadline = p.buyerMarginCallDeadline;
+        order.buyerWithdrawableMarginRate = p.buyerWithdrawableMarginRate;
+        order.minMarginRate = sellerMarginRate;
         order.overnightRateBp = p.overnightRateBp;
         order.profitShareRate = p.profitShareRate;
+        order.sellerMarginCallDeadline = p.marginCallDeadline;
         order.liquidationRule = p.liquidationRule;
         order.consecutiveDays = p.consecutiveDays;
         order.dailyLimitPercent = p.dailyLimitPercent;

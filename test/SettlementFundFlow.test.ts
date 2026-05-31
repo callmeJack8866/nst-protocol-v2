@@ -1,55 +1,98 @@
-/**
- * @title 结算与资金流验证测试
- * @notice 覆盖取消/退款/结算/仲裁场景的真实 USDT 余额变化
- * @dev 对照实施方案 §6.3, §6.4, §6.5, §12.4, §15.2, §15.4
- */
 import { expect } from "chai";
 import { ethers, upgrades } from "hardhat";
 import { time } from "@nomicfoundation/hardhat-network-helpers";
 
 describe("SettlementFundFlow", function () {
-
-  let config: any, vaultManager: any, optionsCore: any, settlement: any;
+  let config: any;
+  let vaultManager: any;
+  let orderBook: any;
+  let buyerRFQModule: any;
+  let sellerOrderModule: any;
+  let quoteModule: any;
+  let feedModule: any;
+  let optionsCore: any;
+  let settlement: any;
   let usdt: any;
-  let admin: any, buyer: any, seller: any, feeder: any;
+  let admin: any;
+  let buyer: any;
+  let seller: any;
+  let feeder: any;
 
   const NOTIONAL = ethers.parseEther("10000");
-  const PREMIUM_RATE = 200;  // 2% => premiumAmount = 200U
-  const MARGIN_RATE = 1000;  // 10% => marginAmount = 1000U
-  const MIN_MARGIN_RATE = 1000; // 10% (must >= config.minMarginRate=1000)
+  const PREMIUM_RATE = 200;
+  const MARGIN_RATE = 1000;
+  const MIN_MARGIN_RATE = 1000;
   const CREATION_FEE = ethers.parseEther("1");
   const HUGE = ethers.parseEther("1000000");
 
   async function deployFixture() {
     [admin, buyer, seller, feeder] = await ethers.getSigners();
 
-    const Config = await ethers.getContractFactory("Config");
-    config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
-
-    await config.waitForDeployment();
-
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     usdt = await MockERC20.deploy("USDT", "USDT", 18);
     await usdt.waitForDeployment();
 
-    await usdt.mint(buyer.address, HUGE);
-    await usdt.mint(seller.address, HUGE);
-    await usdt.mint(admin.address, HUGE);
+    for (const account of [admin, buyer, seller, feeder]) {
+      await usdt.mint(account.address, HUGE);
+    }
+
+    const Config = await ethers.getContractFactory("Config");
+    config = await upgrades.deployProxy(Config, [admin.address], { kind: "uups" });
+    await config.waitForDeployment();
+    await config.connect(admin).setUsdtAddress(await usdt.getAddress());
 
     const VaultManager = await ethers.getContractFactory("VaultManager");
     vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
-
     await vaultManager.waitForDeployment();
 
-    const OptionsCore = await ethers.getContractFactory("OptionsCore");
-    optionsCore = await upgrades.deployProxy(OptionsCore, [
+    const OrderBook = await ethers.getContractFactory("OrderBook");
+    orderBook = await upgrades.deployProxy(OrderBook, [admin.address], { kind: "uups" });
+    await orderBook.waitForDeployment();
+
+    const BuyerRFQModule = await ethers.getContractFactory("BuyerRFQModule");
+    buyerRFQModule = await upgrades.deployProxy(BuyerRFQModule, [
       await config.getAddress(),
+      await orderBook.getAddress(),
+      await vaultManager.getAddress(),
+      await usdt.getAddress(),
+      admin.address,
+    ], { kind: "uups" });
+    await buyerRFQModule.waitForDeployment();
+
+    const SellerOrderModule = await ethers.getContractFactory("SellerOrderModule");
+    sellerOrderModule = await upgrades.deployProxy(SellerOrderModule, [
+      await config.getAddress(),
+      await orderBook.getAddress(),
+      await vaultManager.getAddress(),
+      await usdt.getAddress(),
+      admin.address,
+    ], { kind: "uups" });
+    await sellerOrderModule.waitForDeployment();
+
+    const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    quoteModule = await upgrades.deployProxy(QuoteModule, [
+      await config.getAddress(),
+      await orderBook.getAddress(),
       await vaultManager.getAddress(),
       ethers.ZeroAddress,
       await usdt.getAddress(),
-      admin.address
+      admin.address,
     ], { kind: "uups" });
+    await quoteModule.waitForDeployment();
 
+    const FeedModule = await ethers.getContractFactory("FeedModule");
+    feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
+    await feedModule.waitForDeployment();
+
+    const OptionsCore = await ethers.getContractFactory("OptionsCore");
+    optionsCore = await upgrades.deployProxy(OptionsCore, [
+      await orderBook.getAddress(),
+      await buyerRFQModule.getAddress(),
+      await sellerOrderModule.getAddress(),
+      await quoteModule.getAddress(),
+      await feedModule.getAddress(),
+      admin.address,
+    ], { kind: "uups" });
     await optionsCore.waitForDeployment();
 
     const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
@@ -58,131 +101,143 @@ describe("SettlementFundFlow", function () {
       await config.getAddress(),
       await vaultManager.getAddress(),
       await usdt.getAddress(),
-      admin.address
+      admin.address,
     ], { kind: "uups" });
-
     await settlement.waitForDeployment();
 
-    const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
-    await optionsCore.grantRole(SETTLEMENT_ROLE, await settlement.getAddress());
-
+    const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
+    const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
     const VAULT_OP = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
-    await vaultManager.grantRole(VAULT_OP, await optionsCore.getAddress());
-    await vaultManager.grantRole(VAULT_OP, await settlement.getAddress());
+    const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
+    const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
 
-    // 设置 Config 中 USDT 地址（transferReward 需要）
-    await config.setUsdtAddress(await usdt.getAddress());
+    for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
+      await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
+    }
+    for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule]) {
+      await module.connect(admin).grantRole(CORE_ROLE, await optionsCore.getAddress());
+    }
+    for (const module of [buyerRFQModule, sellerOrderModule, quoteModule]) {
+      await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
+    }
+    await vaultManager.connect(admin).grantRole(VAULT_OP, await settlement.getAddress());
+    await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await settlement.getAddress());
+    await optionsCore.connect(admin).grantRole(FEED_PROTOCOL_ROLE, admin.address);
 
     const vm = await vaultManager.getAddress();
-    const oc = await optionsCore.getAddress();
-    const st = await settlement.getAddress();
-    await usdt.connect(buyer).approve(vm, HUGE);
-    await usdt.connect(seller).approve(vm, HUGE);
-    await usdt.connect(buyer).approve(oc, HUGE);
-    await usdt.connect(seller).approve(oc, HUGE);
-    await usdt.connect(buyer).approve(st, HUGE);
-    await usdt.connect(seller).approve(st, HUGE);
-    await usdt.connect(admin).approve(vm, HUGE);
+    for (const account of [admin, buyer, seller, feeder]) {
+      await usdt.connect(account).approve(vm, HUGE);
+    }
 
-    return { config, vaultManager, optionsCore, settlement, usdt, admin, buyer, seller };
+    return { config, vaultManager, orderBook, optionsCore, settlement, usdt, admin, buyer, seller, feeder };
   }
 
-  /** 创建 BuyerRFQ → submitQuote → acceptQuote 完整链路 */
+  async function createRFQ() {
+    const expiryTs = (await time.latest()) + 86400 * 30;
+    await optionsCore.connect(buyer).createBuyerRFQ(
+      "Gold",
+      "XAUUSD",
+      "Commodity",
+      "Global",
+      "2000",
+      0,
+      NOTIONAL,
+      expiryTs,
+      PREMIUM_RATE,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      MIN_MARGIN_RATE,
+      0,
+      43200,
+      0,
+      0,
+      0,
+      await usdt.getAddress(),
+      0,
+      0,
+      ethers.ZeroAddress,
+      86400,
+      43200,
+      false,
+      1,
+      0,
+      3,
+      0,
+      0
+    );
+    return 1;
+  }
+
+  async function submitQuote(orderId = 1) {
+    await optionsCore.connect(seller).submitQuote(
+      orderId,
+      PREMIUM_RATE,
+      MARGIN_RATE,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    );
+  }
+
   async function createMatchedOrder() {
     await deployFixture();
-
-    const expiryTs = (await time.latest()) + 86400 * 30;
-
-    // createBuyerRFQ(
-    //   underlyingName, underlyingCode, market, country, refPrice,
-    //   direction, notionalUSDT, expiryTimestamp, maxPremiumRate,
-            0,
-    //   minMarginRate, acceptedSellerType, designatedSeller,
-    //   arbitrationWindow, marginCallDeadline, dividendAdjustment,
-    //   liquidationRule, consecutiveDays, dailyLimitPercent, feedRule
-    // )
-    await optionsCore.connect(buyer).createBuyerRFQ(
-      "Gold",          // underlyingName
-      "XAUUSD",        // underlyingCode
-      "Commodity",     // market
-      "Global",        // country
-      "2000",          // refPrice
-      0,               // direction: Call
-      NOTIONAL,        // notionalUSDT: 10000U
-      expiryTs,        // expiryTimestamp
-      200,
-            0,             // maxPremiumRate: 2%
-      MIN_MARGIN_RATE, // minMarginRate: 10%
-      0,               // sellerType: Free
-      ethers.ZeroAddress, // designatedSeller
-      86400,           // arbitrationWindow: 24h
-      43200,           // marginCallDeadline: 12h
-      false,           // dividendAdjustment
-      0,               // liquidationRule: NoLiquidation
-      3,               // consecutiveDays
-      0,               // dailyLimitPercent
-      0                // feedRule: NormalFeed
-    );
-
-    // submitQuote(orderId, premiumRate, marginRate, liquidationRule, consecutiveDays, dailyLimitPercent)
-    // marginRate=1000 => marginAmount = 10000 * 1000 / 10000 = 1000U
-    await optionsCore.connect(seller).submitQuote(
-      1,              // orderId
-      PREMIUM_RATE,   // premiumRate: 2%
-      MARGIN_RATE,    // marginRate: 10% (basis points)
-      0,              // liquidationRule
-      3,              // consecutiveDays
-      0               // dailyLimitPercent
-    );
-
-    // acceptQuote(quoteId)
+    const orderId = await createRFQ();
+    await submitQuote(orderId);
     await optionsCore.connect(buyer).acceptQuote(1);
-
-    return 1; // orderId
+    return orderId;
   }
 
-  // ==================== 取消场景 ====================
+  async function moveToLive(orderId: number, price = "2000") {
+    await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther(price));
+  }
 
-  describe("RFQ 超时取消", function () {
-    it("RFQ 超时后取消，建仓费不退还", async function () {
+  async function requestFinalSettlement(orderId: number, finalPrice: string) {
+    await time.increase(86400 + 1);
+    await settlement.connect(buyer).earlyExercise(orderId);
+    await optionsCore.connect(admin).processFeedCallback(orderId, 2, ethers.parseEther(finalPrice));
+  }
+
+  describe("RFQ timeout cancellation", function () {
+    it("does not refund the creation fee after RFQ timeout", async function () {
       await deployFixture();
       const buyerBefore = await usdt.balanceOf(buyer.address);
 
-      await optionsCore.connect(buyer).createBuyerRFQ(
-        "Gold", "XAUUSD", "Commodity", "Global", "2000",
-        0, NOTIONAL, (await time.latest()) + 86400 * 30, 200,
-            0,
-        MIN_MARGIN_RATE, 0, ethers.ZeroAddress, 86400, 43200, false, 0, 3, 0, 0
-      );
+      await createRFQ();
 
       const buyerAfterCreate = await usdt.balanceOf(buyer.address);
-      expect(buyerBefore - buyerAfterCreate).to.equal(CREATION_FEE);
+      expect(buyerBefore - buyerAfterCreate).to.equal(CREATION_FEE + ethers.parseEther("200"));
 
       await time.increase(2 * 3600 + 1);
-      await optionsCore.cancelRFQDueToTimeout(1);
+      await optionsCore.connect(buyer).cancelRFQ(1);
 
       const order = await optionsCore.getOrder(1);
-      expect(order.status).to.equal(10); // CANCELLED (enum index 10)
+      expect(order.status).to.equal(10);
 
       const buyerAfterCancel = await usdt.balanceOf(buyer.address);
-      expect(buyerAfterCancel).to.equal(buyerAfterCreate);
+      expect(buyerAfterCancel - buyerAfterCreate).to.equal(ethers.parseEther("200"));
     });
   });
 
-  describe("买方主动取消 RFQ", function () {
-    it("QUOTING 状态下取消，退还卖方报价保证金", async function () {
+  describe("Buyer RFQ cancellation", function () {
+    it("refunds active seller quote margin when buyer cancels a quoting RFQ", async function () {
       await deployFixture();
-
-      await optionsCore.connect(buyer).createBuyerRFQ(
-        "Gold", "XAUUSD", "Commodity", "Global", "2000",
-        0, NOTIONAL, (await time.latest()) + 86400 * 30, 200,
-            0,
-        MIN_MARGIN_RATE, 0, ethers.ZeroAddress, 86400, 43200, false, 0, 3, 0, 0
-      );
+      await createRFQ();
 
       const sellerBefore = await usdt.balanceOf(seller.address);
-      // marginRate=1000 => marginAmount = 10000 * 1000 / 10000 = 1000U
-      await optionsCore.connect(seller).submitQuote(1, 200, MARGIN_RATE, 0, 3, 0);
+      await submitQuote(1);
+
       const marginAmount = ethers.parseEther("1000");
       const sellerAfterQuote = await usdt.balanceOf(seller.address);
       expect(sellerBefore - sellerAfterQuote).to.equal(marginAmount);
@@ -193,8 +248,8 @@ describe("SettlementFundFlow", function () {
     });
   });
 
-  describe("初始喂价超时取消", function () {
-    it("10 分钟超时：卖方扣违约金 5%，买方退权利金", async function () {
+  describe("Initial feed timeout cancellation", function () {
+    it("refunds buyer premium and seller margin minus penalty", async function () {
       const orderId = await createMatchedOrder();
 
       const order = await optionsCore.getOrder(orderId);
@@ -211,40 +266,18 @@ describe("SettlementFundFlow", function () {
       const buyerAfter = await usdt.balanceOf(buyer.address);
       const sellerAfter = await usdt.balanceOf(seller.address);
 
-      // 买方收回权利金
       expect(buyerAfter - buyerBefore).to.equal(premiumAmount);
 
-      // 卖方：保证金 - 5% 违约金
-      const penaltyAmount = currentMargin * BigInt(500) / BigInt(10000);
-      const sellerRefund = currentMargin - penaltyAmount;
-      expect(sellerAfter - sellerBefore).to.equal(sellerRefund);
+      const penaltyAmount = (currentMargin * 500n) / 10000n;
+      expect(sellerAfter - sellerBefore).to.equal(currentMargin - penaltyAmount);
     });
   });
 
-  // ==================== 结算场景 ====================
-
-  describe("正常结算 — 买方盈利（不穿仓上限）", function () {
-    it("买方盈利 = min(计算盈利, 卖方保证金)", async function () {
+  describe("Normal settlement - buyer profit capped by seller margin", function () {
+    it("pays buyer up to seller margin and releases premium to seller", async function () {
       const orderId = await createMatchedOrder();
-
-      const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
-      await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
-
-      const strikePrice = ethers.parseEther("2000");
-      await optionsCore.connect(admin).processFeedCallback(orderId, 0, strikePrice);
-
-      let order = await optionsCore.getOrder(orderId);
-      expect(order.status).to.equal(4); // LIVE
-
-      await time.increase(86400 + 1);
-      await settlement.connect(buyer).earlyExercise(orderId);
-
-      // 终轮喂价：2200U → 涨10%
-      const finalPrice = ethers.parseEther("2200");
-      await optionsCore.connect(admin).processFeedCallback(orderId, 2, finalPrice);
-
-      order = await optionsCore.getOrder(orderId);
-      expect(order.status).to.equal(6); // PENDING_SETTLEMENT
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2200");
 
       const buyerBefore = await usdt.balanceOf(buyer.address);
       const sellerBefore = await usdt.balanceOf(seller.address);
@@ -254,30 +287,20 @@ describe("SettlementFundFlow", function () {
       const buyerAfter = await usdt.balanceOf(buyer.address);
       const sellerAfter = await usdt.balanceOf(seller.address);
 
-      // buyerProfit = (2200-2000)*10000/2000 = 1000U
-      // min(1000, 1000) = 1000U → 卖方得 0
-      const expectedBuyerProfit = ethers.parseEther("1000");
-      expect(buyerAfter - buyerBefore).to.equal(expectedBuyerProfit);
-      expect(sellerAfter - sellerBefore).to.equal(BigInt(0));
+      expect(buyerAfter - buyerBefore).to.equal(ethers.parseEther("1000"));
+      expect(sellerAfter - sellerBefore).to.equal(ethers.parseEther("200"));
     });
   });
 
-  describe("正常结算 — 买方亏损不追加", function () {
-    it("价格下跌，买方 payout=0，卖方拿全部保证金", async function () {
+  describe("Normal settlement - buyer loss does not create extra liability", function () {
+    it("pays seller margin plus premium when call expires out of the money", async function () {
       const orderId = await createMatchedOrder();
-
-      const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
-      await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther("2000"));
-
-      await time.increase(86400 + 1);
-      await settlement.connect(buyer).earlyExercise(orderId);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 2, ethers.parseEther("1800"));
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "1800");
 
       const order = await optionsCore.getOrder(orderId);
       const currentMargin = order.currentMargin;
+      const premiumAmount = order.premiumAmount;
 
       const buyerBefore = await usdt.balanceOf(buyer.address);
       const sellerBefore = await usdt.balanceOf(seller.address);
@@ -287,70 +310,46 @@ describe("SettlementFundFlow", function () {
       const buyerAfter = await usdt.balanceOf(buyer.address);
       const sellerAfter = await usdt.balanceOf(seller.address);
 
-      expect(buyerAfter - buyerBefore).to.equal(BigInt(0));
-      expect(sellerAfter - sellerBefore).to.equal(currentMargin);
+      expect(buyerAfter - buyerBefore).to.equal(0n);
+      expect(sellerAfter - sellerBefore).to.equal(currentMargin + premiumAmount);
     });
   });
 
-  // ==================== 仲裁场景 ====================
-
-  describe("仲裁 — 30U 费用 + 一次定论", function () {
-    it("发起(30U) → 解决 → SETTLED，不可再次仲裁", async function () {
+  describe("Arbitration", function () {
+    it("charges fee, resolves once, and prevents repeated arbitration", async function () {
       const orderId = await createMatchedOrder();
-
-      const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
-      await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther("2000"));
-
-      await time.increase(86400 + 1);
-      await settlement.connect(buyer).earlyExercise(orderId);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 2, ethers.parseEther("2100"));
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
 
       const buyerBefore = await usdt.balanceOf(buyer.address);
-
-      // 发起仲裁 — 30U
       await settlement.connect(buyer).initiateArbitration(orderId);
 
       const buyerAfterArb = await usdt.balanceOf(buyer.address);
       expect(buyerBefore - buyerAfterArb).to.equal(ethers.parseEther("30"));
 
       let order = await optionsCore.getOrder(orderId);
-      expect(order.status).to.equal(7); // ARBITRATION
+      expect(order.status).to.equal(7);
 
-      // 解决仲裁（改判 2150U — H1 硬编码已修复，现在可以验证完整改判+奖励路径）
-      // 需要利润池有余额来发放 11U 奖励（仲裁费 30U 已进入利润池）
       const buyerBeforeResolve = await usdt.balanceOf(buyer.address);
       await settlement.connect(admin).resolveArbitration(orderId, ethers.parseEther("2150"), [feeder.address]);
-      // 仲裁成功奖励 11U 已发放给 buyer（仲裁发起人）
       const buyerAfterResolve = await usdt.balanceOf(buyer.address);
-      // buyer 应该收到 11U 奖励 + 结算 payout
       expect(buyerAfterResolve).to.be.gt(buyerBeforeResolve);
 
       order = await optionsCore.getOrder(orderId);
-      expect(order.status).to.equal(8); // SETTLED
+      expect(order.status).to.equal(8);
 
-      // 不可再次仲裁
       await expect(
         settlement.connect(buyer).initiateArbitration(orderId)
       ).to.be.revertedWithCustomError(settlement, "CannotInitiateArbitration");
     });
   });
 
-  describe("仲裁窗口校验", function () {
-    it("仲裁窗口过期后不可发起", async function () {
+  describe("Arbitration window", function () {
+    it("rejects arbitration after the window closes", async function () {
       const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
 
-      const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
-      await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther("2000"));
-      await time.increase(86400 + 1);
-      await settlement.connect(buyer).earlyExercise(orderId);
-      await optionsCore.connect(admin).processFeedCallback(orderId, 2, ethers.parseEther("2100"));
-
-      // 超过 24h 仲裁窗口
       await time.increase(86401);
 
       await expect(
@@ -359,24 +358,16 @@ describe("SettlementFundFlow", function () {
     });
   });
 
-  // ==================== 终轮喂价超时 ====================
-
-  describe("终轮喂价超时 — 全额退还", function () {
-    it("终轮超时：买方退权利金，卖方退全部保证金", async function () {
+  describe("Final feed timeout cancellation", function () {
+    it("refunds buyer premium and seller margin", async function () {
       const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
 
-      const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
-      await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
-
-      await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther("2000"));
-
-      let order = await optionsCore.getOrder(orderId);
+      const order = await optionsCore.getOrder(orderId);
       const premiumAmount = order.premiumAmount;
       const currentMargin = order.currentMargin;
 
-      // 跳到 expiry + closingFeedDeadline(10min) + 1s
-      const expiryTs = Number(order.expiryTimestamp);
-      await time.increaseTo(expiryTs + 601);
+      await time.increaseTo(Number(order.expiryTimestamp) + 601);
 
       const buyerBefore = await usdt.balanceOf(buyer.address);
       const sellerBefore = await usdt.balanceOf(seller.address);

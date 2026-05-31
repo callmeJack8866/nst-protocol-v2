@@ -14,6 +14,7 @@ import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 describe("VolumeBasedFeed", function () {
+    let currentUsdtAddress = ethers.ZeroAddress;
 
     // ==================== Fixture ====================
     async function deployVBFFixture() {
@@ -23,6 +24,7 @@ describe("VolumeBasedFeed", function () {
         const MockERC20 = await ethers.getContractFactory("MockERC20");
         const usdt = await MockERC20.deploy("USDT", "USDT", 18);
         await usdt.waitForDeployment();
+        currentUsdtAddress = await usdt.getAddress();
 
         const AMOUNT = ethers.parseUnits("100000", 18);
         for (const s of [admin, buyer, seller, stranger, feeder]) {
@@ -41,16 +43,54 @@ describe("VolumeBasedFeed", function () {
 
         await vaultManager.waitForDeployment();
 
-        // OptionsCore
+        const OrderBook = await ethers.getContractFactory("OrderBook");
+        const orderBook = await upgrades.deployProxy(OrderBook, [admin.address], { kind: "uups" });
+        await orderBook.waitForDeployment();
+
+        const BuyerRFQModule = await ethers.getContractFactory("BuyerRFQModule");
+        const buyerRFQModule = await upgrades.deployProxy(BuyerRFQModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await buyerRFQModule.waitForDeployment();
+
+        const SellerOrderModule = await ethers.getContractFactory("SellerOrderModule");
+        const sellerOrderModule = await upgrades.deployProxy(SellerOrderModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await sellerOrderModule.waitForDeployment();
+
+        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+        const quoteModule = await upgrades.deployProxy(QuoteModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            ethers.ZeroAddress,
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await quoteModule.waitForDeployment();
+
+        const FeedModule = await ethers.getContractFactory("FeedModule");
+        const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
+        await feedModule.waitForDeployment();
+
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
         const optionsCore = await upgrades.deployProxy(OptionsCore, [
-            await config.getAddress(),
-            await vaultManager.getAddress(),
-            ethers.ZeroAddress,  // SeatManager
-            await usdt.getAddress(),
-            admin.address
+            await orderBook.getAddress(),
+            await buyerRFQModule.getAddress(),
+            await sellerOrderModule.getAddress(),
+            await quoteModule.getAddress(),
+            await feedModule.getAddress(),
+            admin.address,
         ], { kind: "uups" });
-
         await optionsCore.waitForDeployment();
 
         // VolumeBasedFeed
@@ -64,11 +104,21 @@ describe("VolumeBasedFeed", function () {
         await vbf.waitForDeployment();
 
         // 角色配置
+        const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
+        const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
         const VAULT_OP = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
         const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
         const FEEDER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEEDER_ROLE"));
 
-        await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsCore.getAddress());
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
+            await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule]) {
+            await module.connect(admin).grantRole(CORE_ROLE, await optionsCore.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule]) {
+            await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
+        }
         await optionsCore.connect(admin).grantRole(FEED_PROTOCOL_ROLE, await vbf.getAddress());
         await vbf.connect(admin).grantRole(FEEDER_ROLE, feeder.address);
         await vbf.connect(admin).setOptionsCore(await optionsCore.getAddress());
@@ -98,11 +148,23 @@ describe("VolumeBasedFeed", function () {
             ethers.parseUnits("1000", 18),        // notionalUSDT
             exp,                                  // expiryTimestamp
             500,                                  // premiumRate 5%
-            2000,                                 // marginRate 20%
+            ethers.parseUnits("200", 18),         // marginAmount 20%
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            currentUsdtAddress,
+            0,
             0,                                    // liquidationRule=NoLiquidation
             3,                                    // consecutiveDays
             10,                                   // dailyLimitPercent
             86400,                                // arbitrationWindow
+            7200,
             false,                                // dividendAdjustment
             1,                                    // exerciseDelay T+1
             1                                     // feedRule=VolumeBasedFeed
@@ -127,12 +189,17 @@ describe("VolumeBasedFeed", function () {
             "Gold", "XAU", "SH", "CN", "600.00", 0,
             ethers.parseUnits("1000", 18), exp,
             800,
-            0, 1000, 0, ethers.ZeroAddress,
-            86400, 7200, false, 0, 0, 0,
+            0, 0, 0,
+            0, 0, 0, 0,
+            1000,
+            0, 7200, 0, 0, 0,
+            currentUsdtAddress,
+            0, 0, ethers.ZeroAddress,
+            86400, 7200, false, 1, 0, 0, 0,
             1 // feedRule=VolumeBasedFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 700, 1500, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -191,7 +258,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWithCustomError(vbf, "OrderDoesNotExist");
+            ).to.be.revertedWith("OrderBook: invalid order");
         });
 
         it("orderId=99999（从未创建）→ revert: order does not exist", async function () {
@@ -205,7 +272,7 @@ describe("VolumeBasedFeed", function () {
                     0,
                     true
                 )
-            ).to.be.revertedWithCustomError(vbf, "OrderDoesNotExist");
+            ).to.be.revertedWith("OrderBook: invalid order");
         });
 
         it("NormalFeed 订单（feedRule=0）→ revert: order feedRule is not VolumeBasedFeed", async function () {
@@ -217,12 +284,17 @@ describe("VolumeBasedFeed", function () {
                 "Gold", "XAU", "SH", "CN", "600.00", 0,
                 ethers.parseUnits("1000", 18), exp,
                 800,
-            0, 1000, 0, ethers.ZeroAddress,
-                86400, 7200, false, 0, 0, 0,
+                0, 0, 0,
+                0, 0, 0, 0,
+                1000,
+                0, 7200, 0, 0, 0,
+                currentUsdtAddress,
+                0, 0, ethers.ZeroAddress,
+                86400, 7200, false, 1, 0, 0, 0,
                 0 // feedRule=NormalFeed
             );
             const orderId = Number(await optionsCore.nextOrderId()) - 1;
-            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 3, 10);
+            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
             const quoteId = Number(await optionsCore.nextQuoteId()) - 1;
             await optionsCore.connect(buyer).acceptQuote(quoteId);
 

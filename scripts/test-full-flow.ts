@@ -158,6 +158,13 @@ async function main() {
             orderId,
             300,    // premiumRate (3%) — 需 ≤ maxPremiumRate
             1500,   // marginRate (15%) — 需 ≥ minMarginRate
+            0,      // overnightRateBp
+            0,      // profitShareRate
+            0,      // sellerAdditionalMarginRate
+            0,      // sellerMarginCallDeadline
+            0,      // sellerMaintenanceMarginRate
+            0,      // sellerLiquidationMarginRate
+            0,      // sellerWithdrawableMarginRate
             0,      // liquidationRule
             3,      // consecutiveDays (≤ 10)
             10      // dailyLimitPercent

@@ -24,12 +24,14 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error ConsecutiveDaysExceedsConfigMaximum();
     error MarginRateBelowConfigMinimum();
     error MarginRateTooLow();
+    error MarginCallDeadlineOutOfConfigRange();
     error MaxActiveQuotesReachedForThisOrder();
     error NotBuyer();
     error NotSeller();
     error OrderNotAcceptingQuotes();
     error OrderExpired();
     error PremiumRateTooHigh();
+    error OvernightRateTooHigh();
     error QuoteExpired();
     error QuoteNotActive();
     error InvalidProfitShareRate();
@@ -63,6 +65,17 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 marginRate,
         uint256 overnightRateBp,
         uint256 profitShareRate,
+        uint256 buyerMarginRate,
+        uint256 buyerMaintenanceMarginRate,
+        uint256 buyerLiquidationMarginRate,
+        uint256 buyerAdditionalMarginRate,
+        uint256 buyerMarginCallDeadline,
+        uint256 buyerWithdrawableMarginRate,
+        uint256 sellerAdditionalMarginRate,
+        uint256 sellerMarginCallDeadline,
+        uint256 sellerMaintenanceMarginRate,
+        uint256 sellerLiquidationMarginRate,
+        uint256 sellerWithdrawableMarginRate,
         LiquidationRule liquidationRule,
         uint8 consecutiveDays,
         uint8 dailyLimitPercent
@@ -89,11 +102,14 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         }
         if (activeQuoteCount >= config.maxQuotesPerBuyerOrder()) revert MaxActiveQuotesReachedForThisOrder();
         if (consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
+        if (sellerMarginCallDeadline != 0 && (sellerMarginCallDeadline < config.minMarginCallDeadline() || sellerMarginCallDeadline > config.maxMarginCallDeadline())) revert MarginCallDeadlineOutOfConfigRange();
         if (marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
         if (premiumRate > order.maxPremiumRate) revert PremiumRateTooHigh();
+        if (order.buyerMaxOvernightRateBp > 0 && overnightRateBp > order.buyerMaxOvernightRateBp) revert OvernightRateTooHigh();
         if (marginRate < order.minMarginRate) revert MarginRateTooLow();
         if (order.contractStructure != ContractStructure.WinWinStructure && profitShareRate != 0) revert InvalidProfitShareRate();
         if (profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
+        if (buyerMarginCallDeadline != 0 && (buyerMarginCallDeadline < config.minMarginCallDeadline() || buyerMarginCallDeadline > config.maxMarginCallDeadline())) revert MarginCallDeadlineOutOfConfigRange();
 
         uint256 premiumAmount = (order.notionalUSDT * premiumRate) / 10000;
         uint256 marginAmount = (order.notionalUSDT * marginRate) / 10000;
@@ -108,6 +124,17 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.marginAmount = marginAmount;
         quote.overnightRateBp = overnightRateBp;
         quote.profitShareRate = profitShareRate;
+        quote.buyerMarginRate = buyerMarginRate == 0 ? order.buyerMarginRate : buyerMarginRate;
+        quote.buyerMaintenanceMarginRate = buyerMaintenanceMarginRate == 0 ? order.buyerMaintenanceMarginRate : buyerMaintenanceMarginRate;
+        quote.buyerLiquidationMarginRate = buyerLiquidationMarginRate == 0 ? order.buyerLiquidationMarginRate : buyerLiquidationMarginRate;
+        quote.buyerAdditionalMarginRate = buyerAdditionalMarginRate == 0 ? order.buyerAdditionalMarginRate : buyerAdditionalMarginRate;
+        quote.buyerMarginCallDeadline = buyerMarginCallDeadline == 0 ? order.buyerMarginCallDeadline : buyerMarginCallDeadline;
+        quote.buyerWithdrawableMarginRate = buyerWithdrawableMarginRate == 0 ? order.buyerWithdrawableMarginRate : buyerWithdrawableMarginRate;
+        quote.sellerAdditionalMarginRate = sellerAdditionalMarginRate == 0 ? order.sellerAdditionalMarginRate : sellerAdditionalMarginRate;
+        quote.sellerMarginCallDeadline = sellerMarginCallDeadline == 0 ? order.sellerMarginCallDeadline : sellerMarginCallDeadline;
+        quote.sellerMaintenanceMarginRate = sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate;
+        quote.sellerLiquidationMarginRate = sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate;
+        quote.sellerWithdrawableMarginRate = sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate;
         quote.liquidationRule = liquidationRule;
         quote.consecutiveDays = consecutiveDays;
         quote.dailyLimitPercent = dailyLimitPercent;
@@ -139,6 +166,17 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order.currentMargin = quote.marginAmount;
         order.overnightRateBp = quote.overnightRateBp;
         order.profitShareRate = quote.profitShareRate;
+        order.buyerMarginRate = quote.buyerMarginRate;
+        order.buyerMaintenanceMarginRate = quote.buyerMaintenanceMarginRate;
+        order.buyerLiquidationMarginRate = quote.buyerLiquidationMarginRate;
+        order.buyerAdditionalMarginRate = quote.buyerAdditionalMarginRate;
+        order.buyerMarginCallDeadline = quote.buyerMarginCallDeadline;
+        order.buyerWithdrawableMarginRate = quote.buyerWithdrawableMarginRate;
+        order.sellerAdditionalMarginRate = quote.sellerAdditionalMarginRate;
+        order.sellerMarginCallDeadline = quote.sellerMarginCallDeadline;
+        order.sellerMaintenanceMarginRate = quote.sellerMaintenanceMarginRate;
+        order.sellerLiquidationMarginRate = quote.sellerLiquidationMarginRate;
+        order.sellerWithdrawableMarginRate = quote.sellerWithdrawableMarginRate;
         order.liquidationRule = quote.liquidationRule;
         order.consecutiveDays = quote.consecutiveDays;
         order.dailyLimitPercent = quote.dailyLimitPercent;

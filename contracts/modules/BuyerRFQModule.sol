@@ -24,6 +24,7 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
     error CannotCancelAfterMatch();
     error ConsecutiveDaysExceedsConfigMaximum();
     error ExpiryMustBeInFuture();
+    error ExerciseDelayOutOfConfigRange();
     error MarginCallDeadlineOutOfConfigRange();
     error MinMarginRateBelowConfigMinimum();
     error NotBuyer();
@@ -65,6 +66,7 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         if (p.minMarginRate < config.minMarginRate()) revert MinMarginRateBelowConfigMinimum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
         if (p.marginCallDeadline < config.minMarginCallDeadline() || p.marginCallDeadline > config.maxMarginCallDeadline()) revert MarginCallDeadlineOutOfConfigRange();
+        if (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
         if (p.contractStructure == ContractStructure.OptionStructure) {
             if (p.buyerMarginRate != 0 || p.buyerMaintenanceMarginRate != 0 || p.buyerLiquidationMarginRate != 0) revert InvalidOptionBuyerMargin();
@@ -104,12 +106,22 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         order.buyerCurrentMargin = buyerMarginAmount;
         order.buyerMaintenanceMarginRate = p.buyerMaintenanceMarginRate;
         order.buyerLiquidationMarginRate = p.buyerLiquidationMarginRate;
+        order.buyerAdditionalMarginRate = p.buyerAdditionalMarginRate;
+        order.buyerMarginCallDeadline = p.buyerMarginCallDeadline;
+        order.buyerWithdrawableMarginRate = p.buyerWithdrawableMarginRate;
+        order.buyerMaxOvernightRateBp = p.buyerMaxOvernightRateBp;
         order.minMarginRate = p.minMarginRate;
+        order.sellerAdditionalMarginRate = p.sellerAdditionalMarginRate;
+        order.sellerMarginCallDeadline = p.sellerMarginCallDeadline;
+        order.sellerMaintenanceMarginRate = p.sellerMaintenanceMarginRate;
+        order.sellerLiquidationMarginRate = p.sellerLiquidationMarginRate;
+        order.sellerWithdrawableMarginRate = p.sellerWithdrawableMarginRate;
         order.sellerType = p.acceptedSellerType;
         order.designatedSeller = p.designatedSeller;
         order.arbitrationWindow = p.arbitrationWindow;
         order.marginCallDeadline = 0;
         order.dividendAdjustment = p.dividendAdjustment;
+        order.exerciseDelay = p.exerciseDelay;
         order.liquidationRule = p.liquidationRule;
         order.consecutiveDays = p.consecutiveDays;
         order.dailyLimitPercent = p.dailyLimitPercent;

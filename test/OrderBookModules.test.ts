@@ -93,39 +93,74 @@ describe("OrderBook module architecture", function () {
     return { buyer, seller, usdt, vaultManager, orderBook, optionsCore };
   }
 
-  it("creates a buyer RFQ, accepts a seller quote, and stores state in OrderBook", async function () {
-    const { buyer, seller, usdt, vaultManager, orderBook, optionsCore } = await deployFixture();
-    const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
-    const notional = ethers.parseEther("10000");
-
-    await expect(optionsCore.connect(buyer).createBuyerRFQ(
-      "Bitcoin",
-      "BTC",
-      "Crypto",
-      "Global",
-      "65000",
-      0,
-      notional,
+  async function createBuyerRFQ(
+    optionsCore: any,
+    buyer: any,
+    usdt: any,
+    args: {
+      underlyingName?: string;
+      underlyingCode?: string;
+      market?: string;
+      country?: string;
+      refPrice?: string;
+      direction?: number;
+      notional?: bigint;
+      expiry?: number;
+      maxPremiumRate?: number;
+      buyerMarginRate?: number;
+      buyerMaintenanceMarginRate?: number;
+      buyerLiquidationMarginRate?: number;
+      minMarginRate?: number;
+      contractStructure?: number;
+    } = {}
+  ) {
+    const expiry = args.expiry ?? Math.floor(Date.now() / 1000) + 86400 * 30;
+    return optionsCore.connect(buyer).createBuyerRFQ(
+      args.underlyingName ?? "Bitcoin",
+      args.underlyingCode ?? "BTC",
+      args.market ?? "Crypto",
+      args.country ?? "Global",
+      args.refPrice ?? "65000",
+      args.direction ?? 0,
+      args.notional ?? ethers.parseEther("10000"),
       expiry,
-      500,
+      args.maxPremiumRate ?? 500,
+      args.buyerMarginRate ?? 0,
+      args.buyerMaintenanceMarginRate ?? 0,
+      args.buyerLiquidationMarginRate ?? 0,
       0,
       0,
       0,
-      1000,
+      0,
+      args.minMarginRate ?? 1000,
+      0,
+      7200,
+      0,
+      0,
+      0,
       await usdt.getAddress(),
-      0,
+      args.contractStructure ?? 0,
       0,
       ethers.ZeroAddress,
       86400,
       7200,
       false,
+      1,
       0,
       3,
       10,
       0
-    )).to.emit(optionsCore, "OrderCreated");
+    );
+  }
 
-    await expect(optionsCore.connect(seller).submitQuote(1, 400, 1500, 0, 0, 0, 3, 10)).to.emit(optionsCore, "QuoteSubmitted");
+  it("creates a buyer RFQ, accepts a seller quote, and stores state in OrderBook", async function () {
+    const { buyer, seller, usdt, vaultManager, orderBook, optionsCore } = await deployFixture();
+    const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const notional = ethers.parseEther("10000");
+
+    await expect(createBuyerRFQ(optionsCore, buyer, usdt, { notional, expiry })).to.emit(optionsCore, "OrderCreated");
+
+    await expect(optionsCore.connect(seller).submitQuote(1, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)).to.emit(optionsCore, "QuoteSubmitted");
     await expect(optionsCore.connect(buyer).acceptQuote(1)).to.emit(optionsCore, "OrderMatched");
 
     const order = await orderBook.getOrder(1);
@@ -146,23 +181,30 @@ describe("OrderBook module architecture", function () {
     const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
     const notional = ethers.parseEther("10000");
 
-    await expect(optionsCore.connect(buyer).createBuyerRFQ(
-      "Bitcoin", "BTC", "Crypto", "Global", "65000", 0, notional, expiry,
-      500, 100, 0, 0, 1000, await usdt.getAddress(), 0, 0, ethers.ZeroAddress,
-      86400, 7200, false, 0, 3, 10, 0
-    )).to.be.reverted;
+    await expect(createBuyerRFQ(optionsCore, buyer, usdt, {
+      notional,
+      expiry,
+      buyerMarginRate: 100,
+      contractStructure: 0,
+    })).to.be.reverted;
 
-    await expect(optionsCore.connect(buyer).createBuyerRFQ(
-      "Bitcoin", "BTC", "Crypto", "Global", "65000", 0, notional, expiry,
-      500, 499, 300, 100, 1000, await usdt.getAddress(), 1, 0, ethers.ZeroAddress,
-      86400, 7200, false, 0, 3, 10, 0
-    )).to.be.reverted;
+    await expect(createBuyerRFQ(optionsCore, buyer, usdt, {
+      notional,
+      expiry,
+      buyerMarginRate: 499,
+      buyerMaintenanceMarginRate: 300,
+      buyerLiquidationMarginRate: 100,
+      contractStructure: 1,
+    })).to.be.reverted;
 
-    await expect(optionsCore.connect(buyer).createBuyerRFQ(
-      "Bitcoin", "BTC", "Crypto", "Global", "65000", 0, notional, expiry,
-      500, 500, 500, 100, 1000, await usdt.getAddress(), 2, 0, ethers.ZeroAddress,
-      86400, 7200, false, 0, 3, 10, 0
-    )).to.be.reverted;
+    await expect(createBuyerRFQ(optionsCore, buyer, usdt, {
+      notional,
+      expiry,
+      buyerMarginRate: 500,
+      buyerMaintenanceMarginRate: 500,
+      buyerLiquidationMarginRate: 100,
+      contractStructure: 2,
+    })).to.be.reverted;
   });
 
   it("stores overnight rate and win-win profit share on quote acceptance", async function () {
@@ -170,12 +212,20 @@ describe("OrderBook module architecture", function () {
     const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
     const notional = ethers.parseEther("10000");
 
-    await optionsCore.connect(buyer).createBuyerRFQ(
-      "Apple", "AAPL", "Nasdaq", "US", "200", 0, notional, expiry,
-      500, 500, 300, 100, 1000, await usdt.getAddress(), 2, 0, ethers.ZeroAddress,
-      86400, 7200, false, 0, 3, 10, 0
-    );
-    await optionsCore.connect(seller).submitQuote(1, 450, 1500, 3, 2000, 0, 3, 10);
+    await createBuyerRFQ(optionsCore, buyer, usdt, {
+      underlyingName: "Apple",
+      underlyingCode: "AAPL",
+      market: "Nasdaq",
+      country: "US",
+      refPrice: "200",
+      notional,
+      expiry,
+      buyerMarginRate: 500,
+      buyerMaintenanceMarginRate: 300,
+      buyerLiquidationMarginRate: 100,
+      contractStructure: 2,
+    });
+    await optionsCore.connect(seller).submitQuote(1, 450, 1500, 3, 2000, 0, 0, 0, 0, 0, 0, 3, 10);
     const quote = (await orderBook.getQuotes(1))[0];
     expect(quote.overnightRateBp).to.equal(3);
     expect(quote.profitShareRate).to.equal(2000);

@@ -26,6 +26,7 @@ import type {
 export interface IOptionsSettlementInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "addBuyerMargin"
       | "addMargin"
       | "cancelOrderDueFinalFeedTimeout"
       | "cancelOrderDueToFeedTimeout"
@@ -37,6 +38,7 @@ export interface IOptionsSettlementInterface extends Interface {
       | "resolveArbitration"
       | "settle"
       | "triggerMarginCall"
+      | "withdrawBuyerExcessMargin"
       | "withdrawExcessMargin"
   ): FunctionFragment;
 
@@ -52,6 +54,10 @@ export interface IOptionsSettlementInterface extends Interface {
       | "OrderStatusChanged"
   ): EventFragment;
 
+  encodeFunctionData(
+    functionFragment: "addBuyerMargin",
+    values: [BigNumberish, BigNumberish]
+  ): string;
   encodeFunctionData(
     functionFragment: "addMargin",
     values: [BigNumberish, BigNumberish]
@@ -97,10 +103,18 @@ export interface IOptionsSettlementInterface extends Interface {
     values: [BigNumberish, boolean]
   ): string;
   encodeFunctionData(
+    functionFragment: "withdrawBuyerExcessMargin",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "withdrawExcessMargin",
     values: [BigNumberish, BigNumberish]
   ): string;
 
+  decodeFunctionResult(
+    functionFragment: "addBuyerMargin",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "addMargin", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "cancelOrderDueFinalFeedTimeout",
@@ -137,6 +151,10 @@ export interface IOptionsSettlementInterface extends Interface {
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "triggerMarginCall",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "withdrawBuyerExcessMargin",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -409,6 +427,12 @@ export interface IOptionsSettlement extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  addBuyerMargin: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   addMargin: TypedContractMethod<
     [orderId: BigNumberish, amount: BigNumberish],
     [void],
@@ -475,6 +499,12 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  withdrawBuyerExcessMargin: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   withdrawExcessMargin: TypedContractMethod<
     [orderId: BigNumberish, amount: BigNumberish],
     [void],
@@ -485,6 +515,13 @@ export interface IOptionsSettlement extends BaseContract {
     key: string | FunctionFragment
   ): T;
 
+  getFunction(
+    nameOrSignature: "addBuyerMargin"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "addMargin"
   ): TypedContractMethod<
@@ -535,6 +572,13 @@ export interface IOptionsSettlement extends BaseContract {
     nameOrSignature: "triggerMarginCall"
   ): TypedContractMethod<
     [orderId: BigNumberish, isCrypto: boolean],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "withdrawBuyerExcessMargin"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
     [void],
     "nonpayable"
   >;

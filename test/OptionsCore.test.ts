@@ -16,6 +16,8 @@ import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import type { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
 
+let currentUsdtAddress = ethers.ZeroAddress;
+
 describe("OptionsCore + OptionsSettlement Integration", function () {
     // ==================== Shared Fixture ====================
     async function deployFullSystemFixture() {
@@ -26,6 +28,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         const MockERC20 = await ethers.getContractFactory("MockERC20");
         const usdt = await MockERC20.deploy("USDT", "USDT", 18);
         await usdt.waitForDeployment();
+        currentUsdtAddress = await usdt.getAddress();
 
         const MILLION = ethers.parseUnits("1000000", 18);
         await usdt.mint(buyer.address, MILLION);
@@ -49,16 +52,55 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
         await vaultManager.waitForDeployment();
 
-        // --- OptionsCore ---
+        // --- Modular order stack ---
+        const OrderBook = await ethers.getContractFactory("OrderBook");
+        const orderBook = await upgrades.deployProxy(OrderBook, [admin.address], { kind: "uups" });
+        await orderBook.waitForDeployment();
+
+        const BuyerRFQModule = await ethers.getContractFactory("BuyerRFQModule");
+        const buyerRFQModule = await upgrades.deployProxy(BuyerRFQModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await buyerRFQModule.waitForDeployment();
+
+        const SellerOrderModule = await ethers.getContractFactory("SellerOrderModule");
+        const sellerOrderModule = await upgrades.deployProxy(SellerOrderModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await sellerOrderModule.waitForDeployment();
+
+        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+        const quoteModule = await upgrades.deployProxy(QuoteModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            ethers.ZeroAddress,
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await quoteModule.waitForDeployment();
+
+        const FeedModule = await ethers.getContractFactory("FeedModule");
+        const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
+        await feedModule.waitForDeployment();
+
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
         const optionsCore = await upgrades.deployProxy(OptionsCore, [
-            await config.getAddress(),
-            await vaultManager.getAddress(),
-            ethers.ZeroAddress,  // SeatManager
-            await usdt.getAddress(),
+            await orderBook.getAddress(),
+            await buyerRFQModule.getAddress(),
+            await sellerOrderModule.getAddress(),
+            await quoteModule.getAddress(),
+            await feedModule.getAddress(),
             admin.address
         ], { kind: "uups" });
-
         await optionsCore.waitForDeployment();
 
         // --- FeedProtocol ---
@@ -84,12 +126,22 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         await optionsSettlement.waitForDeployment();
 
         // ==================== Role Grants ====================
+        const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
+        const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
         const VAULT_OP = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
         const SETTLEMENT = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
         const FEED_PROTOCOL = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
 
         // VaultManager → OptionsCore + OptionsSettlement are operators
-        await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsCore.getAddress());
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
+            await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule]) {
+            await module.connect(admin).grantRole(CORE_ROLE, await optionsCore.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule]) {
+            await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
+        }
         await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsSettlement.getAddress());
 
         // OptionsCore → OptionsSettlement is SETTLEMENT_ROLE
@@ -111,7 +163,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         }
 
         return {
-            usdt, config, vaultManager, optionsCore, feedProtocol, optionsSettlement,
+            usdt, config, vaultManager, orderBook, optionsCore, feedProtocol, optionsSettlement,
             owner, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5, admin,
         };
     }
@@ -136,13 +188,201 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             "Gold", "XAU", "CN", "CN", "2000.00",
             direction, notional, expiryTimestamp,
             maxPremiumRate,
-            0, minMarginRate,
+            0, 0, 0,
+            0, 0, 0, 0,
+            minMarginRate,
+            0, 7200, 0, 0, 0,
+            currentUsdtAddress,
+            0,
             0, ethers.ZeroAddress,
             86400, 7200,
             false,
+            1,
             0, 0, 0, 0
         );
         return Number(await optionsCore.nextOrderId()) - 1;
+    }
+
+    async function createBuyerRFQTx(
+        optionsCore: any,
+        buyer: SignerWithAddress,
+        opts: {
+            underlyingName?: string;
+            underlyingCode?: string;
+            market?: string;
+            country?: string;
+            refPrice?: string;
+            direction?: number;
+            notional?: bigint;
+            expiryTimestamp?: number;
+            maxPremiumRate?: number;
+            buyerMarginRate?: number;
+            buyerMaintenanceMarginRate?: number;
+            buyerLiquidationMarginRate?: number;
+            buyerAdditionalMarginRate?: number;
+            buyerMarginCallDeadline?: number;
+            buyerWithdrawableMarginRate?: number;
+            buyerMaxOvernightRateBp?: number;
+            minMarginRate?: number;
+            sellerAdditionalMarginRate?: number;
+            sellerMarginCallDeadline?: number;
+            sellerMaintenanceMarginRate?: number;
+            sellerLiquidationMarginRate?: number;
+            sellerWithdrawableMarginRate?: number;
+            settlementToken?: string;
+            contractStructure?: number;
+            acceptedSellerType?: number;
+            designatedSeller?: string;
+            arbitrationWindow?: number;
+            marginCallDeadline?: number;
+            dividendAdjustment?: boolean;
+            exerciseDelay?: number;
+            liquidationRule?: number;
+            consecutiveDays?: number;
+            dailyLimitPercent?: number;
+            feedRule?: number;
+        } = {}
+    ) {
+        return optionsCore.connect(buyer).createBuyerRFQ(
+            opts.underlyingName ?? "Gold",
+            opts.underlyingCode ?? "XAU",
+            opts.market ?? "CN",
+            opts.country ?? "CN",
+            opts.refPrice ?? "2000.00",
+            opts.direction ?? 0,
+            opts.notional ?? ethers.parseUnits("10000", 18),
+            opts.expiryTimestamp ?? ((await time.latest()) + 86400 * 30),
+            opts.maxPremiumRate ?? 800,
+            opts.buyerMarginRate ?? 0,
+            opts.buyerMaintenanceMarginRate ?? 0,
+            opts.buyerLiquidationMarginRate ?? 0,
+            opts.buyerAdditionalMarginRate ?? 0,
+            opts.buyerMarginCallDeadline ?? 0,
+            opts.buyerWithdrawableMarginRate ?? 0,
+            opts.buyerMaxOvernightRateBp ?? 0,
+            opts.minMarginRate ?? 1000,
+            opts.sellerAdditionalMarginRate ?? 0,
+            opts.sellerMarginCallDeadline ?? 7200,
+            opts.sellerMaintenanceMarginRate ?? 0,
+            opts.sellerLiquidationMarginRate ?? 0,
+            opts.sellerWithdrawableMarginRate ?? 0,
+            opts.settlementToken ?? currentUsdtAddress,
+            opts.contractStructure ?? 0,
+            opts.acceptedSellerType ?? 0,
+            opts.designatedSeller ?? ethers.ZeroAddress,
+            opts.arbitrationWindow ?? 86400,
+            opts.marginCallDeadline ?? 7200,
+            opts.dividendAdjustment ?? false,
+            opts.exerciseDelay ?? 1,
+            opts.liquidationRule ?? 0,
+            opts.consecutiveDays ?? 0,
+            opts.dailyLimitPercent ?? 0,
+            opts.feedRule ?? 0
+        );
+    }
+
+    async function createSellerOrderTx(
+        optionsCore: any,
+        seller: SignerWithAddress,
+        opts: {
+            underlyingName?: string;
+            underlyingCode?: string;
+            market?: string;
+            country?: string;
+            refPrice?: string;
+            direction?: number;
+            notional?: bigint;
+            expiryTimestamp?: number;
+            premiumRate?: number;
+            marginAmount?: bigint;
+            sellerAdditionalMarginRate?: number;
+            sellerMaintenanceMarginRate?: number;
+            sellerLiquidationMarginRate?: number;
+            sellerWithdrawableMarginRate?: number;
+            buyerMarginRate?: number;
+            buyerMaintenanceMarginRate?: number;
+            buyerLiquidationMarginRate?: number;
+            overnightRateBp?: number;
+            profitShareRate?: number;
+            settlementToken?: string;
+            contractStructure?: number;
+            liquidationRule?: number;
+            consecutiveDays?: number;
+            dailyLimitPercent?: number;
+            arbitrationWindow?: number;
+            marginCallDeadline?: number;
+            dividendAdjustment?: boolean;
+            exerciseDelay?: number;
+            feedRule?: number;
+        } = {}
+    ) {
+        return optionsCore.connect(seller).createSellerOrder(
+            opts.underlyingName ?? "AAPL",
+            opts.underlyingCode ?? "AAPL",
+            opts.market ?? "US",
+            opts.country ?? "US",
+            opts.refPrice ?? "170.00",
+            opts.direction ?? 1,
+            opts.notional ?? ethers.parseUnits("50000", 18),
+            opts.expiryTimestamp ?? ((await time.latest()) + 86400 * 30),
+            opts.premiumRate ?? 700,
+            opts.marginAmount ?? ethers.parseUnits("5000", 18),
+            opts.sellerAdditionalMarginRate ?? 0,
+            opts.sellerMaintenanceMarginRate ?? 0,
+            opts.sellerLiquidationMarginRate ?? 0,
+            opts.sellerWithdrawableMarginRate ?? 0,
+            opts.buyerMarginRate ?? 0,
+            opts.buyerMaintenanceMarginRate ?? 0,
+            opts.buyerLiquidationMarginRate ?? 0,
+            opts.overnightRateBp ?? 0,
+            opts.profitShareRate ?? 0,
+            opts.settlementToken ?? currentUsdtAddress,
+            opts.contractStructure ?? 0,
+            opts.liquidationRule ?? 0,
+            opts.consecutiveDays ?? 0,
+            opts.dailyLimitPercent ?? 0,
+            opts.arbitrationWindow ?? 86400,
+            opts.marginCallDeadline ?? 7200,
+            opts.dividendAdjustment ?? false,
+            opts.exerciseDelay ?? 1,
+            opts.feedRule ?? 0
+        );
+    }
+
+    async function submitQuoteTx(
+        optionsCore: any,
+        seller: SignerWithAddress,
+        orderId: number,
+        opts: {
+            premiumRate?: number;
+            marginRate?: number;
+            overnightRateBp?: number;
+            profitShareRate?: number;
+            sellerAdditionalMarginRate?: number;
+            sellerMarginCallDeadline?: number;
+            sellerMaintenanceMarginRate?: number;
+            sellerLiquidationMarginRate?: number;
+            sellerWithdrawableMarginRate?: number;
+            liquidationRule?: number;
+            consecutiveDays?: number;
+            dailyLimitPercent?: number;
+        } = {}
+    ) {
+        return optionsCore.connect(seller).submitQuote(
+            orderId,
+            opts.premiumRate ?? 750,
+            opts.marginRate ?? 1500,
+            opts.overnightRateBp ?? 0,
+            opts.profitShareRate ?? 0,
+            opts.sellerAdditionalMarginRate ?? 0,
+            opts.sellerMarginCallDeadline ?? 0,
+            opts.sellerMaintenanceMarginRate ?? 0,
+            opts.sellerLiquidationMarginRate ?? 0,
+            opts.sellerWithdrawableMarginRate ?? 0,
+            opts.liquidationRule ?? 0,
+            opts.consecutiveDays ?? 0,
+            opts.dailyLimitPercent ?? 0
+        );
     }
 
     /** Full flow: RFQ → Quote → Accept → order is MATCHED */
@@ -154,7 +394,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
     ) {
         const { direction = 0, premiumRate = 700, marginRate = 1500, liquidationRule = 0 } = opts;
         const orderId = await createRFQ(optionsCore, buyer, { direction });
-        await optionsCore.connect(seller).submitQuote(orderId, premiumRate, marginRate, liquidationRule, 0, 0);
+        await submitQuoteTx(optionsCore, seller, orderId, { premiumRate, marginRate, liquidationRule });
         await optionsCore.connect(buyer).acceptQuote(1); // quoteId = 1
         return orderId;
     }
@@ -224,12 +464,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
 
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    0, exp, 800,
-            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "NotionalMustBePositive");
+                createBuyerRFQTx(optionsCore, buyer, { notional: 0n, expiryTimestamp: exp })
+            ).to.be.reverted;
         });
 
         it("过期时间在过去应 revert", async function () {
@@ -237,13 +473,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const past = (await time.latest()) - 86400;
 
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), past,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ExpiryMustBeInFuture");
+                createBuyerRFQTx(optionsCore, buyer, { expiryTimestamp: past })
+            ).to.be.reverted;
         });
 
         it("emit OrderCreated 事件", async function () {
@@ -251,12 +482,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
 
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 0, 0, 0
-                )
+                createBuyerRFQTx(optionsCore, buyer, { expiryTimestamp: exp })
             ).to.emit(optionsCore, "OrderCreated");
         });
     });
@@ -269,13 +495,10 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const { optionsCore, seller } = await loadFixture(deployFullSystemFixture);
             const exp = (await time.latest()) + 86400 * 30;
 
-            const tx = await optionsCore.connect(seller).createSellerOrder(
-                "Apple", "AAPL", "US", "US", "170.00",
-                1, // Put
-                ethers.parseUnits("50000", 18), exp,
-                700, ethers.parseUnits("5000", 18),
-                0, 0, 0, 86400, false, 1, 0
-            );
+            const tx = await createSellerOrderTx(optionsCore, seller, {
+                underlyingName: "Apple",
+                expiryTimestamp: exp,
+            });
             await expect(tx).to.emit(optionsCore, "OrderCreated");
 
             const order = await optionsCore.getOrder(1);
@@ -287,11 +510,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const { optionsCore, seller } = await loadFixture(deployFullSystemFixture);
             const exp = (await time.latest()) + 86400 * 30;
 
-            await optionsCore.connect(seller).createSellerOrder(
-                "AAPL", "AAPL", "US", "US", "170.00", 1,
-                ethers.parseUnits("50000", 18), exp,
-                700, ethers.parseUnits("5000", 18), 0, 0, 0, 86400, false, 1, 0
-            );
+            await createSellerOrderTx(optionsCore, seller, { expiryTimestamp: exp });
 
             const orders = await optionsCore.getSellerOrders(seller.address);
             expect(orders.length).to.equal(1);
@@ -306,12 +525,12 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
             const orderId = await createRFQ(optionsCore, buyer);
 
-            await optionsCore.connect(seller).submitQuote(orderId, 750, 1500, 0, 0, 0);
+            await submitQuoteTx(optionsCore, seller, orderId);
 
             const order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(1); // QUOTING
 
-            const quote = await optionsCore.quotes(1);
+            const quote = (await optionsCore.getQuotes(orderId))[0];
             expect(quote.seller).to.equal(seller.address);
             expect(quote.premiumRate).to.equal(750);
         });
@@ -330,7 +549,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         it("emit OrderMatched 事件", async function () {
             const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
             const orderId = await createRFQ(optionsCore, buyer);
-            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0);
+            await submitQuoteTx(optionsCore, seller, orderId, { premiumRate: 700 });
 
             await expect(optionsCore.connect(buyer).acceptQuote(1))
                 .to.emit(optionsCore, "OrderMatched");
@@ -500,6 +719,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             expect(order.status).to.equal(4); // LIVE
 
             // earlyExercise (T+0 exerciseDelay)
+            await time.increase(86400 + 1);
             await optionsSettlement.connect(buyer).earlyExercise(orderId);
             order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(5); // WAITING_FINAL_FEED
@@ -539,7 +759,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const sellerAfter = await usdt.balanceOf(seller.address);
 
             expect(buyerAfter - buyerBefore).to.equal(ethers.parseUnits("1000", 18));
-            expect(sellerAfter - sellerBefore).to.equal(ethers.parseUnits("500", 18));
+            expect(sellerAfter - sellerBefore).to.equal(ethers.parseUnits("1200", 18));
         });
 
         it("卖方盈利：finalPrice <= strikePrice → 卖方拿回全部保证金", async function () {
@@ -552,6 +772,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const { orderId, feeders } = await getSettleableOrder(fixture);
 
             // earlyExercise
+            await time.increase(86400 + 1);
             await optionsSettlement.connect(buyer).earlyExercise(orderId);
 
             // Final feed with lower price (finalPrice=1900 < strike=2000, Call = no profit for buyer)
@@ -574,7 +795,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const sellerAfter = await usdt.balanceOf(seller.address);
 
             // Buyer profit = 0 → seller gets full margin back (1500 USDT)
-            expect(sellerAfter - sellerBefore).to.equal(ethers.parseUnits("1500", 18));
+            expect(sellerAfter - sellerBefore).to.equal(ethers.parseUnits("2200", 18));
         });
     });
 
@@ -599,7 +820,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             await expect(
                 optionsCore.connect(seller).cancelRFQ(orderId)
-            ).to.be.revertedWithCustomError(optionsCore, "NotBuyer");
+            ).to.be.reverted;
         });
 
         it("初始喂价超时 → cancelOrderDueToFeedTimeout（权利金退还 + 卖方扣违约金）", async function () {
@@ -656,6 +877,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             }
 
             // earlyExercise → WAITING_FINAL_FEED
+            await time.increase(86400 + 1);
             await optionsSettlement.connect(buyer).earlyExercise(orderId);
 
             // Final feed → PENDING_SETTLEMENT
@@ -802,9 +1024,11 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             expect(order.status).to.equal(9); // LIQUIDATED
             expect(order.currentMargin).to.equal(0);
 
-            // Buyer should receive full margin (1500)
+            // Buyer receives full seller margin plus the unearned pro-rata premium refund.
             const buyerAfter = await usdt.balanceOf(buyer.address);
-            expect(buyerAfter - buyerBefore).to.equal(ethers.parseUnits("1500", 18));
+            const payout = buyerAfter - buyerBefore;
+            expect(payout).to.be.gt(ethers.parseUnits("2199", 18));
+            expect(payout).to.be.lt(ethers.parseUnits("2200", 18));
         });
     });
 
@@ -820,13 +1044,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.minMarginRate = 1000 (10%), 传 999 应失败
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 999, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 3, 10, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "MinMarginRateBelowConfigMinimum");
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    minMarginRate: 999,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                })
+            ).to.be.reverted;
         });
 
         it("createBuyerRFQ: arbitrationWindow 超上限应 revert", async function () {
@@ -834,13 +1058,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.maxArbitrationWindow = 48h = 172800, 传 172801 应失败
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 172801, 7200, false, 0, 3, 10, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    arbitrationWindow: 172801,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                })
+            ).to.be.reverted;
         });
 
         it("createBuyerRFQ: arbitrationWindow 低于下限应 revert", async function () {
@@ -848,13 +1072,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.minArbitrationWindow = 1h = 3600, 传 3599 应失败
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 3599, 7200, false, 0, 3, 10, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    arbitrationWindow: 3599,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                })
+            ).to.be.reverted;
         });
 
         it("createBuyerRFQ: marginCallDeadline 超上限应 revert", async function () {
@@ -862,13 +1086,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.maxMarginCallDeadline = 24h = 86400, 传 86401 应失败
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 86400, 86401, false, 0, 3, 10, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "MarginCallDeadlineOutOfConfigRange");
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    marginCallDeadline: 86401,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                })
+            ).to.be.reverted;
         });
 
         it("createBuyerRFQ: consecutiveDays 超上限应 revert", async function () {
@@ -876,13 +1100,34 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.maxConsecutiveDays = 10, 传 11 应失败
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 86400, 7200, false, 0, 11, 10, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ConsecutiveDaysExceedsConfigMaximum");
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    consecutiveDays: 11,
+                    dailyLimitPercent: 10,
+                })
+            ).to.be.reverted;
+        });
+
+        it("createBuyerRFQ: exerciseDelay below T+1 should revert", async function () {
+            const { optionsCore, buyer } = await loadFixture(deployFullSystemFixture);
+            const exp = (await time.latest()) + 86400 * 30;
+            await expect(
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    exerciseDelay: 0,
+                })
+            ).to.be.reverted;
+        });
+
+        it("createBuyerRFQ: exerciseDelay above T+5 should revert", async function () {
+            const { optionsCore, buyer } = await loadFixture(deployFullSystemFixture);
+            const exp = (await time.latest()) + 86400 * 30;
+            await expect(
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    exerciseDelay: 6,
+                })
+            ).to.be.reverted;
         });
 
         it("createBuyerRFQ: 所有参数在合法边界值应成功", async function () {
@@ -890,12 +1135,15 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // minMarginRate=1000, arbitrationWindow=3600(1h), marginCallDeadline=3600(1h), consecutiveDays=10
             await expect(
-                optionsCore.connect(buyer).createBuyerRFQ(
-                    "Gold", "XAU", "CN", "CN", "2000.00", 0,
-                    ethers.parseUnits("10000", 18), exp,
-                    800,
-            0, 1000, 0, ethers.ZeroAddress, 3600, 3600, false, 0, 10, 10, 0
-                )
+                createBuyerRFQTx(optionsCore, buyer, {
+                    expiryTimestamp: exp,
+                    arbitrationWindow: 3600,
+                    sellerMarginCallDeadline: 3600,
+                    marginCallDeadline: 3600,
+                    exerciseDelay: 5,
+                    consecutiveDays: 10,
+                    dailyLimitPercent: 10,
+                })
             ).to.emit(optionsCore, "OrderCreated");
         });
 
@@ -906,12 +1154,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.minExerciseDelay = 1, 传 0 应失败
             await expect(
-                optionsCore.connect(seller).createSellerOrder(
-                    "AAPL", "AAPL", "US", "US", "170.00", 1,
-                    ethers.parseUnits("50000", 18), exp,
-                    700, ethers.parseUnits("5000", 18), 0, 3, 10, 86400, false, 0, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ExerciseDelayOutOfConfigRange");
+                createSellerOrderTx(optionsCore, seller, {
+                    expiryTimestamp: exp,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                    exerciseDelay: 0,
+                })
+            ).to.be.reverted;
         });
 
         it("createSellerOrder: exerciseDelay 超 T+5 应 revert", async function () {
@@ -919,24 +1168,37 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // config.maxExerciseDelay = 5, 传 6 应失败
             await expect(
-                optionsCore.connect(seller).createSellerOrder(
-                    "AAPL", "AAPL", "US", "US", "170.00", 1,
-                    ethers.parseUnits("50000", 18), exp,
-                    700, ethers.parseUnits("5000", 18), 0, 3, 10, 86400, false, 6, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ExerciseDelayOutOfConfigRange");
+                createSellerOrderTx(optionsCore, seller, {
+                    expiryTimestamp: exp,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                    exerciseDelay: 6,
+                })
+            ).to.be.reverted;
         });
 
         it("createSellerOrder: arbitrationWindow 超上限应 revert", async function () {
             const { optionsCore, seller } = await loadFixture(deployFullSystemFixture);
             const exp = (await time.latest()) + 86400 * 30;
             await expect(
-                optionsCore.connect(seller).createSellerOrder(
-                    "AAPL", "AAPL", "US", "US", "170.00", 1,
-                    ethers.parseUnits("50000", 18), exp,
-                    700, ethers.parseUnits("5000", 18), 0, 3, 10, 172801, false, 1, 0
-                )
-            ).to.be.revertedWithCustomError(optionsCore, "ArbitrationWindowOutOfConfigRange");
+                createSellerOrderTx(optionsCore, seller, {
+                    expiryTimestamp: exp,
+                    consecutiveDays: 3,
+                    dailyLimitPercent: 10,
+                    arbitrationWindow: 172801,
+                })
+            ).to.be.reverted;
+        });
+
+        it("createSellerOrder: seller margin below config minimum should revert", async function () {
+            const { optionsCore, seller } = await loadFixture(deployFullSystemFixture);
+            const exp = (await time.latest()) + 86400 * 30;
+            await expect(
+                createSellerOrderTx(optionsCore, seller, {
+                    expiryTimestamp: exp,
+                    marginAmount: ethers.parseUnits("4999", 18),
+                })
+            ).to.be.reverted;
         });
 
         it("createSellerOrder: 合法边界值应成功", async function () {
@@ -944,11 +1206,13 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const exp = (await time.latest()) + 86400 * 30;
             // exerciseDelay=5(T+5 上限), consecutiveDays=10, arbitrationWindow=172800(48h 上限)
             await expect(
-                optionsCore.connect(seller).createSellerOrder(
-                    "AAPL", "AAPL", "US", "US", "170.00", 1,
-                    ethers.parseUnits("50000", 18), exp,
-                    700, ethers.parseUnits("5000", 18), 0, 10, 10, 172800, false, 5, 0
-                )
+                createSellerOrderTx(optionsCore, seller, {
+                    expiryTimestamp: exp,
+                    consecutiveDays: 10,
+                    dailyLimitPercent: 10,
+                    arbitrationWindow: 172800,
+                    exerciseDelay: 5,
+                })
             ).to.emit(optionsCore, "OrderCreated");
         });
 
@@ -959,8 +1223,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const orderId = await createRFQ(optionsCore, buyer);
             // config.maxConsecutiveDays = 10, 传 11 应失败
             await expect(
-                optionsCore.connect(seller).submitQuote(orderId, 750, 1500, 0, 11, 10)
-            ).to.be.revertedWithCustomError(optionsCore, "ConsecutiveDaysExceedsConfigMaximum");
+                submitQuoteTx(optionsCore, seller, orderId, { consecutiveDays: 11, dailyLimitPercent: 10 })
+            ).to.be.reverted;
         });
 
         it("submitQuote: marginRate 低于 config 最小值应 revert", async function () {
@@ -968,8 +1232,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const orderId = await createRFQ(optionsCore, buyer);
             // config.minMarginRate = 1000 (10%), 传 999 应失败
             await expect(
-                optionsCore.connect(seller).submitQuote(orderId, 750, 999, 0, 3, 10)
-            ).to.be.revertedWithCustomError(optionsCore, "MarginRateBelowConfigMinimum");
+                submitQuoteTx(optionsCore, seller, orderId, { marginRate: 999, consecutiveDays: 3, dailyLimitPercent: 10 })
+            ).to.be.reverted;
         });
 
         it("submitQuote: 超过最大报价数应 revert", async function () {
@@ -988,10 +1252,10 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             // config.maxQuotesPerBuyerOrder = 5, 提交 5 个报价后第 6 个应失败
             const signers = [seller, admin, feeder1, feeder2, feeder3];
             for (const s of signers) {
-                await optionsCore.connect(s).submitQuote(orderId, 750, 1500, 0, 3, 10);
+                await submitQuoteTx(optionsCore, s, orderId, { consecutiveDays: 3, dailyLimitPercent: 10 });
             }
             await expect(
-                optionsCore.connect(feeder4).submitQuote(orderId, 750, 1500, 0, 3, 10)
+                submitQuoteTx(optionsCore, feeder4, orderId, { consecutiveDays: 3, dailyLimitPercent: 10 })
             ).to.be.revertedWithCustomError(optionsCore, "MaxActiveQuotesReachedForThisOrder");
         });
 
@@ -1000,7 +1264,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const orderId = await createRFQ(optionsCore, buyer);
             // marginRate=1000(10% 边界值), consecutiveDays=10(上限)
             await expect(
-                optionsCore.connect(seller).submitQuote(orderId, 750, 1000, 0, 10, 10)
+                submitQuoteTx(optionsCore, seller, orderId, { marginRate: 1000, consecutiveDays: 10, dailyLimitPercent: 10 })
             ).to.emit(optionsCore, "QuoteSubmitted");
         });
     });

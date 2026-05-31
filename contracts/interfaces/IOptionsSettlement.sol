@@ -83,6 +83,8 @@ interface IOptionsSettlement {
 
     function addMargin(uint256 orderId, uint256 amount) external;
     function withdrawExcessMargin(uint256 orderId, uint256 amount) external;
+    function addBuyerMargin(uint256 orderId, uint256 amount) external;
+    function withdrawBuyerExcessMargin(uint256 orderId, uint256 amount) external;
     function recordDividend(uint256 orderId, uint256 dividendPerShare) external;
 
     // ==================== 清算 ====================

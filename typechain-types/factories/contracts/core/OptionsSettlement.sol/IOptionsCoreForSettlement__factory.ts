@@ -172,6 +172,51 @@ const _abi = [
             type: "uint256",
           },
           {
+            internalType: "uint256",
+            name: "buyerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerWithdrawableMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMaxOvernightRateBp",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMaintenanceMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerLiquidationMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerWithdrawableMarginRate",
+            type: "uint256",
+          },
+          {
             internalType: "enum LiquidationRule",
             name: "liquidationRule",
             type: "uint8",

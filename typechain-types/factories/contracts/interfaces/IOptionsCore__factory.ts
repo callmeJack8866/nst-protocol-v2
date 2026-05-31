@@ -298,7 +298,52 @@ const _abi = [
       },
       {
         internalType: "uint256",
+        name: "buyerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMarginCallDeadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerWithdrawableMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMaxOvernightRateBp",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
         name: "minMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerMarginCallDeadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerMaintenanceMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerLiquidationMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerWithdrawableMarginRate",
         type: "uint256",
       },
       {
@@ -335,6 +380,11 @@ const _abi = [
         internalType: "bool",
         name: "dividendAdjustment",
         type: "bool",
+      },
+      {
+        internalType: "uint8",
+        name: "exerciseDelay",
+        type: "uint8",
       },
       {
         internalType: "enum LiquidationRule",
@@ -422,6 +472,26 @@ const _abi = [
       },
       {
         internalType: "uint256",
+        name: "sellerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerMaintenanceMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerLiquidationMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerWithdrawableMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
         name: "buyerMarginRate",
         type: "uint256",
       },
@@ -433,6 +503,21 @@ const _abi = [
       {
         internalType: "uint256",
         name: "buyerLiquidationMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMarginCallDeadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerWithdrawableMarginRate",
         type: "uint256",
       },
       {
@@ -473,6 +558,11 @@ const _abi = [
       {
         internalType: "uint256",
         name: "arbitrationWindow",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "marginCallDeadline",
         type: "uint256",
       },
       {
@@ -684,6 +774,51 @@ const _abi = [
             type: "uint256",
           },
           {
+            internalType: "uint256",
+            name: "buyerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerWithdrawableMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMaxOvernightRateBp",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMaintenanceMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerLiquidationMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerWithdrawableMarginRate",
+            type: "uint256",
+          },
+          {
             internalType: "enum LiquidationRule",
             name: "liquidationRule",
             type: "uint8",
@@ -840,6 +975,31 @@ const _abi = [
             type: "uint256",
           },
           {
+            internalType: "uint256",
+            name: "sellerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerMaintenanceMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerLiquidationMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "sellerWithdrawableMarginRate",
+            type: "uint256",
+          },
+          {
             internalType: "enum LiquidationRule",
             name: "liquidationRule",
             type: "uint8",
@@ -868,6 +1028,36 @@ const _abi = [
             internalType: "enum QuoteStatus",
             name: "status",
             type: "uint8",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMaintenanceMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerLiquidationMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerAdditionalMarginRate",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerMarginCallDeadline",
+            type: "uint256",
+          },
+          {
+            internalType: "uint256",
+            name: "buyerWithdrawableMarginRate",
+            type: "uint256",
           },
         ],
         internalType: "struct Quote[]",
@@ -976,6 +1166,61 @@ const _abi = [
       {
         internalType: "uint256",
         name: "profitShareRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMaintenanceMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerLiquidationMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerMarginCallDeadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "buyerWithdrawableMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerAdditionalMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerMarginCallDeadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerMaintenanceMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerLiquidationMarginRate",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "sellerWithdrawableMarginRate",
         type: "uint256",
       },
       {

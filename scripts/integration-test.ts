@@ -312,6 +312,13 @@ async function main() {
                         createdOrderId,
                         premiumRate,
                         marginRate,
+                        0, // overnightRateBp
+                        0, // profitShareRate
+                        0, // sellerAdditionalMarginRate
+                        0, // sellerMarginCallDeadline
+                        0, // sellerMaintenanceMarginRate
+                        0, // sellerLiquidationMarginRate
+                        0, // sellerWithdrawableMarginRate
                         0, // liquidationRule
                         0, // consecutiveDays
                         0, // dailyLimitPercent

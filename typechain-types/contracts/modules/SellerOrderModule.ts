@@ -37,15 +37,23 @@ export declare namespace NSTModuleTypes {
     expiryTimestamp: BigNumberish;
     premiumRate: BigNumberish;
     marginAmount: BigNumberish;
+    sellerAdditionalMarginRate: BigNumberish;
+    sellerMaintenanceMarginRate: BigNumberish;
+    sellerLiquidationMarginRate: BigNumberish;
+    sellerWithdrawableMarginRate: BigNumberish;
     buyerMarginRate: BigNumberish;
     buyerMaintenanceMarginRate: BigNumberish;
     buyerLiquidationMarginRate: BigNumberish;
+    buyerAdditionalMarginRate: BigNumberish;
+    buyerMarginCallDeadline: BigNumberish;
+    buyerWithdrawableMarginRate: BigNumberish;
     overnightRateBp: BigNumberish;
     profitShareRate: BigNumberish;
     liquidationRule: BigNumberish;
     consecutiveDays: BigNumberish;
     dailyLimitPercent: BigNumberish;
     arbitrationWindow: BigNumberish;
+    marginCallDeadline: BigNumberish;
     dividendAdjustment: boolean;
     exerciseDelay: BigNumberish;
     feedRule: BigNumberish;
@@ -64,15 +72,23 @@ export declare namespace NSTModuleTypes {
     expiryTimestamp: bigint,
     premiumRate: bigint,
     marginAmount: bigint,
+    sellerAdditionalMarginRate: bigint,
+    sellerMaintenanceMarginRate: bigint,
+    sellerLiquidationMarginRate: bigint,
+    sellerWithdrawableMarginRate: bigint,
     buyerMarginRate: bigint,
     buyerMaintenanceMarginRate: bigint,
     buyerLiquidationMarginRate: bigint,
+    buyerAdditionalMarginRate: bigint,
+    buyerMarginCallDeadline: bigint,
+    buyerWithdrawableMarginRate: bigint,
     overnightRateBp: bigint,
     profitShareRate: bigint,
     liquidationRule: bigint,
     consecutiveDays: bigint,
     dailyLimitPercent: bigint,
     arbitrationWindow: bigint,
+    marginCallDeadline: bigint,
     dividendAdjustment: boolean,
     exerciseDelay: bigint,
     feedRule: bigint
@@ -89,15 +105,23 @@ export declare namespace NSTModuleTypes {
     expiryTimestamp: bigint;
     premiumRate: bigint;
     marginAmount: bigint;
+    sellerAdditionalMarginRate: bigint;
+    sellerMaintenanceMarginRate: bigint;
+    sellerLiquidationMarginRate: bigint;
+    sellerWithdrawableMarginRate: bigint;
     buyerMarginRate: bigint;
     buyerMaintenanceMarginRate: bigint;
     buyerLiquidationMarginRate: bigint;
+    buyerAdditionalMarginRate: bigint;
+    buyerMarginCallDeadline: bigint;
+    buyerWithdrawableMarginRate: bigint;
     overnightRateBp: bigint;
     profitShareRate: bigint;
     liquidationRule: bigint;
     consecutiveDays: bigint;
     dailyLimitPercent: bigint;
     arbitrationWindow: bigint;
+    marginCallDeadline: bigint;
     dividendAdjustment: boolean;
     exerciseDelay: bigint;
     feedRule: bigint;

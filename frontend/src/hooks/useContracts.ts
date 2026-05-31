@@ -137,7 +137,16 @@ export function useOptions() {
         buyerMarginRate?: number;
         buyerMaintenanceMarginRate?: number;
         buyerLiquidationMarginRate?: number;
+        buyerAdditionalMarginRate?: number;
+        buyerMarginCallDeadline?: number;
+        buyerWithdrawableMarginRate?: number;
+        buyerMaxOvernightRateBp?: number;
         minMarginRate: number;
+        sellerAdditionalMarginRate?: number;
+        sellerMarginCallDeadline?: number;
+        sellerMaintenanceMarginRate?: number;
+        sellerLiquidationMarginRate?: number;
+        sellerWithdrawableMarginRate?: number;
         settlementToken?: string;
         contractStructure?: number;
         sellerType: number;
@@ -145,6 +154,7 @@ export function useOptions() {
         arbitrationWindow: number;
         marginCallDeadline: number;
         dividendAdjustment: boolean;
+        exerciseDelay?: number;
         // 鏂板锛氬钩浠撹鍒欏拰鍠備环瑙勫垯
         liquidationRule: number;
         consecutiveDays: number;
@@ -184,12 +194,22 @@ export function useOptions() {
                 params.buyerMarginRate ?? 0,
                 params.buyerMaintenanceMarginRate ?? 0,
                 params.buyerLiquidationMarginRate ?? 0,
+                params.buyerAdditionalMarginRate ?? 0,
+                params.buyerMarginCallDeadline ?? 0,
+                params.buyerWithdrawableMarginRate ?? 0,
+                params.buyerMaxOvernightRateBp ?? 0,
                 params.minMarginRate,
+                params.sellerAdditionalMarginRate ?? 0,
+                params.sellerMarginCallDeadline ?? params.marginCallDeadline,
+                params.sellerMaintenanceMarginRate ?? 0,
+                params.sellerLiquidationMarginRate ?? 0,
+                params.sellerWithdrawableMarginRate ?? 0,
                 params.settlementToken || getContractAddresses(TARGET_CHAIN_ID).USDT,
                 params.contractStructure ?? 0,
                 params.sellerType,
                 params.designatedSeller, params.arbitrationWindow, params.marginCallDeadline,
                 params.dividendAdjustment,
+                params.exerciseDelay ?? 1,
                 // 鏂板鍙傛暟
                 params.liquidationRule, params.consecutiveDays, params.dailyLimitPercent,
                 params.feedRule
@@ -254,9 +274,16 @@ export function useOptions() {
         expiryTimestamp: number;
         premiumRate: number;
         marginAmount: bigint;
+        sellerAdditionalMarginRate?: number;
+        sellerMaintenanceMarginRate?: number;
+        sellerLiquidationMarginRate?: number;
+        sellerWithdrawableMarginRate?: number;
         buyerMarginRate?: number;
         buyerMaintenanceMarginRate?: number;
         buyerLiquidationMarginRate?: number;
+        buyerAdditionalMarginRate?: number;
+        buyerMarginCallDeadline?: number;
+        buyerWithdrawableMarginRate?: number;
         overnightRateBp?: number;
         profitShareRate?: number;
         settlementToken?: string;
@@ -267,6 +294,7 @@ export function useOptions() {
         exerciseDelay: number;       // T+X 琛屾潈寤惰繜
         feedRule: number;            // 鍠備环瑙勫垯: 0=姝ｅ父, 1=璺熼噺鎴愪氦
         arbitrationWindow: number;
+        marginCallDeadline?: number;
         dividendAdjustment: boolean;
     }) => {
         setLoading(true);
@@ -304,15 +332,23 @@ export function useOptions() {
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
                 params.premiumRate,
                 params.marginAmount,
+                params.sellerAdditionalMarginRate ?? 0,
+                params.sellerMaintenanceMarginRate ?? 0,
+                params.sellerLiquidationMarginRate ?? 0,
+                params.sellerWithdrawableMarginRate ?? 0,
                 params.buyerMarginRate ?? 0,
                 params.buyerMaintenanceMarginRate ?? 0,
                 params.buyerLiquidationMarginRate ?? 0,
+                params.buyerAdditionalMarginRate ?? 0,
+                params.buyerMarginCallDeadline ?? 0,
+                params.buyerWithdrawableMarginRate ?? 0,
                 params.overnightRateBp ?? 0,
                 params.profitShareRate ?? 0,
                 params.settlementToken || getContractAddresses(TARGET_CHAIN_ID).USDT,
                 params.contractStructure ?? 0,
                 params.liquidationRule,
                 params.consecutiveDays, params.dailyLimitPercent, params.arbitrationWindow,
+                params.marginCallDeadline ?? 0,
                 params.dividendAdjustment, params.exerciseDelay, params.feedRule
             );
 
@@ -406,6 +442,15 @@ export function useOptions() {
                             minMarginRate,
                             overnightRateBp: Number(order.overnightRateBp),
                             profitShareRate: Number(order.profitShareRate),
+                            buyerAdditionalMarginRate: Number(order.buyerAdditionalMarginRate || 0),
+                            buyerMarginCallDeadline: Number(order.buyerMarginCallDeadline || 0),
+                            buyerWithdrawableMarginRate: Number(order.buyerWithdrawableMarginRate || 0),
+                            buyerMaxOvernightRateBp: Number(order.buyerMaxOvernightRateBp || 0),
+                            sellerAdditionalMarginRate: Number(order.sellerAdditionalMarginRate || 0),
+                            sellerMarginCallDeadline: Number(order.sellerMarginCallDeadline || 0),
+                            sellerMaintenanceMarginRate: Number(order.sellerMaintenanceMarginRate || 0),
+                            sellerLiquidationMarginRate: Number(order.sellerLiquidationMarginRate || 0),
+                            sellerWithdrawableMarginRate: Number(order.sellerWithdrawableMarginRate || 0),
                             liquidationRule: Number(order.liquidationRule),
                             consecutiveDays: Number(order.consecutiveDays),
                             dailyLimitPercent: Number(order.dailyLimitPercent),
@@ -418,9 +463,9 @@ export function useOptions() {
                             feedRule: Number(order.feedRule),
                             expiryTimestamp: Number(order.expiryTimestamp),
                             status: Number(order.status) === 0 ? 'RFQ_CREATED' : 'QUOTING',
-                            createdAt: Number(order.createdAt || order[41] || 0),
-                            matchedAt: Number(order.matchedAt || order[42] || 0),
-                            settledAt: Number(order.settledAt || order[43] || 0),
+                            createdAt: Number(order.createdAt || order[50] || 0),
+                            matchedAt: Number(order.matchedAt || order[51] || 0),
+                            settledAt: Number(order.settledAt || order[52] || 0),
                             finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
                             lastFeedPrice: order.lastFeedPrice || 0n,
                             dividendAmount: order.dividendAmount || 0n,
@@ -484,8 +529,17 @@ export function useOptions() {
                             buyerLiquidationMarginRate: Number(order.buyerLiquidationMarginRate),
                             overnightRateBp: Number(order.overnightRateBp),
                             profitShareRate: Number(order.profitShareRate),
+                            buyerAdditionalMarginRate: Number(order.buyerAdditionalMarginRate || 0),
+                            buyerMarginCallDeadline: Number(order.buyerMarginCallDeadline || 0),
+                            buyerWithdrawableMarginRate: Number(order.buyerWithdrawableMarginRate || 0),
+                            buyerMaxOvernightRateBp: Number(order.buyerMaxOvernightRateBp || 0),
+                            sellerAdditionalMarginRate: Number(order.sellerAdditionalMarginRate || 0),
+                            sellerMarginCallDeadline: Number(order.sellerMarginCallDeadline || 0),
+                            sellerMaintenanceMarginRate: Number(order.sellerMaintenanceMarginRate || 0),
+                            sellerLiquidationMarginRate: Number(order.sellerLiquidationMarginRate || 0),
+                            sellerWithdrawableMarginRate: Number(order.sellerWithdrawableMarginRate || 0),
                             status: 'PENDING',
-                            createdAt: Number(order.createdAt || order[41] || 0),
+                            createdAt: Number(order.createdAt || order[50] || 0),
                             // Extended fields for P2
                             liquidationRule: Number(order.liquidationRule),
                             consecutiveDays: Number(order.consecutiveDays),
@@ -495,8 +549,8 @@ export function useOptions() {
                             arbitrationWindow: Number(order.arbitrationWindow),
                             marginCallDeadline: Number(order.marginCallDeadline),
                             dividendAdjustment: Boolean(order.dividendAdjustment),
-                            matchedAt: Number(order.matchedAt || order[42] || 0),
-                            settledAt: Number(order.settledAt || order[43] || 0),
+                            matchedAt: Number(order.matchedAt || order[51] || 0),
+                            settledAt: Number(order.settledAt || order[52] || 0),
                             finalFeedRequestedAt: Number(order.finalFeedRequestedAt),
                             lastFeedPrice: order.lastFeedPrice || 0n,
                             dividendAmount: order.dividendAmount || 0n,
@@ -553,6 +607,17 @@ export function useOptions() {
         marginRate: number;       // In basis points (e.g., 1000 = 10%)
         overnightRateBp?: number;
         profitShareRate?: number;
+        buyerMarginRate?: number;
+        buyerMaintenanceMarginRate?: number;
+        buyerLiquidationMarginRate?: number;
+        buyerAdditionalMarginRate?: number;
+        buyerMarginCallDeadline?: number;
+        buyerWithdrawableMarginRate?: number;
+        sellerAdditionalMarginRate?: number;
+        sellerMarginCallDeadline?: number;
+        sellerMaintenanceMarginRate?: number;
+        sellerLiquidationMarginRate?: number;
+        sellerWithdrawableMarginRate?: number;
         liquidationRule: number;  // 0 = Consecutive, 1 = Single
         consecutiveDays: number;
         dailyLimitPercent: number;
@@ -581,6 +646,17 @@ export function useOptions() {
                 params.marginRate,
                 params.overnightRateBp ?? 0,
                 params.profitShareRate ?? 0,
+                params.buyerMarginRate ?? 0,
+                params.buyerMaintenanceMarginRate ?? 0,
+                params.buyerLiquidationMarginRate ?? 0,
+                params.buyerAdditionalMarginRate ?? 0,
+                params.buyerMarginCallDeadline ?? 0,
+                params.buyerWithdrawableMarginRate ?? 0,
+                params.sellerAdditionalMarginRate ?? 0,
+                params.sellerMarginCallDeadline ?? 0,
+                params.sellerMaintenanceMarginRate ?? 0,
+                params.sellerLiquidationMarginRate ?? 0,
+                params.sellerWithdrawableMarginRate ?? 0,
                 params.liquidationRule,
                 params.consecutiveDays,
                 params.dailyLimitPercent
@@ -615,12 +691,23 @@ export function useOptions() {
 	                marginAmount: readResultBigInt(quote, 'marginAmount', 7),
 	                overnightRateBp: readResultNumber(quote, 'overnightRateBp', 8),
 	                profitShareRate: readResultNumber(quote, 'profitShareRate', 9),
-	                liquidationRule: readResultNumber(quote, 'liquidationRule', 10),
-	                consecutiveDays: readResultNumber(quote, 'consecutiveDays', 11),
-	                dailyLimitPercent: readResultNumber(quote, 'dailyLimitPercent', 12),
-	                createdAt: readResultNumber(quote, 'createdAt', 13),
-	                expiresAt: readResultNumber(quote, 'expiresAt', 14),
-	                status: readResultNumber(quote, 'status', 15), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired
+	                sellerAdditionalMarginRate: readResultNumber(quote, 'sellerAdditionalMarginRate', 10),
+	                sellerMarginCallDeadline: readResultNumber(quote, 'sellerMarginCallDeadline', 11),
+	                sellerMaintenanceMarginRate: readResultNumber(quote, 'sellerMaintenanceMarginRate', 12),
+	                sellerLiquidationMarginRate: readResultNumber(quote, 'sellerLiquidationMarginRate', 13),
+	                sellerWithdrawableMarginRate: readResultNumber(quote, 'sellerWithdrawableMarginRate', 14),
+	                liquidationRule: readResultNumber(quote, 'liquidationRule', 15),
+	                consecutiveDays: readResultNumber(quote, 'consecutiveDays', 16),
+	                dailyLimitPercent: readResultNumber(quote, 'dailyLimitPercent', 17),
+	                createdAt: readResultNumber(quote, 'createdAt', 18),
+	                expiresAt: readResultNumber(quote, 'expiresAt', 19),
+	                status: readResultNumber(quote, 'status', 20), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired
+	                buyerMarginRate: readResultNumber(quote, 'buyerMarginRate', 21),
+	                buyerMaintenanceMarginRate: readResultNumber(quote, 'buyerMaintenanceMarginRate', 22),
+	                buyerLiquidationMarginRate: readResultNumber(quote, 'buyerLiquidationMarginRate', 23),
+	                buyerAdditionalMarginRate: readResultNumber(quote, 'buyerAdditionalMarginRate', 24),
+	                buyerMarginCallDeadline: readResultNumber(quote, 'buyerMarginCallDeadline', 25),
+	                buyerWithdrawableMarginRate: readResultNumber(quote, 'buyerWithdrawableMarginRate', 26),
 	            }));
         } catch (err) {
             console.error('Fetch quotes error:', err);
@@ -674,26 +761,41 @@ export function useOptions() {
 	                        maxPremiumRate: readResultNumber(order, 'maxPremiumRate', 25),
 	                        overnightRateBp: readResultNumber(ownQuote, 'overnightRateBp', 8),
 	                        profitShareRate: readResultNumber(ownQuote, 'profitShareRate', 9),
-	                        liquidationRule: readResultNumber(ownQuote, 'liquidationRule', 10),
-	                        consecutiveDays: readResultNumber(ownQuote, 'consecutiveDays', 11),
-	                        dailyLimitPercent: readResultNumber(ownQuote, 'dailyLimitPercent', 12),
-	                        exerciseDelay: readResultNumber(order, 'exerciseDelay', 33),
-	                        sellerType: readResultNumber(order, 'sellerType', 34),
-	                        designatedSeller: readResultAddress(order, 'designatedSeller', 35),
-	                        arbitrationWindow: readResultNumber(order, 'arbitrationWindow', 36),
-	                        marginCallDeadline: readResultNumber(order, 'marginCallDeadline', 37),
-	                        dividendAdjustment: Boolean(readResultField(order, 'dividendAdjustment', 38)),
-	                        feedRule: readResultNumber(order, 'feedRule', 39),
-	                        status: readResultNumber(order, 'status', 40),
-	                        createdAt: readResultNumber(order, 'createdAt', 41) || readResultNumber(ownQuote, 'createdAt', 13),
-	                        matchedAt: readResultNumber(order, 'matchedAt', 42),
-	                        settledAt: readResultNumber(order, 'settledAt', 43),
-	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 44),
-	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 45),
-	                        dividendAmount: readResultBigInt(order, 'dividendAmount', 46),
+	                        buyerAdditionalMarginRate: readResultNumber(order, 'buyerAdditionalMarginRate', 30),
+	                        buyerMarginCallDeadline: readResultNumber(order, 'buyerMarginCallDeadline', 31),
+	                        buyerWithdrawableMarginRate: readResultNumber(order, 'buyerWithdrawableMarginRate', 32),
+	                        buyerMaxOvernightRateBp: readResultNumber(order, 'buyerMaxOvernightRateBp', 33),
+	                        sellerAdditionalMarginRate: readResultNumber(ownQuote, 'sellerAdditionalMarginRate', 10) || readResultNumber(order, 'sellerAdditionalMarginRate', 34),
+	                        sellerMarginCallDeadline: readResultNumber(ownQuote, 'sellerMarginCallDeadline', 11) || readResultNumber(order, 'sellerMarginCallDeadline', 35),
+	                        sellerMaintenanceMarginRate: readResultNumber(ownQuote, 'sellerMaintenanceMarginRate', 12) || readResultNumber(order, 'sellerMaintenanceMarginRate', 36),
+	                        sellerLiquidationMarginRate: readResultNumber(ownQuote, 'sellerLiquidationMarginRate', 13) || readResultNumber(order, 'sellerLiquidationMarginRate', 37),
+	                        sellerWithdrawableMarginRate: readResultNumber(ownQuote, 'sellerWithdrawableMarginRate', 14) || readResultNumber(order, 'sellerWithdrawableMarginRate', 38),
+	                        liquidationRule: readResultNumber(ownQuote, 'liquidationRule', 15),
+	                        consecutiveDays: readResultNumber(ownQuote, 'consecutiveDays', 16),
+	                        dailyLimitPercent: readResultNumber(ownQuote, 'dailyLimitPercent', 17),
+	                        exerciseDelay: readResultNumber(order, 'exerciseDelay', 42),
+	                        sellerType: readResultNumber(order, 'sellerType', 43),
+	                        designatedSeller: readResultAddress(order, 'designatedSeller', 44),
+	                        arbitrationWindow: readResultNumber(order, 'arbitrationWindow', 45),
+	                        marginCallDeadline: readResultNumber(order, 'marginCallDeadline', 46),
+	                        dividendAdjustment: Boolean(readResultField(order, 'dividendAdjustment', 47)),
+	                        feedRule: readResultNumber(order, 'feedRule', 48),
+	                        status: readResultNumber(order, 'status', 49),
+	                        createdAt: readResultNumber(order, 'createdAt', 50) || readResultNumber(ownQuote, 'createdAt', 18),
+	                        matchedAt: readResultNumber(order, 'matchedAt', 51),
+	                        settledAt: readResultNumber(order, 'settledAt', 52),
+	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 53),
+	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 54),
+	                        dividendAmount: readResultBigInt(order, 'dividendAmount', 55),
 	                        quoteId: readResultNumber(ownQuote, 'quoteId', 0),
-	                        quoteStatus: readResultNumber(ownQuote, 'status', 15),
-	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 14),
+	                        quoteStatus: readResultNumber(ownQuote, 'status', 20),
+	                        quoteBuyerMarginRate: readResultNumber(ownQuote, 'buyerMarginRate', 21),
+	                        quoteBuyerMaintenanceMarginRate: readResultNumber(ownQuote, 'buyerMaintenanceMarginRate', 22),
+	                        quoteBuyerLiquidationMarginRate: readResultNumber(ownQuote, 'buyerLiquidationMarginRate', 23),
+	                        quoteBuyerAdditionalMarginRate: readResultNumber(ownQuote, 'buyerAdditionalMarginRate', 24),
+	                        quoteBuyerMarginCallDeadline: readResultNumber(ownQuote, 'buyerMarginCallDeadline', 25),
+	                        quoteBuyerWithdrawableMarginRate: readResultNumber(ownQuote, 'buyerWithdrawableMarginRate', 26),
+	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 19),
 	                        sellerQuotePending: true,
 	                    });
                 } catch {
@@ -805,14 +907,11 @@ export function useOptions() {
         try {
             const amount = parseUnits(amountUSDT, 18); // USDT 18浣嶅皬鏁?(BSC)
 
-            // OptionsSettlement.addMargin 璋冪敤 usdt.safeTransferFrom
-            // 鍥犳 approve 瀵硅薄蹇呴』鏄?OptionsSettlement 鍦板潃锛堜笉鏄?OptionsCore锛?
-            const settlementAddr = getContractAddresses(chainId || 97).OptionsSettlement?.toLowerCase() || '';
+            const vaultAddr = getVaultManagerAddress();
 
-            // Check and approve USDT to OptionsSettlement
-            const currentAllowance = await usdt.allowance(account, settlementAddr);
+            const currentAllowance = await usdt.allowance(account, vaultAddr);
             if (currentAllowance < amount) {
-                const approveTx = await usdt.approve(settlementAddr, amount * 10n); // 10x for convenience
+                const approveTx = await usdt.approve(vaultAddr, amount * 10n); // 10x for convenience
                 await approveTx.wait();
             }
 
@@ -827,7 +926,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore, usdt, account, chainId, optionsSettlement]);
+    }, [optionsCore, usdt, account, getVaultManagerAddress, optionsSettlement]);
 
     /**
      * 鍗栨柟鎻愬彇瓒呴淇濊瘉閲?
@@ -847,13 +946,15 @@ export function useOptions() {
             // 鍓嶇疆妫€鏌ワ細璇诲彇閾句笂璁㈠崟锛岃绠楀彲鎻愬彇瓒呴淇濊瘉閲?
             const order = await optionsCore.getOrder(orderId);
             const currentMargin = BigInt(order.currentMargin.toString());
-            const initialMargin = BigInt(order.initialMargin.toString());
+            const withdrawFloor = order.sellerWithdrawableMarginRate && Number(order.sellerWithdrawableMarginRate) > 0
+                ? (BigInt(order.notionalUSDT.toString()) * BigInt(order.sellerWithdrawableMarginRate.toString())) / 10000n
+                : BigInt(order.initialMargin.toString());
 
-            if (currentMargin <= initialMargin) {
-                throw new Error('当前保证金未超出初始保证金，无法提取。请先追加保证金后再提取超额部分。');
+            if (currentMargin <= withdrawFloor) {
+                throw new Error('当前保证金未超出可提取底线，无法提取。请先追加保证金后再提取超额部分。');
             }
 
-            const excess = currentMargin - initialMargin;
+            const excess = currentMargin - withdrawFloor;
             if (amount > excess) {
                 const excessUSDT = Number(excess) / 1e18;
                 throw new Error('提取金额超出可提取上限。可提取超额保证金 ' + excessUSDT.toFixed(2) + ' USDT');
@@ -865,6 +966,69 @@ export function useOptions() {
             return receipt;
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Withdraw margin failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [optionsCore, optionsSettlement]);
+
+    const addBuyerMargin = useCallback(async (orderId: number, amountUSDT: string) => {
+        if (!optionsSettlement || !usdt) {
+            throw new Error('Contracts not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const amount = parseUnits(amountUSDT, 18);
+            const vaultAddr = getVaultManagerAddress();
+            const currentAllowance = await usdt.allowance(account, vaultAddr);
+            if (currentAllowance < amount) {
+                const approveTx = await usdt.approve(vaultAddr, amount * 10n);
+                await approveTx.wait();
+            }
+
+            const tx = await optionsSettlement.addBuyerMargin(orderId, amount);
+            return await tx.wait();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Add buyer margin failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [usdt, account, getVaultManagerAddress, optionsSettlement]);
+
+    const withdrawBuyerExcessMargin = useCallback(async (orderId: number, amountUSDT: string) => {
+        if (!optionsCore || !optionsSettlement) {
+            throw new Error('Contract not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const amount = parseUnits(amountUSDT, 18);
+            const order = await optionsCore.getOrder(orderId);
+            const currentMargin = BigInt(order.buyerCurrentMargin.toString());
+            const withdrawFloor = order.buyerWithdrawableMarginRate && Number(order.buyerWithdrawableMarginRate) > 0
+                ? (BigInt(order.notionalUSDT.toString()) * BigInt(order.buyerWithdrawableMarginRate.toString())) / 10000n
+                : BigInt(order.buyerInitialMargin.toString());
+
+            if (currentMargin <= withdrawFloor) {
+                throw new Error('买方保证金未超出可提取底线，无法提取。');
+            }
+
+            const excess = currentMargin - withdrawFloor;
+            if (amount > excess) {
+                const excessUSDT = Number(excess) / 1e18;
+                throw new Error('提取金额超出可提取上限。可提取买方超额保证金 ' + excessUSDT.toFixed(2) + ' USDT');
+            }
+
+            const tx = await optionsSettlement.withdrawBuyerExcessMargin(orderId, amount);
+            return await tx.wait();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Withdraw buyer margin failed';
             setError(message);
             throw err;
         } finally {
@@ -960,54 +1124,6 @@ export function useOptions() {
         }
     }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
-    /**
-     * 澶勭悊鏈熷垵鍠備环缁撴灉锛堢鐞嗗憳鍔熻兘锛?
-     * 灏嗚鍗曠姸鎬佷粠 MATCHED 鏇存柊涓?LIVE
-     */
-    const processInitialFeedResult = useCallback(async (orderId: number, initialPrice: bigint) => {
-        if (!optionsCore) {
-            throw new Error('Contract not initialized. Please connect your wallet first.');
-        }
-
-        setLoading(true);
-        setError(null);
-        try {
-            const tx = await optionsCore.processInitialFeedResult(orderId, initialPrice);
-            const receipt = await tx.wait();
-            return receipt;
-        } catch (err) {
-            const message = err instanceof Error ? err.message : 'Process initial feed failed';
-            setError(message);
-            throw err;
-        } finally {
-            setLoading(false);
-        }
-    }, [optionsCore]);
-
-    /**
-     * 澶勭悊鏈熸湯鍠備环缁撴灉锛堢鐞嗗憳鍔熻兘锛?
-     * 灏嗚鍗曠姸鎬佷粠 LIVE 鏇存柊涓?PENDING_SETTLEMENT
-     */
-    const processFinalFeedResult = useCallback(async (orderId: number, finalPrice: bigint) => {
-        if (!optionsCore) {
-            throw new Error('Contract not initialized. Please connect your wallet first.');
-        }
-
-        setLoading(true);
-        setError(null);
-        try {
-            const tx = await optionsCore.processFinalFeedResult(orderId, finalPrice);
-            const receipt = await tx.wait();
-            return receipt;
-        } catch (err) {
-            const message = err instanceof Error ? err.message : 'Process final feed failed';
-            setError(message);
-            throw err;
-        } finally {
-            setLoading(false);
-        }
-    }, [optionsCore]);
-
     return {
         loading,
         error,
@@ -1021,6 +1137,8 @@ export function useOptions() {
         rejectQuote,
         addMargin,
         withdrawExcessMargin,
+        addBuyerMargin,
+        withdrawBuyerExcessMargin,
         earlyExercise,
         settleOrder,
         initiateArbitration,
@@ -1034,8 +1152,6 @@ export function useOptions() {
         acceptSellerOrder,
         getQuotesForOrder,
         getOptionsCoreAddress,
-        getVaultManagerAddress,
-        processInitialFeedResult,
-        processFinalFeedResult
+        getVaultManagerAddress
     };
 }

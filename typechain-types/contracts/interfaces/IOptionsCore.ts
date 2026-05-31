@@ -54,6 +54,15 @@ export type OrderStruct = {
   premiumReleasedAmount: BigNumberish;
   overnightRateBp: BigNumberish;
   profitShareRate: BigNumberish;
+  buyerAdditionalMarginRate: BigNumberish;
+  buyerMarginCallDeadline: BigNumberish;
+  buyerWithdrawableMarginRate: BigNumberish;
+  buyerMaxOvernightRateBp: BigNumberish;
+  sellerAdditionalMarginRate: BigNumberish;
+  sellerMarginCallDeadline: BigNumberish;
+  sellerMaintenanceMarginRate: BigNumberish;
+  sellerLiquidationMarginRate: BigNumberish;
+  sellerWithdrawableMarginRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -104,6 +113,15 @@ export type OrderStructOutput = [
   premiumReleasedAmount: bigint,
   overnightRateBp: bigint,
   profitShareRate: bigint,
+  buyerAdditionalMarginRate: bigint,
+  buyerMarginCallDeadline: bigint,
+  buyerWithdrawableMarginRate: bigint,
+  buyerMaxOvernightRateBp: bigint,
+  sellerAdditionalMarginRate: bigint,
+  sellerMarginCallDeadline: bigint,
+  sellerMaintenanceMarginRate: bigint,
+  sellerLiquidationMarginRate: bigint,
+  sellerWithdrawableMarginRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -152,6 +170,15 @@ export type OrderStructOutput = [
   premiumReleasedAmount: bigint;
   overnightRateBp: bigint;
   profitShareRate: bigint;
+  buyerAdditionalMarginRate: bigint;
+  buyerMarginCallDeadline: bigint;
+  buyerWithdrawableMarginRate: bigint;
+  buyerMaxOvernightRateBp: bigint;
+  sellerAdditionalMarginRate: bigint;
+  sellerMarginCallDeadline: bigint;
+  sellerMaintenanceMarginRate: bigint;
+  sellerLiquidationMarginRate: bigint;
+  sellerWithdrawableMarginRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
@@ -182,12 +209,23 @@ export type QuoteStruct = {
   marginAmount: BigNumberish;
   overnightRateBp: BigNumberish;
   profitShareRate: BigNumberish;
+  sellerAdditionalMarginRate: BigNumberish;
+  sellerMarginCallDeadline: BigNumberish;
+  sellerMaintenanceMarginRate: BigNumberish;
+  sellerLiquidationMarginRate: BigNumberish;
+  sellerWithdrawableMarginRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
   createdAt: BigNumberish;
   expiresAt: BigNumberish;
   status: BigNumberish;
+  buyerMarginRate: BigNumberish;
+  buyerMaintenanceMarginRate: BigNumberish;
+  buyerLiquidationMarginRate: BigNumberish;
+  buyerAdditionalMarginRate: BigNumberish;
+  buyerMarginCallDeadline: BigNumberish;
+  buyerWithdrawableMarginRate: BigNumberish;
 };
 
 export type QuoteStructOutput = [
@@ -201,12 +239,23 @@ export type QuoteStructOutput = [
   marginAmount: bigint,
   overnightRateBp: bigint,
   profitShareRate: bigint,
+  sellerAdditionalMarginRate: bigint,
+  sellerMarginCallDeadline: bigint,
+  sellerMaintenanceMarginRate: bigint,
+  sellerLiquidationMarginRate: bigint,
+  sellerWithdrawableMarginRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
   createdAt: bigint,
   expiresAt: bigint,
-  status: bigint
+  status: bigint,
+  buyerMarginRate: bigint,
+  buyerMaintenanceMarginRate: bigint,
+  buyerLiquidationMarginRate: bigint,
+  buyerAdditionalMarginRate: bigint,
+  buyerMarginCallDeadline: bigint,
+  buyerWithdrawableMarginRate: bigint
 ] & {
   quoteId: bigint;
   orderId: bigint;
@@ -218,12 +267,23 @@ export type QuoteStructOutput = [
   marginAmount: bigint;
   overnightRateBp: bigint;
   profitShareRate: bigint;
+  sellerAdditionalMarginRate: bigint;
+  sellerMarginCallDeadline: bigint;
+  sellerMaintenanceMarginRate: bigint;
+  sellerLiquidationMarginRate: bigint;
+  sellerWithdrawableMarginRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;
   createdAt: bigint;
   expiresAt: bigint;
   status: bigint;
+  buyerMarginRate: bigint;
+  buyerMaintenanceMarginRate: bigint;
+  buyerLiquidationMarginRate: bigint;
+  buyerAdditionalMarginRate: bigint;
+  buyerMarginCallDeadline: bigint;
+  buyerWithdrawableMarginRate: bigint;
 };
 
 export interface IOptionsCoreInterface extends Interface {
@@ -282,6 +342,15 @@ export interface IOptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
       AddressLike,
       BigNumberish,
       BigNumberish,
@@ -289,6 +358,7 @@ export interface IOptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       boolean,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -313,7 +383,15 @@ export interface IOptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
       AddressLike,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -355,6 +433,17 @@ export interface IOptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "submitQuote",
     values: [
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
       BigNumberish,
       BigNumberish,
       BigNumberish,
@@ -626,7 +715,16 @@ export interface IOptionsCore extends BaseContract {
       buyerMarginRate: BigNumberish,
       buyerMaintenanceMarginRate: BigNumberish,
       buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
+      buyerMaxOvernightRateBp: BigNumberish,
       minMarginRate: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMarginCallDeadline: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       settlementToken: AddressLike,
       contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
@@ -634,6 +732,7 @@ export interface IOptionsCore extends BaseContract {
       arbitrationWindow: BigNumberish,
       marginCallDeadline: BigNumberish,
       dividendAdjustment: boolean,
+      exerciseDelay: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -655,9 +754,16 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       buyerMarginRate: BigNumberish,
       buyerMaintenanceMarginRate: BigNumberish,
       buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
       settlementToken: AddressLike,
@@ -666,6 +772,7 @@ export interface IOptionsCore extends BaseContract {
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
       arbitrationWindow: BigNumberish,
+      marginCallDeadline: BigNumberish,
       dividendAdjustment: boolean,
       exerciseDelay: BigNumberish,
       feedRule: BigNumberish
@@ -719,6 +826,17 @@ export interface IOptionsCore extends BaseContract {
       marginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMarginCallDeadline: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish
@@ -756,7 +874,16 @@ export interface IOptionsCore extends BaseContract {
       buyerMarginRate: BigNumberish,
       buyerMaintenanceMarginRate: BigNumberish,
       buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
+      buyerMaxOvernightRateBp: BigNumberish,
       minMarginRate: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMarginCallDeadline: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       settlementToken: AddressLike,
       contractStructure: BigNumberish,
       acceptedSellerType: BigNumberish,
@@ -764,6 +891,7 @@ export interface IOptionsCore extends BaseContract {
       arbitrationWindow: BigNumberish,
       marginCallDeadline: BigNumberish,
       dividendAdjustment: boolean,
+      exerciseDelay: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
@@ -786,9 +914,16 @@ export interface IOptionsCore extends BaseContract {
       expiryTimestamp: BigNumberish,
       premiumRate: BigNumberish,
       marginAmount: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       buyerMarginRate: BigNumberish,
       buyerMaintenanceMarginRate: BigNumberish,
       buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
       settlementToken: AddressLike,
@@ -797,6 +932,7 @@ export interface IOptionsCore extends BaseContract {
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish,
       arbitrationWindow: BigNumberish,
+      marginCallDeadline: BigNumberish,
       dividendAdjustment: boolean,
       exerciseDelay: BigNumberish,
       feedRule: BigNumberish
@@ -846,6 +982,17 @@ export interface IOptionsCore extends BaseContract {
       marginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
+      buyerMarginRate: BigNumberish,
+      buyerMaintenanceMarginRate: BigNumberish,
+      buyerLiquidationMarginRate: BigNumberish,
+      buyerAdditionalMarginRate: BigNumberish,
+      buyerMarginCallDeadline: BigNumberish,
+      buyerWithdrawableMarginRate: BigNumberish,
+      sellerAdditionalMarginRate: BigNumberish,
+      sellerMarginCallDeadline: BigNumberish,
+      sellerMaintenanceMarginRate: BigNumberish,
+      sellerLiquidationMarginRate: BigNumberish,
+      sellerWithdrawableMarginRate: BigNumberish,
       liquidationRule: BigNumberish,
       consecutiveDays: BigNumberish,
       dailyLimitPercent: BigNumberish

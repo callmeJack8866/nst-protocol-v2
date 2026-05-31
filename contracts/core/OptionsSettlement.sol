@@ -355,9 +355,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         // 杩戒繚鎴愬姛鍚庯紝濡傛灉淇濊瘉閲戝凡鎭㈠鍒版渶浣庤姹備互涓婏紝鑷姩娓呴櫎杩戒繚鐘舵€?
         if (order.marginCallDeadline > 0) {
-            // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
-            uint256 minRequired = _calcMinRequired(order);
-            if (newMargin >= minRequired) {
+            uint256 restoreTarget = _calcSellerRestoreTarget(order);
+            if (newMargin >= restoreTarget) {
                 optionsCore.updateOrderMarginCallDeadline(orderId, 0);
             }
         }
@@ -373,7 +372,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (msg.sender != order.seller) revert NotSeller();
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         
-        uint256 excess = order.currentMargin - order.initialMargin;
+        uint256 floor = _calcSellerWithdrawFloor(order);
+        uint256 excess = order.currentMargin > floor ? order.currentMargin - floor : 0;
         if (amount > excess) revert CannotWithdrawBelowInitialMargin();
 
         uint256 oldMargin = order.currentMargin;
@@ -381,6 +381,42 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         vaultManager.withdrawMargin(msg.sender, address(usdt), amount);
 
         emit MarginChanged(orderId, msg.sender, oldMargin, order.currentMargin - amount, "withdraw", block.timestamp);
+    }
+
+    /**
+     * @notice 买方追加保证金
+     */
+    function addBuyerMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
+        if (amount <= 0) revert AmountMustBePositive();
+        Order memory order = optionsCore.getOrder(orderId);
+        if (msg.sender != order.buyer) revert NotBuyer();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+
+        uint256 oldMargin = order.buyerCurrentMargin;
+        uint256 newMargin = order.buyerCurrentMargin + amount;
+        vaultManager.depositMargin(msg.sender, address(usdt), amount);
+        optionsCore.updateBuyerMargin(orderId, newMargin);
+
+        emit MarginChanged(orderId, msg.sender, oldMargin, newMargin, "buyer_add", block.timestamp);
+    }
+
+    /**
+     * @notice 买方提取超额保证金
+     */
+    function withdrawBuyerExcessMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
+        Order memory order = optionsCore.getOrder(orderId);
+        if (msg.sender != order.buyer) revert NotBuyer();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+
+        uint256 floor = _calcBuyerWithdrawFloor(order);
+        uint256 excess = order.buyerCurrentMargin > floor ? order.buyerCurrentMargin - floor : 0;
+        if (amount > excess) revert CannotWithdrawBelowInitialMargin();
+
+        uint256 oldMargin = order.buyerCurrentMargin;
+        optionsCore.updateBuyerMargin(orderId, order.buyerCurrentMargin - amount);
+        vaultManager.withdrawMargin(msg.sender, address(usdt), amount);
+
+        emit MarginChanged(orderId, msg.sender, oldMargin, order.buyerCurrentMargin - amount, "buyer_withdraw", block.timestamp);
     }
 
     /**
@@ -635,14 +671,14 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         if (order.marginCallDeadline != 0) revert MarginCallAlreadyTriggered();
 
-        // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
-        uint256 minRequired = _calcMinRequired(order);
-        if (order.currentMargin >= minRequired) revert MarginSufficient();
+        uint256 triggerLine = _calcSellerMarginCallTrigger(order);
+        if (order.currentMargin >= triggerLine) revert MarginSufficient();
 
-        uint256 deadline = block.timestamp + config.getMarginCallDeadline(isCrypto);
+        uint256 configuredDeadline = order.sellerMarginCallDeadline > 0 ? order.sellerMarginCallDeadline : config.getMarginCallDeadline(isCrypto);
+        uint256 deadline = block.timestamp + configuredDeadline;
         optionsCore.updateOrderMarginCallDeadline(orderId, deadline);
 
-        emit MarginCallTriggered(orderId, order.seller, order.currentMargin, minRequired, deadline);
+        emit MarginCallTriggered(orderId, order.seller, order.currentMargin, _calcSellerRestoreTarget(order), deadline);
     }
 
     /**
@@ -654,9 +690,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (order.marginCallDeadline <= 0) revert NoMarginCallActive();
         if (block.timestamp <= order.marginCallDeadline) revert DeadlineNotReached();
 
-        // 鉁?姝ｇ‘鍏紡锛氭渶浣庝繚璇侀噾 = notionalUSDT * minMarginRate / 10000
-        uint256 minRequired = _calcMinRequired(order);
-        if (order.currentMargin >= minRequired) revert MarginWasRestored();
+        uint256 restoreTarget = _calcSellerRestoreTarget(order);
+        if (order.currentMargin >= restoreTarget) revert MarginWasRestored();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.LIQUIDATED);
@@ -692,6 +727,34 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
      */
     function _calcMinRequired(Order memory order) internal pure returns (uint256) {
         return (order.notionalUSDT * order.minMarginRate) / 10000;
+    }
+
+    function _calcSellerRestoreTarget(Order memory order) internal pure returns (uint256) {
+        if (order.sellerMaintenanceMarginRate > 0) {
+            return (order.notionalUSDT * order.sellerMaintenanceMarginRate) / 10000;
+        }
+        return _calcMinRequired(order);
+    }
+
+    function _calcSellerMarginCallTrigger(Order memory order) internal pure returns (uint256) {
+        if (order.sellerLiquidationMarginRate > 0) {
+            return (order.notionalUSDT * order.sellerLiquidationMarginRate) / 10000;
+        }
+        return _calcMinRequired(order);
+    }
+
+    function _calcSellerWithdrawFloor(Order memory order) internal pure returns (uint256) {
+        if (order.sellerWithdrawableMarginRate > 0) {
+            return (order.notionalUSDT * order.sellerWithdrawableMarginRate) / 10000;
+        }
+        return order.initialMargin;
+    }
+
+    function _calcBuyerWithdrawFloor(Order memory order) internal pure returns (uint256) {
+        if (order.buyerWithdrawableMarginRate > 0) {
+            return (order.notionalUSDT * order.buyerWithdrawableMarginRate) / 10000;
+        }
+        return order.buyerInitialMargin;
     }
 
     // ==================== 绠＄悊鍔熻兘 ====================

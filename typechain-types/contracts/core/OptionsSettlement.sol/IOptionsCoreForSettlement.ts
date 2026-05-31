@@ -52,6 +52,15 @@ export type OrderStruct = {
   premiumReleasedAmount: BigNumberish;
   overnightRateBp: BigNumberish;
   profitShareRate: BigNumberish;
+  buyerAdditionalMarginRate: BigNumberish;
+  buyerMarginCallDeadline: BigNumberish;
+  buyerWithdrawableMarginRate: BigNumberish;
+  buyerMaxOvernightRateBp: BigNumberish;
+  sellerAdditionalMarginRate: BigNumberish;
+  sellerMarginCallDeadline: BigNumberish;
+  sellerMaintenanceMarginRate: BigNumberish;
+  sellerLiquidationMarginRate: BigNumberish;
+  sellerWithdrawableMarginRate: BigNumberish;
   liquidationRule: BigNumberish;
   consecutiveDays: BigNumberish;
   dailyLimitPercent: BigNumberish;
@@ -102,6 +111,15 @@ export type OrderStructOutput = [
   premiumReleasedAmount: bigint,
   overnightRateBp: bigint,
   profitShareRate: bigint,
+  buyerAdditionalMarginRate: bigint,
+  buyerMarginCallDeadline: bigint,
+  buyerWithdrawableMarginRate: bigint,
+  buyerMaxOvernightRateBp: bigint,
+  sellerAdditionalMarginRate: bigint,
+  sellerMarginCallDeadline: bigint,
+  sellerMaintenanceMarginRate: bigint,
+  sellerLiquidationMarginRate: bigint,
+  sellerWithdrawableMarginRate: bigint,
   liquidationRule: bigint,
   consecutiveDays: bigint,
   dailyLimitPercent: bigint,
@@ -150,6 +168,15 @@ export type OrderStructOutput = [
   premiumReleasedAmount: bigint;
   overnightRateBp: bigint;
   profitShareRate: bigint;
+  buyerAdditionalMarginRate: bigint;
+  buyerMarginCallDeadline: bigint;
+  buyerWithdrawableMarginRate: bigint;
+  buyerMaxOvernightRateBp: bigint;
+  sellerAdditionalMarginRate: bigint;
+  sellerMarginCallDeadline: bigint;
+  sellerMaintenanceMarginRate: bigint;
+  sellerLiquidationMarginRate: bigint;
+  sellerWithdrawableMarginRate: bigint;
   liquidationRule: bigint;
   consecutiveDays: bigint;
   dailyLimitPercent: bigint;

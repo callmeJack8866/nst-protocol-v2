@@ -136,10 +136,22 @@ async function main() {
                 expiryTimestamp,    // expiryTimestamp
                 500,                // premiumRate (5%)
                 ethers.parseUnits("2", decimals),  // marginAmount (notional 的 20% = 2 USDT)
+                0,                  // sellerAdditionalMarginRate
+                2000,               // sellerMaintenanceMarginRate
+                1000,               // sellerLiquidationMarginRate
+                2000,               // sellerWithdrawableMarginRate
+                0,                  // buyerMarginRate
+                0,                  // buyerMaintenanceMarginRate
+                0,                  // buyerLiquidationMarginRate
+                0,                  // overnightRateBp
+                0,                  // profitShareRate
+                USDT_ADDRESS,       // settlementToken
+                0,                  // contractStructure
                 0,                  // liquidationRule
                 3,                  // consecutiveDays (≤ 10)
                 10,                 // dailyLimitPercent
                 86400,              // arbitrationWindow (24h)
+                7200,               // marginCallDeadline
                 false,              // dividendAdjustment
                 1,                  // exerciseDelay (T+1)
                 0,                  // feedRule (NormalFeed)

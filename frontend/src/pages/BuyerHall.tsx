@@ -29,12 +29,19 @@ interface RFQOrder {
   contractStructure?: number;
   overnightRateBp?: number;
   profitShareRate?: number;
+  buyerMaxOvernightRateBp?: number;
   buyerMarginRate?: number;
   buyerMaintenanceMarginRate?: number;
   buyerLiquidationMarginRate?: number;
+  sellerAdditionalMarginRate?: number;
+  sellerMaintenanceMarginRate?: number;
+  sellerLiquidationMarginRate?: number;
+  sellerWithdrawableMarginRate?: number;
   sellerType?: number;
   designatedSeller?: string;
   arbitrationWindow?: number;
+  marginCallDeadline?: number;
+  sellerMarginCallDeadline?: number;
   dividendAdjustment?: boolean;
   exerciseDelay?: number;
   feedRule?: number;
@@ -64,6 +71,11 @@ const clampPercentInput = (value: string, minBp = 0, max = 100) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return (minBp / 100).toFixed(2);
   return Math.min(max, Math.max(minBp / 100, parsed)).toFixed(2);
+};
+const clampHoursInput = (value: string, min = 1, max = 24) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return String(min);
+  return String(Math.min(max, Math.max(min, Math.round(parsed))));
 };
 const formatDateTime = (timestamp?: number) =>
   timestamp
@@ -108,6 +120,11 @@ export function BuyerHall() {
     dailyLimitPercent: 10,
     overnightRateBp: '0',
     profitShareRate: '20.00',
+    sellerAdditionalMarginRate: '',
+    sellerMarginCallHours: '12',
+    sellerMaintenanceMarginRate: '',
+    sellerLiquidationMarginRate: '',
+    sellerWithdrawableMarginRate: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -186,6 +203,11 @@ export function BuyerHall() {
       dailyLimitPercent: 10,
       overnightRateBp: '0',
       profitShareRate: '20.00',
+      sellerAdditionalMarginRate: Number(rfq.sellerAdditionalMarginRate || 0) ? (Number(rfq.sellerAdditionalMarginRate) / 100).toFixed(2) : '',
+      sellerMarginCallHours: String(Math.max(1, Math.round(Number(rfq.sellerMarginCallDeadline || rfq.marginCallDeadline || 12 * 3600) / 3600))),
+      sellerMaintenanceMarginRate: Number(rfq.sellerMaintenanceMarginRate || 0) ? (Number(rfq.sellerMaintenanceMarginRate) / 100).toFixed(2) : '',
+      sellerLiquidationMarginRate: Number(rfq.sellerLiquidationMarginRate || 0) ? (Number(rfq.sellerLiquidationMarginRate) / 100).toFixed(2) : '',
+      sellerWithdrawableMarginRate: Number(rfq.sellerWithdrawableMarginRate || 0) ? (Number(rfq.sellerWithdrawableMarginRate) / 100).toFixed(2) : '',
     });
   };
 
@@ -202,7 +224,15 @@ export function BuyerHall() {
       if (marginRateBp < minAllowedMarginRateBp) throw new Error(`保证金率不能低于 ${(minAllowedMarginRateBp / 100).toFixed(2)}%。`);
       const contractStructure = Number(selectedRFQ.contractStructure || 0);
       const profitShareRate = contractStructure === 2 ? Math.round(Number(quoteForm.profitShareRate || 0) * 100) : 0;
+      const overnightRateBp = contractStructure === 0 ? 0 : Number(quoteForm.overnightRateBp || 0);
+      const maxOvernightRateBp = Number(selectedRFQ.buyerMaxOvernightRateBp || 0);
       if (profitShareRate > 10000) throw new Error('盈利分成不能超过 100%。');
+      const sellerMaintenance = Number(quoteForm.sellerMaintenanceMarginRate || 0);
+      const sellerLiquidation = Number(quoteForm.sellerLiquidationMarginRate || 0);
+      const sellerWithdrawable = Number(quoteForm.sellerWithdrawableMarginRate || 0);
+      if (sellerMaintenance > 0 && sellerMaintenance > Number(quoteForm.marginRate || 0)) throw new Error('卖方补足目标线不能高于本次报价保证金率。');
+      if (sellerLiquidation > 0 && sellerMaintenance > 0 && sellerLiquidation >= sellerMaintenance) throw new Error('卖方追保燃烧线必须低于补足目标线。');
+      if (sellerWithdrawable > 0 && sellerWithdrawable > Number(quoteForm.marginRate || 0)) throw new Error('卖方可提取保证金比例不能高于本次报价保证金率。');
       const consecutiveDays = Math.max(1, Math.round(Number(quoteForm.consecutiveDays || 1)));
       const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(quoteForm.dailyLimitPercent || 0))));
       const route = getQuoteSubmissionRoute(premiumRateBp, maxPremiumRate);
@@ -224,10 +254,14 @@ export function BuyerHall() {
           expiryTimestamp: selectedRFQ.expiryTimestamp,
           premiumRate: premiumRateBp,
           marginAmount,
+          sellerAdditionalMarginRate: Math.round(Number(quoteForm.sellerAdditionalMarginRate || 0) * 100),
+          sellerMaintenanceMarginRate: Math.round(Number(quoteForm.sellerMaintenanceMarginRate || 0) * 100),
+          sellerLiquidationMarginRate: Math.round(Number(quoteForm.sellerLiquidationMarginRate || 0) * 100),
+          sellerWithdrawableMarginRate: Math.round(Number(quoteForm.sellerWithdrawableMarginRate || 0) * 100),
           buyerMarginRate: Number(selectedRFQ.buyerMarginRate || 0),
           buyerMaintenanceMarginRate: Number(selectedRFQ.buyerMaintenanceMarginRate || 0),
           buyerLiquidationMarginRate: Number(selectedRFQ.buyerLiquidationMarginRate || 0),
-          overnightRateBp: contractStructure === 0 ? 0 : Number(quoteForm.overnightRateBp || 0),
+          overnightRateBp,
           profitShareRate,
           contractStructure,
           liquidationRule: quoteForm.liquidationRule,
@@ -236,19 +270,28 @@ export function BuyerHall() {
           exerciseDelay: Math.max(1, Number(selectedRFQ.exerciseDelay || 1)),
           feedRule: Number(selectedRFQ.feedRule || 0),
           arbitrationWindow: Number(selectedRFQ.arbitrationWindow || 24 * 3600),
+          marginCallDeadline: Number(clampHoursInput(quoteForm.sellerMarginCallHours)) * 3600,
           dividendAdjustment: Boolean(selectedRFQ.dividendAdjustment),
         });
         setSelectedRFQ(null);
         navigate('/seller-hall');
         return;
       }
+      if (maxOvernightRateBp > 0 && overnightRateBp > maxOvernightRateBp) {
+        throw new Error(`隔夜利息不能超过买方设置的最高隔夜利息 ${(maxOvernightRateBp / 100).toFixed(2)}%/天。`);
+      }
 
       await submitQuote({
         orderId: selectedRFQ.orderId,
         premiumRate: premiumRateBp,
         marginRate: marginRateBp,
-        overnightRateBp: Number(quoteForm.overnightRateBp || 0),
+        overnightRateBp,
         profitShareRate,
+        sellerAdditionalMarginRate: Math.round(Number(quoteForm.sellerAdditionalMarginRate || 0) * 100),
+        sellerMarginCallDeadline: Number(clampHoursInput(quoteForm.sellerMarginCallHours)) * 3600,
+        sellerMaintenanceMarginRate: Math.round(Number(quoteForm.sellerMaintenanceMarginRate || 0) * 100),
+        sellerLiquidationMarginRate: Math.round(Number(quoteForm.sellerLiquidationMarginRate || 0) * 100),
+        sellerWithdrawableMarginRate: Math.round(Number(quoteForm.sellerWithdrawableMarginRate || 0) * 100),
         liquidationRule: quoteForm.liquidationRule,
         consecutiveDays,
         dailyLimitPercent,
@@ -316,6 +359,7 @@ export function BuyerHall() {
                   <Metric label="方向" value={directionName(rfq.direction)} />
                   <Metric label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
                   <Metric label="最高期权费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+                  <Metric label="最高隔夜利息" value={Number(rfq.buyerMaxOvernightRateBp || 0) > 0 ? `${(Number(rfq.buyerMaxOvernightRateBp) / 100).toFixed(2)}%/天` : '--'} />
                   <Metric label="最低保证金率" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} />
                   <Metric label="报价容量" value={`${quoteCount}/${MAX_QUOTES_PER_RFQ}`} />
                   <Metric label="报价窗口" value={quoteWindowText} />
@@ -366,6 +410,13 @@ export function BuyerHall() {
 	              <div className="grid gap-4 sm:grid-cols-2">
 	                <FormField label="连续触发天数"><input className="nst-input" type="number" min="1" step="1" value={quoteForm.consecutiveDays} onChange={(e) => setQuoteForm((p) => ({ ...p, consecutiveDays: Number(e.target.value.replace(/[^\d]/g, '') || 1) }))} /></FormField>
 	                <FormField label="单日波动阈值 (%)"><input className="nst-input" type="number" min="0" step="0.01" value={quoteForm.dailyLimitPercent} onChange={(e) => setQuoteForm((p) => ({ ...p, dailyLimitPercent: Number(sanitizePercentInput(e.target.value) || 0) }))} /></FormField>
+	              </div>
+	              <div className="grid gap-4 sm:grid-cols-2">
+	                <FormField label="卖方追保时限 (小时)"><input className="nst-input" type="number" min="1" max="24" value={quoteForm.sellerMarginCallHours} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerMarginCallHours: e.target.value.replace(/[^\d]/g, '') }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerMarginCallHours: clampHoursInput(e.target.value) }))} /></FormField>
+	                <FormField label="卖方追加保证金率 (%)"><input className="nst-input" value={quoteForm.sellerAdditionalMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerAdditionalMarginRate: sanitizePercentInput(e.target.value) }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerAdditionalMarginRate: e.target.value ? clampPercentInput(e.target.value, 0) : '' }))} placeholder="选填" /></FormField>
+	                <FormField label="卖方补足目标线 (%)"><input className="nst-input" value={quoteForm.sellerMaintenanceMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerMaintenanceMarginRate: sanitizePercentInput(e.target.value) }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerMaintenanceMarginRate: e.target.value ? clampPercentInput(e.target.value, 0) : '' }))} placeholder="默认按保证金率" /></FormField>
+	                <FormField label="卖方追保燃烧线 (%)"><input className="nst-input" value={quoteForm.sellerLiquidationMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerLiquidationMarginRate: sanitizePercentInput(e.target.value) }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerLiquidationMarginRate: e.target.value ? clampPercentInput(e.target.value, 0) : '' }))} placeholder="选填" /></FormField>
+	                <FormField label="卖方可提取保证金比例 (%)"><input className="nst-input" value={quoteForm.sellerWithdrawableMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerWithdrawableMarginRate: sanitizePercentInput(e.target.value) }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerWithdrawableMarginRate: e.target.value ? clampPercentInput(e.target.value, 0) : '' }))} placeholder="默认初始保证金" /></FormField>
 	              </div>
 	              <SectionCard className="bg-secondary/20" title="报价摘要">
                 <div className="grid grid-cols-2 gap-3 text-sm">

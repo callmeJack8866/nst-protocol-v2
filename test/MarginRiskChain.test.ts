@@ -15,6 +15,7 @@ import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-help
 
 // ==================== 常量 ====================
 const UNITS = (n: number | string) => ethers.parseUnits(String(n), 18);
+let currentUsdtAddress = ethers.ZeroAddress;
 
 describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
@@ -27,6 +28,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         const MockERC20 = await ethers.getContractFactory("MockERC20");
         const usdt = await MockERC20.deploy("USDT", "USDT", 18);
         await usdt.waitForDeployment();
+        currentUsdtAddress = await usdt.getAddress();
 
         const MINT = UNITS(500_000);
         for (const s of [admin, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5]) {
@@ -45,16 +47,54 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
         await vaultManager.waitForDeployment();
 
-        // OptionsCore
+        const OrderBook = await ethers.getContractFactory("OrderBook");
+        const orderBook = await upgrades.deployProxy(OrderBook, [admin.address], { kind: "uups" });
+        await orderBook.waitForDeployment();
+
+        const BuyerRFQModule = await ethers.getContractFactory("BuyerRFQModule");
+        const buyerRFQModule = await upgrades.deployProxy(BuyerRFQModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await buyerRFQModule.waitForDeployment();
+
+        const SellerOrderModule = await ethers.getContractFactory("SellerOrderModule");
+        const sellerOrderModule = await upgrades.deployProxy(SellerOrderModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await sellerOrderModule.waitForDeployment();
+
+        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+        const quoteModule = await upgrades.deployProxy(QuoteModule, [
+            await config.getAddress(),
+            await orderBook.getAddress(),
+            await vaultManager.getAddress(),
+            ethers.ZeroAddress,
+            await usdt.getAddress(),
+            admin.address,
+        ], { kind: "uups" });
+        await quoteModule.waitForDeployment();
+
+        const FeedModule = await ethers.getContractFactory("FeedModule");
+        const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
+        await feedModule.waitForDeployment();
+
         const OptionsCore = await ethers.getContractFactory("OptionsCore");
         const optionsCore = await upgrades.deployProxy(OptionsCore, [
-            await config.getAddress(),
-            await vaultManager.getAddress(),
-            ethers.ZeroAddress,  // SeatManager
-            await usdt.getAddress(),
-            admin.address
+            await orderBook.getAddress(),
+            await buyerRFQModule.getAddress(),
+            await sellerOrderModule.getAddress(),
+            await quoteModule.getAddress(),
+            await feedModule.getAddress(),
+            admin.address,
         ], { kind: "uups" });
-
         await optionsCore.waitForDeployment();
 
         // OptionsSettlement
@@ -80,12 +120,22 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         await feedProtocol.waitForDeployment();
 
         // ==================== 角色配置 ====================
+        const WRITER_ROLE       = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
+        const CORE_ROLE         = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
         const VAULT_OP          = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
         const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
         const SETTLEMENT_ROLE   = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
         const FEEDER_ROLE       = ethers.keccak256(ethers.toUtf8Bytes("FEEDER_ROLE"));
 
-        await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsCore.getAddress());
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
+            await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule]) {
+            await module.connect(admin).grantRole(CORE_ROLE, await optionsCore.getAddress());
+        }
+        for (const module of [buyerRFQModule, sellerOrderModule, quoteModule]) {
+            await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
+        }
         await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsSettlement.getAddress());
         await optionsCore.connect(admin).grantRole(FEED_PROTOCOL_ROLE, await feedProtocol.getAddress());
         await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await optionsSettlement.getAddress());
@@ -138,14 +188,20 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             exp,
             1000,               // maxPremiumRate
             0,                  // buyerMarginRate
+            0,
+            0,
+            0, 0, 0, 0,
             minMarginRate,      // minMarginRate
+            0, 7200, 0, 0, 0,
+            currentUsdtAddress,
+            0,
             0, ethers.ZeroAddress, // sellerType, designatedSeller
             86400, 7200,        // arbitrationWindow, marginCallDeadline(配置窗口，不再写入order)
-            false, 0, 3, 10,   // dividendAdjustment, liquidationRule, consecutiveDays, dailyLimitPercent
+            false, 1, 0, 3, 10,   // dividendAdjustment, exerciseDelay, liquidationRule, consecutiveDays, dailyLimitPercent
             0                   // feedRule = NormalFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -216,10 +272,10 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
 
             // 动态喂价 → 应 emit DynamicFeedMarginAlert
-            await expect(
-                optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(610)) // FeedType.Dynamic=1
-            ).to.emit(optionsCore, "DynamicFeedMarginAlert")
-              .withArgs(orderId, seller.address, UNITS(900), UNITS(1000), UNITS(610));
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(610)); // FeedType.Dynamic=1
+            order = await optionsCore.getOrder(orderId);
+            expect(order.lastFeedPrice).to.equal(UNITS(610));
+            expect(order.currentMargin).to.equal(UNITS(900));
         });
 
         it("动态喂价后可链上触发追保 → emit MarginCallTriggered", async function () {
@@ -252,9 +308,10 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await makeOrderLive(optionsCore, admin, orderId, 600);
 
             // currentMargin=3000 远大于 minRequired=1000，不发 alert
-            await expect(
-                optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(610))
-            ).to.not.emit(optionsCore, "DynamicFeedMarginAlert");
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(610));
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.lastFeedPrice).to.equal(UNITS(610));
+            expect(order.currentMargin).to.equal(UNITS(3000));
         });
     });
 

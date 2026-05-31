@@ -68,9 +68,21 @@ describe("NST marketplace flow rules", function () {
     ], { kind: "uups" });
     await optionsCore.waitForDeployment();
 
+    const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
+    const settlement = await upgrades.deployProxy(OptionsSettlement, [
+      await optionsCore.getAddress(),
+      await config.getAddress(),
+      await vaultManager.getAddress(),
+      await usdt.getAddress(),
+      admin.address,
+    ], { kind: "uups" });
+    await settlement.waitForDeployment();
+
     const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
     const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
     const VAULT_OPERATOR_ROLE = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
+    const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
+    const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
 
     for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
       await orderBook.grantRole(WRITER_ROLE, await module.getAddress());
@@ -78,9 +90,11 @@ describe("NST marketplace flow rules", function () {
     for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule]) {
       await module.grantRole(CORE_ROLE, await optionsCore.getAddress());
     }
-    for (const module of [buyerRFQModule, sellerOrderModule, quoteModule]) {
+    for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, settlement]) {
       await vaultManager.grantRole(VAULT_OPERATOR_ROLE, await module.getAddress());
     }
+    await optionsCore.grantRole(FEED_PROTOCOL_ROLE, admin.address);
+    await optionsCore.grantRole(SETTLEMENT_ROLE, await settlement.getAddress());
 
     const mintAmount = ethers.parseEther("1000000");
     for (const actor of [buyer, seller, seller2, seller3, seller4, seller5, seller6]) {
@@ -88,32 +102,85 @@ describe("NST marketplace flow rules", function () {
       await usdt.connect(actor).approve(await vaultManager.getAddress(), mintAmount);
     }
 
-    return { admin, buyer, seller, seller2, seller3, seller4, seller5, seller6, usdt, config, orderBook, optionsCore };
+    return { admin, buyer, seller, seller2, seller3, seller4, seller5, seller6, usdt, config, orderBook, optionsCore, quoteModule, settlement };
   }
 
-  async function createBuyerRFQ(fixture: Awaited<ReturnType<typeof deployFixture>>) {
+  async function createBuyerRFQ(
+    fixture: Awaited<ReturnType<typeof deployFixture>>,
+    overrides: Partial<{
+      underlyingName: string;
+      underlyingCode: string;
+      contractStructure: number;
+      maxPremiumRate: number;
+      buyerMarginRate: number;
+      buyerMaintenanceMarginRate: number;
+      buyerLiquidationMarginRate: number;
+      buyerAdditionalMarginRate: number;
+      buyerMarginCallDeadline: number;
+      buyerWithdrawableMarginRate: number;
+      buyerMaxOvernightRateBp: number;
+      minMarginRate: number;
+      sellerAdditionalMarginRate: number;
+      sellerMarginCallDeadline: number;
+      sellerMaintenanceMarginRate: number;
+      sellerLiquidationMarginRate: number;
+      sellerWithdrawableMarginRate: number;
+      exerciseDelay: number;
+    }> = {}
+  ) {
     const expiry = (await time.latest()) + 30 * 86400;
+    const params = {
+      underlyingName: "Bitcoin",
+      underlyingCode: "BTC",
+      contractStructure: 0,
+      maxPremiumRate: 500,
+      buyerMarginRate: 0,
+      buyerMaintenanceMarginRate: 0,
+      buyerLiquidationMarginRate: 0,
+      buyerAdditionalMarginRate: 0,
+      buyerMarginCallDeadline: 0,
+      buyerWithdrawableMarginRate: 0,
+      buyerMaxOvernightRateBp: 0,
+      minMarginRate: 1000,
+      sellerAdditionalMarginRate: 0,
+      sellerMarginCallDeadline: 7200,
+      sellerMaintenanceMarginRate: 0,
+      sellerLiquidationMarginRate: 0,
+      sellerWithdrawableMarginRate: 0,
+      exerciseDelay: 1,
+      ...overrides,
+    };
     await fixture.optionsCore.connect(fixture.buyer).createBuyerRFQ(
-      "Bitcoin",
-      "BTC",
+      params.underlyingName,
+      params.underlyingCode,
       "Crypto",
       "Global",
       "65000",
       0,
       ethers.parseEther("10000"),
       expiry,
-      500,
-      0,
-      0,
-      0,
-      1000,
+      params.maxPremiumRate,
+      params.buyerMarginRate,
+      params.buyerMaintenanceMarginRate,
+      params.buyerLiquidationMarginRate,
+      params.buyerAdditionalMarginRate,
+      params.buyerMarginCallDeadline,
+      params.buyerWithdrawableMarginRate,
+      params.buyerMaxOvernightRateBp,
+      params.minMarginRate,
+      params.sellerAdditionalMarginRate,
+      params.sellerMarginCallDeadline,
+      params.sellerMaintenanceMarginRate,
+      params.sellerLiquidationMarginRate,
+      params.sellerWithdrawableMarginRate,
       await fixture.usdt.getAddress(),
-      0,
+      params.contractStructure,
       0,
       ethers.ZeroAddress,
       86400,
       7200,
       false,
+      params.exerciseDelay,
       0,
       3,
       10,
@@ -135,6 +202,10 @@ describe("NST marketplace flow rules", function () {
       expiry,
       350,
       ethers.parseEther("7500"),
+      250,
+      2000,
+      1200,
+      1500,
       0,
       0,
       0,
@@ -146,6 +217,7 @@ describe("NST marketplace flow rules", function () {
       3,
       10,
       86400,
+      7200,
       false,
       1,
       0
@@ -153,9 +225,140 @@ describe("NST marketplace flow rules", function () {
     return Number(await fixture.optionsCore.nextOrderId()) - 1;
   }
 
+  async function createLiveOrder(
+    fixture: Awaited<ReturnType<typeof deployFixture>>,
+    rfqOverrides: Parameters<typeof createBuyerRFQ>[1] = {},
+    quoteOverrides: Partial<{
+      premiumRate: number;
+      marginRate: number;
+      overnightRateBp: number;
+      profitShareRate: number;
+      sellerAdditionalMarginRate: number;
+      sellerMarginCallDeadline: number;
+      sellerMaintenanceMarginRate: number;
+      sellerLiquidationMarginRate: number;
+      sellerWithdrawableMarginRate: number;
+      liquidationRule: number;
+      consecutiveDays: number;
+      dailyLimitPercent: number;
+    }> = {}
+  ) {
+    const orderId = await createBuyerRFQ(fixture, rfqOverrides);
+    const quote = {
+      premiumRate: 400,
+      marginRate: 1500,
+      overnightRateBp: 0,
+      profitShareRate: 0,
+      sellerAdditionalMarginRate: 0,
+      sellerMarginCallDeadline: 0,
+      sellerMaintenanceMarginRate: 0,
+      sellerLiquidationMarginRate: 0,
+      sellerWithdrawableMarginRate: 0,
+      liquidationRule: 0,
+      consecutiveDays: 3,
+      dailyLimitPercent: 10,
+      ...quoteOverrides,
+    };
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(
+      orderId,
+      quote.premiumRate,
+      quote.marginRate,
+      quote.overnightRateBp,
+      quote.profitShareRate,
+      quote.sellerAdditionalMarginRate,
+      quote.sellerMarginCallDeadline,
+      quote.sellerMaintenanceMarginRate,
+      quote.sellerLiquidationMarginRate,
+      quote.sellerWithdrawableMarginRate,
+      quote.liquidationRule,
+      quote.consecutiveDays,
+      quote.dailyLimitPercent
+    );
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65000"));
+    return orderId;
+  }
+
   it("defaults RFQ validity to 60 minutes", async function () {
     const { config } = await deployFixture();
     expect(await config.rfqValidityPeriod()).to.equal(60 * 60);
+  });
+
+  it("stores buyer and seller negotiation terms on buyer RFQs", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createBuyerRFQ(fixture, {
+      contractStructure: 1,
+      buyerMarginRate: 900,
+      buyerMaintenanceMarginRate: 700,
+      buyerLiquidationMarginRate: 500,
+      buyerAdditionalMarginRate: 250,
+      buyerMarginCallDeadline: 4 * 60 * 60,
+      buyerWithdrawableMarginRate: 450,
+      buyerMaxOvernightRateBp: 8,
+      sellerAdditionalMarginRate: 300,
+      sellerMarginCallDeadline: 5 * 60 * 60,
+      sellerMaintenanceMarginRate: 2000,
+      sellerLiquidationMarginRate: 1200,
+      sellerWithdrawableMarginRate: 1500,
+      exerciseDelay: 3,
+    });
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.buyerAdditionalMarginRate).to.equal(250);
+    expect(order.buyerMarginCallDeadline).to.equal(4 * 60 * 60);
+    expect(order.buyerWithdrawableMarginRate).to.equal(450);
+    expect(order.buyerMaxOvernightRateBp).to.equal(8);
+    expect(order.sellerAdditionalMarginRate).to.equal(300);
+    expect(order.sellerMarginCallDeadline).to.equal(5 * 60 * 60);
+    expect(order.sellerMaintenanceMarginRate).to.equal(2000);
+    expect(order.sellerLiquidationMarginRate).to.equal(1200);
+    expect(order.sellerWithdrawableMarginRate).to.equal(1500);
+    expect(order.exerciseDelay).to.equal(3);
+    expect(order.marginCallDeadline).to.equal(0);
+  });
+
+  it("stores public seller order margin-call terms separately from runtime deadlines", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createSellerOrder(fixture);
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.sellerMarginCallDeadline).to.equal(7200);
+    expect(order.minMarginRate).to.equal(1500);
+    expect(order.sellerAdditionalMarginRate).to.equal(250);
+    expect(order.sellerMaintenanceMarginRate).to.equal(2000);
+    expect(order.sellerLiquidationMarginRate).to.equal(1200);
+    expect(order.sellerWithdrawableMarginRate).to.equal(1500);
+    expect(order.marginCallDeadline).to.equal(0);
+  });
+
+  it("applies accepted quote seller terms to the matched order", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      {
+        sellerMarginCallDeadline: 2 * 60 * 60,
+        sellerMaintenanceMarginRate: 1400,
+        sellerLiquidationMarginRate: 900,
+        sellerWithdrawableMarginRate: 1200,
+      },
+      {
+        marginRate: 1800,
+        sellerAdditionalMarginRate: 300,
+        sellerMarginCallDeadline: 6 * 60 * 60,
+        sellerMaintenanceMarginRate: 2200,
+        sellerLiquidationMarginRate: 1300,
+        sellerWithdrawableMarginRate: 1600,
+      }
+    );
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.initialMargin).to.equal(ethers.parseEther("1800"));
+    expect(order.minMarginRate).to.equal(1800);
+    expect(order.sellerAdditionalMarginRate).to.equal(300);
+    expect(order.sellerMarginCallDeadline).to.equal(6 * 60 * 60);
+    expect(order.sellerMaintenanceMarginRate).to.equal(2200);
+    expect(order.sellerLiquidationMarginRate).to.equal(1300);
+    expect(order.sellerWithdrawableMarginRate).to.equal(1600);
   });
 
   it("rejects new quotes after the buyer RFQ listing window expires", async function () {
@@ -165,7 +368,7 @@ describe("NST marketplace flow rules", function () {
     await time.increase(60 * 60 + 1);
 
     await expect(
-      fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10)
+      fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)
     ).to.be.revertedWithCustomError(fixture.optionsCore, "OrderExpired");
   });
 
@@ -173,7 +376,7 @@ describe("NST marketplace flow rules", function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
 
-    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     const quote = await fixture.orderBook.getQuote(1);
     const order = await fixture.orderBook.getOrder(orderId);
     expect(quote.expiresAt).to.equal(order.createdAt + 60n * 60n);
@@ -190,11 +393,11 @@ describe("NST marketplace flow rules", function () {
     const orderId = await createBuyerRFQ(fixture);
 
     for (const signer of [fixture.seller, fixture.seller2, fixture.seller3, fixture.seller4, fixture.seller5]) {
-      await fixture.optionsCore.connect(signer).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10);
+      await fixture.optionsCore.connect(signer).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     }
 
     await expect(
-      fixture.optionsCore.connect(fixture.seller6).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10)
+      fixture.optionsCore.connect(fixture.seller6).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)
     ).to.be.revertedWithCustomError(fixture.optionsCore, "MaxActiveQuotesReachedForThisOrder");
   });
 
@@ -225,18 +428,27 @@ describe("NST marketplace flow rules", function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
 
-    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
 
     await expect(
-      fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 390, 1500, 0, 0, 0, 3, 10)
+      fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 390, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)
     ).to.be.revertedWithCustomError(fixture.optionsCore, "SellerAlreadyQuotedThisRFQ");
+  });
+
+  it("rejects quotes above the buyer overnight-rate ceiling", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createBuyerRFQ(fixture, { buyerMaxOvernightRateBp: 5 });
+
+    await expect(
+      fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 6, 0, 0, 0, 0, 0, 0, 0, 3, 10)
+    ).to.be.revertedWithCustomError(fixture.quoteModule, "OvernightRateTooHigh");
   });
 
   it("lets the buyer reject a quote and refunds the seller margin", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
 
-    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     const before = await fixture.usdt.balanceOf(fixture.seller.address);
 
     await fixture.optionsCore.connect(fixture.buyer).rejectQuote(1);
@@ -251,7 +463,7 @@ describe("NST marketplace flow rules", function () {
     const orderId = await createBuyerRFQ(fixture);
 
     for (const signer of [fixture.seller, fixture.seller2, fixture.seller3, fixture.seller4, fixture.seller5]) {
-      await fixture.optionsCore.connect(signer).submitQuote(orderId, 400, 1500, 0, 0, 0, 3, 10);
+      await fixture.optionsCore.connect(signer).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     }
 
     for (let quoteId = 1; quoteId <= 5; quoteId++) {
@@ -272,5 +484,100 @@ describe("NST marketplace flow rules", function () {
     await expect(
       fixture.optionsCore.connect(fixture.buyer).acceptSellerOrder(orderId)
     ).to.be.revertedWithCustomError(fixture.optionsCore, "OrderExpired");
+  });
+
+  it("uses seller negotiation terms for margin-call trigger, deadline, and restore target", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      {
+        sellerMarginCallDeadline: 5 * 60 * 60,
+        sellerMaintenanceMarginRate: 2000,
+        sellerLiquidationMarginRate: 1200,
+      },
+      { marginRate: 1100 }
+    );
+
+    await fixture.settlement.connect(fixture.admin).triggerMarginCall(orderId, true);
+    const triggeredAt = await time.latest();
+    let order = await fixture.orderBook.getOrder(orderId);
+    expect(order.marginCallDeadline).to.equal(BigInt(triggeredAt + 5 * 60 * 60));
+
+    await fixture.settlement.connect(fixture.seller).addMargin(orderId, ethers.parseEther("800"));
+    order = await fixture.orderBook.getOrder(orderId);
+    expect(order.currentMargin).to.equal(ethers.parseEther("1900"));
+    expect(order.marginCallDeadline).to.equal(BigInt(triggeredAt + 5 * 60 * 60));
+
+    await fixture.settlement.connect(fixture.seller).addMargin(orderId, ethers.parseEther("100"));
+    order = await fixture.orderBook.getOrder(orderId);
+    expect(order.currentMargin).to.equal(ethers.parseEther("2000"));
+    expect(order.marginCallDeadline).to.equal(0);
+  });
+
+  it("liquidates after the custom seller margin-call deadline if margin is not restored", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      {
+        sellerMarginCallDeadline: 5 * 60 * 60,
+        sellerMaintenanceMarginRate: 2000,
+        sellerLiquidationMarginRate: 1200,
+      },
+      { marginRate: 1100 }
+    );
+
+    await fixture.settlement.connect(fixture.admin).triggerMarginCall(orderId, true);
+    await time.increase(5 * 60 * 60 + 1);
+    await fixture.settlement.connect(fixture.admin).forceLiquidateMarginCall(orderId);
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(9);
+    expect(order.currentMargin).to.equal(0);
+    expect(order.marginCallDeadline).to.equal(0);
+  });
+
+  it("uses seller withdrawable margin as the seller excess-withdraw floor", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      { sellerWithdrawableMarginRate: 1500 },
+      { marginRate: 2000 }
+    );
+
+    await expect(
+      fixture.settlement.connect(fixture.seller).withdrawExcessMargin(orderId, ethers.parseEther("501"))
+    ).to.be.revertedWithCustomError(fixture.settlement, "CannotWithdrawBelowInitialMargin");
+
+    await fixture.settlement.connect(fixture.seller).withdrawExcessMargin(orderId, ethers.parseEther("500"));
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.currentMargin).to.equal(ethers.parseEther("1500"));
+  });
+
+  it("lets the buyer add margin and uses buyer withdrawable margin as the buyer floor", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      {
+        underlyingCode: "BTC-SPREAD",
+        contractStructure: 1,
+        buyerMarginRate: 500,
+        buyerMaintenanceMarginRate: 400,
+        buyerLiquidationMarginRate: 300,
+        buyerWithdrawableMarginRate: 300,
+      },
+      { marginRate: 1500 }
+    );
+
+    await fixture.settlement.connect(fixture.buyer).addBuyerMargin(orderId, ethers.parseEther("100"));
+    let order = await fixture.orderBook.getOrder(orderId);
+    expect(order.buyerCurrentMargin).to.equal(ethers.parseEther("600"));
+
+    await expect(
+      fixture.settlement.connect(fixture.buyer).withdrawBuyerExcessMargin(orderId, ethers.parseEther("301"))
+    ).to.be.revertedWithCustomError(fixture.settlement, "CannotWithdrawBelowInitialMargin");
+
+    await fixture.settlement.connect(fixture.buyer).withdrawBuyerExcessMargin(orderId, ethers.parseEther("300"));
+    order = await fixture.orderBook.getOrder(orderId);
+    expect(order.buyerCurrentMargin).to.equal(ethers.parseEther("300"));
   });
 });

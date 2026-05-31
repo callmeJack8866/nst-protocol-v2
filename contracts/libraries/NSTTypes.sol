@@ -137,6 +137,15 @@ struct Order {
     uint256 premiumReleasedAmount; // 已释放期权费
     uint256 overnightRateBp;    // 隔夜利率 BP/天
     uint256 profitShareRate;    // 盈利分成比例（基点）
+    uint256 buyerAdditionalMarginRate; // 买方追加保证金率（基点）
+    uint256 buyerMarginCallDeadline; // 买方追保时限（秒）
+    uint256 buyerWithdrawableMarginRate; // 买方可提取保证金比例（基点）
+    uint256 buyerMaxOvernightRateBp; // 买方最高隔夜利息费率 BP/天
+    uint256 sellerAdditionalMarginRate; // 卖方追加保证金率（基点）
+    uint256 sellerMarginCallDeadline; // 卖方追保时限（秒）
+    uint256 sellerMaintenanceMarginRate; // 卖方补足目标线（基点）
+    uint256 sellerLiquidationMarginRate; // 卖方追保燃烧线（基点）
+    uint256 sellerWithdrawableMarginRate; // 卖方可提取保证金比例（基点）
     
     // 平仓规则
     LiquidationRule liquidationRule;
@@ -183,6 +192,11 @@ struct Quote {
     uint256 marginAmount;       // 保证金金额
     uint256 overnightRateBp;    // 隔夜利率 BP/天
     uint256 profitShareRate;    // 盈利分成比例（基点）
+    uint256 sellerAdditionalMarginRate; // 卖方追加保证金率（基点）
+    uint256 sellerMarginCallDeadline; // 卖方追保时限（秒）
+    uint256 sellerMaintenanceMarginRate; // 卖方补足目标线（基点）
+    uint256 sellerLiquidationMarginRate; // 卖方追保燃烧线（基点）
+    uint256 sellerWithdrawableMarginRate; // 卖方可提取保证金比例（基点）
     
     LiquidationRule liquidationRule;
     uint8 consecutiveDays;
@@ -191,6 +205,13 @@ struct Quote {
     uint256 createdAt;
     uint256 expiresAt;          // 报价有效期
     QuoteStatus status;
+
+    uint256 buyerMarginRate;    // 买方保证金率（基点）
+    uint256 buyerMaintenanceMarginRate; // 买方最低维持保证金率（基点）
+    uint256 buyerLiquidationMarginRate; // 买方强平线（基点）
+    uint256 buyerAdditionalMarginRate; // 买方追加保证金率（基点）
+    uint256 buyerMarginCallDeadline; // 买方追保时限（秒）
+    uint256 buyerWithdrawableMarginRate; // 买方可提取保证金比例（基点）
 }
 
 /**

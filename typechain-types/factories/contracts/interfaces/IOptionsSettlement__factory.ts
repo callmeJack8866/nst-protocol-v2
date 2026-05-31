@@ -312,6 +312,24 @@ const _abi = [
         type: "uint256",
       },
     ],
+    name: "addBuyerMargin",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "amount",
+        type: "uint256",
+      },
+    ],
     name: "addMargin",
     outputs: [],
     stateMutability: "nonpayable",
@@ -463,6 +481,24 @@ const _abi = [
       },
     ],
     name: "triggerMarginCall",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "amount",
+        type: "uint256",
+      },
+    ],
+    name: "withdrawBuyerExcessMargin",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",
