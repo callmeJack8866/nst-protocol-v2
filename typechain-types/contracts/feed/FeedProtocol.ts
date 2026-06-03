@@ -34,6 +34,7 @@ export type FeedRequestStruct = {
   submittedCount: BigNumberish;
   finalPrice: BigNumberish;
   finalized: boolean;
+  requester: AddressLike;
 };
 
 export type FeedRequestStructOutput = [
@@ -46,7 +47,8 @@ export type FeedRequestStructOutput = [
   totalFeeders: bigint,
   submittedCount: bigint,
   finalPrice: bigint,
-  finalized: boolean
+  finalized: boolean,
+  requester: string
 ] & {
   requestId: bigint;
   orderId: bigint;
@@ -58,6 +60,7 @@ export type FeedRequestStructOutput = [
   submittedCount: bigint;
   finalPrice: bigint;
   finalized: boolean;
+  requester: string;
 };
 
 export declare namespace FeedProtocol {
@@ -146,6 +149,7 @@ export interface FeedProtocolInterface extends Interface {
       | "blacklistFeeder"
       | "config"
       | "createFeedRequest"
+      | "feedRequestFailureReason"
       | "feedRequests"
       | "feederList"
       | "feederSelector"
@@ -170,6 +174,7 @@ export interface FeedProtocolInterface extends Interface {
       | "hasSubmitted"
       | "initialize"
       | "maliciousReports"
+      | "markFeedRequestFailed"
       | "nextReportId"
       | "nextRequestId"
       | "optionsCore"
@@ -185,6 +190,7 @@ export interface FeedProtocolInterface extends Interface {
       | "requestFeedPublic"
       | "requestSubmissions"
       | "revokeRole"
+      | "sellerFinalFeedGraceDeadline"
       | "setConfig"
       | "setFeederSelector"
       | "setOptionsCore"
@@ -208,6 +214,7 @@ export interface FeedProtocolInterface extends Interface {
       | "FeedFinalizeSkipped"
       | "FeedFinalized"
       | "FeedRejected"
+      | "FeedRequestFailed"
       | "FeedRequestStatusSyncFailed"
       | "FeedRequested"
       | "FeedSubmitted"
@@ -223,6 +230,7 @@ export interface FeedProtocolInterface extends Interface {
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
+      | "SellerFinalFeedRequestFailed"
       | "Unpaused"
       | "Upgraded"
   ): EventFragment;
@@ -255,6 +263,10 @@ export interface FeedProtocolInterface extends Interface {
   encodeFunctionData(
     functionFragment: "createFeedRequest",
     values: [BigNumberish, BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "feedRequestFailureReason",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "feedRequests",
@@ -353,6 +365,10 @@ export interface FeedProtocolInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "markFeedRequestFailed",
+    values: [BigNumberish, string]
+  ): string;
+  encodeFunctionData(
     functionFragment: "nextReportId",
     values?: undefined
   ): string;
@@ -405,6 +421,10 @@ export interface FeedProtocolInterface extends Interface {
   encodeFunctionData(
     functionFragment: "revokeRole",
     values: [BytesLike, AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "sellerFinalFeedGraceDeadline",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "setConfig",
@@ -487,6 +507,10 @@ export interface FeedProtocolInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "feedRequestFailureReason",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "feedRequests",
     data: BytesLike
   ): Result;
@@ -562,6 +586,10 @@ export interface FeedProtocolInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "markFeedRequestFailed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "nextReportId",
     data: BytesLike
   ): Result;
@@ -609,6 +637,10 @@ export interface FeedProtocolInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "revokeRole", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "sellerFinalFeedGraceDeadline",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "setConfig", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "setFeederSelector",
@@ -746,6 +778,34 @@ export namespace FeedRejectedEvent {
   export interface OutputObject {
     requestId: bigint;
     feeder: string;
+    reason: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace FeedRequestFailedEvent {
+  export type InputTuple = [
+    requestId: BigNumberish,
+    orderId: BigNumberish,
+    feedType: BigNumberish,
+    reason: string,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    requestId: bigint,
+    orderId: bigint,
+    feedType: bigint,
+    reason: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    requestId: bigint;
+    orderId: bigint;
+    feedType: bigint;
     reason: string;
     timestamp: bigint;
   }
@@ -1088,6 +1148,43 @@ export namespace RoleRevokedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace SellerFinalFeedRequestFailedEvent {
+  export type InputTuple = [
+    requestId: BigNumberish,
+    orderId: BigNumberish,
+    seller: AddressLike,
+    currentMargin: BigNumberish,
+    requiredMargin: BigNumberish,
+    graceDeadline: BigNumberish,
+    reason: string,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    requestId: bigint,
+    orderId: bigint,
+    seller: string,
+    currentMargin: bigint,
+    requiredMargin: bigint,
+    graceDeadline: bigint,
+    reason: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    requestId: bigint;
+    orderId: bigint;
+    seller: string;
+    currentMargin: bigint;
+    requiredMargin: bigint;
+    graceDeadline: bigint;
+    reason: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace UnpausedEvent {
   export type InputTuple = [account: AddressLike];
   export type OutputTuple = [account: string];
@@ -1179,6 +1276,12 @@ export interface FeedProtocol extends BaseContract {
     "payable"
   >;
 
+  feedRequestFailureReason: TypedContractMethod<
+    [arg0: BigNumberish],
+    [string],
+    "view"
+  >;
+
   feedRequests: TypedContractMethod<
     [arg0: BigNumberish],
     [
@@ -1192,7 +1295,8 @@ export interface FeedProtocol extends BaseContract {
         bigint,
         bigint,
         bigint,
-        boolean
+        boolean,
+        string
       ] & {
         requestId: bigint;
         orderId: bigint;
@@ -1204,6 +1308,7 @@ export interface FeedProtocol extends BaseContract {
         submittedCount: bigint;
         finalPrice: bigint;
         finalized: boolean;
+        requester: string;
       }
     ],
     "view"
@@ -1340,6 +1445,12 @@ export interface FeedProtocol extends BaseContract {
     "view"
   >;
 
+  markFeedRequestFailed: TypedContractMethod<
+    [requestId: BigNumberish, reason: string],
+    [void],
+    "nonpayable"
+  >;
+
   nextReportId: TypedContractMethod<[], [bigint], "view">;
 
   nextRequestId: TypedContractMethod<[], [bigint], "view">;
@@ -1411,6 +1522,12 @@ export interface FeedProtocol extends BaseContract {
     [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
+  >;
+
+  sellerFinalFeedGraceDeadline: TypedContractMethod<
+    [arg0: BigNumberish],
+    [bigint],
+    "view"
   >;
 
   setConfig: TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
@@ -1531,6 +1648,9 @@ export interface FeedProtocol extends BaseContract {
     "payable"
   >;
   getFunction(
+    nameOrSignature: "feedRequestFailureReason"
+  ): TypedContractMethod<[arg0: BigNumberish], [string], "view">;
+  getFunction(
     nameOrSignature: "feedRequests"
   ): TypedContractMethod<
     [arg0: BigNumberish],
@@ -1545,7 +1665,8 @@ export interface FeedProtocol extends BaseContract {
         bigint,
         bigint,
         bigint,
-        boolean
+        boolean,
+        string
       ] & {
         requestId: bigint;
         orderId: bigint;
@@ -1557,6 +1678,7 @@ export interface FeedProtocol extends BaseContract {
         submittedCount: bigint;
         finalPrice: bigint;
         finalized: boolean;
+        requester: string;
       }
     ],
     "view"
@@ -1696,6 +1818,13 @@ export interface FeedProtocol extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "markFeedRequestFailed"
+  ): TypedContractMethod<
+    [requestId: BigNumberish, reason: string],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "nextReportId"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
@@ -1779,6 +1908,9 @@ export interface FeedProtocol extends BaseContract {
     [void],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "sellerFinalFeedGraceDeadline"
+  ): TypedContractMethod<[arg0: BigNumberish], [bigint], "view">;
   getFunction(
     nameOrSignature: "setConfig"
   ): TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
@@ -1897,6 +2029,13 @@ export interface FeedProtocol extends BaseContract {
     FeedRejectedEvent.OutputObject
   >;
   getEvent(
+    key: "FeedRequestFailed"
+  ): TypedContractEvent<
+    FeedRequestFailedEvent.InputTuple,
+    FeedRequestFailedEvent.OutputTuple,
+    FeedRequestFailedEvent.OutputObject
+  >;
+  getEvent(
     key: "FeedRequestStatusSyncFailed"
   ): TypedContractEvent<
     FeedRequestStatusSyncFailedEvent.InputTuple,
@@ -2002,6 +2141,13 @@ export interface FeedProtocol extends BaseContract {
     RoleRevokedEvent.OutputObject
   >;
   getEvent(
+    key: "SellerFinalFeedRequestFailed"
+  ): TypedContractEvent<
+    SellerFinalFeedRequestFailedEvent.InputTuple,
+    SellerFinalFeedRequestFailedEvent.OutputTuple,
+    SellerFinalFeedRequestFailedEvent.OutputObject
+  >;
+  getEvent(
     key: "Unpaused"
   ): TypedContractEvent<
     UnpausedEvent.InputTuple,
@@ -2081,6 +2227,17 @@ export interface FeedProtocol extends BaseContract {
       FeedRejectedEvent.InputTuple,
       FeedRejectedEvent.OutputTuple,
       FeedRejectedEvent.OutputObject
+    >;
+
+    "FeedRequestFailed(uint256,uint256,uint8,string,uint256)": TypedContractEvent<
+      FeedRequestFailedEvent.InputTuple,
+      FeedRequestFailedEvent.OutputTuple,
+      FeedRequestFailedEvent.OutputObject
+    >;
+    FeedRequestFailed: TypedContractEvent<
+      FeedRequestFailedEvent.InputTuple,
+      FeedRequestFailedEvent.OutputTuple,
+      FeedRequestFailedEvent.OutputObject
     >;
 
     "FeedRequestStatusSyncFailed(uint256,uint256,string)": TypedContractEvent<
@@ -2246,6 +2403,17 @@ export interface FeedProtocol extends BaseContract {
       RoleRevokedEvent.InputTuple,
       RoleRevokedEvent.OutputTuple,
       RoleRevokedEvent.OutputObject
+    >;
+
+    "SellerFinalFeedRequestFailed(uint256,uint256,address,uint256,uint256,uint256,string,uint256)": TypedContractEvent<
+      SellerFinalFeedRequestFailedEvent.InputTuple,
+      SellerFinalFeedRequestFailedEvent.OutputTuple,
+      SellerFinalFeedRequestFailedEvent.OutputObject
+    >;
+    SellerFinalFeedRequestFailed: TypedContractEvent<
+      SellerFinalFeedRequestFailedEvent.InputTuple,
+      SellerFinalFeedRequestFailedEvent.OutputTuple,
+      SellerFinalFeedRequestFailedEvent.OutputObject
     >;
 
     "Unpaused(address)": TypedContractEvent<

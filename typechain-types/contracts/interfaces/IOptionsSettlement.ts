@@ -31,13 +31,14 @@ export interface IOptionsSettlementInterface extends Interface {
       | "cancelOrderDueFinalFeedTimeout"
       | "cancelOrderDueToFeedTimeout"
       | "earlyExercise"
+      | "finalizeStaleExerciseToPendingSettlement"
       | "forceLiquidate"
       | "forceLiquidateMarginCall"
       | "initiateArbitration"
       | "recordDividend"
       | "resolveArbitration"
       | "settle"
-      | "triggerMarginCall"
+      | "settleSellerDefault"
       | "withdrawBuyerExcessMargin"
       | "withdrawExcessMargin"
   ): FunctionFragment;
@@ -49,9 +50,11 @@ export interface IOptionsSettlementInterface extends Interface {
       | "MarginCallTriggered"
       | "MarginChanged"
       | "OrderCancelled"
+      | "OrderFeeDetailRecorded"
       | "OrderLiquidated"
       | "OrderSettled"
       | "OrderStatusChanged"
+      | "SellerDefaultSettled"
   ): EventFragment;
 
   encodeFunctionData(
@@ -72,6 +75,10 @@ export interface IOptionsSettlementInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "earlyExercise",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "finalizeStaleExerciseToPendingSettlement",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -99,7 +106,7 @@ export interface IOptionsSettlementInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
-    functionFragment: "triggerMarginCall",
+    functionFragment: "settleSellerDefault",
     values: [BigNumberish, boolean]
   ): string;
   encodeFunctionData(
@@ -129,6 +136,10 @@ export interface IOptionsSettlementInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "finalizeStaleExerciseToPendingSettlement",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "forceLiquidate",
     data: BytesLike
   ): Result;
@@ -150,7 +161,7 @@ export interface IOptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
   decodeFunctionResult(
-    functionFragment: "triggerMarginCall",
+    functionFragment: "settleSellerDefault",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -306,6 +317,40 @@ export namespace OrderCancelledEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace OrderFeeDetailRecordedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    feeName: BytesLike,
+    feeType: BytesLike,
+    amount: BigNumberish,
+    payer: AddressLike,
+    receiver: AddressLike,
+    relatedAction: BytesLike
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    feeName: string,
+    feeType: string,
+    amount: bigint,
+    payer: string,
+    receiver: string,
+    relatedAction: string
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    feeName: string;
+    feeType: string;
+    amount: bigint;
+    payer: string;
+    receiver: string;
+    relatedAction: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace OrderLiquidatedEvent {
   export type InputTuple = [
     orderId: BigNumberish,
@@ -376,6 +421,34 @@ export namespace OrderStatusChangedEvent {
     oldStatus: bigint;
     newStatus: bigint;
     reason: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace SellerDefaultSettledEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    fullDefault: boolean,
+    buyerPayout: BigNumberish,
+    sellerPayout: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    fullDefault: boolean,
+    buyerPayout: bigint,
+    sellerPayout: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    fullDefault: boolean;
+    buyerPayout: bigint;
+    sellerPayout: bigint;
     timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
@@ -457,6 +530,12 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  finalizeStaleExerciseToPendingSettlement: TypedContractMethod<
+    [orderId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   forceLiquidate: TypedContractMethod<
     [orderId: BigNumberish],
     [void],
@@ -493,8 +572,8 @@ export interface IOptionsSettlement extends BaseContract {
 
   settle: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
-  triggerMarginCall: TypedContractMethod<
-    [orderId: BigNumberish, isCrypto: boolean],
+  settleSellerDefault: TypedContractMethod<
+    [orderId: BigNumberish, fullDefault: boolean],
     [void],
     "nonpayable"
   >;
@@ -539,6 +618,9 @@ export interface IOptionsSettlement extends BaseContract {
     nameOrSignature: "earlyExercise"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "finalizeStaleExerciseToPendingSettlement"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "forceLiquidate"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
@@ -569,9 +651,9 @@ export interface IOptionsSettlement extends BaseContract {
     nameOrSignature: "settle"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
-    nameOrSignature: "triggerMarginCall"
+    nameOrSignature: "settleSellerDefault"
   ): TypedContractMethod<
-    [orderId: BigNumberish, isCrypto: boolean],
+    [orderId: BigNumberish, fullDefault: boolean],
     [void],
     "nonpayable"
   >;
@@ -626,6 +708,13 @@ export interface IOptionsSettlement extends BaseContract {
     OrderCancelledEvent.OutputObject
   >;
   getEvent(
+    key: "OrderFeeDetailRecorded"
+  ): TypedContractEvent<
+    OrderFeeDetailRecordedEvent.InputTuple,
+    OrderFeeDetailRecordedEvent.OutputTuple,
+    OrderFeeDetailRecordedEvent.OutputObject
+  >;
+  getEvent(
     key: "OrderLiquidated"
   ): TypedContractEvent<
     OrderLiquidatedEvent.InputTuple,
@@ -645,6 +734,13 @@ export interface IOptionsSettlement extends BaseContract {
     OrderStatusChangedEvent.InputTuple,
     OrderStatusChangedEvent.OutputTuple,
     OrderStatusChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "SellerDefaultSettled"
+  ): TypedContractEvent<
+    SellerDefaultSettledEvent.InputTuple,
+    SellerDefaultSettledEvent.OutputTuple,
+    SellerDefaultSettledEvent.OutputObject
   >;
 
   filters: {
@@ -703,6 +799,17 @@ export interface IOptionsSettlement extends BaseContract {
       OrderCancelledEvent.OutputObject
     >;
 
+    "OrderFeeDetailRecorded(uint256,bytes32,bytes32,uint256,address,address,bytes32)": TypedContractEvent<
+      OrderFeeDetailRecordedEvent.InputTuple,
+      OrderFeeDetailRecordedEvent.OutputTuple,
+      OrderFeeDetailRecordedEvent.OutputObject
+    >;
+    OrderFeeDetailRecorded: TypedContractEvent<
+      OrderFeeDetailRecordedEvent.InputTuple,
+      OrderFeeDetailRecordedEvent.OutputTuple,
+      OrderFeeDetailRecordedEvent.OutputObject
+    >;
+
     "OrderLiquidated(uint256,address,uint256,uint256)": TypedContractEvent<
       OrderLiquidatedEvent.InputTuple,
       OrderLiquidatedEvent.OutputTuple,
@@ -734,6 +841,17 @@ export interface IOptionsSettlement extends BaseContract {
       OrderStatusChangedEvent.InputTuple,
       OrderStatusChangedEvent.OutputTuple,
       OrderStatusChangedEvent.OutputObject
+    >;
+
+    "SellerDefaultSettled(uint256,bool,uint256,uint256,uint256)": TypedContractEvent<
+      SellerDefaultSettledEvent.InputTuple,
+      SellerDefaultSettledEvent.OutputTuple,
+      SellerDefaultSettledEvent.OutputObject
+    >;
+    SellerDefaultSettled: TypedContractEvent<
+      SellerDefaultSettledEvent.InputTuple,
+      SellerDefaultSettledEvent.OutputTuple,
+      SellerDefaultSettledEvent.OutputObject
     >;
   };
 }

@@ -13,7 +13,7 @@ const OPTIONS_CORE_ABI = [
 
 const FEED_PROTOCOL_ABI = [
     "function nextRequestId() view returns (uint256)",
-    "function feedRequests(uint256) view returns (uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized)",
+    "function feedRequests(uint256) view returns (uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized, address requester)",
 ];
 
 const STATUS_MAP: Record<number, string> = {

@@ -80,6 +80,7 @@ export type OrderStruct = {
   finalFeedRequestedAt: BigNumberish;
   lastFeedPrice: BigNumberish;
   dividendAmount: BigNumberish;
+  marginCallSide: BigNumberish;
 };
 
 export type OrderStructOutput = [
@@ -138,7 +139,8 @@ export type OrderStructOutput = [
   settledAt: bigint,
   finalFeedRequestedAt: bigint,
   lastFeedPrice: bigint,
-  dividendAmount: bigint
+  dividendAmount: bigint,
+  marginCallSide: bigint
 ] & {
   orderId: bigint;
   buyer: string;
@@ -196,6 +198,7 @@ export type OrderStructOutput = [
   finalFeedRequestedAt: bigint;
   lastFeedPrice: bigint;
   dividendAmount: bigint;
+  marginCallSide: bigint;
 };
 
 export type QuoteStruct = {
@@ -315,6 +318,7 @@ export interface OrderBookInterface extends Interface {
       | "setOrderFinalFeedRequestedAt"
       | "setOrderMargin"
       | "setOrderMarginCallDeadline"
+      | "setOrderMarginCallState"
       | "setOrderPremiumAccounting"
       | "setOrderPrice"
       | "setOrderSettledAt"
@@ -442,6 +446,10 @@ export interface OrderBookInterface extends Interface {
     values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "setOrderMarginCallState",
+    values: [BigNumberish, BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setOrderPremiumAccounting",
     values: [BigNumberish, BigNumberish, BigNumberish]
   ): string;
@@ -556,6 +564,10 @@ export interface OrderBookInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "setOrderMarginCallDeadline",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setOrderMarginCallState",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -864,6 +876,12 @@ export interface OrderBook extends BaseContract {
     "nonpayable"
   >;
 
+  setOrderMarginCallState: TypedContractMethod<
+    [orderId: BigNumberish, deadline: BigNumberish, side: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   setOrderPremiumAccounting: TypedContractMethod<
     [
       orderId: BigNumberish,
@@ -1061,6 +1079,13 @@ export interface OrderBook extends BaseContract {
     nameOrSignature: "setOrderMarginCallDeadline"
   ): TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "setOrderMarginCallState"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, deadline: BigNumberish, side: BigNumberish],
     [void],
     "nonpayable"
   >;

@@ -103,12 +103,21 @@ describe("VolumeBasedFeed", function () {
 
         await vbf.waitForDeployment();
 
+        const MarginCallManager = await ethers.getContractFactory("MarginCallManager");
+        const marginCallManager = await MarginCallManager.deploy(await optionsCore.getAddress(), await config.getAddress(), admin.address);
+        await marginCallManager.waitForDeployment();
+
+        const MarginRiskReader = await ethers.getContractFactory("MarginRiskReader");
+        const marginRiskReader = await MarginRiskReader.deploy(await optionsCore.getAddress(), ethers.ZeroAddress, await vbf.getAddress());
+        await marginRiskReader.waitForDeployment();
+
         // 角色配置
         const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
         const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
         const VAULT_OP = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
         const FEED_PROTOCOL_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
         const FEEDER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("FEEDER_ROLE"));
+        const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
 
         for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
             await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
@@ -120,6 +129,7 @@ describe("VolumeBasedFeed", function () {
             await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
         }
         await optionsCore.connect(admin).grantRole(FEED_PROTOCOL_ROLE, await vbf.getAddress());
+        await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await marginCallManager.getAddress());
         await vbf.connect(admin).grantRole(FEEDER_ROLE, feeder.address);
         await vbf.connect(admin).setOptionsCore(await optionsCore.getAddress());
 
@@ -132,7 +142,7 @@ describe("VolumeBasedFeed", function () {
         await usdt.connect(seller).approve(vmAddr, AMOUNT);
 
         return {
-            vbf, optionsCore, vaultManager, config, usdt,
+            vbf, optionsCore, vaultManager, config, usdt, marginCallManager, marginRiskReader,
             admin, buyer, seller, stranger, feeder,
         };
     }
@@ -183,7 +193,7 @@ describe("VolumeBasedFeed", function () {
     }
 
     /** 创建 BuyerRFQ(feedRule=VolumeBasedFeed=1) + 卖方报价 + 成交，返回 MATCHED orderId */
-    async function createMatchedVBFOrderViaRFQ(oc: any, buyer: any, seller: any) {
+    async function createMatchedVBFOrderViaRFQ(oc: any, buyer: any, seller: any, sellerMarginRate = 1500, sellerMaintenanceMarginRate = 0) {
         const exp = (await time.latest()) + 86400 * 30;
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "SH", "CN", "600.00", 0,
@@ -192,14 +202,14 @@ describe("VolumeBasedFeed", function () {
             0, 0, 0,
             0, 0, 0, 0,
             1000,
-            0, 7200, 0, 0, 0,
+            0, 7200, sellerMaintenanceMarginRate, 0, 0,
             currentUsdtAddress,
             0, 0, ethers.ZeroAddress,
             86400, 7200, false, 1, 0, 0, 0,
             1 // feedRule=VolumeBasedFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 700, sellerMarginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sellerMaintenanceMarginRate, 0, 0, 0, 3, 10);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -294,7 +304,7 @@ describe("VolumeBasedFeed", function () {
                 0 // feedRule=NormalFeed
             );
             const orderId = Number(await optionsCore.nextOrderId()) - 1;
-            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
             const quoteId = Number(await optionsCore.nextQuoteId()) - 1;
             await optionsCore.connect(buyer).acceptQuote(quoteId);
 
@@ -398,7 +408,7 @@ describe("VolumeBasedFeed", function () {
         });
 
         it("不同 feedType 可以各自提交（Initial + Dynamic 不互斥）", async function () {
-            const { vbf, optionsCore, buyer, seller, admin, feeder } = await loadFixture(deployVBFFixture);
+            const { vbf, optionsCore, marginRiskReader, buyer, seller, admin, feeder } = await loadFixture(deployVBFFixture);
 
             const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
 
@@ -422,6 +432,73 @@ describe("VolumeBasedFeed", function () {
                     orderId, ethers.parseUnits("602", 18), "Dynamic 调整价格", 1, false
                 )
             ).to.emit(vbf, "SuggestedPriceSubmitted");
+            const risk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect((risk as any).lastFeedTime).to.be.gt(0);
+            expect((risk as any).lastFeedStatus).to.equal("vbf_pending");
+            expect((risk as any).isTradingSession).to.equal(true);
+        });
+
+        it("blocks final suggested price while a margin-call countdown is active", async function () {
+            const { vbf, optionsCore, marginCallManager, buyer, seller, admin, feeder } = await loadFixture(deployVBFFixture);
+
+            const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller, 1500, 2000);
+
+            await vbf.connect(seller).submitSuggestedPrice(
+                orderId, ethers.parseUnits("600", 18), "Initial price", 0, true
+            );
+            const reqId = Number(await vbf.nextRequestId()) - 1;
+            await vbf.connect(feeder).approvePrice(reqId);
+
+            await marginCallManager.connect(admin).triggerMarginCall(orderId, true);
+
+            await expect(
+                vbf.connect(seller).submitSuggestedPrice(
+                    orderId, ethers.parseUnits("600", 18), "Final price", 2, false
+                )
+            ).to.be.revertedWithCustomError(vbf, "MarginCallMustBeResolvedFirst");
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+        });
+
+        it("opens seller final-feed margin grace and lets buyer submit final VBF after timeout", async function () {
+            const { vbf, optionsCore, buyer, seller, feeder } = await loadFixture(deployVBFFixture);
+
+            const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller, 1000, 1500);
+
+            await vbf.connect(seller).submitSuggestedPrice(
+                orderId, ethers.parseUnits("600", 18), "Initial price", 0, true
+            );
+            const initialReqId = Number(await vbf.nextRequestId()) - 1;
+            await vbf.connect(feeder).approvePrice(initialReqId);
+
+            await expect(
+                vbf.connect(seller).submitSuggestedPrice(
+                    orderId, ethers.parseUnits("600", 18), "Final price", 2, false
+                )
+            ).to.emit(vbf, "VolumeBasedFeedRequestFailed");
+
+            const failedReqId = Number(await vbf.nextRequestId()) - 1;
+            const failedReq = await vbf.getRequest(failedReqId);
+            expect(failedReq.status).to.equal(2);
+            expect(failedReq.rejectDescription).to.equal("seller_margin_insufficient");
+            const graceDeadline = await vbf.sellerFinalFeedGraceDeadline(orderId);
+            expect(graceDeadline).to.be.gt(0);
+
+            await expect(
+                vbf.connect(buyer).submitSuggestedPrice(
+                    orderId, ethers.parseUnits("600", 18), "Buyer timeout too early", 2, false
+                )
+            ).to.be.revertedWithCustomError(vbf, "SellerFinalFeedGraceActive");
+
+            await time.increaseTo(Number(graceDeadline) + 1);
+            await expect(
+                vbf.connect(buyer).submitSuggestedPrice(
+                    orderId, ethers.parseUnits("600", 18), "Buyer timeout final price", 2, false
+                )
+            ).to.emit(vbf, "SuggestedPriceSubmitted");
+
+            expect(await vbf.sellerFinalFeedGraceDeadline(orderId)).to.equal(0);
         });
 
         it("Pending 请求被拒绝后，可以重新提交同一 feedType", async function () {
@@ -498,6 +575,58 @@ describe("VolumeBasedFeed", function () {
 
             const req = await vbf.getRequest(reqId);
             expect(req.status).to.equal(2); // Rejected
+        });
+
+        it("markRequestFailed records a failed initial VBF request without advancing order", async function () {
+            const { vbf, optionsCore, buyer, seller, admin } = await loadFixture(deployVBFFixture);
+            const { orderId, reqId } = await submitAndGetReqId(vbf, optionsCore, buyer, seller);
+
+            await expect(vbf.connect(admin).markRequestFailed(reqId, 2, "non_trading_session"))
+                .to.emit(vbf, "VolumeBasedFeedRequestFailed")
+                .and.to.emit(vbf, "PriceRejected");
+
+            const req = await vbf.getRequest(reqId);
+            expect(req.status).to.equal(2); // Rejected
+            expect(req.rejectReason).to.equal(2); // MARKET_CLOSED
+            expect(req.rejectDescription).to.equal("non_trading_session");
+            expect(req.verifiedBy).to.equal(admin.address);
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(2); // MATCHED
+        });
+
+        it("markRequestFailed rolls WAITING_FINAL_FEED VBF order back to LIVE", async function () {
+            const { vbf, optionsCore, buyer, seller, feeder, admin } = await loadFixture(deployVBFFixture);
+            const { orderId, reqId } = await submitAndGetReqId(vbf, optionsCore, buyer, seller);
+
+            await vbf.connect(feeder).approvePrice(reqId);
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4); // LIVE
+
+            const settlementRole = await optionsCore.SETTLEMENT_ROLE();
+            await optionsCore.connect(admin).grantRole(settlementRole, admin.address);
+            await optionsCore.connect(admin).updateOrderStatus(orderId, 5);
+            await optionsCore.connect(admin).updateOrderFinalFeedRequestedAt(orderId, await time.latest());
+
+            await vbf.connect(seller).submitSuggestedPrice(
+                orderId,
+                ethers.parseUnits("610", 18),
+                "final feed non-trading session sample",
+                2,
+                false
+            );
+            const finalReqId = Number(await vbf.nextRequestId()) - 1;
+
+            await expect(vbf.connect(admin).markRequestFailed(finalReqId, 2, "non_trading_session"))
+                .to.emit(vbf, "VolumeBasedFeedRequestFailed");
+
+            const req = await vbf.getRequest(finalReqId);
+            expect(req.status).to.equal(2); // Rejected
+            expect(req.rejectReason).to.equal(2); // MARKET_CLOSED
+
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4); // LIVE
+            expect(order.finalFeedRequestedAt).to.equal(0);
         });
 
         it("非 FEEDER_ROLE 调用 approvePrice → revert", async function () {

@@ -80,6 +80,7 @@ export type OrderStruct = {
   finalFeedRequestedAt: BigNumberish;
   lastFeedPrice: BigNumberish;
   dividendAmount: BigNumberish;
+  marginCallSide: BigNumberish;
 };
 
 export type OrderStructOutput = [
@@ -138,7 +139,8 @@ export type OrderStructOutput = [
   settledAt: bigint,
   finalFeedRequestedAt: bigint,
   lastFeedPrice: bigint,
-  dividendAmount: bigint
+  dividendAmount: bigint,
+  marginCallSide: bigint
 ] & {
   orderId: bigint;
   buyer: string;
@@ -196,6 +198,7 @@ export type OrderStructOutput = [
   finalFeedRequestedAt: bigint;
   lastFeedPrice: bigint;
   dividendAmount: bigint;
+  marginCallSide: bigint;
 };
 
 export type QuoteStruct = {
@@ -310,6 +313,7 @@ export interface OptionsCoreInterface extends Interface {
       | "initialize"
       | "nextOrderId"
       | "nextQuoteId"
+      | "onFeedFailed"
       | "onFeedRequested"
       | "orderBook"
       | "processFeedCallback"
@@ -327,6 +331,7 @@ export interface OptionsCoreInterface extends Interface {
       | "updateOrderFinalFeedRequestedAt"
       | "updateOrderMargin"
       | "updateOrderMarginCallDeadline"
+      | "updateOrderMarginCallState"
       | "updateOrderPremiumAccounting"
       | "updateOrderPrice"
       | "updateOrderSettledAt"
@@ -513,6 +518,10 @@ export interface OptionsCoreInterface extends Interface {
     values?: undefined
   ): string;
   encodeFunctionData(
+    functionFragment: "onFeedFailed",
+    values: [BigNumberish, BigNumberish, string]
+  ): string;
+  encodeFunctionData(
     functionFragment: "onFeedRequested",
     values: [BigNumberish, BigNumberish]
   ): string;
@@ -596,6 +605,10 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "updateOrderMarginCallDeadline",
     values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "updateOrderMarginCallState",
+    values: [BigNumberish, BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "updateOrderPremiumAccounting",
@@ -690,6 +703,10 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "onFeedFailed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "onFeedRequested",
     data: BytesLike
   ): Result;
@@ -746,6 +763,10 @@ export interface OptionsCoreInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "updateOrderMarginCallDeadline",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "updateOrderMarginCallState",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -1227,6 +1248,12 @@ export interface OptionsCore extends BaseContract {
 
   nextQuoteId: TypedContractMethod<[], [bigint], "view">;
 
+  onFeedFailed: TypedContractMethod<
+    [orderId: BigNumberish, feedType: BigNumberish, arg2: string],
+    [void],
+    "nonpayable"
+  >;
+
   onFeedRequested: TypedContractMethod<
     [orderId: BigNumberish, feedType: BigNumberish],
     [void],
@@ -1334,6 +1361,12 @@ export interface OptionsCore extends BaseContract {
 
   updateOrderMarginCallDeadline: TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  updateOrderMarginCallState: TypedContractMethod<
+    [orderId: BigNumberish, deadline: BigNumberish, side: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -1551,6 +1584,13 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "nextQuoteId"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
+    nameOrSignature: "onFeedFailed"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, feedType: BigNumberish, arg2: string],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "onFeedRequested"
   ): TypedContractMethod<
     [orderId: BigNumberish, feedType: BigNumberish],
@@ -1667,6 +1707,13 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "updateOrderMarginCallDeadline"
   ): TypedContractMethod<
     [orderId: BigNumberish, deadline: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "updateOrderMarginCallState"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, deadline: BigNumberish, side: BigNumberish],
     [void],
     "nonpayable"
   >;

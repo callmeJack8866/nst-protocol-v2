@@ -179,6 +179,12 @@ interface IOptionsCore {
         uint256 orderId,
         FeedType feedType
     ) external;
+
+    function onFeedFailed(
+        uint256 orderId,
+        FeedType feedType,
+        string calldata reason
+    ) external;
 }
 
 // Deprecated interface entries kept as comments while OptionsCore is size-reduced.

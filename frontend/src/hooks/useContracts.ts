@@ -459,6 +459,8 @@ export function useOptions() {
                             designatedSeller: order.designatedSeller,
                             arbitrationWindow: Number(order.arbitrationWindow),
                             marginCallDeadline: Number(order.marginCallDeadline),
+                            marginCallSide: Number(order.marginCallSide || 0),
+
                             dividendAdjustment: Boolean(order.dividendAdjustment),
                             feedRule: Number(order.feedRule),
                             expiryTimestamp: Number(order.expiryTimestamp),
@@ -548,6 +550,8 @@ export function useOptions() {
                             feedRule: order.feedRule ? Number(order.feedRule) : 0,
                             arbitrationWindow: Number(order.arbitrationWindow),
                             marginCallDeadline: Number(order.marginCallDeadline),
+                            marginCallSide: Number(order.marginCallSide || 0),
+
                             dividendAdjustment: Boolean(order.dividendAdjustment),
                             matchedAt: Number(order.matchedAt || order[51] || 0),
                             settledAt: Number(order.settledAt || order[52] || 0),
@@ -778,6 +782,7 @@ export function useOptions() {
 	                        designatedSeller: readResultAddress(order, 'designatedSeller', 44),
 	                        arbitrationWindow: readResultNumber(order, 'arbitrationWindow', 45),
 	                        marginCallDeadline: readResultNumber(order, 'marginCallDeadline', 46),
+	                        marginCallSide: readResultNumber(order, 'marginCallSide', 56),
 	                        dividendAdjustment: Boolean(readResultField(order, 'dividendAdjustment', 47)),
 	                        feedRule: readResultNumber(order, 'feedRule', 48),
 	                        status: readResultNumber(order, 'status', 49),
@@ -1085,6 +1090,26 @@ export function useOptions() {
         }
     }, [optionsCore]);
 
+    const settleSellerDefault = useCallback(async (orderId: number, fullDefault: boolean) => {
+        if (!optionsCore || !optionsSettlement) {
+            throw new Error('Contract not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const tx = await optionsSettlement.settleSellerDefault(orderId, fullDefault);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Seller default settlement failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [optionsCore, optionsSettlement]);
+
     /**
      * 鍙戣捣浠茶
      * @param orderId 璁㈠崟 ID
@@ -1141,6 +1166,7 @@ export function useOptions() {
         withdrawBuyerExcessMargin,
         earlyExercise,
         settleOrder,
+        settleSellerDefault,
         initiateArbitration,
         getOrder,
         getBuyerOrders,

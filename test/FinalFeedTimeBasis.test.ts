@@ -162,7 +162,7 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
             0
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 500, 1200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        await oc.connect(seller).submitQuote(orderId, 500, 1200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;

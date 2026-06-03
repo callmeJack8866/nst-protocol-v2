@@ -146,14 +146,6 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IERC165__factory>;
     getContractFactory(
-      name: "Pausable",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.Pausable__factory>;
-    getContractFactory(
-      name: "ReentrancyGuard",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.ReentrancyGuard__factory>;
-    getContractFactory(
       name: "ArbitrationModule",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.ArbitrationModule__factory>;
@@ -218,6 +210,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.ISeatManager__factory>;
     getContractFactory(
+      name: "IOptionsCoreForMarginCall",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOptionsCoreForMarginCall__factory>;
+    getContractFactory(
+      name: "MarginCallManager",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MarginCallManager__factory>;
+    getContractFactory(
       name: "MockERC20",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.MockERC20__factory>;
@@ -241,6 +241,18 @@ declare module "hardhat/types/runtime" {
       name: "PointsManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.PointsManager__factory>;
+    getContractFactory(
+      name: "IFeedProtocolForMarginRiskReader",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IFeedProtocolForMarginRiskReader__factory>;
+    getContractFactory(
+      name: "IVolumeBasedFeedForMarginRiskReader",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IVolumeBasedFeedForMarginRiskReader__factory>;
+    getContractFactory(
+      name: "MarginRiskReader",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MarginRiskReader__factory>;
     getContractFactory(
       name: "SeatManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -428,16 +440,6 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.IERC165>;
     getContractAt(
-      name: "Pausable",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.Pausable>;
-    getContractAt(
-      name: "ReentrancyGuard",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.ReentrancyGuard>;
-    getContractAt(
       name: "ArbitrationModule",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -518,6 +520,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.ISeatManager>;
     getContractAt(
+      name: "IOptionsCoreForMarginCall",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOptionsCoreForMarginCall>;
+    getContractAt(
+      name: "MarginCallManager",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MarginCallManager>;
+    getContractAt(
       name: "MockERC20",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -547,6 +559,21 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.PointsManager>;
+    getContractAt(
+      name: "IFeedProtocolForMarginRiskReader",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IFeedProtocolForMarginRiskReader>;
+    getContractAt(
+      name: "IVolumeBasedFeedForMarginRiskReader",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IVolumeBasedFeedForMarginRiskReader>;
+    getContractAt(
+      name: "MarginRiskReader",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MarginRiskReader>;
     getContractAt(
       name: "SeatManager",
       address: string | ethers.Addressable,
@@ -706,14 +733,6 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IERC165>;
     deployContract(
-      name: "Pausable",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.Pausable>;
-    deployContract(
-      name: "ReentrancyGuard",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.ReentrancyGuard>;
-    deployContract(
       name: "ArbitrationModule",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ArbitrationModule>;
@@ -778,6 +797,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ISeatManager>;
     deployContract(
+      name: "IOptionsCoreForMarginCall",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForMarginCall>;
+    deployContract(
+      name: "MarginCallManager",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MarginCallManager>;
+    deployContract(
       name: "MockERC20",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.MockERC20>;
@@ -801,6 +828,18 @@ declare module "hardhat/types/runtime" {
       name: "PointsManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.PointsManager>;
+    deployContract(
+      name: "IFeedProtocolForMarginRiskReader",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IFeedProtocolForMarginRiskReader>;
+    deployContract(
+      name: "IVolumeBasedFeedForMarginRiskReader",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IVolumeBasedFeedForMarginRiskReader>;
+    deployContract(
+      name: "MarginRiskReader",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MarginRiskReader>;
     deployContract(
       name: "SeatManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -988,16 +1027,6 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IERC165>;
     deployContract(
-      name: "Pausable",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.Pausable>;
-    deployContract(
-      name: "ReentrancyGuard",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.ReentrancyGuard>;
-    deployContract(
       name: "ArbitrationModule",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1078,6 +1107,16 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ISeatManager>;
     deployContract(
+      name: "IOptionsCoreForMarginCall",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForMarginCall>;
+    deployContract(
+      name: "MarginCallManager",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MarginCallManager>;
+    deployContract(
       name: "MockERC20",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1107,6 +1146,21 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.PointsManager>;
+    deployContract(
+      name: "IFeedProtocolForMarginRiskReader",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IFeedProtocolForMarginRiskReader>;
+    deployContract(
+      name: "IVolumeBasedFeedForMarginRiskReader",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IVolumeBasedFeedForMarginRiskReader>;
+    deployContract(
+      name: "MarginRiskReader",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MarginRiskReader>;
     deployContract(
       name: "SeatManager",
       args: any[],

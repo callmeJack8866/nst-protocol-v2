@@ -101,6 +101,12 @@ contract OrderBook is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
 
     function setOrderMarginCallDeadline(uint256 orderId, uint256 deadline) external onlyRole(WRITER_ROLE) validOrder(orderId) {
         orders[orderId].marginCallDeadline = deadline;
+        orders[orderId].marginCallSide = deadline > 0 ? 1 : 0;
+    }
+
+    function setOrderMarginCallState(uint256 orderId, uint256 deadline, uint8 side) external onlyRole(WRITER_ROLE) validOrder(orderId) {
+        orders[orderId].marginCallDeadline = deadline;
+        orders[orderId].marginCallSide = deadline > 0 ? side : 0;
     }
 
     function setOrderDividend(uint256 orderId, uint256 amount) external onlyRole(WRITER_ROLE) validOrder(orderId) {

@@ -164,6 +164,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order.premiumAmount = quote.premiumAmount;
         order.initialMargin = quote.marginAmount;
         order.currentMargin = quote.marginAmount;
+        order.minMarginRate = quote.marginRate;
         order.overnightRateBp = quote.overnightRateBp;
         order.profitShareRate = quote.profitShareRate;
         order.buyerMarginRate = quote.buyerMarginRate;

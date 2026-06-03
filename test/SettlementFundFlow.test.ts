@@ -174,21 +174,7 @@ describe("SettlementFundFlow", function () {
   }
 
   async function submitQuote(orderId = 1) {
-    await optionsCore.connect(seller).submitQuote(
-      orderId,
-      PREMIUM_RATE,
-      MARGIN_RATE,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      3,
-      0
-    );
+    await optionsCore.connect(seller).submitQuote(orderId, PREMIUM_RATE, MARGIN_RATE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0);
   }
 
   async function createMatchedOrder() {
@@ -282,7 +268,17 @@ describe("SettlementFundFlow", function () {
       const buyerBefore = await usdt.balanceOf(buyer.address);
       const sellerBefore = await usdt.balanceOf(seller.address);
 
-      await settlement.settle(orderId);
+      await expect(settlement.settle(orderId))
+        .to.emit(settlement, "OrderFeeDetailRecorded")
+        .withArgs(
+          orderId,
+          ethers.encodeBytes32String("premium"),
+          ethers.encodeBytes32String("premium_release"),
+          ethers.parseEther("200"),
+          buyer.address,
+          seller.address,
+          ethers.encodeBytes32String("settle")
+        );
 
       const buyerAfter = await usdt.balanceOf(buyer.address);
       const sellerAfter = await usdt.balanceOf(seller.address);
@@ -312,6 +308,76 @@ describe("SettlementFundFlow", function () {
 
       expect(buyerAfter - buyerBefore).to.equal(0n);
       expect(sellerAfter - sellerBefore).to.equal(currentMargin + premiumAmount);
+    });
+  });
+
+  describe("Seller default settlement", function () {
+    it("pays buyer profit from seller margin and releases fees pro rata on seller default", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+
+      const orderBeforeDefault = await optionsCore.getOrder(orderId);
+      await time.increase(15 * 86400);
+      await optionsCore.connect(admin).processFeedCallback(orderId, 1, ethers.parseEther("2200"));
+
+      const buyerBefore = await usdt.balanceOf(buyer.address);
+      const sellerBefore = await usdt.balanceOf(seller.address);
+
+      await settlement.connect(buyer).settleSellerDefault(orderId, false);
+
+      const buyerAfter = await usdt.balanceOf(buyer.address);
+      const sellerAfter = await usdt.balanceOf(seller.address);
+      const orderAfter = await optionsCore.getOrder(orderId);
+
+      const settleBlock = await time.latest();
+      const totalDuration = orderBeforeDefault.expiryTimestamp - orderBeforeDefault.matchedAt;
+      const elapsed = BigInt(settleBlock) - orderBeforeDefault.matchedAt;
+      const sellerEarned = (orderBeforeDefault.premiumEscrowAmount * elapsed) / totalDuration;
+      const buyerRefund = orderBeforeDefault.premiumEscrowAmount - sellerEarned;
+
+      expect(buyerAfter - buyerBefore).to.equal(ethers.parseEther("1000") + buyerRefund);
+      expect(sellerAfter - sellerBefore).to.equal(sellerEarned);
+      expect(orderAfter.status).to.equal(8);
+      expect(orderAfter.currentMargin).to.equal(0);
+      expect(orderAfter.premiumEscrowAmount).to.equal(0);
+      expect(orderAfter.premiumReleasedAmount).to.equal(sellerEarned);
+    });
+
+    it("refunds all fees to buyer on seller full default", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+      await optionsCore.connect(admin).processFeedCallback(orderId, 1, ethers.parseEther("2200"));
+
+      const orderBeforeDefault = await optionsCore.getOrder(orderId);
+      const buyerBefore = await usdt.balanceOf(buyer.address);
+      const sellerBefore = await usdt.balanceOf(seller.address);
+
+      await settlement.connect(seller).settleSellerDefault(orderId, true);
+
+      const buyerAfter = await usdt.balanceOf(buyer.address);
+      const sellerAfter = await usdt.balanceOf(seller.address);
+      const orderAfter = await optionsCore.getOrder(orderId);
+
+      expect(buyerAfter - buyerBefore).to.equal(ethers.parseEther("1000") + orderBeforeDefault.premiumEscrowAmount);
+      expect(sellerAfter - sellerBefore).to.equal(0n);
+      expect(orderAfter.status).to.equal(8);
+      expect(orderAfter.currentMargin).to.equal(0);
+      expect(orderAfter.premiumEscrowAmount).to.equal(0);
+      expect(orderAfter.premiumReleasedAmount).to.equal(0);
+    });
+
+    it("enforces seller-default caller roles", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+      await optionsCore.connect(admin).processFeedCallback(orderId, 1, ethers.parseEther("2200"));
+
+      await expect(
+        settlement.connect(seller).settleSellerDefault(orderId, false)
+      ).to.be.revertedWithCustomError(settlement, "NotSellerDefaultActor");
+
+      await expect(
+        settlement.connect(buyer).settleSellerDefault(orderId, true)
+      ).to.be.revertedWithCustomError(settlement, "NotSellerDefaultActor");
     });
   });
 
@@ -359,6 +425,26 @@ describe("SettlementFundFlow", function () {
   });
 
   describe("Final feed timeout cancellation", function () {
+    it("moves stale exercise orders to pending settlement using the last feed price", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+
+      const liveOrder = await optionsCore.getOrder(orderId);
+      await time.increaseTo(Number(liveOrder.matchedAt) + 24 * 60 * 60 + 1);
+      await settlement.connect(buyer).earlyExercise(orderId);
+      const exercisedOrder = await optionsCore.getOrder(orderId);
+      expect(exercisedOrder.status).to.equal(5); // WAITING_FINAL_FEED
+
+      await time.increaseTo(Number(exercisedOrder.finalFeedRequestedAt) + 24 * 60 * 60 + 1);
+
+      await settlement.finalizeStaleExerciseToPendingSettlement(orderId);
+
+      const updated = await optionsCore.getOrder(orderId);
+      expect(updated.status).to.equal(6); // PENDING_SETTLEMENT
+      expect(updated.lastFeedPrice).to.equal(exercisedOrder.lastFeedPrice);
+      expect(updated.settledAt).to.be.gt(0);
+    });
+
     it("refunds buyer premium and seller margin", async function () {
       const orderId = await createMatchedOrder();
       await moveToLive(orderId);
@@ -379,6 +465,47 @@ describe("SettlementFundFlow", function () {
 
       expect(buyerAfter - buyerBefore).to.equal(premiumAmount);
       expect(sellerAfter - sellerBefore).to.equal(currentMargin);
+    });
+
+    it("emits margin records for both sides on final feed timeout", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+
+      const buyerExtraMargin = ethers.parseEther("300");
+      await settlement.connect(buyer).addBuyerMargin(orderId, buyerExtraMargin);
+      const order = await optionsCore.getOrder(orderId);
+
+      await time.increaseTo(Number(order.expiryTimestamp) + 601);
+
+      const tx = await settlement.cancelOrderDueFinalFeedTimeout(orderId);
+      const receipt = await tx.wait();
+      const marginEvents = receipt.logs
+        .map((log: any) => {
+          try {
+            return settlement.interface.parseLog(log);
+          } catch {
+            return null;
+          }
+        })
+        .filter((event: any) => event?.name === "MarginChanged");
+
+      const hasSellerRecord = marginEvents.some((event: any) =>
+        event.args.orderId === BigInt(orderId) &&
+        event.args.seller === seller.address &&
+        event.args.oldAmount === order.currentMargin &&
+        event.args.newAmount === 0n &&
+        event.args.changeType === "fto"
+      );
+      const hasBuyerRecord = marginEvents.some((event: any) =>
+        event.args.orderId === BigInt(orderId) &&
+        event.args.seller === buyer.address &&
+        event.args.oldAmount === order.buyerCurrentMargin &&
+        event.args.newAmount === 0n &&
+        event.args.changeType === "bfto"
+      );
+
+      expect(hasSellerRecord).to.equal(true);
+      expect(hasBuyerRecord).to.equal(true);
     });
   });
 });

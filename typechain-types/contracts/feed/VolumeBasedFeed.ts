@@ -100,6 +100,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "initialize"
       | "isExpired"
       | "markExpired"
+      | "markRequestFailed"
       | "modifyPrice"
       | "nextRequestId"
       | "optionsCore"
@@ -112,6 +113,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "requests"
       | "revokeFeederRole"
       | "revokeRole"
+      | "sellerFinalFeedGraceDeadline"
       | "setConfig"
       | "setOptionsCore"
       | "setVerificationTimeout"
@@ -143,6 +145,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "SuggestedPriceSubmitted"
       | "Unpaused"
       | "Upgraded"
+      | "VolumeBasedFeedRequestFailed"
   ): EventFragment;
 
   encodeFunctionData(
@@ -223,6 +226,10 @@ export interface VolumeBasedFeedInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "markRequestFailed",
+    values: [BigNumberish, BigNumberish, string]
+  ): string;
+  encodeFunctionData(
     functionFragment: "modifyPrice",
     values: [BigNumberish, BigNumberish, string]
   ): string;
@@ -263,6 +270,10 @@ export interface VolumeBasedFeedInterface extends Interface {
   encodeFunctionData(
     functionFragment: "revokeRole",
     values: [BytesLike, AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "sellerFinalFeedGraceDeadline",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "setConfig",
@@ -362,6 +373,10 @@ export interface VolumeBasedFeedInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "markRequestFailed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "modifyPrice",
     data: BytesLike
   ): Result;
@@ -397,6 +412,10 @@ export interface VolumeBasedFeedInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "revokeRole", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "sellerFinalFeedGraceDeadline",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "setConfig", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "setOptionsCore",
@@ -749,6 +768,37 @@ export namespace UpgradedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace VolumeBasedFeedRequestFailedEvent {
+  export type InputTuple = [
+    requestId: BigNumberish,
+    orderId: BigNumberish,
+    feedType: BigNumberish,
+    reason: BigNumberish,
+    description: string,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    requestId: bigint,
+    orderId: bigint,
+    feedType: bigint,
+    reason: bigint,
+    description: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    requestId: bigint;
+    orderId: bigint;
+    feedType: bigint;
+    reason: bigint;
+    description: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export interface VolumeBasedFeed extends BaseContract {
   connect(runner?: ContractRunner | null): VolumeBasedFeed;
   waitForDeployment(): Promise<this>;
@@ -884,6 +934,12 @@ export interface VolumeBasedFeed extends BaseContract {
     "nonpayable"
   >;
 
+  markRequestFailed: TypedContractMethod<
+    [requestId: BigNumberish, reason: BigNumberish, description: string],
+    [void],
+    "nonpayable"
+  >;
+
   modifyPrice: TypedContractMethod<
     [requestId: BigNumberish, modifiedPrice: BigNumberish, reason: string],
     [void],
@@ -968,6 +1024,12 @@ export interface VolumeBasedFeed extends BaseContract {
     [role: BytesLike, account: AddressLike],
     [void],
     "nonpayable"
+  >;
+
+  sellerFinalFeedGraceDeadline: TypedContractMethod<
+    [arg0: BigNumberish],
+    [bigint],
+    "view"
   >;
 
   setConfig: TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
@@ -1105,6 +1167,13 @@ export interface VolumeBasedFeed extends BaseContract {
     nameOrSignature: "markExpired"
   ): TypedContractMethod<[requestId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "markRequestFailed"
+  ): TypedContractMethod<
+    [requestId: BigNumberish, reason: BigNumberish, description: string],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "modifyPrice"
   ): TypedContractMethod<
     [requestId: BigNumberish, modifiedPrice: BigNumberish, reason: string],
@@ -1198,6 +1267,9 @@ export interface VolumeBasedFeed extends BaseContract {
     [void],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "sellerFinalFeedGraceDeadline"
+  ): TypedContractMethod<[arg0: BigNumberish], [bigint], "view">;
   getFunction(
     nameOrSignature: "setConfig"
   ): TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
@@ -1365,6 +1437,13 @@ export interface VolumeBasedFeed extends BaseContract {
     UpgradedEvent.InputTuple,
     UpgradedEvent.OutputTuple,
     UpgradedEvent.OutputObject
+  >;
+  getEvent(
+    key: "VolumeBasedFeedRequestFailed"
+  ): TypedContractEvent<
+    VolumeBasedFeedRequestFailedEvent.InputTuple,
+    VolumeBasedFeedRequestFailedEvent.OutputTuple,
+    VolumeBasedFeedRequestFailedEvent.OutputObject
   >;
 
   filters: {
@@ -1553,6 +1632,17 @@ export interface VolumeBasedFeed extends BaseContract {
       UpgradedEvent.InputTuple,
       UpgradedEvent.OutputTuple,
       UpgradedEvent.OutputObject
+    >;
+
+    "VolumeBasedFeedRequestFailed(uint256,uint256,uint8,uint8,string,uint256)": TypedContractEvent<
+      VolumeBasedFeedRequestFailedEvent.InputTuple,
+      VolumeBasedFeedRequestFailedEvent.OutputTuple,
+      VolumeBasedFeedRequestFailedEvent.OutputObject
+    >;
+    VolumeBasedFeedRequestFailed: TypedContractEvent<
+      VolumeBasedFeedRequestFailedEvent.InputTuple,
+      VolumeBasedFeedRequestFailedEvent.OutputTuple,
+      VolumeBasedFeedRequestFailedEvent.OutputObject
     >;
   };
 }

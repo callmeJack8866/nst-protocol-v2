@@ -78,6 +78,7 @@ export type OrderStruct = {
   finalFeedRequestedAt: BigNumberish;
   lastFeedPrice: BigNumberish;
   dividendAmount: BigNumberish;
+  marginCallSide: BigNumberish;
 };
 
 export type OrderStructOutput = [
@@ -136,7 +137,8 @@ export type OrderStructOutput = [
   settledAt: bigint,
   finalFeedRequestedAt: bigint,
   lastFeedPrice: bigint,
-  dividendAmount: bigint
+  dividendAmount: bigint,
+  marginCallSide: bigint
 ] & {
   orderId: bigint;
   buyer: string;
@@ -194,13 +196,13 @@ export type OrderStructOutput = [
   finalFeedRequestedAt: bigint;
   lastFeedPrice: bigint;
   dividendAmount: bigint;
+  marginCallSide: bigint;
 };
 
 export interface IOptionsCoreForSettlementInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "getOrder"
-      | "nextOrderId"
       | "updateBuyerMargin"
       | "updateOrderDividend"
       | "updateOrderFinalFeedRequestedAt"
@@ -216,10 +218,6 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "getOrder",
     values: [BigNumberish]
-  ): string;
-  encodeFunctionData(
-    functionFragment: "nextOrderId",
-    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "updateBuyerMargin",
@@ -263,10 +261,6 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
   ): string;
 
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
-  decodeFunctionResult(
-    functionFragment: "nextOrderId",
-    data: BytesLike
-  ): Result;
   decodeFunctionResult(
     functionFragment: "updateBuyerMargin",
     data: BytesLike
@@ -358,8 +352,6 @@ export interface IOptionsCoreForSettlement extends BaseContract {
     "view"
   >;
 
-  nextOrderId: TypedContractMethod<[], [bigint], "view">;
-
   updateBuyerMargin: TypedContractMethod<
     [orderId: BigNumberish, newMargin: BigNumberish],
     [void],
@@ -431,9 +423,6 @@ export interface IOptionsCoreForSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;
-  getFunction(
-    nameOrSignature: "nextOrderId"
-  ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "updateBuyerMargin"
   ): TypedContractMethod<

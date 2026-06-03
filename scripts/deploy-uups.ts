@@ -14,6 +14,7 @@ type DeployedContracts = {
   QuoteModule: string;
   FeedModule: string;
   OptionsSettlement: string;
+  MarginRiskReader: string;
   FeedProtocol: string;
   VolumeBasedFeed: string;
   SeatManager: string;
@@ -35,6 +36,15 @@ async function deployUUPS(name: string, args: unknown[]) {
   const implementation = await upgrades.erc1967.getImplementationAddress(proxy);
   console.log(`${name}: proxy=${proxy} implementation=${implementation}`);
 
+  return contract;
+}
+
+async function deployPlain(name: string, args: unknown[]) {
+  const factory = await ethers.getContractFactory(name);
+  const contract = await factory.deploy(...args);
+  await contract.waitForDeployment();
+  const address = await contract.getAddress();
+  console.log(`${name}: address=${address}`);
   return contract;
 }
 
@@ -156,6 +166,9 @@ async function main() {
   ]);
   const volumeBasedFeedAddress = await volumeBasedFeed.getAddress();
 
+  const marginRiskReader = await deployPlain("MarginRiskReader", [optionsCoreAddress, feedProtocolAddress, volumeBasedFeedAddress]);
+  const marginRiskReaderAddress = await marginRiskReader.getAddress();
+
   console.log("Configuring protocol references...");
   await (await config.setUsdtAddress(usdtAddress)).wait();
   await (await config.setVaultManagerAddress(vaultManagerAddress)).wait();
@@ -208,6 +221,7 @@ async function main() {
     FeedModule: feedModuleAddress,
     OptionsCore: optionsCoreAddress,
     OptionsSettlement: optionsSettlementAddress,
+    MarginRiskReader: marginRiskReaderAddress,
     FeedProtocol: feedProtocolAddress,
     VolumeBasedFeed: volumeBasedFeedAddress,
     SeatManager: seatManagerAddress,

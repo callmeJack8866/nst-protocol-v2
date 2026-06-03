@@ -31,6 +31,24 @@ interface IOptionsSettlement {
         uint256 timestamp
     );
 
+    event SellerDefaultSettled(
+        uint256 indexed orderId,
+        bool fullDefault,
+        uint256 buyerPayout,
+        uint256 sellerPayout,
+        uint256 timestamp
+    );
+
+    event OrderFeeDetailRecorded(
+        uint256 indexed orderId,
+        bytes32 feeName,
+        bytes32 feeType,
+        uint256 amount,
+        address indexed payer,
+        address indexed receiver,
+        bytes32 relatedAction
+    );
+
     event OrderStatusChanged(
         uint256 indexed orderId,
         OrderStatus oldStatus,
@@ -78,6 +96,7 @@ interface IOptionsSettlement {
 
     function settle(uint256 orderId) external;
     function earlyExercise(uint256 orderId) external;
+    function settleSellerDefault(uint256 orderId, bool fullDefault) external;
 
     // ==================== 保证金管理 ====================
 
@@ -92,7 +111,7 @@ interface IOptionsSettlement {
     function forceLiquidate(uint256 orderId) external;
     function cancelOrderDueToFeedTimeout(uint256 orderId) external;
     function cancelOrderDueFinalFeedTimeout(uint256 orderId) external;
-    function triggerMarginCall(uint256 orderId, bool isCrypto) external;
+    function finalizeStaleExerciseToPendingSettlement(uint256 orderId) external;
     function forceLiquidateMarginCall(uint256 orderId) external;
 
     // ==================== 仲裁 ====================

@@ -302,6 +302,9 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             buyerMarginRate?: number;
             buyerMaintenanceMarginRate?: number;
             buyerLiquidationMarginRate?: number;
+            buyerAdditionalMarginRate?: number;
+            buyerMarginCallDeadline?: number;
+            buyerWithdrawableMarginRate?: number;
             overnightRateBp?: number;
             profitShareRate?: number;
             settlementToken?: string;
@@ -334,6 +337,9 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             opts.buyerMarginRate ?? 0,
             opts.buyerMaintenanceMarginRate ?? 0,
             opts.buyerLiquidationMarginRate ?? 0,
+            opts.buyerAdditionalMarginRate ?? 0,
+            opts.buyerMarginCallDeadline ?? 0,
+            opts.buyerWithdrawableMarginRate ?? 0,
             opts.overnightRateBp ?? 0,
             opts.profitShareRate ?? 0,
             opts.settlementToken ?? currentUsdtAddress,
@@ -358,6 +364,12 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             marginRate?: number;
             overnightRateBp?: number;
             profitShareRate?: number;
+            buyerMarginRate?: number;
+            buyerMaintenanceMarginRate?: number;
+            buyerLiquidationMarginRate?: number;
+            buyerAdditionalMarginRate?: number;
+            buyerMarginCallDeadline?: number;
+            buyerWithdrawableMarginRate?: number;
             sellerAdditionalMarginRate?: number;
             sellerMarginCallDeadline?: number;
             sellerMaintenanceMarginRate?: number;
@@ -374,6 +386,12 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             opts.marginRate ?? 1500,
             opts.overnightRateBp ?? 0,
             opts.profitShareRate ?? 0,
+            opts.buyerMarginRate ?? 0,
+            opts.buyerMaintenanceMarginRate ?? 0,
+            opts.buyerLiquidationMarginRate ?? 0,
+            opts.buyerAdditionalMarginRate ?? 0,
+            opts.buyerMarginCallDeadline ?? 0,
+            opts.buyerWithdrawableMarginRate ?? 0,
             opts.sellerAdditionalMarginRate ?? 0,
             opts.sellerMarginCallDeadline ?? 0,
             opts.sellerMaintenanceMarginRate ?? 0,

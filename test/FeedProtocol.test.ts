@@ -97,11 +97,16 @@ describe("FeedProtocol", function () {
 
         await feedProtocol.waitForDeployment();
 
+        const MarginCallManager = await ethers.getContractFactory("MarginCallManager");
+        const marginCallManager = await MarginCallManager.deploy(await optionsCore.getAddress(), await config.getAddress(), admin.address);
+        await marginCallManager.waitForDeployment();
+
         // Roles
         const WRITER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
         const CORE_ROLE = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
         const VAULT_OP = ethers.keccak256(ethers.toUtf8Bytes("VAULT_OPERATOR_ROLE"));
         const FEED_PROTOCOL = ethers.keccak256(ethers.toUtf8Bytes("FEED_PROTOCOL_ROLE"));
+        const SETTLEMENT_ROLE = ethers.keccak256(ethers.toUtf8Bytes("SETTLEMENT_ROLE"));
         for (const module of [buyerRFQModule, sellerOrderModule, quoteModule, feedModule, optionsCore]) {
             await orderBook.connect(admin).grantRole(WRITER_ROLE, await module.getAddress());
         }
@@ -112,6 +117,7 @@ describe("FeedProtocol", function () {
             await vaultManager.connect(admin).grantRole(VAULT_OP, await module.getAddress());
         }
         await optionsCore.connect(admin).grantRole(FEED_PROTOCOL, await feedProtocol.getAddress());
+        await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await marginCallManager.getAddress());
         await feedProtocol.connect(admin).setOptionsCore(await optionsCore.getAddress());
 
         // Approvals
@@ -123,9 +129,10 @@ describe("FeedProtocol", function () {
         await usdt.connect(buyer).approve(vm, AMOUNT);
         await usdt.connect(buyer).approve(fp, AMOUNT);
         await usdt.connect(seller).approve(vm, AMOUNT);
+        await usdt.connect(seller).approve(fp, AMOUNT);
 
         return {
-            feedProtocol, config, usdt, optionsCore, vaultManager,
+            feedProtocol, config, usdt, optionsCore, vaultManager, marginCallManager,
             owner, feeder1, feeder2, feeder3, feeder4, feeder5,
             buyer, seller, admin,
         };
@@ -140,7 +147,14 @@ describe("FeedProtocol", function () {
     }
 
     /** Create a matched order and return orderId */
-    async function createMatchedOrder(oc: any, buyer: SignerWithAddress, seller: SignerWithAddress) {
+    async function createMatchedOrder(
+        oc: any,
+        buyer: SignerWithAddress,
+        seller: SignerWithAddress,
+        sellerMarginRate = 1500,
+        minMarginRate = 1000,
+        sellerMaintenanceMarginRate = 0
+    ) {
         const exp = (await time.latest()) + 86400 * 30;
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "CN", "CN", "2000.00", 0,
@@ -148,15 +162,37 @@ describe("FeedProtocol", function () {
             800,
             0, 0, 0,
             0, 0, 0, 0,
-            1000,
+            minMarginRate,
             0, 7200, 0, 0, 0,
             currentUsdtAddress,
             0, 0, ethers.ZeroAddress, 86400, 7200, false, 1, 0, 0, 0, 0
         );
         const oid = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(oid, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        await oc.connect(seller).submitQuote(oid, 700, sellerMarginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sellerMaintenanceMarginRate, 0, 0, 0, 0, 0);
         await oc.connect(buyer).acceptQuote(1);
         return oid;
+    }
+
+    async function makeOrderLiveThroughInitialFeed(
+        feedProtocol: any,
+        optionsCore: any,
+        buyer: SignerWithAddress,
+        seller: SignerWithAddress,
+        feeders: SignerWithAddress[],
+        sellerMarginRate = 1500,
+        minMarginRate = 1000,
+        sellerMaintenanceMarginRate = 0
+    ) {
+        await registerFeeders(feedProtocol, feeders);
+        const orderId = await createMatchedOrder(optionsCore, buyer, seller, sellerMarginRate, minMarginRate, sellerMaintenanceMarginRate);
+        await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+        const requestId = Number(await feedProtocol.nextRequestId()) - 1;
+        for (let i = 0; i < feeders.length; i++) {
+            await feedProtocol.connect(feeders[i]).submitFeed(requestId, ethers.parseUnits("2000", 18));
+        }
+        const order = await optionsCore.getOrder(orderId);
+        expect(order.status).to.equal(4);
+        return orderId;
     }
 
     // ======================================================================
@@ -277,6 +313,7 @@ describe("FeedProtocol", function () {
             const request = await feedProtocol.getFeedRequest(reqId);
             expect(request.finalized).to.equal(true);
             expect(request.finalPrice).to.equal(ethers.parseUnits("2000", 18));
+            expect(request.requester).to.equal(buyer.address);
         });
 
         it("偶数个提交取平均中位数", async function () {
@@ -574,6 +611,153 @@ describe("FeedProtocol", function () {
             const order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(4); // LIVE
             expect(order.strikePrice).to.equal(ethers.parseUnits("2000", 18));
+        });
+    });
+
+    describe("Seller final feed margin grace", function () {
+        it("records a charged failed final feed when seller margin is insufficient", async function () {
+            const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, usdt } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
+            const orderId = await makeOrderLiveThroughInitialFeed(
+                feedProtocol,
+                optionsCore,
+                buyer,
+                seller,
+                feeders,
+                1000,
+                1000,
+                1500
+            );
+
+            const fee = (await feedProtocol.tierConfigs(0)).totalFee;
+            const beforeSeller = await usdt.balanceOf(seller.address);
+            await expect(feedProtocol.connect(seller).requestFeedPublic(orderId, 2, 0))
+                .to.emit(feedProtocol, "SellerFinalFeedRequestFailed");
+
+            const afterSeller = await usdt.balanceOf(seller.address);
+            expect(beforeSeller - afterSeller).to.equal(fee);
+
+            const failedRequestId = Number(await feedProtocol.nextRequestId()) - 1;
+            const failedRequest = await feedProtocol.getFeedRequest(failedRequestId);
+            expect(failedRequest.orderId).to.equal(orderId);
+            expect(failedRequest.feedType).to.equal(2);
+            expect(failedRequest.finalized).to.equal(true);
+            expect(failedRequest.requester).to.equal(seller.address);
+            expect(await feedProtocol.feedRequestFailureReason(failedRequestId)).to.equal("seller_margin_insufficient");
+            expect(await feedProtocol.sellerFinalFeedGraceDeadline(orderId)).to.be.gt(0);
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+        });
+
+        it("blocks buyer final feed during seller top-up grace and allows it after timeout", async function () {
+            const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
+            const orderId = await makeOrderLiveThroughInitialFeed(
+                feedProtocol,
+                optionsCore,
+                buyer,
+                seller,
+                feeders,
+                1000,
+                1000,
+                1500
+            );
+
+            await feedProtocol.connect(seller).requestFeedPublic(orderId, 2, 0);
+            const deadline = await feedProtocol.sellerFinalFeedGraceDeadline(orderId);
+            expect(deadline).to.be.gt(0);
+
+            await expect(
+                feedProtocol.connect(buyer).requestFeedPublic(orderId, 2, 0)
+            ).to.be.revertedWithCustomError(feedProtocol, "SellerFinalFeedGraceActive");
+
+            await time.increaseTo(Number(deadline) + 1);
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 2, 0);
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(5);
+        });
+
+        it("blocks final feed requests while a margin-call countdown is active", async function () {
+            const { feedProtocol, optionsCore, marginCallManager, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
+            const orderId = await makeOrderLiveThroughInitialFeed(
+                feedProtocol,
+                optionsCore,
+                buyer,
+                seller,
+                feeders,
+                1500,
+                1000,
+                2000
+            );
+
+            await marginCallManager.connect(admin).triggerMarginCall(orderId, true);
+
+            await expect(
+                feedProtocol.connect(seller).requestFeedPublic(orderId, 2, 0)
+            ).to.be.revertedWithCustomError(feedProtocol, "MarginCallMustBeResolvedFirst");
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+        });
+    });
+
+    describe("Feed failure rollback", function () {
+        it("marks a final feed as failed and rolls the order back to LIVE", async function () {
+            const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
+            const orderId = await makeOrderLiveThroughInitialFeed(feedProtocol, optionsCore, buyer, seller, feeders);
+
+            await feedProtocol.connect(seller).requestFeedPublic(orderId, 2, 0);
+            const requestId = Number(await feedProtocol.nextRequestId()) - 1;
+
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(5);
+            expect(order.finalFeedRequestedAt).to.be.gt(0);
+
+            await expect(feedProtocol.connect(admin).markFeedRequestFailed(requestId, "non_trading_session"))
+                .to.emit(feedProtocol, "FeedRequestFailed");
+
+            const request = await feedProtocol.getFeedRequest(requestId);
+            expect(request.finalized).to.equal(true);
+            expect(request.finalPrice).to.equal(0);
+            expect(await feedProtocol.feedRequestFailureReason(requestId)).to.equal("non_trading_session");
+
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+            expect(order.finalFeedRequestedAt).to.equal(0);
+        });
+
+        it("marks an initial feed as failed and rolls the order back to MATCHED", async function () {
+            const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+            const requestId = Number(await feedProtocol.nextRequestId()) - 1;
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(3);
+
+            await feedProtocol.connect(admin).markFeedRequestFailed(requestId, "non_trading_session");
+
+            const request = await feedProtocol.getFeedRequest(requestId);
+            expect(request.finalized).to.equal(true);
+            expect(await feedProtocol.feedRequestFailureReason(requestId)).to.equal("non_trading_session");
+
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(2);
         });
     });
 });

@@ -80,6 +80,7 @@ export type OrderStruct = {
   finalFeedRequestedAt: BigNumberish;
   lastFeedPrice: BigNumberish;
   dividendAmount: BigNumberish;
+  marginCallSide: BigNumberish;
 };
 
 export type OrderStructOutput = [
@@ -138,7 +139,8 @@ export type OrderStructOutput = [
   settledAt: bigint,
   finalFeedRequestedAt: bigint,
   lastFeedPrice: bigint,
-  dividendAmount: bigint
+  dividendAmount: bigint,
+  marginCallSide: bigint
 ] & {
   orderId: bigint;
   buyer: string;
@@ -196,6 +198,7 @@ export type OrderStructOutput = [
   finalFeedRequestedAt: bigint;
   lastFeedPrice: bigint;
   dividendAmount: bigint;
+  marginCallSide: bigint;
 };
 
 export type QuoteStruct = {
@@ -298,6 +301,7 @@ export interface IOptionsCoreInterface extends Interface {
       | "getOrder"
       | "getQuotes"
       | "getSellerOrders"
+      | "onFeedFailed"
       | "onFeedRequested"
       | "processFeedCallback"
       | "rejectQuote"
@@ -419,6 +423,10 @@ export interface IOptionsCoreInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "onFeedFailed",
+    values: [BigNumberish, BigNumberish, string]
+  ): string;
+  encodeFunctionData(
     functionFragment: "onFeedRequested",
     values: [BigNumberish, BigNumberish]
   ): string;
@@ -480,6 +488,10 @@ export interface IOptionsCoreInterface extends Interface {
   decodeFunctionResult(functionFragment: "getQuotes", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "getSellerOrders",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "onFeedFailed",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -801,6 +813,12 @@ export interface IOptionsCore extends BaseContract {
     "view"
   >;
 
+  onFeedFailed: TypedContractMethod<
+    [orderId: BigNumberish, feedType: BigNumberish, reason: string],
+    [void],
+    "nonpayable"
+  >;
+
   onFeedRequested: TypedContractMethod<
     [orderId: BigNumberish, feedType: BigNumberish],
     [void],
@@ -956,6 +974,13 @@ export interface IOptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "getSellerOrders"
   ): TypedContractMethod<[seller: AddressLike], [bigint[]], "view">;
+  getFunction(
+    nameOrSignature: "onFeedFailed"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, feedType: BigNumberish, reason: string],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "onFeedRequested"
   ): TypedContractMethod<

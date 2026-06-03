@@ -19,7 +19,6 @@ import "./Config.sol";
  */
 interface IOptionsCoreForSettlement {
     function getOrder(uint256 orderId) external view returns (Order memory);
-    function nextOrderId() external view returns (uint256);
     
     // 鍐欏叆鎺ュ彛锛堢敱 OptionsCore 鏂板锛屼粎 SETTLEMENT_ROLE 鍙皟鐢級
     function updateOrderStatus(uint256 orderId, OrderStatus newStatus) external;
@@ -54,8 +53,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     error FinalFeedDeadlineNotReached();
     error InitialFeedDeadlineNotReached();
     error InvalidOrder();
-    error MarginCallAlreadyTriggered();
-    error MarginSufficient();
+    error MarginCallMustBeResolvedFirst();
     error MarginWasRestored();
     error NoArbitrators();
     error NoExpirySet();
@@ -67,6 +65,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     error NotPartyToOrder();
     error NotPendingSettlement();
     error NotSeller();
+    error NotSellerDefaultActor();
     error OrderNotAwaitingFinalFeed();
     error OrderNotAwaitingInitialFeed();
     error OrderNotInArbitration();
@@ -78,14 +77,6 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     // ==================== 浜嬩欢 ====================
 
     /// @notice 鍔ㄦ€佸杺浠峰悗淇濊瘉閲戜笉瓒筹紝闇€瑙﹀彂杩戒繚
-    event MarginCallRequired(
-        uint256 indexed orderId,
-        address indexed seller,
-        uint256 currentMargin,
-        uint256 minRequired,
-        uint256 lastFeedPrice
-    );
-
     // ==================== 鐘舵€佸彉閲?====================
     IOptionsCoreForSettlement public optionsCore;
     Config public config;
@@ -124,28 +115,6 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     /**
      * @notice 瑙ｆ瀽浠锋牸瀛楃涓蹭负 uint256
      */
-    function _parsePrice(string memory priceStr) internal pure returns (uint256) {
-        bytes memory b = bytes(priceStr);
-        uint256 result = 0;
-        uint256 decimals = 0;
-        bool afterDot = false;
-        
-        for (uint256 i = 0; i < b.length; i++) {
-            if (b[i] == '.') {
-                afterDot = true;
-                continue;
-            }
-            if (b[i] >= '0' && b[i] <= '9') {
-                result = result * 10 + (uint8(b[i]) - 48);
-                if (afterDot) decimals++;
-            }
-        }
-        if (decimals < 18) {
-            result = result * (10 ** (18 - decimals));
-        }
-        return result;
-    }
-
     // ==================== 缁撶畻鍔熻兘 ====================
 
     /**
@@ -176,7 +145,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     function _releasePremiumToSeller(uint256 orderId, Order memory order) internal returns (uint256 premiumReleased) {
         premiumReleased = order.premiumEscrowAmount;
         if (premiumReleased > 0) {
-            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), premiumReleased, "premium_release");
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), premiumReleased, "pr");
+            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_release"), premiumReleased, order.buyer, order.seller, bytes32("settle"));
             optionsCore.updateOrderPremiumAccounting(
                 orderId,
                 0,
@@ -200,10 +170,12 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         sellerEarned = (escrow * elapsed) / totalDuration;
         buyerRefund = escrow - sellerEarned;
         if (sellerEarned > 0) {
-            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerEarned, "premium_release_prorata");
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerEarned, "prp");
+            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_prorata"), sellerEarned, order.buyer, order.seller, bytes32("seller_default"));
             vaultManager.withdrawMargin(order.seller, address(usdt), sellerEarned);
         }
         if (buyerRefund > 0) {
+            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_refund"), buyerRefund, order.buyer, order.buyer, bytes32("seller_default"));
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerRefund);
         }
         optionsCore.updateOrderPremiumAccounting(orderId, 0, order.premiumReleasedAmount + sellerEarned);
@@ -217,6 +189,20 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
     }
 
+    function _emitMarginCloseRecords(
+        uint256 orderId,
+        Order memory order,
+        string memory sellerChangeType,
+        string memory buyerChangeType
+    ) internal {
+        if (order.currentMargin > 0) {
+            emit MarginChanged(orderId, order.seller, order.currentMargin, 0, sellerChangeType, block.timestamp);
+        }
+        if (order.buyerCurrentMargin > 0) {
+            emit MarginChanged(orderId, order.buyer, order.buyerCurrentMargin, 0, buyerChangeType, block.timestamp);
+        }
+    }
+
     function _payoutSettlement(uint256 orderId, Order memory order, uint256 buyerProfit, uint256 sellerProfit) internal returns (uint256 buyerPayout, uint256 sellerPayout) {
         uint256 sellerMargin = order.currentMargin;
         uint256 buyerMargin = order.buyerCurrentMargin;
@@ -225,7 +211,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             uint256 fromSeller = buyerProfit > sellerMargin ? sellerMargin : buyerProfit;
             if (fromSeller > 0) {
                 sellerMargin -= fromSeller;
-                vaultManager.transferMargin(order.seller, order.buyer, address(usdt), fromSeller, "settlement_pnl");
+                vaultManager.transferMargin(order.seller, order.buyer, address(usdt), fromSeller, "sp");
             }
             buyerPayout = fromSeller + buyerMargin;
             sellerPayout = sellerMargin;
@@ -233,7 +219,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             uint256 fromBuyer = sellerProfit > buyerMargin ? buyerMargin : sellerProfit;
             if (fromBuyer > 0) {
                 buyerMargin -= fromBuyer;
-                vaultManager.transferMargin(order.buyer, order.seller, address(usdt), fromBuyer, "settlement_pnl");
+                vaultManager.transferMargin(order.buyer, order.seller, address(usdt), fromBuyer, "sp");
             }
             buyerPayout = buyerMargin;
             sellerPayout = sellerMargin + fromBuyer;
@@ -249,7 +235,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (sellerFee > 0) {
             buyerPayout -= sellerFee;
             sellerPayout += sellerFee;
-            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerFee, "seller_fee_layer");
+            vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerFee, "sfl");
+            emit OrderFeeDetailRecorded(orderId, bytes32("seller_fee"), bytes32("seller_fee_layer"), sellerFee, order.buyer, order.seller, bytes32("settle"));
         }
 
         uint256 premiumReleased = _releasePremiumToSeller(orderId, order);
@@ -265,39 +252,13 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
+        _emitMarginCloseRecords(orderId, order, "s", "bs");
     }
 
-    function earlyExercise(uint256 orderId) external override nonReentrant whenNotPaused {
-        Order memory order = optionsCore.getOrder(orderId);
-        if (order.orderId <= 0) revert InvalidOrder();
-        if (msg.sender != order.buyer) revert NotBuyer();
-        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
-
-        // 妫€鏌?T+X 鏉′欢锛坋xerciseDelay 瀛樺偍澶╂暟锛屽 1 = T+1锛岄渶杞崲涓虹锛?
-        uint256 requiredDelay = uint256(order.exerciseDelay) * 1 days;
-        if (block.timestamp < order.matchedAt + requiredDelay) revert ExerciseDelayNotMet();
-
-        OrderStatus oldStatus = order.status;
-        optionsCore.updateOrderStatus(orderId, OrderStatus.WAITING_FINAL_FEED);
-        optionsCore.updateOrderFinalFeedRequestedAt(orderId, block.timestamp);
-
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.WAITING_FINAL_FEED, "early exercise", block.timestamp);
-    }
-
-    /**
-     * @notice 鍒版湡缁撶畻
-     * @dev 鏍规嵁鏈€缁堝杺浠蜂笌寮€浠撲环璁＄畻鐩堜簭锛屽垝杞祫閲?
-     *      鏀寔鍒嗙孩璋冩暣 (搂7.2)
-     */
-    function settle(uint256 orderId) external override nonReentrant whenNotPaused {
-        Order memory order = optionsCore.getOrder(orderId);
-        if (order.status != OrderStatus.PENDING_SETTLEMENT) revert NotPendingSettlement();
-        if (order.lastFeedPrice <= 0) revert NoFeedPrice();
-
-        // 浣跨敤棣栬疆鍠備环纭鐨勬寮忚鏉冧环锛堜笉鍐嶇敤 refPrice 瀛楃涓茶В鏋愶級
+    function _calculatePnL(Order memory order, uint256 finalPrice) internal pure returns (uint256 buyerProfit, uint256 sellerProfit) {
         if (order.strikePrice <= 0) revert StrikePriceNotSetInitialFeedRequired();
         uint256 strikePrice = order.strikePrice;
-        
+
         if (order.dividendAdjustment && order.dividendAmount > 0) {
             if (order.dividendAmount < strikePrice) {
                 strikePrice = strikePrice - order.dividendAmount;
@@ -305,10 +266,6 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
                 strikePrice = 0;
             }
         }
-        uint256 finalPrice = order.lastFeedPrice;
-        
-        uint256 buyerProfit = 0;
-        uint256 sellerProfit = 0;
 
         if (strikePrice > 0) {
             if (order.direction == Direction.Call) {
@@ -325,6 +282,102 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
                 }
             }
         }
+    }
+
+    function _payoutSellerDefault(uint256 orderId, Order memory order, bool fullDefault) internal returns (uint256 buyerPayout, uint256 sellerPayout) {
+        if (order.lastFeedPrice <= 0) revert NoFeedPrice();
+        (uint256 buyerProfit, ) = _calculatePnL(order, order.lastFeedPrice);
+
+        uint256 sellerMargin = order.currentMargin;
+        uint256 buyerMargin = order.buyerCurrentMargin;
+        uint256 fromSeller = buyerProfit > sellerMargin ? sellerMargin : buyerProfit;
+        if (fromSeller > 0) {
+            sellerMargin -= fromSeller;
+            vaultManager.transferMargin(order.seller, order.buyer, address(usdt), fromSeller, "sdp");
+        }
+
+        buyerPayout = fromSeller + buyerMargin;
+        sellerPayout = sellerMargin;
+
+        if (fullDefault) {
+            _refundPremiumToBuyer(orderId, order);
+        } else {
+            _releasePremiumProRata(orderId, order);
+        }
+
+        if (buyerPayout > 0) {
+            vaultManager.withdrawMargin(order.buyer, address(usdt), buyerPayout);
+        }
+        if (sellerPayout > 0) {
+            vaultManager.withdrawMargin(order.seller, address(usdt), sellerPayout);
+        }
+
+        optionsCore.updateOrderMargin(orderId, 0);
+        optionsCore.updateBuyerMargin(orderId, 0);
+        _emitMarginCloseRecords(orderId, order, "d", "bd");
+        if (order.marginCallDeadline > 0) {
+            optionsCore.updateOrderMarginCallDeadline(orderId, 0);
+        }
+    }
+
+    function earlyExercise(uint256 orderId) external override nonReentrant whenNotPaused {
+        Order memory order = optionsCore.getOrder(orderId);
+        if (order.orderId <= 0) revert InvalidOrder();
+        if (msg.sender != order.buyer) revert NotBuyer();
+        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+        if (order.marginCallDeadline > 0 && block.timestamp <= order.marginCallDeadline) revert MarginCallMustBeResolvedFirst();
+
+        // 妫€鏌?T+X 鏉′欢锛坋xerciseDelay 瀛樺偍澶╂暟锛屽 1 = T+1锛岄渶杞崲涓虹锛?
+        bool sellerMarginCallTimedOut = order.marginCallDeadline > 0 &&
+            block.timestamp > order.marginCallDeadline &&
+            (order.marginCallSide == 1 || order.marginCallSide == 0);
+
+        bool sellerLiquidationReached = order.sellerLiquidationMarginRate > 0 &&
+            _calcSellerRiskMargin(order) <= (order.notionalUSDT * order.sellerLiquidationMarginRate) / 10000;
+
+        uint256 requiredDelay = uint256(order.exerciseDelay) * 1 days;
+        if (!sellerMarginCallTimedOut && !sellerLiquidationReached && block.timestamp < order.matchedAt + requiredDelay) revert ExerciseDelayNotMet();
+
+        OrderStatus oldStatus = order.status;
+        optionsCore.updateOrderStatus(orderId, OrderStatus.WAITING_FINAL_FEED);
+        optionsCore.updateOrderFinalFeedRequestedAt(orderId, block.timestamp);
+
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.WAITING_FINAL_FEED, "ex", block.timestamp);
+    }
+
+    function settleSellerDefault(uint256 orderId, bool fullDefault) external override nonReentrant whenNotPaused {
+        Order memory order = optionsCore.getOrder(orderId);
+        if (order.orderId <= 0) revert InvalidOrder();
+        if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED && order.status != OrderStatus.PENDING_SETTLEMENT) revert OrderNotLive();
+        if (fullDefault) {
+            if (msg.sender != order.seller) revert NotSellerDefaultActor();
+        } else {
+            if (msg.sender != order.buyer) revert NotSellerDefaultActor();
+        }
+
+        (uint256 buyerPayout, uint256 sellerPayout) = _payoutSellerDefault(orderId, order, fullDefault);
+
+        OrderStatus oldStatus = order.status;
+        optionsCore.updateOrderStatus(orderId, OrderStatus.SETTLED);
+        optionsCore.updateOrderSettledAt(orderId, block.timestamp);
+
+        emit OrderSettled(orderId, buyerPayout, sellerPayout, block.timestamp);
+        emit SellerDefaultSettled(orderId, fullDefault, buyerPayout, sellerPayout, block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, fullDefault ? "sfd" : "sd", block.timestamp);
+    }
+
+    /**
+     * @notice 鍒版湡缁撶畻
+     * @dev 鏍规嵁鏈€缁堝杺浠蜂笌寮€浠撲环璁＄畻鐩堜簭锛屽垝杞祫閲?
+     *      鏀寔鍒嗙孩璋冩暣 (搂7.2)
+     */
+    function settle(uint256 orderId) external override nonReentrant whenNotPaused {
+        Order memory order = optionsCore.getOrder(orderId);
+        if (order.status != OrderStatus.PENDING_SETTLEMENT) revert NotPendingSettlement();
+        if (order.lastFeedPrice <= 0) revert NoFeedPrice();
+
+        // 浣跨敤棣栬疆鍠備环纭鐨勬寮忚鏉冧环锛堜笉鍐嶇敤 refPrice 瀛楃涓茶В鏋愶級
+        (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, order.lastFeedPrice);
 
         (uint256 buyerPayout, uint256 sellerPayout) = _payoutSettlement(orderId, order, buyerProfit, sellerProfit);
 
@@ -333,7 +386,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderSettledAt(orderId, block.timestamp);
 
         emit OrderSettled(orderId, buyerPayout, sellerPayout, block.timestamp);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, "settled", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, "st", block.timestamp);
     }
 
     // ==================== 淇濊瘉閲戠鐞?====================
@@ -354,12 +407,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderMargin(orderId, newMargin);
 
         // 杩戒繚鎴愬姛鍚庯紝濡傛灉淇濊瘉閲戝凡鎭㈠鍒版渶浣庤姹備互涓婏紝鑷姩娓呴櫎杩戒繚鐘舵€?
-        if (order.marginCallDeadline > 0) {
-            uint256 restoreTarget = _calcSellerRestoreTarget(order);
-            if (newMargin >= restoreTarget) {
-                optionsCore.updateOrderMarginCallDeadline(orderId, 0);
-            }
-        }
+        // Keep an active margin call until a later Dynamic feed confirms the
+        // restored margin state. The UI derives "pending feed confirmation"
+        // from marginCallDeadline > 0 and currentMargin >= restore target.
 
         emit MarginChanged(orderId, msg.sender, oldMargin, newMargin, "add", block.timestamp);
     }
@@ -380,7 +430,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderMargin(orderId, order.currentMargin - amount);
         vaultManager.withdrawMargin(msg.sender, address(usdt), amount);
 
-        emit MarginChanged(orderId, msg.sender, oldMargin, order.currentMargin - amount, "withdraw", block.timestamp);
+        uint256 newMargin = order.currentMargin - amount;
+        emit MarginChanged(orderId, msg.sender, oldMargin, newMargin, "withdraw", block.timestamp);
     }
 
     /**
@@ -416,7 +467,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateBuyerMargin(orderId, order.buyerCurrentMargin - amount);
         vaultManager.withdrawMargin(msg.sender, address(usdt), amount);
 
-        emit MarginChanged(orderId, msg.sender, oldMargin, order.buyerCurrentMargin - amount, "buyer_withdraw", block.timestamp);
+        uint256 newMargin = order.buyerCurrentMargin - amount;
+        emit MarginChanged(orderId, msg.sender, oldMargin, newMargin, "buyer_withdraw", block.timestamp);
     }
 
     /**
@@ -450,7 +502,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (block.timestamp > order.settledAt + order.arbitrationWindow) revert ArbitrationWindowClosed();
 
         // 浠茶璐硅蛋 VaultManager 姝ｅ紡璁拌处
-        vaultManager.collectFee(msg.sender, address(usdt), config.arbitrationFee(), "arbitration_fee");
+        vaultManager.collectFee(msg.sender, address(usdt), config.arbitrationFee(), "af");
 
         // 璁板綍浠茶鍙戣捣浜?
         arbitrationInitiator[orderId] = msg.sender;
@@ -458,7 +510,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.ARBITRATION);
 
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.ARBITRATION, "arbitration initiated", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.ARBITRATION, "ai", block.timestamp);
     }
 
     /**
@@ -505,7 +557,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             originalPrice, arbitrationPrice,
             resultChanged, initiatorReward, block.timestamp
         );
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, "arbitration resolved", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.SETTLED, "ar", block.timestamp);
     }
 
     /**
@@ -571,7 +623,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         uint256 payout = order.currentMargin;
         if (payout > 0) {
             vaultManager.transferMargin(
-                order.seller, order.buyer, address(usdt), payout, "liquidation payout"
+                order.seller, order.buyer, address(usdt), payout, "liq"
             );
             vaultManager.withdrawMargin(order.buyer, address(usdt), payout);
         }
@@ -581,6 +633,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         _releasePremiumProRata(orderId, order);
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
+        _emitMarginCloseRecords(orderId, order, "liq", "bliq");
 
         // 娓呴櫎杩戒繚鐘舵€侊紙濡傛湁锛?
         if (order.marginCallDeadline > 0) {
@@ -588,7 +641,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
 
         emit OrderLiquidated(orderId, order.buyer, payout, block.timestamp);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "force liquidated", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "fl", block.timestamp);
     }
 
     /**
@@ -623,9 +676,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
 
-        emit OrderCancelled(orderId, "initial feed timeout", block.timestamp);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "initial feed timeout", block.timestamp);
-        emit MarginChanged(orderId, order.seller, order.currentMargin, 0, "penalty_deducted", block.timestamp);
+        emit OrderCancelled(orderId, "ift", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "ift", block.timestamp);
+        _emitMarginCloseRecords(orderId, order, "pen", "binit");
     }
 
     /**
@@ -656,29 +709,22 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
 
-        emit OrderCancelled(orderId, "final feed timeout", block.timestamp);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "final feed timeout", block.timestamp);
-        emit MarginChanged(orderId, order.seller, order.currentMargin, 0, "final_feed_timeout_refund", block.timestamp);
+        emit OrderCancelled(orderId, "fft", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "fft", block.timestamp);
+        _emitMarginCloseRecords(orderId, order, "fto", "bfto");
     }
 
-    /**
-     * @notice 瑙﹀彂杩戒繚 (P0 杩戒繚鏈哄埗)
-     * @param orderId 璁㈠崟ID
-     * @param isCrypto true=鍔犲瘑璐у竵/澶栨眹锛?灏忔椂杩戒繚锛夛紝false=鍏朵粬锛?2灏忔椂杩戒繚锛?
-     */
-    function triggerMarginCall(uint256 orderId, bool isCrypto) external override nonReentrant whenNotPaused {
+    function finalizeStaleExerciseToPendingSettlement(uint256 orderId) external nonReentrant whenNotPaused {
         Order memory order = optionsCore.getOrder(orderId);
-        if (order.status != OrderStatus.LIVE) revert OrderNotLive();
-        if (order.marginCallDeadline != 0) revert MarginCallAlreadyTriggered();
+        if (order.status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotAwaitingFinalFeed();
+        if (order.finalFeedRequestedAt <= 0) revert OrderNotAwaitingFinalFeed();
+        if (order.lastFeedPrice <= 0) revert NoFeedPrice();
+        if (!(block.timestamp > order.finalFeedRequestedAt + 1 days)) revert FinalFeedDeadlineNotReached();
 
-        uint256 triggerLine = _calcSellerMarginCallTrigger(order);
-        if (order.currentMargin >= triggerLine) revert MarginSufficient();
+        optionsCore.updateOrderStatus(orderId, OrderStatus.PENDING_SETTLEMENT);
+        optionsCore.updateOrderSettledAt(orderId, block.timestamp);
 
-        uint256 configuredDeadline = order.sellerMarginCallDeadline > 0 ? order.sellerMarginCallDeadline : config.getMarginCallDeadline(isCrypto);
-        uint256 deadline = block.timestamp + configuredDeadline;
-        optionsCore.updateOrderMarginCallDeadline(orderId, deadline);
-
-        emit MarginCallTriggered(orderId, order.seller, order.currentMargin, _calcSellerRestoreTarget(order), deadline);
+        emit OrderStatusChanged(orderId, OrderStatus.WAITING_FINAL_FEED, OrderStatus.PENDING_SETTLEMENT, "sep", block.timestamp);
     }
 
     /**
@@ -688,10 +734,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
         if (order.marginCallDeadline <= 0) revert NoMarginCallActive();
+        if (order.marginCallSide == 2) revert NoMarginCallActive();
         if (block.timestamp <= order.marginCallDeadline) revert DeadlineNotReached();
 
         uint256 restoreTarget = _calcSellerRestoreTarget(order);
-        if (order.currentMargin >= restoreTarget) revert MarginWasRestored();
+        if (_calcSellerRiskMargin(order) >= restoreTarget) revert MarginWasRestored();
 
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.LIQUIDATED);
@@ -701,7 +748,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (buyerPayout > 0) {
             // 浠庡崠鏂逛綑棰濊浆缁欎拱鏂癸紝鐒跺悗鎻愮幇缁欎拱鏂归挶鍖?
             vaultManager.transferMargin(
-                order.seller, order.buyer, address(usdt), buyerPayout, "margin call liquidation"
+                order.seller, order.buyer, address(usdt), buyerPayout, "mcl"
             );
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerPayout);
         }
@@ -711,10 +758,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         _releasePremiumProRata(orderId, order);
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
+        _emitMarginCloseRecords(orderId, order, "mliq", "bm");
         optionsCore.updateOrderMarginCallDeadline(orderId, 0);
 
         emit OrderLiquidated(orderId, order.buyer, buyerPayout, block.timestamp);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "margin call timeout", block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "mct", block.timestamp);
     }
 
     // ==================== 鍐呴儴杈呭姪 ====================
@@ -735,14 +783,6 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
         return _calcMinRequired(order);
     }
-
-    function _calcSellerMarginCallTrigger(Order memory order) internal pure returns (uint256) {
-        if (order.sellerLiquidationMarginRate > 0) {
-            return (order.notionalUSDT * order.sellerLiquidationMarginRate) / 10000;
-        }
-        return _calcMinRequired(order);
-    }
-
     function _calcSellerWithdrawFloor(Order memory order) internal pure returns (uint256) {
         if (order.sellerWithdrawableMarginRate > 0) {
             return (order.notionalUSDT * order.sellerWithdrawableMarginRate) / 10000;
@@ -755,6 +795,15 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             return (order.notionalUSDT * order.buyerWithdrawableMarginRate) / 10000;
         }
         return order.buyerInitialMargin;
+    }
+
+    function _calcSellerRiskMargin(Order memory order) internal pure returns (uint256) {
+        if (order.strikePrice == 0 || order.lastFeedPrice == 0 || order.notionalUSDT == 0) {
+            return order.currentMargin;
+        }
+        (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, order.lastFeedPrice);
+        if (buyerProfit >= order.currentMargin) return 0;
+        return order.currentMargin + sellerProfit - buyerProfit;
     }
 
     // ==================== 绠＄悊鍔熻兘 ====================
@@ -775,4 +824,3 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         _unpause();
     }
 }
-

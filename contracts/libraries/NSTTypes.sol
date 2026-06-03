@@ -175,6 +175,7 @@ struct Order {
     uint256 finalFeedRequestedAt; // 终轮喂价请求发起时间（earlyExercise/到期触发时写入）
     uint256 lastFeedPrice;      // 最后一次喂价价格
     uint256 dividendAmount;     // 累计分红金额 (用于调整行权价)
+    uint8 marginCallSide;       // 0=none, 1=seller, 2=buyer
 }
 
 /**
@@ -241,6 +242,7 @@ struct FeedRequest {
     uint256 submittedCount;     // 已提交数量
     uint256 finalPrice;         // 最终价格
     bool finalized;             // 是否已完成
+    address requester;          // 喂价请求发起方
 }
 
 /**

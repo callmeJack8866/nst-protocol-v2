@@ -16,6 +16,8 @@ export interface FeedRequest {
     submittedCount: bigint;
     finalPrice: bigint;
     finalized: boolean;
+    requester?: string;
+    failureReason?: string;
     // P2 新增字段
     exerciseDelay?: number;      // T+X 提前行权条件
     feedRule?: number;           // 喂价规则: 0=正常, 1=跟量成交
@@ -80,7 +82,13 @@ export function useFeedProtocol() {
 
         try {
             const request = await contract.getFeedRequest(requestId);
-            return request as FeedRequest;
+            let failureReason = '';
+            try {
+                failureReason = await contract.feedRequestFailureReason(requestId);
+            } catch {
+                failureReason = '';
+            }
+            return { ...(request as FeedRequest), failureReason } as FeedRequest;
         } catch (err) {
             console.error('Failed to fetch feed request:', err);
             return null;
@@ -328,6 +336,19 @@ export function useFeedProtocol() {
         }
     }, [getReadContract]);
 
+    const getSellerFinalFeedGraceDeadline = useCallback(async (orderId: number): Promise<number> => {
+        const contract = await getReadContract();
+        if (!contract) return 0;
+
+        try {
+            const deadline = await contract.sellerFinalFeedGraceDeadline(orderId);
+            return Number(deadline || 0);
+        } catch (err) {
+            console.error('Failed to get seller final feed grace deadline:', err);
+            return 0;
+        }
+    }, [getReadContract]);
+
     // Check if initial feed is completed for an order
     const checkInitialFeedCompleted = useCallback(async (orderId: number): Promise<{
         completed: boolean;
@@ -363,6 +384,7 @@ export function useFeedProtocol() {
         rejectFeed,
         getFeedFee,
         getOrderFeedRequests,
+        getSellerFinalFeedGraceDeadline,
         checkInitialFeedCompleted,
     };
 }
@@ -667,6 +689,19 @@ export function useVolumeBasedFeed() {
         }
     }, [getReadContract]);
 
+    const getSellerFinalFeedGraceDeadline = useCallback(async (orderId: number): Promise<number> => {
+        const contract = await getReadContract();
+        if (!contract) return 0;
+
+        try {
+            const deadline = await contract.sellerFinalFeedGraceDeadline(orderId);
+            return Number(deadline || 0);
+        } catch (err) {
+            console.error('Failed to fetch VBF seller final feed grace deadline:', err);
+            return 0;
+        }
+    }, [getReadContract]);
+
     /**
      * 卖方提交建议价格（发起跟量成交喂价）
      * @param orderId 订单ID
@@ -799,6 +834,7 @@ export function useVolumeBasedFeed() {
         submitSuggestedPrice,
         getVolumeRequest,
         getOrderVolumeRequests,
+        getSellerFinalFeedGraceDeadline,
         approvePrice,
         modifyPrice,
         rejectPrice,

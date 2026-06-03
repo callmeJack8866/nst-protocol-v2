@@ -12,7 +12,7 @@ import { getProvider, getAdminWallet, sleep, getContracts, FeedProtocolAddress, 
 // 最小 ABI
 const FEED_PROTOCOL_ABI = [
     "event FeedFinalized(uint256 indexed requestId, uint256 finalPrice, uint256 timestamp)",
-    "function feedRequests(uint256 requestId) view returns (uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized)"
+    "function feedRequests(uint256 requestId) view returns (uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized, address requester)"
 ];
 
 const OPTIONS_CORE_ABI = [

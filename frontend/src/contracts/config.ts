@@ -8,6 +8,8 @@
 
 /** Target chain driven by env var, defaults to 97 (Testnet) */
 export const TARGET_CHAIN_ID = Number(import.meta.env.VITE_TARGET_CHAIN_ID || 97);
+const MARGIN_RISK_READER_ADDRESS = import.meta.env.VITE_MARGIN_RISK_READER_ADDRESS || '';
+const MARGIN_CALL_MANAGER_ADDRESS = import.meta.env.VITE_MARGIN_CALL_MANAGER_ADDRESS || '';
 
 /** Set of chain IDs that this app supports */
 export const SUPPORTED_CHAIN_IDS = new Set([56, 97]);
@@ -26,6 +28,8 @@ export const BSC_TESTNET_ADDRESSES = {
     QuoteModule: '0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716',
     FeedModule: '0x12B64C1aD66aD1BE08306bAdB9A3E393F9D87b3e',
     OptionsSettlement: '0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60',
+    MarginRiskReader: MARGIN_RISK_READER_ADDRESS,
+    MarginCallManager: MARGIN_CALL_MANAGER_ADDRESS,
     FeedProtocol: '0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498',
     SeatManager: '0xa8E872eB7cCAE02145C57306c4FECb5b208b63Cb',
     PointsManager: '0x079830D8aD0933A9E27c6B559277fc0364f08492',
@@ -45,6 +49,8 @@ export const BSC_MAINNET_ADDRESSES = {
     QuoteModule: '',
     FeedModule: '',
     OptionsSettlement: '',
+    MarginRiskReader: MARGIN_RISK_READER_ADDRESS,
+    MarginCallManager: MARGIN_CALL_MANAGER_ADDRESS,
     FeedProtocol: '',
     SeatManager: '',
     PointsManager: '',
@@ -85,6 +91,8 @@ export const CONTRACT_NAMES: Record<string, string> = {
     SeatManager: 'Seat Manager',
     PointsManager: 'Points Manager',
     VolumeBasedFeed: 'Volume Based Feed',
+    MarginRiskReader: 'Margin Risk Reader',
+    MarginCallManager: 'Margin Call Manager',
 };
 
 /** Get contract addresses by chainId */

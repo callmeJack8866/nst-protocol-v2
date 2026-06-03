@@ -46,6 +46,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     error OrderNotInLIVEWAITINGFINALFEEDForFinalFeed();
     error OrderNotInMATCHEDWAITINGINITIALFEEDForInitialFeed();
     error OrderNotLIVEForDynamicFeed();
+    error MarginCallMustBeResolvedFirst();
+    error SellerFinalFeedGraceActive(uint256 deadline);
     error OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
     error PriceMustBePositive();
     error RequestExpired();
@@ -105,6 +107,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
     // 订单关联的喂价请�?
     mapping(uint256 => uint256[]) public orderFeedRequests;
+    mapping(uint256 => uint256) public sellerFinalFeedGraceDeadline;
+    mapping(uint256 => string) public feedRequestFailureReason;
 
     // ==================== 事件 ====================
     event FeederRegistered(
@@ -147,6 +151,24 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     event FeedFinalizeSkipped(
         uint256 indexed requestId,
         string reason
+    );
+    event SellerFinalFeedRequestFailed(
+        uint256 indexed requestId,
+        uint256 indexed orderId,
+        address indexed seller,
+        uint256 currentMargin,
+        uint256 requiredMargin,
+        uint256 graceDeadline,
+        string reason,
+        uint256 timestamp
+    );
+
+    event FeedRequestFailed(
+        uint256 indexed requestId,
+        uint256 indexed orderId,
+        FeedType feedType,
+        string reason,
+        uint256 timestamp
     );
 
     event FeedRequestStatusSyncFailed(
@@ -346,7 +368,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             totalFeeders: tierConfig.totalFeeders,
             submittedCount: 0,
             finalPrice: 0,
-            finalized: false
+            finalized: false,
+            requester: msg.sender
         });
 
         orderFeedRequests[orderId].push(requestId);
@@ -391,11 +414,19 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         // �?feedType 与订单状态匹配校�?
         _validateFeedTypeForStatus(feedType, order.status);
+        if (feedType == FeedType.Final && order.marginCallDeadline > 0 && block.timestamp <= order.marginCallDeadline) {
+            revert MarginCallMustBeResolvedFirst();
+        }
 
         // ②b feedRule 路由校验：跟量成交订单应�?VolumeBasedFeed，不�?FeedProtocol
         if (order.feedRule != FeedRule.NormalFeed) revert OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
 
         // �?重复请求检查：同一 orderId + feedType 不能有未 finalized 的活跃请�?
+        uint256 sellerGraceDeadline = sellerFinalFeedGraceDeadline[orderId];
+        if (feedType == FeedType.Final && msg.sender == order.buyer && sellerGraceDeadline > 0 && block.timestamp <= sellerGraceDeadline) {
+            revert SellerFinalFeedGraceActive(sellerGraceDeadline);
+        }
+
         _requireNoActiveFeedRequest(orderId, feedType);
 
         // �?活跃喂价员数量校验：必须有足够的喂价员支撑所选档�?
@@ -404,6 +435,11 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         // 收取喂价费用
         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
+
+        uint256 requiredSellerMargin = _sellerFinalFeedRequiredMargin(order);
+        if (feedType == FeedType.Final && msg.sender == order.seller && order.currentMargin < requiredSellerMargin) {
+            return _recordSellerFinalFeedMarginFailure(order, tier, tierConfig, requiredSellerMargin);
+        }
 
         requestId = nextRequestId++;
 
@@ -417,7 +453,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             totalFeeders: tierConfig.totalFeeders,
             submittedCount: 0,
             finalPrice: 0,
-            finalized: false
+            finalized: false,
+            requester: msg.sender
         });
 
         orderFeedRequests[orderId].push(requestId);
@@ -440,8 +477,71 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         // 如果状态切换失败（权限不足、状态不匹配等），整个交易回�?
         // 避免出现"FeedRequest 已创建但订单仍停留在 MATCHED"的不一致状�?
         optionsCore.onFeedRequested(orderId, feedType);
+        if (feedType == FeedType.Final && sellerFinalFeedGraceDeadline[orderId] > 0) {
+            delete sellerFinalFeedGraceDeadline[orderId];
+        }
 
         return requestId;
+    }
+
+    function _recordSellerFinalFeedMarginFailure(
+        Order memory order,
+        FeedTier tier,
+        FeedTierConfig memory tierConfig,
+        uint256 requiredSellerMargin
+    ) internal returns (uint256 requestId) {
+        requestId = nextRequestId++;
+        uint256 graceDeadline = sellerFinalFeedGraceDeadline[order.orderId];
+        if (graceDeadline == 0 || block.timestamp > graceDeadline) {
+            graceDeadline = block.timestamp + 1 hours;
+            sellerFinalFeedGraceDeadline[order.orderId] = graceDeadline;
+        }
+
+        feedRequests[requestId] = FeedRequest({
+            requestId: requestId,
+            orderId: order.orderId,
+            feedType: FeedType.Final,
+            tier: tier,
+            deadline: block.timestamp,
+            createdAt: block.timestamp,
+            totalFeeders: tierConfig.totalFeeders,
+            submittedCount: 0,
+            finalPrice: 0,
+            finalized: true,
+            requester: order.seller
+        });
+
+        orderFeedRequests[order.orderId].push(requestId);
+        feedRequestFailureReason[requestId] = "seller_margin_insufficient";
+
+        emit FeedRequested(
+            requestId,
+            order.orderId,
+            order.underlyingName,
+            order.underlyingCode,
+            order.market,
+            order.country,
+            FeedType.Final,
+            order.liquidationRule,
+            order.consecutiveDays,
+            order.exerciseDelay,
+            block.timestamp
+        );
+        emit SellerFinalFeedRequestFailed(
+            requestId,
+            order.orderId,
+            order.seller,
+            order.currentMargin,
+            requiredSellerMargin,
+            graceDeadline,
+            "seller_margin_insufficient",
+            block.timestamp
+        );
+    }
+
+    function _sellerFinalFeedRequiredMargin(Order memory order) internal pure returns (uint256) {
+        uint256 rate = order.sellerMaintenanceMarginRate > 0 ? order.sellerMaintenanceMarginRate : order.minMarginRate;
+        return (order.notionalUSDT * rate) / 10000;
     }
 
     /**
@@ -522,6 +622,27 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
      * @dev 仅在 deadline 过期后才允许外部调用�?
      *      submitFeed 达到 totalFeeders 时会自动内部调用 _finalizeFeed
      */
+    function markFeedRequestFailed(
+        uint256 requestId,
+        string calldata reason
+    ) external validRequest(requestId) onlyRole(FEED_OPERATOR_ROLE) nonReentrant whenNotPaused {
+        FeedRequest storage request = feedRequests[requestId];
+        if (request.finalized) revert AlreadyFinalized();
+
+        request.finalized = true;
+        request.finalPrice = 0;
+        feedRequestFailureReason[requestId] = reason;
+
+        emit FeedRequestFailed(requestId, request.orderId, request.feedType, reason, block.timestamp);
+
+        if (address(optionsCore) != address(0)) {
+            try optionsCore.onFeedFailed(request.orderId, request.feedType, reason) {
+            } catch {
+                emit FeedRequestStatusSyncFailed(requestId, request.orderId, reason);
+            }
+        }
+    }
+
     function finalizeFeed(uint256 requestId) external override returns (uint256 finalPrice) {
         FeedRequest storage request = feedRequests[requestId];
         if (request.finalized) revert AlreadyFinalized();

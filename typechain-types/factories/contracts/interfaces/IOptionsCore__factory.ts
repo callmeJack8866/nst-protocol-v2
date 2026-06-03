@@ -903,6 +903,11 @@ const _abi = [
             name: "dividendAmount",
             type: "uint256",
           },
+          {
+            internalType: "uint8",
+            name: "marginCallSide",
+            type: "uint8",
+          },
         ],
         internalType: "struct Order",
         name: "",
@@ -1085,6 +1090,29 @@ const _abi = [
       },
     ],
     stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
+        internalType: "enum FeedType",
+        name: "feedType",
+        type: "uint8",
+      },
+      {
+        internalType: "string",
+        name: "reason",
+        type: "string",
+      },
+    ],
+    name: "onFeedFailed",
+    outputs: [],
+    stateMutability: "nonpayable",
     type: "function",
   },
   {

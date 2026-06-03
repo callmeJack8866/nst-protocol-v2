@@ -11,7 +11,7 @@
  * Phase 2 — 检测喂价请求本身超时 → 自动触发合约取消 + 双方全额退款
  *   - 如果 Phase 1 触发了喂价请求，但喂价员未在截止时间内提交喂价
  *   - 且 expiryTimestamp + closingFeedDeadline 已到
- *   - 则调用 OptionsSettlement.cancelOrderDueFinalFeedTimeout() 取消订单
+ *   - 则调用 OptionsSettlement.finalizeStaleExerciseToPendingSettlement() 进入待结算
  *   - 合约逻辑：买方权利金退还 + 卖方保证金全额退还（喂价员过错，不扣买卖双方）
  * 
  * 注意：
@@ -33,7 +33,7 @@ const PHASE1_BUFFER_SECONDS = 60;
 const PHASE2_BUFFER_SECONDS = 2 * 60;
 
 const FEED_PROTOCOL_ABI = [
-    'function getFeedRequest(uint256 requestId) view returns (tuple(uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized))',
+    'function getFeedRequest(uint256 requestId) view returns (tuple(uint256 requestId, uint256 orderId, uint8 feedType, uint8 tier, uint256 deadline, uint256 createdAt, uint256 totalFeeders, uint256 submittedCount, uint256 finalPrice, bool finalized, address requester))',
     'function nextRequestId() view returns (uint256)',
     'function requestFeedPublic(uint256 orderId, uint8 feedType, uint8 tier) external',
     'function getOrderFeedRequests(uint256 orderId) view returns (uint256[])',
@@ -98,7 +98,7 @@ function printManualEscalation(moduleName: string, orderId: number, phase: strin
         log(moduleName, `  3. 如果喂价请求仍失败，等待超过 expiryTimestamp + closingFeedDeadline 后执行 Phase 2`);
     } else if (phase === 'PHASE_2') {
         log(moduleName, `  1. 确认当前 block.timestamp > order.expiryTimestamp + config.closingFeedDeadline()`);
-        log(moduleName, `  2. 手动调用 OptionsSettlement.cancelOrderDueFinalFeedTimeout(${orderId})`);
+        log(moduleName, `  2. 手动调用 OptionsSettlement.finalizeStaleExerciseToPendingSettlement(${orderId})`);
         log(moduleName, `     合约地址: 参见 utils.ts 中 OptionsSettlementAddress`);
         log(moduleName, `  3. 验证订单状态已变更为 CANCELLED (8)`);
         log(moduleName, `  4. 确认买方权利金已退还、卖方保证金已全额退还`);
@@ -180,18 +180,18 @@ export async function runExerciseFeedKeeper(): Promise<void> {
                 }
 
                 // ============================================================
-                // Phase 2: 终轮喂价请求超时 → 调用 Settlement 取消订单 + 退款
+                // Phase 2: stale exercise fallback -> move to pending settlement
                 // ============================================================
                 // 条件：订单仍在 WAITING_FINAL_FEED / LIVE 状态
                 //       且已超过 expiryTimestamp + closingFeedDeadline
                 if (
-                    (status === OrderStatus.WAITING_FINAL_FEED || status === OrderStatus.LIVE) &&
+                    status === OrderStatus.WAITING_FINAL_FEED &&
                     !phase2Processed.has(orderId)
                 ) {
-                    const expiryTimestamp = Number(order.expiryTimestamp);
-                    if (expiryTimestamp === 0) continue;
+                    const finalFeedRequestedAt = Number(order.finalFeedRequestedAt);
+                    if (finalFeedRequestedAt === 0) continue;
 
-                    const finalDeadline = expiryTimestamp + CLOSING_FEED_DEADLINE_SECONDS + PHASE2_BUFFER_SECONDS;
+                    const finalDeadline = finalFeedRequestedAt + 24 * 60 * 60 + PHASE2_BUFFER_SECONDS;
 
                     if (now > finalDeadline) {
                         phase2Processed.add(orderId);
@@ -203,8 +203,8 @@ export async function runExerciseFeedKeeper(): Promise<void> {
                             continue;
                         }
 
-                        log(moduleName, `🚨 [P2] Order #${orderId} FINAL FEED DEADLINE EXCEEDED — triggering cancelOrderDueFinalFeedTimeout`, {
-                            expiryTimestamp: new Date(expiryTimestamp * 1000).toISOString(),
+                        log(moduleName, `🚨 [P2] Order #${orderId} STALE EXERCISE DEADLINE EXCEEDED — moving to PENDING_SETTLEMENT`, {
+                            finalFeedRequestedAt: new Date(finalFeedRequestedAt * 1000).toISOString(),
                             finalDeadline: new Date(finalDeadline * 1000).toISOString(),
                             seller: order.seller,
                             buyer: order.buyer,
@@ -213,8 +213,8 @@ export async function runExerciseFeedKeeper(): Promise<void> {
                         const success = await safeExecute(
                             moduleName,
                             orderId,
-                            'Phase2: cancelOrderDueFinalFeedTimeout',
-                            optionsSettlement.cancelOrderDueFinalFeedTimeout(orderId)
+                            'Phase2: finalizeStaleExerciseToPendingSettlement',
+                            optionsSettlement.finalizeStaleExerciseToPendingSettlement(orderId)
                         );
 
                         if (success) {
@@ -223,7 +223,7 @@ export async function runExerciseFeedKeeper(): Promise<void> {
                         } else {
                             // Phase 2 失败：输出人工指引
                             printManualEscalation(moduleName, orderId, 'PHASE_2',
-                                'Keeper 自动取消订单失败（可能合约条件不满足或 gas 不足）');
+                                'Keeper 自动推进待结算失败（可能合约条件不满足或 gas 不足）');
                         }
                     }
                 }
@@ -234,7 +234,7 @@ export async function runExerciseFeedKeeper(): Promise<void> {
             }
         }
 
-        log(moduleName, `✅ Scan complete. Phase1: ${phase1Count} feed request(s) triggered. Phase2: ${phase2Count} order(s) cancelled.`);
+        log(moduleName, `✅ Scan complete. Phase1: ${phase1Count} feed request(s) triggered. Phase2: ${phase2Count} order(s) moved to pending settlement.`);
     } catch (error) {
         log(moduleName, '❌ Scan failed — cannot connect to contracts', { error: (error as Error).message });
         log(moduleName, '请检查: (1) RPC 连接是否正常 (2) KEEPER_PRIVATE_KEY 是否设置 (3) 合约地址是否正确');

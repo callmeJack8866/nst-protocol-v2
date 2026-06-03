@@ -160,7 +160,7 @@ describe("OrderBook module architecture", function () {
 
     await expect(createBuyerRFQ(optionsCore, buyer, usdt, { notional, expiry })).to.emit(optionsCore, "OrderCreated");
 
-    await expect(optionsCore.connect(seller).submitQuote(1, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)).to.emit(optionsCore, "QuoteSubmitted");
+    await expect(optionsCore.connect(seller).submitQuote(1, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)).to.emit(optionsCore, "QuoteSubmitted");
     await expect(optionsCore.connect(buyer).acceptQuote(1)).to.emit(optionsCore, "OrderMatched");
 
     const order = await orderBook.getOrder(1);
@@ -225,7 +225,7 @@ describe("OrderBook module architecture", function () {
       buyerLiquidationMarginRate: 100,
       contractStructure: 2,
     });
-    await optionsCore.connect(seller).submitQuote(1, 450, 1500, 3, 2000, 0, 0, 0, 0, 0, 0, 3, 10);
+    await optionsCore.connect(seller).submitQuote(1, 450, 1500, 3, 2000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     const quote = (await orderBook.getQuotes(1))[0];
     expect(quote.overnightRateBp).to.equal(3);
     expect(quote.profitShareRate).to.equal(2000);
@@ -238,3 +238,4 @@ describe("OrderBook module architecture", function () {
     expect(order.buyerCurrentMargin).to.equal(ethers.parseEther("500"));
   });
 });
+

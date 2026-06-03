@@ -294,6 +294,11 @@
               "internalType": "uint256",
               "name": "dividendAmount",
               "type": "uint256"
+            },
+            {
+              "internalType": "uint8",
+              "name": "marginCallSide",
+              "type": "uint8"
             }
           ],
           "internalType": "struct Order",

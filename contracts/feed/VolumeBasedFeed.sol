@@ -35,6 +35,8 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
     error OrderMustBeLIVEForDynamicFeed();
     error OrderNotInCorrectStatusForFinalFeed();
     error OrderNotInCorrectStatusForInitialFeed();
+    error MarginCallMustBeResolvedFirst();
+    error SellerFinalFeedGraceActive(uint256 deadline);
     error PendingRequestAlreadyExistsForThisOrderAndFeedType();
     error PriceMustBePositive();
     error ReasonRequired();
@@ -99,6 +101,7 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
     IOptionsCore public optionsCore;
 
     uint256 public nextRequestId;
+    mapping(uint256 => uint256) public sellerFinalFeedGraceDeadline;
 
     // 请求存储
     mapping(uint256 => VolumeBasedFeedRequest) public requests;
@@ -173,6 +176,15 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
         uint256 indexed requestId,
         uint256 indexed orderId,
         string reason,
+        uint256 timestamp
+    );
+
+    event VolumeBasedFeedRequestFailed(
+        uint256 indexed requestId,
+        uint256 indexed orderId,
+        FeedType feedType,
+        RejectReason reason,
+        string description,
         uint256 timestamp
     );
 
@@ -256,7 +268,14 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
         if (order.orderId <= 0) revert OrderDoesNotExist();
 
         // �?msg.sender 必须是订单的 seller（买方不得提交建议价格）
-        if (msg.sender != order.seller) revert CallerIsNotOrderSeller();
+        bool buyerTimeoutFinalFeed = feedType == FeedType.Final &&
+            msg.sender == order.buyer &&
+            sellerFinalFeedGraceDeadline[orderId] > 0 &&
+            block.timestamp > sellerFinalFeedGraceDeadline[orderId];
+        if (feedType == FeedType.Final && msg.sender == order.buyer && sellerFinalFeedGraceDeadline[orderId] > 0 && block.timestamp <= sellerFinalFeedGraceDeadline[orderId]) {
+            revert SellerFinalFeedGraceActive(sellerFinalFeedGraceDeadline[orderId]);
+        }
+        if (msg.sender != order.seller && !buyerTimeoutFinalFeed) revert CallerIsNotOrderSeller();
 
         // �?订单�?feedRule 必须�?VolumeBasedFeed
         if (order.feedRule != FeedRule.VolumeBasedFeed) revert OrderFeedRuleIsNotVolumeBasedFeed();
@@ -268,10 +287,18 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
             if (order.status != OrderStatus.LIVE) revert OrderMustBeLIVEForDynamicFeed();
         } else if (feedType == FeedType.Final) {
             if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert OrderNotInCorrectStatusForFinalFeed();
+            if (order.marginCallDeadline > 0 && block.timestamp <= order.marginCallDeadline) revert MarginCallMustBeResolvedFirst();
         }
 
         // �?同一 orderId + feedType 不允许存在未完成（Pending）的请求
         if (_hasPendingRequest(orderId, feedType)) revert PendingRequestAlreadyExistsForThisOrderAndFeedType();
+
+        if (feedType == FeedType.Final && msg.sender == order.seller) {
+            uint256 requiredSellerMargin = _sellerFinalFeedRequiredMargin(order);
+            if (order.currentMargin < requiredSellerMargin) {
+                return _recordSellerFinalFeedMarginFailure(order, suggestedPrice, priceEvidence);
+            }
+        }
 
         requestId = nextRequestId++;
 
@@ -305,6 +332,10 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
             block.timestamp
         );
 
+        if (feedType == FeedType.Final && sellerFinalFeedGraceDeadline[orderId] > 0) {
+            delete sellerFinalFeedGraceDeadline[orderId];
+        }
+
         return requestId;
     }
 
@@ -314,6 +345,53 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
      * @notice 喂价员验证通过，确认使用卖方建议价�?
      * @param requestId 请求ID
      */
+    function _recordSellerFinalFeedMarginFailure(
+        Order memory order,
+        uint256 suggestedPrice,
+        string calldata priceEvidence
+    ) internal returns (uint256 requestId) {
+        requestId = nextRequestId++;
+        uint256 graceDeadline = sellerFinalFeedGraceDeadline[order.orderId];
+        if (graceDeadline == 0 || block.timestamp > graceDeadline) {
+            graceDeadline = block.timestamp + 1 hours;
+            sellerFinalFeedGraceDeadline[order.orderId] = graceDeadline;
+        }
+
+        requests[requestId] = VolumeBasedFeedRequest({
+            requestId: requestId,
+            orderId: order.orderId,
+            seller: order.seller,
+            suggestedPrice: suggestedPrice,
+            priceEvidence: priceEvidence,
+            submittedAt: block.timestamp,
+            deadline: block.timestamp,
+            isVerified: true,
+            verifiedBy: address(0),
+            finalPrice: 0,
+            status: VolumeBasedFeedStatus.Rejected,
+            rejectReason: RejectReason.OTHER,
+            rejectDescription: "seller_margin_insufficient",
+            feedType: FeedType.Final,
+            isInitialFeed: false
+        });
+
+        orderVolumeRequests[order.orderId].push(requestId);
+
+        emit VolumeBasedFeedRequestFailed(
+            requestId,
+            order.orderId,
+            FeedType.Final,
+            RejectReason.OTHER,
+            "seller_margin_insufficient",
+            block.timestamp
+        );
+    }
+
+    function _sellerFinalFeedRequiredMargin(Order memory order) internal pure returns (uint256) {
+        uint256 rate = order.sellerMaintenanceMarginRate > 0 ? order.sellerMaintenanceMarginRate : order.minMarginRate;
+        return (order.notionalUSDT * rate) / 10000;
+    }
+
     function approvePrice(uint256 requestId) 
         external 
         validRequest(requestId) 
@@ -420,6 +498,58 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
                 "Volume-based feed rejected, requires normal feed",
                 block.timestamp
             );
+        }
+    }
+
+
+    /**
+     * @notice Mark a volume-based feed request as failed by keeper/operator.
+     * @dev Used for non-trading sessions or unavailable prices; rolls back OptionsCore when it was already waiting for feed.
+     */
+    function markRequestFailed(
+        uint256 requestId,
+        RejectReason reason,
+        string calldata description
+    )
+        external
+        validRequest(requestId)
+        requestPending(requestId)
+        onlyOperator
+        nonReentrant
+        whenNotPaused
+    {
+        VolumeBasedFeedRequest storage request = requests[requestId];
+
+        request.isVerified = true;
+        request.verifiedBy = msg.sender;
+        request.status = VolumeBasedFeedStatus.Rejected;
+        request.rejectReason = reason;
+        request.rejectDescription = description;
+
+        emit PriceRejected(requestId, msg.sender, reason, description, block.timestamp);
+        emit VolumeBasedFeedRequestFailed(
+            requestId,
+            request.orderId,
+            request.feedType,
+            reason,
+            description,
+            block.timestamp
+        );
+
+        if (!request.isInitialFeed) {
+            emit RefeedRequired(
+                requestId,
+                request.orderId,
+                description,
+                block.timestamp
+            );
+        }
+
+        if (address(optionsCore) != address(0)) {
+            try optionsCore.onFeedFailed(request.orderId, request.feedType, description) {
+            } catch {
+                // Some pending VBF requests have not advanced OptionsCore status yet.
+            }
         }
     }
 

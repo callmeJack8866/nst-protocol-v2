@@ -301,23 +301,15 @@ const _abi = [
             name: "dividendAmount",
             type: "uint256",
           },
+          {
+            internalType: "uint8",
+            name: "marginCallSide",
+            type: "uint8",
+          },
         ],
         internalType: "struct Order",
         name: "",
         type: "tuple",
-      },
-    ],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
-    name: "nextOrderId",
-    outputs: [
-      {
-        internalType: "uint256",
-        name: "",
-        type: "uint256",
       },
     ],
     stateMutability: "view",

@@ -78,6 +78,7 @@ export type OrderStruct = {
   finalFeedRequestedAt: BigNumberish;
   lastFeedPrice: BigNumberish;
   dividendAmount: BigNumberish;
+  marginCallSide: BigNumberish;
 };
 
 export type OrderStructOutput = [
@@ -136,7 +137,8 @@ export type OrderStructOutput = [
   settledAt: bigint,
   finalFeedRequestedAt: bigint,
   lastFeedPrice: bigint,
-  dividendAmount: bigint
+  dividendAmount: bigint,
+  marginCallSide: bigint
 ] & {
   orderId: bigint;
   buyer: string;
@@ -194,6 +196,7 @@ export type OrderStructOutput = [
   finalFeedRequestedAt: bigint;
   lastFeedPrice: bigint;
   dividendAmount: bigint;
+  marginCallSide: bigint;
 };
 
 export interface IOptionsCoreForArbitrationInterface extends Interface {

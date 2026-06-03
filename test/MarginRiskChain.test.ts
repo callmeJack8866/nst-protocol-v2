@@ -3,7 +3,7 @@
  *
  * 覆盖风控链三条路径：
  *  A. 动态喂价后触发追保（Dynamic feed → DynamicFeedMarginAlert → triggerMarginCall）
- *  B. 补保证金后恢复（addMargin → marginCallDeadline 清零）
+ *  B. 补保证金后等待动态喂价确认（addMargin → pending, Dynamic feed → marginCallDeadline 清零）
  *  C. 超时强平（forceLiquidateMarginCall → LIQUIDATED + margin归买方）
  *
  * 公式验证：minRequired = notionalUSDT * minMarginRate / 10000
@@ -97,6 +97,10 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         ], { kind: "uups" });
         await optionsCore.waitForDeployment();
 
+        const MarginCallManager = await ethers.getContractFactory("MarginCallManager");
+        const marginCallManager = await MarginCallManager.deploy(await optionsCore.getAddress(), await config.getAddress(), admin.address);
+        await marginCallManager.waitForDeployment();
+
         // OptionsSettlement
         const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
         const optionsSettlement = await upgrades.deployProxy(OptionsSettlement, [
@@ -119,6 +123,10 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
         await feedProtocol.waitForDeployment();
 
+        const MarginRiskReader = await ethers.getContractFactory("MarginRiskReader");
+        const marginRiskReader = await MarginRiskReader.deploy(await optionsCore.getAddress(), await feedProtocol.getAddress(), ethers.ZeroAddress);
+        await marginRiskReader.waitForDeployment();
+
         // ==================== 角色配置 ====================
         const WRITER_ROLE       = ethers.keccak256(ethers.toUtf8Bytes("WRITER_ROLE"));
         const CORE_ROLE         = ethers.keccak256(ethers.toUtf8Bytes("CORE_ROLE"));
@@ -139,6 +147,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         await vaultManager.connect(admin).grantRole(VAULT_OP, await optionsSettlement.getAddress());
         await optionsCore.connect(admin).grantRole(FEED_PROTOCOL_ROLE, await feedProtocol.getAddress());
         await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await optionsSettlement.getAddress());
+        await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, await marginCallManager.getAddress());
 
         // admin 也授 SETTLEMENT_ROLE + FEED_PROTOCOL_ROLE，方便测试直接操作链上状态
         await optionsCore.connect(admin).grantRole(SETTLEMENT_ROLE, admin.address);
@@ -155,15 +164,19 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         const ocAddr = await optionsCore.getAddress();
         const osAddr = await optionsSettlement.getAddress();
 
-        for (const s of [buyer, seller]) {
+        for (const s of [admin, buyer, seller]) {
             await usdt.connect(s).approve(ocAddr, MINT);
             await usdt.connect(s).approve(vmAddr, MINT);
             await usdt.connect(s).approve(fpAddr, MINT);
             await usdt.connect(s).approve(osAddr, MINT);
         }
+        for (const feeder of [feeder1, feeder2, feeder3, feeder4, feeder5]) {
+            await usdt.connect(feeder).approve(fpAddr, MINT);
+            await feedProtocol.connect(feeder).registerFeeder(UNITS(100));
+        }
 
         return {
-            usdt, config, vaultManager, optionsCore, optionsSettlement, feedProtocol,
+            usdt, config, vaultManager, optionsCore, optionsSettlement, feedProtocol, marginRiskReader, marginCallManager,
             admin, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5,
         };
     }
@@ -201,7 +214,55 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             0                   // feedRule = NormalFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+        const quoteId = Number(await oc.nextQuoteId()) - 1;
+        await oc.connect(buyer).acceptQuote(quoteId);
+        return orderId;
+    }
+
+    async function createStructuredMatchedOrder(
+        oc: any, buyer: any, seller: any,
+        notional = 10_000,
+        buyerMarginRate = 2000,
+        buyerMaintenanceRate = 1000,
+        buyerLiquidationRate = 500,
+        sellerMarginRate = 2000
+    ) {
+        const exp = (await time.latest()) + 86400 * 30;
+        await oc.connect(buyer).createBuyerRFQ(
+            "Gold", "XAU", "SH", "CN", "600.00",
+            0,
+            UNITS(notional),
+            exp,
+            1000,
+            buyerMarginRate,
+            buyerMaintenanceRate,
+            buyerLiquidationRate,
+            0,
+            7200,
+            buyerMarginRate,
+            0,
+            1000,
+            0,
+            7200,
+            1000,
+            500,
+            1000,
+            currentUsdtAddress,
+            1,
+            0,
+            ethers.ZeroAddress,
+            86400,
+            7200,
+            false,
+            1,
+            0,
+            3,
+            10,
+            0
+        );
+        const orderId = Number(await oc.nextOrderId()) - 1;
+        await oc.connect(seller).submitQuote(orderId, 500, sellerMarginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -219,7 +280,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
     // ==================== 公式验证 ====================
     describe("minRequired 公式 — notionalUSDT * minMarginRate / 10000", function () {
         it("triggerMarginCall 使用正确公式阻止充足保证金的订单", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const { optionsCore, optionsSettlement, marginRiskReader, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             // notional=10000, marginRate=3000(30%) → initialMargin=3000
             // minMarginRate=1000(10%) → minRequired = 10000*10% = 1000 USDT
@@ -233,8 +294,8 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
             // 尝试触发追保 → 应 revert（保证金充足）
             await expect(
-                optionsSettlement.triggerMarginCall(orderId, false)
-            ).to.be.revertedWithCustomError(optionsSettlement, "MarginSufficient");
+                marginCallManager.triggerMarginCall(orderId, false)
+            ).to.be.revertedWithCustomError(marginCallManager, "MarginSufficient");
         });
 
         it("旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）", async function () {
@@ -256,6 +317,40 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
     // ==================== 链路A: 动态喂价后触发追保 ====================
     describe("链路A — 动态喂价后触发追保", function () {
+        it("reader uses latest valid feed PnL when calculating seller margin rate", async function () {
+            const { optionsCore, feedProtocol, marginRiskReader, admin, buyer, seller } = await loadFixture(deployFixture);
+
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
+            await makeOrderLive(optionsCore, admin, orderId, 600);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(660));
+            await feedProtocol.connect(admin).requestFeedPublic(orderId, 1, 0);
+
+            const sellerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+
+            expect(sellerRisk.currentMarginRateBp).to.equal(200);
+            expect((sellerRisk as any).buttonStatus).to.equal("dynamic_feed=enabled;withdraw=disabled;add=enabled;confirm=not_required");
+            expect((sellerRisk as any).lastFeedTime).to.be.gt(0);
+            expect((sellerRisk as any).lastFeedStatus).to.equal("pending");
+            expect((sellerRisk as any).isTradingSession).to.equal(true);
+            expect((sellerRisk as any).premiumFeeAmount).to.equal(UNITS(500));
+            expect((sellerRisk as any).releasedPremiumAmount).to.equal(0);
+            expect((sellerRisk as any).overnightRateBp).to.equal(0);
+            expect((sellerRisk as any).latestFeedFeeAmount).to.equal(UNITS(3));
+            expect((sellerRisk as any).feeDetailsStatus).to.equal("reader_summary");
+        });
+
+        it("triggerMarginCall uses latest valid feed PnL instead of raw seller margin", async function () {
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
+
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
+            await makeOrderLive(optionsCore, admin, orderId, 600);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(660));
+
+            await expect(
+                marginCallManager.triggerMarginCall(orderId, false)
+            ).to.emit(marginCallManager, "MarginCallTriggered");
+        });
+
         it("动态喂价后保证金不足 → emit DynamicFeedMarginAlert", async function () {
             const { optionsCore, admin, buyer, seller } = await loadFixture(deployFixture);
 
@@ -279,7 +374,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         });
 
         it("动态喂价后可链上触发追保 → emit MarginCallTriggered", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
             await makeOrderLive(optionsCore, admin, orderId, 600);
@@ -292,8 +387,8 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
             // marginKeeper 监听到事件后，调用 triggerMarginCall
             await expect(
-                optionsSettlement.triggerMarginCall(orderId, false)
-            ).to.emit(optionsSettlement, "MarginCallTriggered");
+                marginCallManager.triggerMarginCall(orderId, false)
+            ).to.emit(marginCallManager, "MarginCallTriggered");
 
             const orderAfter = await optionsCore.getOrder(orderId);
             expect(orderAfter.marginCallDeadline).to.be.gt(0);
@@ -317,36 +412,63 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
 
     // ==================== 链路B: 补保证金后恢复 ====================
     describe("链路B — 补保证金后恢复", function () {
-        it("追保触发后，卖方补足保证金 → marginCallDeadline 自动清零", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+        it("追保触发后，卖方补足保证金 → 等待动态喂价确认后清零", async function () {
+            const { optionsCore, optionsSettlement, marginRiskReader, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
             await makeOrderLive(optionsCore, admin, orderId, 600);
 
             // 降至 900（< minRequired=1000）并触发追保
             await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
-            await optionsSettlement.triggerMarginCall(orderId, false);
+            await marginCallManager.triggerMarginCall(orderId, false);
 
             let order = await optionsCore.getOrder(orderId);
             expect(order.marginCallDeadline).to.be.gt(0);
+            let risk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect(risk.riskStatus).to.equal(1);
+            expect(risk.canDynamicFeed).to.equal(true);
+            expect(risk.canWithdrawMargin).to.equal(false);
+            expect(risk.canAddMargin).to.equal(true);
+            expect(risk.requiredToMarginCallLine).to.equal(UNITS(300));
 
-            // 卖方补 200 → currentMargin=1100 > minRequired=1000 → deadline 清零
-            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(200));
+            // 接受报价后，报价保证金率会成为成交订单的 minMarginRate。
+            // 卖方补 300 → currentMargin=1200，达到报价 12% 的恢复目标后进入待动态喂价确认。
+            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(300));
 
             order = await optionsCore.getOrder(orderId);
-            expect(order.marginCallDeadline).to.equal(0);
-            expect(order.currentMargin).to.equal(UNITS(1100));
+            expect(order.marginCallDeadline).to.be.gt(0);
+            expect(order.currentMargin).to.equal(UNITS(1200));
             expect(order.status).to.equal(4); // 仍为 LIVE
+            risk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect(risk.riskStatus).to.equal(2);
+            expect(risk.needDynamicFeedConfirm).to.equal(true);
+            expect(risk.canDynamicFeed).to.equal(true);
+            expect(risk.canWithdrawMargin).to.equal(false);
+            expect(risk.canAddMargin).to.equal(true);
+
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(610));
+            order = await optionsCore.getOrder(orderId);
+            expect(order.marginCallDeadline).to.be.gt(0);
+            risk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect(risk.riskStatus).to.equal(1);
+            expect(risk.needDynamicFeedConfirm).to.equal(false);
+
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(600));
+            order = await optionsCore.getOrder(orderId);
+            expect(order.marginCallDeadline).to.equal(0);
+            risk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect(risk.riskStatus).to.equal(0);
+            expect(risk.needDynamicFeedConfirm).to.equal(false);
         });
 
         it("补保证金不足 → marginCallDeadline 仍有效", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
             await makeOrderLive(optionsCore, admin, orderId, 600);
 
             await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
-            await optionsSettlement.triggerMarginCall(orderId, false);
+            await marginCallManager.triggerMarginCall(orderId, false);
 
             // 只补 50 USDT（总量 950 < minRequired=1000）→ 不够
             await optionsSettlement.connect(seller).addMargin(orderId, UNITS(50));
@@ -357,16 +479,63 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         });
     });
 
+    describe("链路D — 买方追保运行时状态", function () {
+        it("buyer margin call opens below maintenance line and clears only after dynamic feed confirmation", async function () {
+            const { optionsCore, optionsSettlement, marginRiskReader, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
+            const orderId = await createStructuredMatchedOrder(optionsCore, buyer, seller);
+            await makeOrderLive(optionsCore, admin, orderId, 600);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(530));
+
+            await expect(
+                marginCallManager.triggerBuyerMarginCall(orderId, false)
+            ).to.emit(marginCallManager, "MarginCallTriggered");
+
+            let buyerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, true);
+            let sellerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, false);
+            expect(buyerRisk.riskStatus).to.equal(1);
+            expect(buyerRisk.marginCallDeadline).to.be.gt(0);
+            expect(buyerRisk.canAddMargin).to.equal(true);
+            expect(buyerRisk.canWithdrawMargin).to.equal(false);
+            expect(sellerRisk.marginCallDeadline).to.equal(0);
+
+            await optionsSettlement.connect(buyer).addBuyerMargin(orderId, UNITS(300));
+            buyerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, true);
+            expect(buyerRisk.riskStatus).to.equal(2);
+            expect(buyerRisk.needDynamicFeedConfirm).to.equal(true);
+            expect(buyerRisk.marginCallDeadline).to.be.gt(0);
+
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(530));
+            buyerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, true);
+            expect(buyerRisk.riskStatus).to.equal(0);
+            expect(buyerRisk.marginCallDeadline).to.equal(0);
+        });
+
+        it("does not open buyer margin-call countdown at or below liquidation line", async function () {
+            const { optionsCore, optionsSettlement, marginRiskReader, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
+            const orderId = await createStructuredMatchedOrder(optionsCore, buyer, seller);
+            await makeOrderLive(optionsCore, admin, orderId, 600);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(480));
+
+            await expect(
+                marginCallManager.triggerBuyerMarginCall(orderId, false)
+            ).to.not.emit(marginCallManager, "MarginCallTriggered");
+
+            const buyerRisk = await marginRiskReader.getMarginRiskSnapshot(orderId, true);
+            expect(buyerRisk.riskStatus).to.equal(4);
+            expect(buyerRisk.marginCallDeadline).to.equal(0);
+        });
+    });
+
     // ==================== 链路C: 超时强平 ====================
     describe("链路C — 超时强平", function () {
         it("追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
             await makeOrderLive(optionsCore, admin, orderId, 600);
 
             await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
-            await optionsSettlement.triggerMarginCall(orderId, false);
+            await marginCallManager.triggerMarginCall(orderId, false);
 
             const order = await optionsCore.getOrder(orderId);
             expect(order.marginCallDeadline).to.be.gt(0);
@@ -385,35 +554,51 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         });
 
         it("deadline 未到 → forceLiquidateMarginCall revert", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
             await makeOrderLive(optionsCore, admin, orderId, 600);
             await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
-            await optionsSettlement.triggerMarginCall(orderId, false);
+            await marginCallManager.triggerMarginCall(orderId, false);
 
             await expect(
                 optionsSettlement.forceLiquidateMarginCall(orderId)
             ).to.be.revertedWithCustomError(optionsSettlement, "DeadlineNotReached");
         });
 
-        it("保证金被补足后 → forceLiquidateMarginCall revert: no margin call active", async function () {
-            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+        it("buyer-side margin-call timeout cannot use seller force liquidation", async function () {
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
-            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
+            const orderId = await createStructuredMatchedOrder(optionsCore, buyer, seller);
             await makeOrderLive(optionsCore, admin, orderId, 600);
-            await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
-            await optionsSettlement.triggerMarginCall(orderId, false);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 1, UNITS(530));
+            await marginCallManager.triggerBuyerMarginCall(orderId, false);
 
             const order = await optionsCore.getOrder(orderId);
             await time.increaseTo(Number(order.marginCallDeadline) + 1);
 
-            // 补足后 deadline=0
-            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(200));
-
             await expect(
                 optionsSettlement.forceLiquidateMarginCall(orderId)
             ).to.be.revertedWithCustomError(optionsSettlement, "NoMarginCallActive");
+        });
+
+        it("保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored", async function () {
+            const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
+
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000);
+            await makeOrderLive(optionsCore, admin, orderId, 600);
+            await optionsCore.connect(admin).updateOrderMargin(orderId, UNITS(900));
+            await marginCallManager.triggerMarginCall(orderId, false);
+
+            const order = await optionsCore.getOrder(orderId);
+            await time.increaseTo(Number(order.marginCallDeadline) + 1);
+
+            // 补足后仍需动态喂价确认，deadline 仍处于激活状态。
+            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(300));
+
+            await expect(
+                optionsSettlement.forceLiquidateMarginCall(orderId)
+            ).to.be.revertedWithCustomError(optionsSettlement, "MarginWasRestored");
         });
     });
 });

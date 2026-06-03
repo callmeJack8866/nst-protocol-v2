@@ -8,6 +8,10 @@
     "coverage": "hardhat coverage",
     "deploy:testnet": "hardhat run scripts/deploy-uups.ts --network bscTestnet",
     "deploy:mainnet": "hardhat run scripts/deploy-uups.ts --network bscMainnet",
+    "deploy:margin-reader:testnet": "hardhat run scripts/deploy-margin-risk-reader.ts --network bscTestnet",
+    "deploy:margin-reader:mainnet": "hardhat run scripts/deploy-margin-risk-reader.ts --network bscMainnet",
+    "deploy:margin-tools:testnet": "hardhat run scripts/deploy-margin-risk-reader.ts --network bscTestnet",
+    "deploy:margin-tools:mainnet": "hardhat run scripts/deploy-margin-risk-reader.ts --network bscMainnet",
     "upgrade:uups": "hardhat run scripts/upgrade-uups.ts"
   },
   "devDependencies": {

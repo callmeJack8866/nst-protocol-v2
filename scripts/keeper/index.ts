@@ -23,6 +23,7 @@ import { runInitialFeedKeeper } from './initialFeedKeeper';
 import { runExerciseFeedKeeper } from './exerciseFeedKeeper';
 import { runLimitUpKeeper } from './limitUpKeeper';
 import { runFeedResultProcessor } from './feedResultProcessor';
+import { runFeedFailureKeeper } from './feedFailureKeeper';
 import { log } from './utils';
 
 const SCAN_INTERVAL_MS = 60 * 1000; // 每 60 秒扫描一次
@@ -37,6 +38,7 @@ async function runAllKeepers(): Promise<void> {
             runSettleKeeper(),
             runInitialFeedKeeper(),  // P0: 成交后10分钟初始喂价超时
             runExerciseFeedKeeper(),
+            runFeedFailureKeeper(),
             runLimitUpKeeper(),
         ]);
     } catch (error) {

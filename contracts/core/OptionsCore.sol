@@ -329,6 +329,31 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         }
     }
 
+    function onFeedFailed(uint256 orderId, FeedType feedType, string calldata) external validOrder(orderId) onlyRole(FEED_PROTOCOL_ROLE) {
+        Order memory order = orderBook.getOrder(orderId);
+        OrderStatus oldStatus = order.status;
+
+        if (feedType == FeedType.Initial) {
+            if (order.status == OrderStatus.WAITING_INITIAL_FEED) {
+                order.status = OrderStatus.MATCHED;
+            }
+        } else if (feedType == FeedType.Final) {
+            if (order.status == OrderStatus.WAITING_FINAL_FEED) {
+                order.status = OrderStatus.LIVE;
+                order.finalFeedRequestedAt = 0;
+            }
+        } else if (feedType == FeedType.Dynamic) {
+            if (order.status != OrderStatus.LIVE) revert InvalidStatus();
+        } else if (feedType == FeedType.Arbitration) {
+            if (order.status != OrderStatus.ARBITRATION) revert InvalidStatus();
+        }
+
+        if (oldStatus != order.status) {
+            orderBook.setOrder(orderId, order);
+            emit OrderStatusChanged(orderId, oldStatus, order.status, block.timestamp);
+        }
+    }
+
     function updateOrderStatus(uint256 orderId, OrderStatus newStatus) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {
         orderBook.setOrderStatus(orderId, newStatus);
     }
@@ -351,6 +376,10 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function updateOrderMarginCallDeadline(uint256 orderId, uint256 deadline) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {
         orderBook.setOrderMarginCallDeadline(orderId, deadline);
+    }
+
+    function updateOrderMarginCallState(uint256 orderId, uint256 deadline, uint8 side) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {
+        orderBook.setOrderMarginCallState(orderId, deadline, side);
     }
 
     function updateOrderDividend(uint256 orderId, uint256 amount) external validOrder(orderId) onlyRole(SETTLEMENT_ROLE) {

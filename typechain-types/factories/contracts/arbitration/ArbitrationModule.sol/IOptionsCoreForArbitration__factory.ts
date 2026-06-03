@@ -301,6 +301,11 @@ const _abi = [
             name: "dividendAmount",
             type: "uint256",
           },
+          {
+            internalType: "uint8",
+            name: "marginCallSide",
+            type: "uint8",
+          },
         ],
         internalType: "struct Order",
         name: "",
