@@ -8,7 +8,7 @@ import { useWalletContext } from '../context/WalletContext';
 import { FEED_TIER, FEED_TYPE, ORDER_STATUS } from '../constants/orderStatus';
 import { ActionButton, EmptyState, PillTab, SectionCard, StatusBadge } from '../components/UI';
 import OrderDetailModal from '../components/OrderDetailModal';
-import { registerNstArbitrationCase } from '../services/feedEngineArbitration';
+import { getNstArbitrationCaseStatus, registerNstArbitrationCase, type NstArbitrationCaseStatus } from '../services/feedEngineArbitration';
 import { formatCountdownToTimestamp } from '../utils/countdown';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
 import { getContractAddresses, getTargetChainConfig } from '../contracts/config';
@@ -754,6 +754,14 @@ type SettlementResultRecord = {
     timestamp: number;
     txHash?: string;
   };
+};
+
+type ArbitrationCaseRecord = {
+  orderId: number;
+  initiator: string;
+  initiatedAt: number;
+  txHash?: string;
+  reason?: string;
 };
 
 type SettlementConfirmationView = {
@@ -2205,6 +2213,229 @@ function PendingSettlementPanel({
   );
 }
 
+function ArbitrationPanel({
+  order,
+  arbitrationCase,
+  feedEngineCase,
+  account,
+  feedRecords,
+  feeRecords,
+  marginRecords,
+  currentTime,
+  busy,
+  onOpenArbitrationRegistration,
+}: {
+  order: any;
+  arbitrationCase?: ArbitrationCaseRecord;
+  feedEngineCase?: NstArbitrationCaseStatus | null;
+  account?: string | null;
+  feedRecords: HoldingFeedRecord[];
+  feeRecords: HoldingFeeRecord[];
+  marginRecords: HoldingMarginRecord[];
+  currentTime: number;
+  busy: boolean;
+  onOpenArbitrationRegistration: () => void;
+}) {
+  const viewerSide = getOrderSide(order, account);
+  const isBuyer = viewerSide === 'buyer';
+  const roleLabel = isBuyer ? '买方' : '卖方';
+  const roleTone = isBuyer
+    ? 'border-primary/30 bg-primary/10 text-primary'
+    : 'border-orange-400/35 bg-orange-400/10 text-orange-300';
+  const panelTone = isBuyer ? 'border-primary/25 bg-primary/5' : 'border-orange-400/25 bg-orange-400/5';
+  const finalFeed = feedRecords
+    .filter((record) => record.feedType === FEED_TYPE.FINAL)
+    .sort((a, b) => b.createdAt - a.createdAt)[0] || getLatestSuccessfulFeedRecord(feedRecords) || getLatestFeedRecord(feedRecords);
+  const arbitrationFeed = feedRecords
+    .filter((record) => record.feedType === FEED_TYPE.ARBITRATION)
+    .sort((a, b) => b.createdAt - a.createdAt)[0];
+  const preview = calculateSettlementPreview(order);
+  const ledger = calculatePendingSettlementLedger(order, feeRecords);
+  const settledLedger = calculateSettledLedger(order, undefined, feeRecords, marginRecords);
+  const finalPrice = finalFeed?.finalized && toNumber(finalFeed.finalPrice) > 0 ? finalFeed.finalPrice : order.lastFeedPrice || getEffectiveFeedPrice(order);
+  const arbitrationStartedAt = arbitrationCase?.initiatedAt || order.settledAt;
+  const arbitrationWindow = Number(order.arbitrationWindow || 0);
+  const arbitrationDeadline = Number(order.settledAt || 0) > 0 && arbitrationWindow > 0 ? Number(order.settledAt) + arbitrationWindow : 0;
+  const remainingText = arbitrationDeadline > 0
+    ? (currentTime >= arbitrationDeadline ? '已进入后台处理' : formatCountdownToTimestamp(arbitrationDeadline, currentTime))
+    : '后台处理中';
+  const applicantText = arbitrationCase?.initiator && !isSameAddress(arbitrationCase.initiator, ZERO_ADDRESS)
+    ? (isSameAddress(arbitrationCase.initiator, order.buyer) ? '买方' : isSameAddress(arbitrationCase.initiator, order.seller) ? '卖方' : formatShortAddress(arbitrationCase.initiator))
+    : '待链上事件归集';
+  const feedEngineStatus = feedEngineCase?.status || (arbitrationCase ? '链上已进入仲裁，等待后端登记' : '待登记');
+  const viewerExpected = isBuyer ? ledger.buyerFinal : ledger.sellerFinal;
+  const counterExpected = isBuyer ? ledger.sellerFinal : ledger.buyerFinal;
+
+  return (
+    <div className={`space-y-4 rounded-xl border p-4 ${panelTone}`}>
+      <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-background/50 px-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className={`rounded-full border px-3 py-1 font-semibold ${roleTone}`}>我的身份：{roleLabel}</span>
+          <span className="text-muted-foreground">状态：<span className="font-semibold text-foreground">仲裁中</span></span>
+          <span className="text-muted-foreground">仲裁发起方：<span className="font-semibold text-foreground">{applicantText}</span></span>
+          <span className="text-muted-foreground">仲裁发起时间：<span className="font-semibold text-foreground">{formatDate(arbitrationStartedAt)}</span></span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ActionButton size="sm" disabled>仲裁处理中</ActionButton>
+          <ActionButton size="sm" variant="ghost" onClick={onOpenArbitrationRegistration} disabled={busy}>
+            登记/查看仲裁案件
+          </ActionButton>
+        </div>
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-2">
+        <HoldingInfoPanel
+          title="1. 订单基本信息"
+          rows={[
+            { label: '订单号', value: `#${Number(order.orderId || 0)}` },
+            { label: '合约结构', value: getContractStructureLabel(order.contractStructure) },
+            { label: '标的', value: `${order.underlyingName || '--'} / ${order.underlyingCode || '--'}` },
+            { label: '名义本金', value: formatMoney(order.notionalUSDT), highlight: true },
+            { label: '期限', value: formatDate(order.expiryTimestamp) },
+            { label: '成交时间', value: formatDate(order.matchedAt || order.createdAt) },
+            { label: '行权时间', value: formatDate(order.exerciseTimestamp || order.finalFeedRequestedAt || order.expiryTimestamp) },
+            { label: '结算币种', value: order.settlementToken ? formatShortAddress(order.settlementToken) : 'USDT' },
+            { label: '原行权价格', value: formatMoney(finalPrice), highlight: true },
+          ]}
+        />
+        <div className="rounded-xl border border-border bg-secondary/20 p-4">
+          <div className="mb-3 text-sm font-semibold text-foreground">2. 喂价记录（原行权价格结果）</div>
+          <div className="space-y-0">
+            <SnapshotLine label="原始喂价时间" value={finalFeed ? formatDate(finalFeed.createdAt) : formatDate(order.finalFeedRequestedAt || 0)} />
+            <SnapshotLine label="原行权价格" value={formatMoney(finalPrice)} highlight />
+            <SnapshotLine label="喂价员地址" value={finalFeed ? getFeedNodeText(finalFeed) : '--'} />
+            <SnapshotLine label="数据来源" value={finalFeed ? getFeedSourceText(finalFeed) : getFeedRuleLabel(order.feedRule)} />
+            <SnapshotLine label="交易哈希" value={finalFeed?.txHash ? formatShortAddress(finalFeed.txHash) : '待 indexer 归集'} />
+            <SnapshotLine label="状态" value="已采用" highlight />
+          </div>
+          <div className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+            当前仲裁申请状态：等待仲裁
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[1fr_1fr_0.8fr]">
+        <HoldingInfoPanel
+          title="3. 入金明细及总额"
+          rows={[
+            { label: '买方保证金', value: formatMoney(settledLedger.buyerMargin || ledger.buyerMargin) },
+            { label: Number(order.contractStructure || 0) === 0 ? '买方期权费' : '买方持仓费', value: formatMoney(ledger.premium) },
+            { label: '买方交易费用', value: formatMoney(ledger.buyerTradingFee) },
+            { label: '买方建仓费用', value: formatMoney(ledger.buyerCreationFee) },
+            { label: '买方入金总额', value: formatMoney(ledger.buyerDeposit), highlight: true },
+          ]}
+        />
+        <HoldingInfoPanel
+          title="卖方入金明细"
+          rows={[
+            { label: '卖方保证金', value: formatMoney(settledLedger.sellerMargin || ledger.sellerMargin) },
+            { label: '卖方交易费用', value: formatMoney(ledger.sellerTradingFee) },
+            { label: '卖方建仓费用', value: ledger.sellerCreationFee > 0 ? formatMoney(ledger.sellerCreationFee) : '按订单来源归集' },
+            { label: '卖方入金总额', value: formatMoney(ledger.sellerDeposit), highlight: true },
+          ]}
+        />
+        <HoldingInfoPanel
+          title="双方订单总额"
+          rows={[
+            { label: '买方订单总额', value: formatMoney(ledger.buyerDeposit) },
+            { label: '卖方订单总额', value: formatMoney(ledger.sellerDeposit) },
+            { label: '双方订单总额', value: formatMoney(ledger.orderTotal), highlight: true },
+          ]}
+        />
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[1fr_0.9fr_1fr]">
+        <HoldingInfoPanel
+          title="4. 待审核计算区（待定中）"
+          rows={[
+            { label: '买方收益方式', value: '待仲裁最终价生成' },
+            { label: '买方浮动盈亏', value: preview ? `${preview.floatingPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.floatingPnl))}` : '等待仲裁价' },
+            { label: '买方持仓费用', value: formatMoney(ledger.buyerPaysSellerFee) },
+            { label: '买方待分配金额', value: formatMoney(ledger.buyerFinal), highlight: true },
+          ]}
+        />
+        <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4">
+          <div className="mb-3 text-sm font-semibold text-amber-100">原行权价格已被争议</div>
+          <div className="flex min-h-[150px] flex-col items-center justify-center rounded-lg border border-amber-400/25 bg-background/50 p-4 text-center">
+            <div className="text-lg font-bold text-amber-200">请等待高级喂价及审核</div>
+            <div className="mt-2 text-xs text-muted-foreground">当前页面仅展示原行权价格预估，不作为最终结算结果</div>
+            <div className="mt-4 text-2xl font-bold text-rose-300">等待仲裁价</div>
+          </div>
+          <SnapshotLine label="剩余处理时间" value={remainingText} />
+          <SnapshotLine label="仲裁喂价状态" value={arbitrationFeed ? getFeedStatusText(arbitrationFeed) : '待高级喂价'} />
+        </div>
+        <HoldingInfoPanel
+          title="卖方"
+          rows={[
+            { label: '卖方收益方式', value: '待仲裁最终价生成' },
+            { label: '卖方浮动盈亏', value: preview ? `${-preview.floatingPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.floatingPnl))}` : '等待仲裁价' },
+            { label: '卖方收买方费用', value: formatMoney(ledger.sellerCollectsBuyerFee) },
+            { label: '卖方待分配金额', value: formatMoney(ledger.sellerFinal), highlight: true },
+          ]}
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-secondary/20 p-4">
+        <div className="mb-3 text-sm font-semibold text-foreground">5. 仲裁进度跟踪</div>
+        <div className="grid gap-3 md:grid-cols-5">
+          {[
+            ['1', '仲裁已提交', '已完成'],
+            ['2', '等待后台审核', '处理中'],
+            ['3', '生成仲裁喂价', arbitrationFeed ? '已生成' : '待生成'],
+            ['4', '等待确认', '等待仲裁价'],
+            ['5', '最终结算', '未完成'],
+          ].map(([step, title, desc], index) => (
+            <div key={step} className="rounded-lg border border-border/70 bg-background/50 p-3 text-center">
+              <div className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${index <= 1 ? (isBuyer ? 'bg-primary text-primary-foreground' : 'bg-orange-500 text-white') : 'bg-muted text-muted-foreground'}`}>
+                {step}
+              </div>
+              <div className="mt-2 text-xs font-semibold text-foreground">{title}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[0.8fr_1.1fr_0.8fr]">
+        <HoldingInfoPanel
+          title="6. 最大盈利 / 最大亏损提示"
+          rows={[
+            { label: '买方最大盈利', value: formatMoney(ledger.buyerMaxProfit), highlight: true },
+            { label: '买方最大亏损', value: formatMoney(ledger.buyerMaxLoss) },
+            { label: '卖方最大盈利', value: formatMoney(ledger.sellerMaxProfit), highlight: true },
+            { label: '卖方最大亏损', value: formatMoney(ledger.sellerMaxLoss) },
+          ]}
+        />
+        <HoldingInfoPanel
+          title="7. 资金分配总账（待更新）"
+          rows={[
+            { label: '买方入金总额', value: formatMoney(ledger.buyerDeposit) },
+            { label: '卖方入金总额', value: formatMoney(ledger.sellerDeposit) },
+            { label: '买方当前预估', value: formatMoney(isBuyer ? viewerExpected : counterExpected), highlight: true },
+            { label: '卖方当前预估', value: formatMoney(isBuyer ? counterExpected : viewerExpected), highlight: true },
+            { label: '资金分配状态', value: '待仲裁最终价格确认' },
+          ]}
+        />
+        <HoldingInfoPanel
+          title="8. 仲裁归档信息"
+          rows={[
+            { label: '仲裁状态', value: '等待后台审核', highlight: true },
+            { label: 'SCT 案件状态', value: feedEngineStatus },
+            { label: '仲裁申请方', value: applicantText },
+            { label: '申请时间', value: formatDate(arbitrationStartedAt) },
+            { label: '链上交易', value: arbitrationCase?.txHash ? formatShortAddress(arbitrationCase.txHash) : '待事件索引' },
+            { label: '案件编号', value: feedEngineCase?.caseId || feedEngineCase?.externalCaseId || '--' },
+          ]}
+        />
+      </div>
+
+      <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-100">
+        注：在仲裁期间，订单暂时暂停原价格结算结果展示。待仲裁最终价生成后，订单将进入最终结算流程，待买卖双方确认。
+      </div>
+    </div>
+  );
+}
+
 function SettledResultPanel({
   order,
   result,
@@ -2715,6 +2946,8 @@ export function MyOrders() {
   const [marginRecordsByOrder, setMarginRecordsByOrder] = useState<Record<number, HoldingMarginRecord[]>>({});
   const [feeRecordsByOrder, setFeeRecordsByOrder] = useState<Record<number, HoldingFeeRecord[]>>({});
   const [settlementResultsByOrder, setSettlementResultsByOrder] = useState<Record<number, SettlementResultRecord>>({});
+  const [arbitrationCasesByOrder, setArbitrationCasesByOrder] = useState<Record<number, ArbitrationCaseRecord>>({});
+  const [feedEngineArbitrationCasesByOrder, setFeedEngineArbitrationCasesByOrder] = useState<Record<number, NstArbitrationCaseStatus | null>>({});
   const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, { buyer?: HoldingRiskSnapshot; seller?: HoldingRiskSnapshot }>>({});
   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
@@ -2907,6 +3140,19 @@ export function MyOrders() {
       .join(',');
   }, [sourceOrders]);
 
+  const arbitrationOrderIdsKey = useMemo(() => {
+    return Array.from(
+      new Set(
+        sourceOrders
+          .filter((order) => getStatusValue(order) === ORDER_STATUS.ARBITRATION)
+          .map((order) => Number(order.orderId || 0))
+          .filter(Boolean)
+      )
+    )
+      .sort((a, b) => a - b)
+      .join(',');
+  }, [sourceOrders]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -2941,6 +3187,46 @@ export function MyOrders() {
       cancelled = true;
     };
   }, [getSettlementConfirmation, isConnected, pendingSettlementOrderIdsKey, refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadFeedEngineArbitrationCases = async () => {
+      if (!isConnected || !arbitrationOrderIdsKey) {
+        setFeedEngineArbitrationCasesByOrder({});
+        return;
+      }
+
+      const orderIds = arbitrationOrderIdsKey.split(',').map(Number).filter(Boolean);
+      if (orderIds.length === 0) {
+        setFeedEngineArbitrationCasesByOrder({});
+        return;
+      }
+
+      try {
+        const entries = await Promise.all(
+          orderIds.map(async (orderId) => {
+            try {
+              const status = await getNstArbitrationCaseStatus(orderId);
+              return [orderId, status] as const;
+            } catch (err) {
+              console.warn(`Failed to load FeedEngine arbitration case for order ${orderId}:`, err);
+              return [orderId, null] as const;
+            }
+          })
+        );
+        if (!cancelled) setFeedEngineArbitrationCasesByOrder(Object.fromEntries(entries));
+      } catch (err) {
+        console.error('Failed to load FeedEngine arbitration cases:', err);
+        if (!cancelled) setFeedEngineArbitrationCasesByOrder({});
+      }
+    };
+
+    loadFeedEngineArbitrationCases();
+    return () => {
+      cancelled = true;
+    };
+  }, [arbitrationOrderIdsKey, isConnected, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3146,6 +3432,9 @@ export function MyOrders() {
     const loadMarginRecords = async () => {
       if (!isConnected || !provider || !chainId || !holdingOrderIdsKey) {
         setMarginRecordsByOrder({});
+        setFeeRecordsByOrder({});
+        setSettlementResultsByOrder({});
+        setArbitrationCasesByOrder({});
         return;
       }
 
@@ -3153,6 +3442,9 @@ export function MyOrders() {
 
       if (marginOrderIds.length === 0) {
         setMarginRecordsByOrder({});
+        setFeeRecordsByOrder({});
+        setSettlementResultsByOrder({});
+        setArbitrationCasesByOrder({});
         return;
       }
 
@@ -3161,6 +3453,7 @@ export function MyOrders() {
         setMarginRecordsByOrder({});
         setFeeRecordsByOrder({});
         setSettlementResultsByOrder({});
+        setArbitrationCasesByOrder({});
         return;
       }
 
@@ -3171,11 +3464,13 @@ export function MyOrders() {
         const entries = await Promise.all(
           Array.from(new Set(marginOrderIds)).map(async (orderId) => {
             const order = sourceOrders.find((item) => Number(item.orderId || 0) === orderId);
-            const [events, feeEvents, settledEvents, arbitrationEvents] = await Promise.all([
+            const [events, feeEvents, settledEvents, arbitrationEvents, statusEvents, initiator] = await Promise.all([
               settlement.queryFilter(settlement.filters.MarginChanged(orderId), fromBlock, latestBlock),
               settlement.queryFilter(settlement.filters.OrderFeeDetailRecorded(orderId), fromBlock, latestBlock),
               settlement.queryFilter(settlement.filters.OrderSettled(orderId), fromBlock, latestBlock),
               settlement.queryFilter(settlement.filters.ArbitrationResolved(orderId), fromBlock, latestBlock),
+              settlement.queryFilter(settlement.filters.OrderStatusChanged(orderId), fromBlock, latestBlock),
+              settlement.arbitrationInitiator(orderId).catch(() => ZERO_ADDRESS),
             ]);
             const records = events.reduce<HoldingMarginRecord[]>((acc, event: any) => {
                 const args = event.args;
@@ -3212,6 +3507,10 @@ export function MyOrders() {
             }, []);
             const latestSettled = settledEvents.slice().sort((a: any, b: any) => b.blockNumber - a.blockNumber || b.index - a.index)[0] as any;
             const latestArbitration = arbitrationEvents.slice().sort((a: any, b: any) => b.blockNumber - a.blockNumber || b.index - a.index)[0] as any;
+            const latestArbitrationStart = statusEvents
+              .filter((event: any) => Number(event.args?.newStatus ?? -1) === ORDER_STATUS.ARBITRATION)
+              .slice()
+              .sort((a: any, b: any) => b.blockNumber - a.blockNumber || b.index - a.index)[0] as any;
             const settlementResult = latestSettled?.args ? {
               orderId,
               buyerPayout: latestSettled.args.buyerPayout || 0,
@@ -3229,19 +3528,29 @@ export function MyOrders() {
                 txHash: latestArbitration.transactionHash,
               } : undefined,
             } : undefined;
-            return [orderId, records, feeRecords, settlementResult] as const;
+            const hasArbitrationCase = Boolean(latestArbitrationStart?.args) || !isSameAddress(String(initiator || ZERO_ADDRESS), ZERO_ADDRESS);
+            const arbitrationCase = hasArbitrationCase ? {
+              orderId,
+              initiator: String(initiator || ZERO_ADDRESS),
+              initiatedAt: Number(latestArbitrationStart?.args?.timestamp || order?.settledAt || 0),
+              txHash: latestArbitrationStart?.transactionHash,
+              reason: String(latestArbitrationStart?.args?.reason || ''),
+            } : undefined;
+            return [orderId, records, feeRecords, settlementResult, arbitrationCase] as const;
           })
         );
         if (!cancelled) {
           setMarginRecordsByOrder(Object.fromEntries(entries.map(([orderId, records]) => [orderId, records])));
           setFeeRecordsByOrder(Object.fromEntries(entries.map(([orderId, , feeRecords]) => [orderId, feeRecords])));
           setSettlementResultsByOrder(Object.fromEntries(entries.filter((entry) => Boolean(entry[3])).map(([orderId, , , settlementResult]) => [orderId, settlementResult as SettlementResultRecord])));
+          setArbitrationCasesByOrder(Object.fromEntries(entries.filter((entry) => Boolean(entry[4])).map(([orderId, , , , arbitrationCase]) => [orderId, arbitrationCase as ArbitrationCaseRecord])));
         }
       } catch (err) {
         console.error('Failed to load holding margin records:', err);
         if (!cancelled) setMarginRecordsByOrder({});
         if (!cancelled) setFeeRecordsByOrder({});
         if (!cancelled) setSettlementResultsByOrder({});
+        if (!cancelled) setArbitrationCasesByOrder({});
       }
     };
 
@@ -3537,6 +3846,8 @@ export function MyOrders() {
           arbitrationReason,
           supplementalEvidence: arbitrationEvidence,
         });
+        const feedEngineCase = await getNstArbitrationCaseStatus(arbitrationOrderId).catch(() => null);
+        setFeedEngineArbitrationCasesByOrder((prev) => ({ ...prev, [arbitrationOrderId]: feedEngineCase }));
         showToast('success', 'FeedEngine 仲裁案件已登记');
         setArbitrationOrderId(null);
         refreshOrders();
@@ -3551,9 +3862,11 @@ export function MyOrders() {
           arbitrationReason,
           supplementalEvidence: arbitrationEvidence,
         });
+        const feedEngineCase = await getNstArbitrationCaseStatus(arbitrationOrderId).catch(() => null);
+        setFeedEngineArbitrationCasesByOrder((prev) => ({ ...prev, [arbitrationOrderId]: feedEngineCase }));
         showToast('success', '仲裁申请已提交，FeedEngine 仲裁案件已登记');
       } catch (registerError: any) {
-        showToast('warning', registerError?.message ? `閾句笂浠茶宸叉垚鍔燂紝璁㈠崟宸茶繘鍏ヤ徊瑁佷腑锛涗絾 FeedEngine 鐧昏澶辫触锛?{registerError.message}` : '閾句笂浠茶宸叉垚鍔燂紝璁㈠崟宸茶繘鍏ヤ徊瑁佷腑锛涗絾 FeedEngine 鐧昏澶辫触');
+        showToast('warning', registerError?.message ? `链上仲裁已成功，订单已进入仲裁中；但 FeedEngine 登记失败：${registerError.message}` : '链上仲裁已成功，订单已进入仲裁中；但 FeedEngine 登记失败');
       }
       setArbitrationOrderId(null);
       refreshOrders();
@@ -4269,6 +4582,19 @@ export function MyOrders() {
                       onConfirmSettlement={() => setConfirmSettlementTarget(order)}
                       onOpenArbitration={() => openArbitrationModal(orderId)}
                     />
+                  ) : status === ORDER_STATUS.ARBITRATION ? (
+                    <ArbitrationPanel
+                      order={order}
+                      arbitrationCase={arbitrationCasesByOrder[orderId]}
+                      feedEngineCase={feedEngineArbitrationCasesByOrder[orderId]}
+                      account={account}
+                      feedRecords={feedRecordsByOrder[orderId] || []}
+                      feeRecords={feeRecordsByOrder[orderId] || []}
+                      marginRecords={marginRecordsByOrder[orderId] || []}
+                      currentTime={currentTime}
+                      busy={busy}
+                      onOpenArbitrationRegistration={() => openArbitrationModal(orderId)}
+                    />
                   ) : holdingSnapshot ? (
                     <HoldingOrderPanels
                       order={order}
@@ -4425,11 +4751,6 @@ export function MyOrders() {
                       </>
                     ) : null}
 
-                    {status === ORDER_STATUS.ARBITRATION ? (
-                      <ActionButton variant="ghost" onClick={() => openArbitrationModal(orderId)} disabled={busy}>
-                        閲嶈瘯 FeedEngine 鐧昏
-                      </ActionButton>
-                    ) : null}
                   </div>
                     </>
                   )}

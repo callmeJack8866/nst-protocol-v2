@@ -5,20 +5,47 @@
 
 import { ethers } from 'ethers';
 import * as dotenv from 'dotenv';
+import * as fs from 'fs';
+import * as path from 'path';
 
 dotenv.config();
 
+type DeployedAddresses = Partial<Record<
+    'OptionsCore' | 'OptionsSettlement' | 'SettlementConfirmation' | 'MarginCallManager' | 'MarginRiskReader' | 'FeedProtocol' | 'VolumeBasedFeed' | 'Config' | 'USDT',
+    string
+>>;
+
+function loadDeployedAddresses(): DeployedAddresses {
+    const candidates = [
+        process.env.DEPLOYED_ADDRESSES_PATH,
+        path.resolve(process.cwd(), 'deployed-addresses.bscTestnet.uups.json'),
+        path.resolve(process.cwd(), 'deployed-addresses.json'),
+    ].filter(Boolean) as string[];
+
+    for (const filePath of candidates) {
+        try {
+            if (!fs.existsSync(filePath)) continue;
+            return JSON.parse(fs.readFileSync(filePath, 'utf8')) as DeployedAddresses;
+        } catch {
+            // Try the next source.
+        }
+    }
+    return {};
+}
+
+const deployedAddresses = loadDeployedAddresses();
+
 // 合约地址配置 (BSC Testnet) - 2026-03-06 合约拆分后重新部署
 const CONTRACT_ADDRESSES = {
-    OptionsCore: process.env.OPTIONS_CORE_ADDRESS || '0x78F4600D6963044cCE956DC2322A92cB58142129',
-    OptionsSettlement: '0x8DF881593368FD8be3F40722fcb9f555593a8257',
-    SettlementConfirmation: process.env.SETTLEMENT_CONFIRMATION_ADDRESS || '',
-    MarginCallManager: process.env.MARGIN_CALL_MANAGER_ADDRESS || '',
-    MarginRiskReader: process.env.MARGIN_RISK_READER_ADDRESS || '',
-    FeedProtocol: process.env.FEED_PROTOCOL_ADDRESS || '0x45E4ee36e6fA443a7318cd549c6AC20d83b6C1A7',
-    VolumeBasedFeed: process.env.VOLUME_BASED_FEED_ADDRESS || '0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6',
-    Config: '0x9f839C36146c0c8867c2E36E33EA5A024be38e31',
-    USDT: '0x6ae0833E637D1d99F3FCB6204860386f6a6713C0',
+    OptionsCore: process.env.OPTIONS_CORE_ADDRESS || deployedAddresses.OptionsCore || '0x78F4600D6963044cCE956DC2322A92cB58142129',
+    OptionsSettlement: process.env.OPTIONS_SETTLEMENT_ADDRESS || deployedAddresses.OptionsSettlement || '0x8DF881593368FD8be3F40722fcb9f555593a8257',
+    SettlementConfirmation: process.env.SETTLEMENT_CONFIRMATION_ADDRESS || deployedAddresses.SettlementConfirmation || '',
+    MarginCallManager: process.env.MARGIN_CALL_MANAGER_ADDRESS || deployedAddresses.MarginCallManager || '',
+    MarginRiskReader: process.env.MARGIN_RISK_READER_ADDRESS || deployedAddresses.MarginRiskReader || '',
+    FeedProtocol: process.env.FEED_PROTOCOL_ADDRESS || deployedAddresses.FeedProtocol || '0x45E4ee36e6fA443a7318cd549c6AC20d83b6C1A7',
+    VolumeBasedFeed: process.env.VOLUME_BASED_FEED_ADDRESS || deployedAddresses.VolumeBasedFeed || '0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6',
+    Config: process.env.CONFIG_ADDRESS || deployedAddresses.Config || '0x9f839C36146c0c8867c2E36E33EA5A024be38e31',
+    USDT: process.env.USDT_ADDRESS || deployedAddresses.USDT || '0x6ae0833E637D1d99F3FCB6204860386f6a6713C0',
 };
 
 // OptionsCore ABI (仅 Keeper 需要的函数 - 创建/查询)
@@ -31,6 +58,7 @@ const OPTIONS_CORE_ABI = [
 // OptionsSettlement ABI (结算/清算/追保)
 const OPTIONS_SETTLEMENT_ABI = [
     'function settle(uint256 orderId) external',
+    'function settlementConfirmation() view returns (address)',
     'function forceLiquidate(uint256 orderId) external',
     'function forceLiquidateMarginCall(uint256 orderId) external',
     'function cancelOrderDueToFeedTimeout(uint256 orderId) external',

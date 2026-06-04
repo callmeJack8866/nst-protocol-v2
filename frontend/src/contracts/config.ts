@@ -11,6 +11,8 @@ export const TARGET_CHAIN_ID = Number(import.meta.env.VITE_TARGET_CHAIN_ID || 97
 const MARGIN_RISK_READER_ADDRESS = import.meta.env.VITE_MARGIN_RISK_READER_ADDRESS || '';
 const MARGIN_CALL_MANAGER_ADDRESS = import.meta.env.VITE_MARGIN_CALL_MANAGER_ADDRESS || '';
 const SETTLEMENT_CONFIRMATION_ADDRESS = import.meta.env.VITE_SETTLEMENT_CONFIRMATION_ADDRESS || '';
+const OPTIONS_CORE_ADDRESS = import.meta.env.VITE_OPTIONS_CORE_ADDRESS || '';
+const OPTIONS_SETTLEMENT_ADDRESS = import.meta.env.VITE_OPTIONS_SETTLEMENT_ADDRESS || '';
 
 /** Set of chain IDs that this app supports */
 export const SUPPORTED_CHAIN_IDS = new Set([56, 97]);
@@ -23,12 +25,12 @@ export const BSC_TESTNET_ADDRESSES = {
     Config: '0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D',
     VaultManager: '0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223',
     OrderBook: '0x1ce19539D591D8D9Ab543b3A838d8771B21fDE2D',
-    OptionsCore: '0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB',
+    OptionsCore: OPTIONS_CORE_ADDRESS || '0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB',
     BuyerRFQModule: '0x9eFB50d8174d6A5AB1019014064F25AC8F78208a',
     SellerOrderModule: '0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b',
     QuoteModule: '0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716',
     FeedModule: '0x12B64C1aD66aD1BE08306bAdB9A3E393F9D87b3e',
-    OptionsSettlement: '0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60',
+    OptionsSettlement: OPTIONS_SETTLEMENT_ADDRESS || '0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60',
     SettlementConfirmation: SETTLEMENT_CONFIRMATION_ADDRESS,
     MarginRiskReader: MARGIN_RISK_READER_ADDRESS,
     MarginCallManager: MARGIN_CALL_MANAGER_ADDRESS,
@@ -45,12 +47,12 @@ export const BSC_MAINNET_ADDRESSES = {
     Config: '',
     VaultManager: '',
     OrderBook: '',
-    OptionsCore: '',
+    OptionsCore: OPTIONS_CORE_ADDRESS,
     BuyerRFQModule: '',
     SellerOrderModule: '',
     QuoteModule: '',
     FeedModule: '',
-    OptionsSettlement: '',
+    OptionsSettlement: OPTIONS_SETTLEMENT_ADDRESS,
     SettlementConfirmation: SETTLEMENT_CONFIRMATION_ADDRESS,
     MarginRiskReader: MARGIN_RISK_READER_ADDRESS,
     MarginCallManager: MARGIN_CALL_MANAGER_ADDRESS,

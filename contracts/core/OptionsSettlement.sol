@@ -87,7 +87,6 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     Config public config;
     VaultManager public vaultManager;
     IERC20 public usdt;
-    ISettlementConfirmationForSettlement private settlementConfirmation;
 
     // ==================== 鏋勯€犲嚱鏁?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -504,6 +503,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
     // 璁板綍浠茶鍙戣捣浜猴紙涔版柟鎴栧崠鏂癸級
     mapping(uint256 => address) public arbitrationInitiator;
+    ISettlementConfirmationForSettlement public settlementConfirmation;
 
     /**
      * @notice 鍙戣捣浠茶

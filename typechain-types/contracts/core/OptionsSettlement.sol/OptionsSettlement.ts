@@ -55,6 +55,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "setSettlementConfirmation"
       | "settle"
       | "settleSellerDefault"
+      | "settlementConfirmation"
       | "supportsInterface"
       | "unpause"
       | "upgradeTo"
@@ -196,6 +197,10 @@ export interface OptionsSettlementInterface extends Interface {
     values: [BigNumberish, boolean]
   ): string;
   encodeFunctionData(
+    functionFragment: "settlementConfirmation",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "supportsInterface",
     values: [BytesLike]
   ): string;
@@ -306,6 +311,10 @@ export interface OptionsSettlementInterface extends Interface {
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "settleSellerDefault",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "settlementConfirmation",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -938,6 +947,8 @@ export interface OptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  settlementConfirmation: TypedContractMethod<[], [string], "view">;
+
   supportsInterface: TypedContractMethod<
     [interfaceId: BytesLike],
     [boolean],
@@ -1119,6 +1130,9 @@ export interface OptionsSettlement extends BaseContract {
     [void],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "settlementConfirmation"
+  ): TypedContractMethod<[], [string], "view">;
   getFunction(
     nameOrSignature: "supportsInterface"
   ): TypedContractMethod<[interfaceId: BytesLike], [boolean], "view">;

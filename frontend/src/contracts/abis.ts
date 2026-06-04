@@ -89,6 +89,7 @@ export const OptionsSettlementABI = [
     'function revokeRole(bytes32 role, address account)',
     'function setConfig(address _config)',
     'function setOptionsCore(address _optionsCore)',
+    'function settlementConfirmation() view returns (address)',
     'function setSettlementConfirmation(address _settlementConfirmation)',
     'function settle(uint256 orderId)',
     'function supportsInterface(bytes4 interfaceId) view returns (bool)',

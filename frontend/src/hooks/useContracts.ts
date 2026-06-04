@@ -1095,14 +1095,18 @@ export function useOptions() {
     }, [optionsCore]);
 
     const confirmSettlement = useCallback(async (orderId: number) => {
-        const { settlementConfirmation } = await getRuntimeContracts();
-        if (!settlementConfirmation) {
+        const { optionsSettlement: activeOptionsSettlement, settlementConfirmation } = await getRuntimeContracts();
+        if (!activeOptionsSettlement || !settlementConfirmation) {
             throw new Error('SettlementConfirmation contract is not configured.');
         }
 
         setLoading(true);
         setError(null);
         try {
+            const configuredAddress = await activeOptionsSettlement.settlementConfirmation();
+            if (configuredAddress.toLowerCase() !== String(await settlementConfirmation.getAddress()).toLowerCase()) {
+                throw new Error('OptionsSettlement has not been linked to the configured SettlementConfirmation contract.');
+            }
             const tx = await settlementConfirmation.confirmSettlement(orderId);
             const receipt = await tx.wait();
             return receipt;
@@ -1116,8 +1120,31 @@ export function useOptions() {
     }, [getRuntimeContracts]);
 
     const getSettlementConfirmation = useCallback(async (orderId: number) => {
-        const { settlementConfirmation } = await getRuntimeContracts();
-        if (!settlementConfirmation) {
+        const { optionsSettlement: activeOptionsSettlement, settlementConfirmation } = await getRuntimeContracts();
+        if (!activeOptionsSettlement || !settlementConfirmation) {
+            return {
+                buyerConfirmed: false,
+                sellerConfirmed: false,
+                buyerConfirmedAt: 0,
+                sellerConfirmedAt: 0,
+                bothConfirmed: false,
+                configured: false,
+            };
+        }
+
+        try {
+            const configuredAddress = await activeOptionsSettlement.settlementConfirmation();
+            if (configuredAddress.toLowerCase() !== String(await settlementConfirmation.getAddress()).toLowerCase()) {
+                return {
+                    buyerConfirmed: false,
+                    sellerConfirmed: false,
+                    buyerConfirmedAt: 0,
+                    sellerConfirmedAt: 0,
+                    bothConfirmed: false,
+                    configured: false,
+                };
+            }
+        } catch {
             return {
                 buyerConfirmed: false,
                 sellerConfirmed: false,
