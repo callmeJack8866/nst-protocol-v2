@@ -89,6 +89,7 @@ export const OptionsSettlementABI = [
     'function revokeRole(bytes32 role, address account)',
     'function setConfig(address _config)',
     'function setOptionsCore(address _optionsCore)',
+    'function setSettlementConfirmation(address _settlementConfirmation)',
     'function settle(uint256 orderId)',
     'function supportsInterface(bytes4 interfaceId) view returns (bool)',
     'function unpause()',
@@ -111,6 +112,14 @@ export const OptionsSettlementABI = [
     'event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender)',
     'event RoleRevoked(bytes32 indexed role, address indexed account, address indexed sender)',
     'event Unpaused(address account)',
+] as const;
+
+export const SettlementConfirmationABI = [
+    'function confirmSettlement(uint256 orderId)',
+    'function getConfirmation(uint256 orderId) view returns (bool buyerConfirmed, bool sellerConfirmed, uint256 buyerConfirmedAt, uint256 sellerConfirmedAt, bool bothConfirmed)',
+    'function canSettle(uint256 orderId) view returns (bool)',
+    'function hasConfirmed(uint256 orderId, address party) view returns (bool)',
+    'event SettlementConfirmed(uint256 indexed orderId, address indexed party, bool buyerConfirmed, bool sellerConfirmed, uint256 timestamp)',
 ] as const;
 
 export const MarginRiskReaderABI = [

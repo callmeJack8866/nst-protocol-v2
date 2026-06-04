@@ -166,6 +166,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IOptionsCoreForSettlement__factory>;
     getContractFactory(
+      name: "ISettlementConfirmationForSettlement",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement__factory>;
+    getContractFactory(
       name: "OptionsSettlement",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.OptionsSettlement__factory>;
@@ -261,6 +265,10 @@ declare module "hardhat/types/runtime" {
       name: "EmergencyPause",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.EmergencyPause__factory>;
+    getContractFactory(
+      name: "SettlementConfirmation",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.SettlementConfirmation__factory>;
     getContractFactory(
       name: "OrderBook",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -465,6 +473,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.IOptionsCoreForSettlement>;
     getContractAt(
+      name: "ISettlementConfirmationForSettlement",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    getContractAt(
       name: "OptionsSettlement",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -584,6 +597,11 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.EmergencyPause>;
+    getContractAt(
+      name: "SettlementConfirmation",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.SettlementConfirmation>;
     getContractAt(
       name: "OrderBook",
       address: string | ethers.Addressable,
@@ -753,6 +771,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsCoreForSettlement>;
     deployContract(
+      name: "ISettlementConfirmationForSettlement",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    deployContract(
       name: "OptionsSettlement",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.OptionsSettlement>;
@@ -848,6 +870,10 @@ declare module "hardhat/types/runtime" {
       name: "EmergencyPause",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.EmergencyPause>;
+    deployContract(
+      name: "SettlementConfirmation",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.SettlementConfirmation>;
     deployContract(
       name: "OrderBook",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1052,6 +1078,11 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsCoreForSettlement>;
     deployContract(
+      name: "ISettlementConfirmationForSettlement",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    deployContract(
       name: "OptionsSettlement",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1171,6 +1202,11 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.EmergencyPause>;
+    deployContract(
+      name: "SettlementConfirmation",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.SettlementConfirmation>;
     deployContract(
       name: "OrderBook",
       args: any[],

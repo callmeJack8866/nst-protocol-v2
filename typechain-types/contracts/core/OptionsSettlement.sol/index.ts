@@ -2,4 +2,5 @@
 /* tslint:disable */
 /* eslint-disable */
 export type { IOptionsCoreForSettlement } from "./IOptionsCoreForSettlement";
+export type { ISettlementConfirmationForSettlement } from "./ISettlementConfirmationForSettlement";
 export type { OptionsSettlement } from "./OptionsSettlement";

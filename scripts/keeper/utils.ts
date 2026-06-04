@@ -12,6 +12,7 @@ dotenv.config();
 const CONTRACT_ADDRESSES = {
     OptionsCore: process.env.OPTIONS_CORE_ADDRESS || '0x78F4600D6963044cCE956DC2322A92cB58142129',
     OptionsSettlement: '0x8DF881593368FD8be3F40722fcb9f555593a8257',
+    SettlementConfirmation: process.env.SETTLEMENT_CONFIRMATION_ADDRESS || '',
     MarginCallManager: process.env.MARGIN_CALL_MANAGER_ADDRESS || '',
     MarginRiskReader: process.env.MARGIN_RISK_READER_ADDRESS || '',
     FeedProtocol: process.env.FEED_PROTOCOL_ADDRESS || '0x45E4ee36e6fA443a7318cd549c6AC20d83b6C1A7',
@@ -35,6 +36,11 @@ const OPTIONS_SETTLEMENT_ABI = [
     'function cancelOrderDueToFeedTimeout(uint256 orderId) external',
     'function cancelOrderDueFinalFeedTimeout(uint256 orderId) external',
     'function finalizeStaleExerciseToPendingSettlement(uint256 orderId) external',
+];
+
+const SETTLEMENT_CONFIRMATION_ABI = [
+    'function canSettle(uint256 orderId) view returns (bool)',
+    'function getConfirmation(uint256 orderId) view returns (bool buyerConfirmed, bool sellerConfirmed, uint256 buyerConfirmedAt, uint256 sellerConfirmedAt, bool bothConfirmed)',
 ];
 
 const MARGIN_CALL_MANAGER_ABI = [
@@ -84,6 +90,13 @@ export function getOptionsCore(): ethers.Contract {
 // 获取 OptionsSettlement 合约实例
 export function getOptionsSettlement(): ethers.Contract {
     return new ethers.Contract(CONTRACT_ADDRESSES.OptionsSettlement, OPTIONS_SETTLEMENT_ABI, getSigner());
+}
+
+export function getSettlementConfirmation(): ethers.Contract | null {
+    if (!CONTRACT_ADDRESSES.SettlementConfirmation) {
+        return null;
+    }
+    return new ethers.Contract(CONTRACT_ADDRESSES.SettlementConfirmation, SETTLEMENT_CONFIRMATION_ABI, getSigner());
 }
 
 export function getMarginCallManager(): ethers.Contract {
@@ -138,6 +151,7 @@ export function sleep(ms: number): Promise<void> {
 // 导出合约地址
 export const OptionsCoreAddress = CONTRACT_ADDRESSES.OptionsCore;
 export const OptionsSettlementAddress = CONTRACT_ADDRESSES.OptionsSettlement;
+export const SettlementConfirmationAddress = CONTRACT_ADDRESSES.SettlementConfirmation;
 export const MarginCallManagerAddress = CONTRACT_ADDRESSES.MarginCallManager;
 export const MarginRiskReaderAddress = CONTRACT_ADDRESSES.MarginRiskReader;
 export const FeedProtocolAddress = CONTRACT_ADDRESSES.FeedProtocol;

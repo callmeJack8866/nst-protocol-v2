@@ -195,6 +195,14 @@ describe("SettlementFundFlow", function () {
     await optionsCore.connect(admin).processFeedCallback(orderId, 2, ethers.parseEther(finalPrice));
   }
 
+  async function attachSettlementConfirmation() {
+    const SettlementConfirmation = await ethers.getContractFactory("SettlementConfirmation");
+    const confirmation = await SettlementConfirmation.deploy(await optionsCore.getAddress());
+    await confirmation.waitForDeployment();
+    await settlement.connect(admin).setSettlementConfirmation(await confirmation.getAddress());
+    return confirmation;
+  }
+
   describe("RFQ timeout cancellation", function () {
     it("does not refund the creation fee after RFQ timeout", async function () {
       await deployFixture();
@@ -272,12 +280,12 @@ describe("SettlementFundFlow", function () {
         .to.emit(settlement, "OrderFeeDetailRecorded")
         .withArgs(
           orderId,
-          ethers.encodeBytes32String("premium"),
-          ethers.encodeBytes32String("premium_release"),
+          ethers.encodeBytes32String("p"),
+          ethers.encodeBytes32String("pr"),
           ethers.parseEther("200"),
           buyer.address,
           seller.address,
-          ethers.encodeBytes32String("settle")
+          ethers.encodeBytes32String("st")
         );
 
       const buyerAfter = await usdt.balanceOf(buyer.address);
@@ -421,6 +429,85 @@ describe("SettlementFundFlow", function () {
       await expect(
         settlement.connect(buyer).initiateArbitration(orderId)
       ).to.be.revertedWithCustomError(settlement, "ArbitrationWindowClosed");
+    });
+  });
+
+  describe("Settlement confirmation", function () {
+    it("blocks early settlement after only one party confirms", async function () {
+      const orderId = await createMatchedOrder();
+      const confirmation = await attachSettlementConfirmation();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await confirmation.connect(buyer).confirmSettlement(orderId);
+
+      const snapshot = await confirmation.getConfirmation(orderId);
+      expect(snapshot.buyerConfirmed).to.equal(true);
+      expect(snapshot.sellerConfirmed).to.equal(false);
+      expect(snapshot.bothConfirmed).to.equal(false);
+
+      await expect(settlement.settle(orderId)).to.be.revertedWithCustomError(settlement, "SettlementNotConfirmed");
+    });
+
+    it("settles immediately after both parties confirm", async function () {
+      const orderId = await createMatchedOrder();
+      const confirmation = await attachSettlementConfirmation();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await confirmation.connect(buyer).confirmSettlement(orderId);
+      await confirmation.connect(seller).confirmSettlement(orderId);
+
+      await settlement.settle(orderId);
+
+      const order = await optionsCore.getOrder(orderId);
+      expect(order.status).to.equal(8);
+    });
+
+    it("prevents a confirmed party from initiating arbitration while the other party can still arbitrate", async function () {
+      const orderId = await createMatchedOrder();
+      const confirmation = await attachSettlementConfirmation();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await confirmation.connect(buyer).confirmSettlement(orderId);
+
+      await expect(
+        settlement.connect(buyer).initiateArbitration(orderId)
+      ).to.be.revertedWithCustomError(settlement, "CannotInitiateArbitration");
+
+      await settlement.connect(seller).initiateArbitration(orderId);
+      const order = await optionsCore.getOrder(orderId);
+      expect(order.status).to.equal(7);
+    });
+
+    it("allows settlement after arbitration window expires even without confirmations", async function () {
+      const orderId = await createMatchedOrder();
+      await attachSettlementConfirmation();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await time.increase(86401);
+
+      await settlement.settle(orderId);
+      const order = await optionsCore.getOrder(orderId);
+      expect(order.status).to.equal(8);
+    });
+
+    it("rejects confirmation from non-parties and outside pending settlement", async function () {
+      const orderId = await createMatchedOrder();
+      const confirmation = await attachSettlementConfirmation();
+
+      await expect(
+        confirmation.connect(buyer).confirmSettlement(orderId)
+      ).to.be.revertedWithCustomError(confirmation, "OrderNotPendingSettlement");
+
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await expect(
+        confirmation.connect(feeder).confirmSettlement(orderId)
+      ).to.be.revertedWithCustomError(confirmation, "NotSettlementParty");
     });
   });
 

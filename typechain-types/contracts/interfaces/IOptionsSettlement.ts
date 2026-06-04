@@ -37,6 +37,7 @@ export interface IOptionsSettlementInterface extends Interface {
       | "initiateArbitration"
       | "recordDividend"
       | "resolveArbitration"
+      | "setSettlementConfirmation"
       | "settle"
       | "settleSellerDefault"
       | "withdrawBuyerExcessMargin"
@@ -102,6 +103,10 @@ export interface IOptionsSettlementInterface extends Interface {
     values: [BigNumberish, BigNumberish, AddressLike[]]
   ): string;
   encodeFunctionData(
+    functionFragment: "setSettlementConfirmation",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "settle",
     values: [BigNumberish]
   ): string;
@@ -157,6 +162,10 @@ export interface IOptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "resolveArbitration",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setSettlementConfirmation",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
@@ -570,6 +579,12 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  setSettlementConfirmation: TypedContractMethod<
+    [settlementConfirmation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   settle: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
   settleSellerDefault: TypedContractMethod<
@@ -644,6 +659,13 @@ export interface IOptionsSettlement extends BaseContract {
       arbitrationPrice: BigNumberish,
       arbitrators: AddressLike[]
     ],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "setSettlementConfirmation"
+  ): TypedContractMethod<
+    [settlementConfirmation: AddressLike],
     [void],
     "nonpayable"
   >;

@@ -33,6 +33,11 @@ interface IOptionsCoreForSettlement {
     function updateOrderPremiumAccounting(uint256 orderId, uint256 escrowAmount, uint256 releasedAmount) external;
 }
 
+interface ISettlementConfirmationForSettlement {
+    function canSettle(uint256 orderId) external view returns (bool);
+    function hasConfirmed(uint256 orderId, address party) external view returns (bool);
+}
+
 /**
  * @title OptionsSettlement
  * @notice 鏈熸潈缁撶畻鍚堢害 鈥?缁撶畻銆佷繚璇侀噾绠＄悊銆佷徊瑁併€佹竻绠?
@@ -71,8 +76,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     error OrderNotInArbitration();
     error OrderNotLive();
     error OrderNotMatchedYet();
-    error StrikePriceNotSet();
     error StrikePriceNotSetInitialFeedRequired();
+    error SettlementNotConfirmed();
 
     // ==================== 浜嬩欢 ====================
 
@@ -82,6 +87,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     Config public config;
     VaultManager public vaultManager;
     IERC20 public usdt;
+    ISettlementConfirmationForSettlement private settlementConfirmation;
 
     // ==================== 鏋勯€犲嚱鏁?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -109,6 +115,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     }
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    function setSettlementConfirmation(address _settlementConfirmation) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        settlementConfirmation = ISettlementConfirmationForSettlement(_settlementConfirmation);
+    }
 
     // ==================== 鍐呴儴杈呭姪 ====================
 
@@ -146,7 +156,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         premiumReleased = order.premiumEscrowAmount;
         if (premiumReleased > 0) {
             vaultManager.transferMargin(order.buyer, order.seller, address(usdt), premiumReleased, "pr");
-            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_release"), premiumReleased, order.buyer, order.seller, bytes32("settle"));
+            emit OrderFeeDetailRecorded(orderId, bytes32("p"), bytes32("pr"), premiumReleased, order.buyer, order.seller, bytes32("st"));
             optionsCore.updateOrderPremiumAccounting(
                 orderId,
                 0,
@@ -171,11 +181,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         buyerRefund = escrow - sellerEarned;
         if (sellerEarned > 0) {
             vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerEarned, "prp");
-            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_prorata"), sellerEarned, order.buyer, order.seller, bytes32("seller_default"));
+            emit OrderFeeDetailRecorded(orderId, bytes32("p"), bytes32("prp"), sellerEarned, order.buyer, order.seller, bytes32("sd"));
             vaultManager.withdrawMargin(order.seller, address(usdt), sellerEarned);
         }
         if (buyerRefund > 0) {
-            emit OrderFeeDetailRecorded(orderId, bytes32("premium"), bytes32("premium_refund"), buyerRefund, order.buyer, order.buyer, bytes32("seller_default"));
+            emit OrderFeeDetailRecorded(orderId, bytes32("p"), bytes32("prr"), buyerRefund, order.buyer, order.buyer, bytes32("sd"));
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerRefund);
         }
         optionsCore.updateOrderPremiumAccounting(orderId, 0, order.premiumReleasedAmount + sellerEarned);
@@ -236,7 +246,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             buyerPayout -= sellerFee;
             sellerPayout += sellerFee;
             vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerFee, "sfl");
-            emit OrderFeeDetailRecorded(orderId, bytes32("seller_fee"), bytes32("seller_fee_layer"), sellerFee, order.buyer, order.seller, bytes32("settle"));
+            emit OrderFeeDetailRecorded(orderId, bytes32("sf"), bytes32("sfl"), sellerFee, order.buyer, order.seller, bytes32("st"));
         }
 
         uint256 premiumReleased = _releasePremiumToSeller(orderId, order);
@@ -266,6 +276,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
                 strikePrice = 0;
             }
         }
+
 
         if (strikePrice > 0) {
             if (order.direction == Direction.Call) {
@@ -375,6 +386,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.PENDING_SETTLEMENT) revert NotPendingSettlement();
         if (order.lastFeedPrice <= 0) revert NoFeedPrice();
+        if (address(settlementConfirmation) != address(0) && !settlementConfirmation.canSettle(orderId)) {
+            revert SettlementNotConfirmed();
+        }
 
         // 浣跨敤棣栬疆鍠備环纭鐨勬寮忚鏉冧环锛堜笉鍐嶇敤 refPrice 瀛楃涓茶В鏋愶級
         (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, order.lastFeedPrice);
@@ -500,6 +514,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (order.status != OrderStatus.PENDING_SETTLEMENT) revert CannotInitiateArbitration();
         if (msg.sender != order.buyer && msg.sender != order.seller) revert NotPartyToOrder();
         if (block.timestamp > order.settledAt + order.arbitrationWindow) revert ArbitrationWindowClosed();
+        if (address(settlementConfirmation) != address(0) && settlementConfirmation.hasConfirmed(orderId, msg.sender)) revert CannotInitiateArbitration();
 
         // 浠茶璐硅蛋 VaultManager 姝ｅ紡璁拌处
         vaultManager.collectFee(msg.sender, address(usdt), config.arbitrationFee(), "af");
@@ -565,37 +580,12 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
      * @dev 閲嶆柊璁＄畻涔板崠鍙屾柟 payout 骞惰浆璐?
      */
     function _settleWithPrice(uint256 orderId, Order memory order, uint256 finalPrice) internal {
-        if (order.strikePrice <= 0) revert StrikePriceNotSet();
-        uint256 strikePrice = order.strikePrice;
+        (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, finalPrice);
 
         // 鍒嗙孩璋冩暣
-        if (order.dividendAdjustment && order.dividendAmount > 0) {
-            if (order.dividendAmount < strikePrice) {
-                strikePrice = strikePrice - order.dividendAmount;
-            } else {
-                strikePrice = 0;
-            }
-        }
 
         // 璁＄畻鐩堜簭
-        uint256 buyerProfit = 0;
-        uint256 sellerProfit = 0;
 
-        if (strikePrice > 0) {
-            if (order.direction == Direction.Call) {
-                if (finalPrice > strikePrice) {
-                    buyerProfit = (finalPrice - strikePrice) * order.notionalUSDT / strikePrice;
-                } else if (strikePrice > finalPrice) {
-                    sellerProfit = (strikePrice - finalPrice) * order.notionalUSDT / strikePrice;
-                }
-            } else {
-                if (strikePrice > finalPrice) {
-                    buyerProfit = (strikePrice - finalPrice) * order.notionalUSDT / strikePrice;
-                } else if (finalPrice > strikePrice) {
-                    sellerProfit = (finalPrice - strikePrice) * order.notionalUSDT / strikePrice;
-                }
-            }
-        }
 
         (uint256 buyerPayout, uint256 sellerPayout) = _payoutSettlement(orderId, order, buyerProfit, sellerProfit);
 

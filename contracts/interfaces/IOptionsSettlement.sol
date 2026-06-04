@@ -95,6 +95,7 @@ interface IOptionsSettlement {
     // ==================== 结算功能 ====================
 
     function settle(uint256 orderId) external;
+    function setSettlementConfirmation(address settlementConfirmation) external;
     function earlyExercise(uint256 orderId) external;
     function settleSellerDefault(uint256 orderId, bool fullDefault) external;
 

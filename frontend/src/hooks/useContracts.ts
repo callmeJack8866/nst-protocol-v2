@@ -2,7 +2,7 @@
 import { Contract, parseUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
-import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI } from '../contracts/abis';
+import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
 import { isBuyerRfqOpenForMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
 
 const readResultField = (value: any, key: string, index: number) => {
@@ -109,6 +109,9 @@ export function useOptions() {
         const activeOptionsSettlement = optionsSettlement ?? (
             addresses.OptionsSettlement ? new Contract(addresses.OptionsSettlement.toLowerCase(), OptionsSettlementABI, signer) : null
         );
+        const activeSettlementConfirmation = addresses.SettlementConfirmation
+            ? new Contract(addresses.SettlementConfirmation.toLowerCase(), SettlementConfirmationABI, signer)
+            : null;
         const activeUsdt = usdt ?? (
             addresses.USDT ? new Contract(addresses.USDT.toLowerCase(), ERC20ABI, signer) : null
         );
@@ -120,6 +123,7 @@ export function useOptions() {
         return {
             optionsCore: activeOptionsCore,
             optionsSettlement: activeOptionsSettlement,
+            settlementConfirmation: activeSettlementConfirmation,
             usdt: activeUsdt,
         };
     }, [provider, chainId, account, optionsCore, optionsSettlement, usdt]);
@@ -1090,6 +1094,51 @@ export function useOptions() {
         }
     }, [optionsCore]);
 
+    const confirmSettlement = useCallback(async (orderId: number) => {
+        const { settlementConfirmation } = await getRuntimeContracts();
+        if (!settlementConfirmation) {
+            throw new Error('SettlementConfirmation contract is not configured.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const tx = await settlementConfirmation.confirmSettlement(orderId);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Settlement confirmation failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [getRuntimeContracts]);
+
+    const getSettlementConfirmation = useCallback(async (orderId: number) => {
+        const { settlementConfirmation } = await getRuntimeContracts();
+        if (!settlementConfirmation) {
+            return {
+                buyerConfirmed: false,
+                sellerConfirmed: false,
+                buyerConfirmedAt: 0,
+                sellerConfirmedAt: 0,
+                bothConfirmed: false,
+                configured: false,
+            };
+        }
+
+        const result = await settlementConfirmation.getConfirmation(orderId);
+        return {
+            buyerConfirmed: Boolean(readResultField(result, 'buyerConfirmed', 0)),
+            sellerConfirmed: Boolean(readResultField(result, 'sellerConfirmed', 1)),
+            buyerConfirmedAt: Number(readResultField(result, 'buyerConfirmedAt', 2) || 0),
+            sellerConfirmedAt: Number(readResultField(result, 'sellerConfirmedAt', 3) || 0),
+            bothConfirmed: Boolean(readResultField(result, 'bothConfirmed', 4)),
+            configured: true,
+        };
+    }, [getRuntimeContracts]);
+
     const settleSellerDefault = useCallback(async (orderId: number, fullDefault: boolean) => {
         if (!optionsCore || !optionsSettlement) {
             throw new Error('Contract not initialized. Please connect your wallet first.');
@@ -1166,6 +1215,8 @@ export function useOptions() {
         withdrawBuyerExcessMargin,
         earlyExercise,
         settleOrder,
+        confirmSettlement,
+        getSettlementConfirmation,
         settleSellerDefault,
         initiateArbitration,
         getOrder,

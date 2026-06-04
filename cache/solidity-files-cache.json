@@ -2129,8 +2129,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\core\\OptionsSettlement.sol": {
-      "lastModificationDate": 1780488606683,
-      "contentHash": "55f129dc4ee55d9be058e32d6a1d2f63",
+      "lastModificationDate": 1780493660759,
+      "contentHash": "8b098baa6d8f1e832fb0d7937da30739",
       "sourceName": "contracts/core/OptionsSettlement.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2176,12 +2176,13 @@
       ],
       "artifacts": [
         "IOptionsCoreForSettlement",
+        "ISettlementConfirmationForSettlement",
         "OptionsSettlement"
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\interfaces\\IOptionsSettlement.sol": {
-      "lastModificationDate": 1780488076600,
-      "contentHash": "93ab46f3b28cd3c752129576da58f784",
+      "lastModificationDate": 1780493774371,
+      "contentHash": "1160319c0950e097c3d5aa47c8e654a3",
       "sourceName": "contracts/interfaces/IOptionsSettlement.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2783,6 +2784,47 @@
       ],
       "artifacts": [
         "MockERC20"
+      ]
+    },
+    "F:\\Unstandardized_Products\\NST\\contracts\\settlement\\SettlementConfirmation.sol": {
+      "lastModificationDate": 1780492937260,
+      "contentHash": "04d87267d500086a5c07ae08904ac45a",
+      "sourceName": "contracts/settlement/SettlementConfirmation.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 1
+          },
+          "viaIR": true,
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata",
+                "storageLayout"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [
+        "../interfaces/IOptionsCore.sol",
+        "../libraries/NSTTypes.sol"
+      ],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "SettlementConfirmation"
       ]
     }
   }

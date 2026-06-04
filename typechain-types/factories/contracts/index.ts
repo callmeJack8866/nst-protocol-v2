@@ -13,5 +13,6 @@ export * as points from "./points";
 export * as readers from "./readers";
 export * as seat from "./seat";
 export * as security from "./security";
+export * as settlement from "./settlement";
 export * as storage from "./storage";
 export * as vault from "./vault";

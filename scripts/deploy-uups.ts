@@ -14,6 +14,7 @@ type DeployedContracts = {
   QuoteModule: string;
   FeedModule: string;
   OptionsSettlement: string;
+  SettlementConfirmation: string;
   MarginRiskReader: string;
   FeedProtocol: string;
   VolumeBasedFeed: string;
@@ -152,6 +153,9 @@ async function main() {
   ]);
   const optionsSettlementAddress = await optionsSettlement.getAddress();
 
+  const settlementConfirmation = await deployPlain("SettlementConfirmation", [optionsCoreAddress]);
+  const settlementConfirmationAddress = await settlementConfirmation.getAddress();
+
   const feedProtocol = await deployUUPS("FeedProtocol", [
     configAddress,
     usdtAddress,
@@ -204,6 +208,7 @@ async function main() {
   await (await vaultManager.grantRole(VAULT_OPERATOR_ROLE, quoteModuleAddress)).wait();
   await (await vaultManager.grantRole(VAULT_OPERATOR_ROLE, optionsSettlementAddress)).wait();
   await (await optionsCore.grantRole(SETTLEMENT_ROLE, optionsSettlementAddress)).wait();
+  await (await optionsSettlement.setSettlementConfirmation(settlementConfirmationAddress)).wait();
   await (await optionsCore.grantRole(FEED_PROTOCOL_ROLE, feedProtocolAddress)).wait();
   await (await optionsCore.grantRole(FEED_PROTOCOL_ROLE, volumeBasedFeedAddress)).wait();
   await (await feedProtocol.grantRole(PROTOCOL_ROLE, optionsCoreAddress)).wait();
@@ -221,6 +226,7 @@ async function main() {
     FeedModule: feedModuleAddress,
     OptionsCore: optionsCoreAddress,
     OptionsSettlement: optionsSettlementAddress,
+    SettlementConfirmation: settlementConfirmationAddress,
     MarginRiskReader: marginRiskReaderAddress,
     FeedProtocol: feedProtocolAddress,
     VolumeBasedFeed: volumeBasedFeedAddress,

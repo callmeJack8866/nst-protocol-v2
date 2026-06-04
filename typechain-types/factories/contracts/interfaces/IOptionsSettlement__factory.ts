@@ -556,6 +556,19 @@ const _abi = [
   {
     inputs: [
       {
+        internalType: "address",
+        name: "settlementConfirmation",
+        type: "address",
+      },
+    ],
+    name: "setSettlementConfirmation",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
         internalType: "uint256",
         name: "orderId",
         type: "uint256",

@@ -25,6 +25,8 @@ import type * as seat from "./seat";
 export type { seat };
 import type * as security from "./security";
 export type { security };
+import type * as settlement from "./settlement";
+export type { settlement };
 import type * as storage from "./storage";
 export type { storage };
 import type * as vault from "./vault";

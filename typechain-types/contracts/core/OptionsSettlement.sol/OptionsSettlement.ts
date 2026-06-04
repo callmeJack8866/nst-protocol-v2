@@ -52,6 +52,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "revokeRole"
       | "setConfig"
       | "setOptionsCore"
+      | "setSettlementConfirmation"
       | "settle"
       | "settleSellerDefault"
       | "supportsInterface"
@@ -183,6 +184,10 @@ export interface OptionsSettlementInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "setSettlementConfirmation",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "settle",
     values: [BigNumberish]
   ): string;
@@ -292,6 +297,10 @@ export interface OptionsSettlementInterface extends Interface {
   decodeFunctionResult(functionFragment: "setConfig", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "setOptionsCore",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setSettlementConfirmation",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
@@ -915,6 +924,12 @@ export interface OptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  setSettlementConfirmation: TypedContractMethod<
+    [_settlementConfirmation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   settle: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
   settleSellerDefault: TypedContractMethod<
@@ -1087,6 +1102,13 @@ export interface OptionsSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "setOptionsCore"
   ): TypedContractMethod<[_optionsCore: AddressLike], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "setSettlementConfirmation"
+  ): TypedContractMethod<
+    [_settlementConfirmation: AddressLike],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "settle"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
