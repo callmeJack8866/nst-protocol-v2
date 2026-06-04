@@ -61,10 +61,10 @@ export enum OrderStatus {
     LIVE = 4,
     WAITING_FINAL_FEED = 5,
     PENDING_SETTLEMENT = 6,
-    SETTLED = 7,
-    CANCELLED = 8,
+    ARBITRATION = 7,
+    SETTLED = 8,
     LIQUIDATED = 9,
-    ARBITRATION = 10,
+    CANCELLED = 10,
 }
 
 // 获取 Provider

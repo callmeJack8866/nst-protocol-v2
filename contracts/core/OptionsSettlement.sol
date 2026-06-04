@@ -552,15 +552,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (resultChanged) {
             initiatorReward = 11 * 1e18;
             vaultManager.transferReward(initiator, initiatorReward);
-
-            // 鐢ㄤ徊瑁佷环鏍奸噸鏂扮粨绠?
-            optionsCore.updateOrderPrice(orderId, arbitrationPrice);
-            _settleWithPrice(orderId, order, arbitrationPrice);
-        } else {
-            // 浠锋牸鏈敼鍙橈紝缁存寔鍘熺粨绠?
-            optionsCore.updateOrderPrice(orderId, arbitrationPrice);
         }
-        
+
+        optionsCore.updateOrderPrice(orderId, arbitrationPrice);
+        _settleWithPrice(orderId, order, arbitrationPrice);
+
         OrderStatus oldStatus = order.status;
         optionsCore.updateOrderStatus(orderId, OrderStatus.SETTLED);
         optionsCore.updateOrderSettledAt(orderId, block.timestamp);

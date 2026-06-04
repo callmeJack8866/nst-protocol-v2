@@ -416,6 +416,27 @@ describe("SettlementFundFlow", function () {
         settlement.connect(buyer).initiateArbitration(orderId)
       ).to.be.revertedWithCustomError(settlement, "CannotInitiateArbitration");
     });
+
+    it("settles funds when arbitration keeps the original final price", async function () {
+      const orderId = await createMatchedOrder();
+      await moveToLive(orderId);
+      await requestFinalSettlement(orderId, "2100");
+
+      await settlement.connect(buyer).initiateArbitration(orderId);
+      const buyerBeforeResolve = await usdt.balanceOf(buyer.address);
+
+      await expect(
+        settlement.connect(admin).resolveArbitration(orderId, ethers.parseEther("2100"), [feeder.address])
+      ).to.emit(settlement, "OrderSettled");
+
+      const buyerAfterResolve = await usdt.balanceOf(buyer.address);
+      expect(buyerAfterResolve).to.be.gt(buyerBeforeResolve);
+
+      const order = await optionsCore.getOrder(orderId);
+      expect(order.status).to.equal(8);
+      expect(order.currentMargin).to.equal(0);
+      expect(order.buyerCurrentMargin).to.equal(0);
+    });
   });
 
   describe("Arbitration window", function () {
