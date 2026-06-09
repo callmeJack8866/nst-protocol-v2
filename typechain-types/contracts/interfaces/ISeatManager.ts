@@ -23,11 +23,23 @@ import type {
 
 export interface ISeatManagerInterface extends Interface {
   getFunction(
-    nameOrSignature: "isValidSeat" | "updateExposure"
+    nameOrSignature:
+      | "canTakeOrder"
+      | "isValidSeat"
+      | "receivingWalletOf"
+      | "updateExposure"
   ): FunctionFragment;
 
   encodeFunctionData(
+    functionFragment: "canTakeOrder",
+    values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "isValidSeat",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "receivingWalletOf",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
@@ -36,7 +48,15 @@ export interface ISeatManagerInterface extends Interface {
   ): string;
 
   decodeFunctionResult(
+    functionFragment: "canTakeOrder",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "isValidSeat",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "receivingWalletOf",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -88,7 +108,19 @@ export interface ISeatManager extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  canTakeOrder: TypedContractMethod<
+    [seller: AddressLike, notional: BigNumberish],
+    [boolean],
+    "view"
+  >;
+
   isValidSeat: TypedContractMethod<[seller: AddressLike], [boolean], "view">;
+
+  receivingWalletOf: TypedContractMethod<
+    [seller: AddressLike],
+    [string],
+    "view"
+  >;
 
   updateExposure: TypedContractMethod<
     [seller: AddressLike, notional: BigNumberish, isAdd: boolean],
@@ -101,8 +133,18 @@ export interface ISeatManager extends BaseContract {
   ): T;
 
   getFunction(
+    nameOrSignature: "canTakeOrder"
+  ): TypedContractMethod<
+    [seller: AddressLike, notional: BigNumberish],
+    [boolean],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "isValidSeat"
   ): TypedContractMethod<[seller: AddressLike], [boolean], "view">;
+  getFunction(
+    nameOrSignature: "receivingWalletOf"
+  ): TypedContractMethod<[seller: AddressLike], [string], "view">;
   getFunction(
     nameOrSignature: "updateExposure"
   ): TypedContractMethod<

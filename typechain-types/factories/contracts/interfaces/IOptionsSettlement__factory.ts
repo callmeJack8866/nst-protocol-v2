@@ -358,6 +358,49 @@ const _abi = [
         type: "uint256",
       },
       {
+        indexed: true,
+        internalType: "address",
+        name: "seller",
+        type: "address",
+      },
+      {
+        indexed: false,
+        internalType: "uint256",
+        name: "amount",
+        type: "uint256",
+      },
+      {
+        indexed: false,
+        internalType: "uint256",
+        name: "newMargin",
+        type: "uint256",
+      },
+      {
+        indexed: false,
+        internalType: "uint256",
+        name: "remainingAmount",
+        type: "uint256",
+      },
+      {
+        indexed: false,
+        internalType: "uint256",
+        name: "timestamp",
+        type: "uint256",
+      },
+    ],
+    name: "SeatSettlementTopUp",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
         indexed: false,
         internalType: "bool",
         name: "fullDefault",
@@ -507,6 +550,45 @@ const _abi = [
         type: "uint256",
       },
     ],
+    name: "getSeatSettlementTopUp",
+    outputs: [
+      {
+        internalType: "uint256",
+        name: "requiredAmount",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "paidAmount",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "remainingAmount",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "deadline",
+        type: "uint256",
+      },
+      {
+        internalType: "uint8",
+        name: "topUpStatus",
+        type: "uint8",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+    ],
     name: "initiateArbitration",
     outputs: [],
     stateMutability: "payable",
@@ -557,6 +639,19 @@ const _abi = [
     inputs: [
       {
         internalType: "address",
+        name: "seatManager",
+        type: "address",
+      },
+    ],
+    name: "setSeatManager",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
         name: "settlementConfirmation",
         type: "address",
       },
@@ -593,6 +688,24 @@ const _abi = [
       },
     ],
     name: "settleSellerDefault",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "orderId",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
+        name: "amount",
+        type: "uint256",
+      },
+    ],
+    name: "topUpSeatSettlement",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",

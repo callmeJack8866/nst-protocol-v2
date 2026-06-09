@@ -34,12 +34,15 @@ export interface IOptionsSettlementInterface extends Interface {
       | "finalizeStaleExerciseToPendingSettlement"
       | "forceLiquidate"
       | "forceLiquidateMarginCall"
+      | "getSeatSettlementTopUp"
       | "initiateArbitration"
       | "recordDividend"
       | "resolveArbitration"
+      | "setSeatManager"
       | "setSettlementConfirmation"
       | "settle"
       | "settleSellerDefault"
+      | "topUpSeatSettlement"
       | "withdrawBuyerExcessMargin"
       | "withdrawExcessMargin"
   ): FunctionFragment;
@@ -55,6 +58,7 @@ export interface IOptionsSettlementInterface extends Interface {
       | "OrderLiquidated"
       | "OrderSettled"
       | "OrderStatusChanged"
+      | "SeatSettlementTopUp"
       | "SellerDefaultSettled"
   ): EventFragment;
 
@@ -91,6 +95,10 @@ export interface IOptionsSettlementInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "getSeatSettlementTopUp",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "initiateArbitration",
     values: [BigNumberish]
   ): string;
@@ -103,6 +111,10 @@ export interface IOptionsSettlementInterface extends Interface {
     values: [BigNumberish, BigNumberish, AddressLike[]]
   ): string;
   encodeFunctionData(
+    functionFragment: "setSeatManager",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setSettlementConfirmation",
     values: [AddressLike]
   ): string;
@@ -113,6 +125,10 @@ export interface IOptionsSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "settleSellerDefault",
     values: [BigNumberish, boolean]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "topUpSeatSettlement",
+    values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "withdrawBuyerExcessMargin",
@@ -153,6 +169,10 @@ export interface IOptionsSettlementInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "getSeatSettlementTopUp",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "initiateArbitration",
     data: BytesLike
   ): Result;
@@ -165,12 +185,20 @@ export interface IOptionsSettlementInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "setSeatManager",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "setSettlementConfirmation",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "settle", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "settleSellerDefault",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "topUpSeatSettlement",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -438,6 +466,37 @@ export namespace OrderStatusChangedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace SeatSettlementTopUpEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    seller: AddressLike,
+    amount: BigNumberish,
+    newMargin: BigNumberish,
+    remainingAmount: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    seller: string,
+    amount: bigint,
+    newMargin: bigint,
+    remainingAmount: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    seller: string;
+    amount: bigint;
+    newMargin: bigint;
+    remainingAmount: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace SellerDefaultSettledEvent {
   export type InputTuple = [
     orderId: BigNumberish,
@@ -557,6 +616,20 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  getSeatSettlementTopUp: TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [bigint, bigint, bigint, bigint, bigint] & {
+        requiredAmount: bigint;
+        paidAmount: bigint;
+        remainingAmount: bigint;
+        deadline: bigint;
+        topUpStatus: bigint;
+      }
+    ],
+    "view"
+  >;
+
   initiateArbitration: TypedContractMethod<
     [orderId: BigNumberish],
     [void],
@@ -579,6 +652,12 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  setSeatManager: TypedContractMethod<
+    [seatManager: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   setSettlementConfirmation: TypedContractMethod<
     [settlementConfirmation: AddressLike],
     [void],
@@ -589,6 +668,12 @@ export interface IOptionsSettlement extends BaseContract {
 
   settleSellerDefault: TypedContractMethod<
     [orderId: BigNumberish, fullDefault: boolean],
+    [void],
+    "nonpayable"
+  >;
+
+  topUpSeatSettlement: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -642,6 +727,21 @@ export interface IOptionsSettlement extends BaseContract {
     nameOrSignature: "forceLiquidateMarginCall"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "getSeatSettlementTopUp"
+  ): TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [bigint, bigint, bigint, bigint, bigint] & {
+        requiredAmount: bigint;
+        paidAmount: bigint;
+        remainingAmount: bigint;
+        deadline: bigint;
+        topUpStatus: bigint;
+      }
+    ],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "initiateArbitration"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "payable">;
   getFunction(
@@ -663,6 +763,9 @@ export interface IOptionsSettlement extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "setSeatManager"
+  ): TypedContractMethod<[seatManager: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setSettlementConfirmation"
   ): TypedContractMethod<
     [settlementConfirmation: AddressLike],
@@ -676,6 +779,13 @@ export interface IOptionsSettlement extends BaseContract {
     nameOrSignature: "settleSellerDefault"
   ): TypedContractMethod<
     [orderId: BigNumberish, fullDefault: boolean],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "topUpSeatSettlement"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -756,6 +866,13 @@ export interface IOptionsSettlement extends BaseContract {
     OrderStatusChangedEvent.InputTuple,
     OrderStatusChangedEvent.OutputTuple,
     OrderStatusChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "SeatSettlementTopUp"
+  ): TypedContractEvent<
+    SeatSettlementTopUpEvent.InputTuple,
+    SeatSettlementTopUpEvent.OutputTuple,
+    SeatSettlementTopUpEvent.OutputObject
   >;
   getEvent(
     key: "SellerDefaultSettled"
@@ -863,6 +980,17 @@ export interface IOptionsSettlement extends BaseContract {
       OrderStatusChangedEvent.InputTuple,
       OrderStatusChangedEvent.OutputTuple,
       OrderStatusChangedEvent.OutputObject
+    >;
+
+    "SeatSettlementTopUp(uint256,address,uint256,uint256,uint256,uint256)": TypedContractEvent<
+      SeatSettlementTopUpEvent.InputTuple,
+      SeatSettlementTopUpEvent.OutputTuple,
+      SeatSettlementTopUpEvent.OutputObject
+    >;
+    SeatSettlementTopUp: TypedContractEvent<
+      SeatSettlementTopUpEvent.InputTuple,
+      SeatSettlementTopUpEvent.OutputTuple,
+      SeatSettlementTopUpEvent.OutputObject
     >;
 
     "SellerDefaultSettled(uint256,bool,uint256,uint256,uint256)": TypedContractEvent<

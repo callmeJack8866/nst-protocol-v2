@@ -102,7 +102,7 @@ const formatAmount = (value: bigint) =>
 export function BuyerHall() {
   const { account, connect } = useWalletContext();
   const { getAllActiveRFQs, getQuotesForOrder, submitQuote, createSellerOrder, isConnected } = useOptions();
-  const { isSeatActive } = useSeatManager();
+  const { isSeatActive, getSeatCapacity } = useSeatManager();
   const navigate = useNavigate();
 
   const [sortMode, setSortMode] = useState<SortMode>('newest');
@@ -129,6 +129,8 @@ export function BuyerHall() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [seatActive, setSeatActive] = useState(false);
+  const [seatAvailableLimit, setSeatAvailableLimit] = useState<bigint>(0n);
+  const [seatSingleOrderLimit, setSeatSingleOrderLimit] = useState<bigint>(0n);
   const [quoteCounts, setQuoteCounts] = useState<Record<number, number>>({});
   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
 
@@ -151,7 +153,12 @@ export function BuyerHall() {
       const nextQuoteCounts = Object.fromEntries(summaries);
       setRfqs((orders as RFQOrder[]).filter((order) => (nextQuoteCounts[Number(order.orderId)] || 0) < MAX_QUOTES_PER_RFQ && !isMarketListingExpired(order)));
       setQuoteCounts(nextQuoteCounts);
-      if (account) setSeatActive(await isSeatActive(account));
+      if (account) {
+        setSeatActive(await isSeatActive(account));
+        const capacity = await getSeatCapacity(account);
+        setSeatAvailableLimit(capacity?.availableNotionalLimit ?? 0n);
+        setSeatSingleOrderLimit(capacity?.singleOrderLimit ?? 0n);
+      }
     } finally {
       setLoading(false);
     }
@@ -181,7 +188,9 @@ export function BuyerHall() {
   const quoteBlockedReason = (rfq: RFQOrder) => {
     if ((quoteCounts[Number(rfq.orderId)] || 0) >= MAX_QUOTES_PER_RFQ) return '报价已满';
     const sellerType = Number(rfq.sellerType || 0);
-    if (sellerType === 1 && !seatActive) return '该 RFQ 仅允许席位卖方报价。';
+    if (sellerType === 1 && !seatActive) return '该 RFQ 仅允许可接单的席位卖方报价。';
+    if (sellerType === 1 && seatSingleOrderLimit > 0n && rfq.notionalUSDT > seatSingleOrderLimit) return '订单名义本金超过席位单笔额度。';
+    if (sellerType === 1 && rfq.notionalUSDT > seatAvailableLimit) return '席位可用额度不足，暂不能报价。';
     if (sellerType === 2) {
       const designatedSeller = String(rfq.designatedSeller || ZERO_ADDRESS).toLowerCase();
       if (!account || designatedSeller !== account.toLowerCase()) return '该 RFQ 仅允许指定卖方地址报价。';

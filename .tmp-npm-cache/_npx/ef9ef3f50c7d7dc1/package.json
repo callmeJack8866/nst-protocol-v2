@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "hardhat": "^3.9.0"
+  },
+  "_npx": {
+    "packages": [
+      "hardhat"
+    ]
+  }
+}

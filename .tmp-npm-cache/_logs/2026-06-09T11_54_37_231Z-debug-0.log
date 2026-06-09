@@ -1,0 +1,640 @@
+0 verbose cli E:\nodejs\node.exe E:\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.6.2
+2 info using node@v24.11.1
+3 silly config load:file:E:\nodejs\node_modules\npm\npmrc
+4 silly config load:file:F:\Unstandardized_Products\NST\.npmrc
+5 silly config load:file:C:\Users\MT\.npmrc
+6 silly config load:file:E:\nodejs\node_global\etc\npmrc
+7 verbose title npm install
+8 verbose argv "--cache" ".tmp-npm-cache" "install"
+9 verbose logfile logs-max:10 dir:F:\Unstandardized_Products\NST\.tmp-npm-cache\_logs\2026-06-09T11_54_37_231Z-
+10 verbose logfile F:\Unstandardized_Products\NST\.tmp-npm-cache\_logs\2026-06-09T11_54_37_231Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 silly idealTree buildDeps
+14 silly reify mark retired [
+14 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@zksync\\contracts'
+14 silly reify ]
+15 silly reify mark retired [
+15 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\acorn',
+15 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn',
+15 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn.cmd',
+15 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn.ps1'
+15 silly reify ]
+16 silly reify mark retired [
+16 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\semver',
+16 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver',
+16 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver.cmd',
+16 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver.ps1'
+16 silly reify ]
+17 silly reify mark retired [
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\escodegen',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate.cmd',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate.ps1',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen.cmd',
+17 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen.ps1'
+17 silly reify ]
+18 silly reify mark retired [
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\esprima',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse.cmd',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse.ps1',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate.cmd',
+18 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate.ps1'
+18 silly reify ]
+19 silly reify mark retired [
+19 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\fast-xml-parser',
+19 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser',
+19 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser.cmd',
+19 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser.ps1'
+19 silly reify ]
+20 silly reify mark retired [
+20 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\flat',
+20 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat',
+20 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat.cmd',
+20 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat.ps1'
+20 silly reify ]
+21 silly reify mark retired [
+21 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ghost-testrpc',
+21 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc',
+21 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc.cmd',
+21 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc.ps1'
+21 silly reify ]
+22 silly reify mark retired [
+22 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\hardhat',
+22 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat',
+22 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat.cmd',
+22 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat.ps1'
+22 silly reify ]
+23 silly reify mark retired [
+23 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\handlebars',
+23 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars',
+23 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars.cmd',
+23 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars.ps1'
+23 silly reify ]
+24 silly reify mark retired [
+24 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\he',
+24 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he',
+24 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he.cmd',
+24 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he.ps1'
+24 silly reify ]
+25 silly reify mark retired [
+25 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\human-id',
+25 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id',
+25 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id.cmd',
+25 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id.ps1'
+25 silly reify ]
+26 silly reify mark retired [
+26 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\is-ci',
+26 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci',
+26 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci.cmd',
+26 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci.ps1'
+26 silly reify ]
+27 silly reify mark retired [
+27 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\is-docker',
+27 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker',
+27 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker.cmd',
+27 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker.ps1'
+27 silly reify ]
+28 silly reify mark retired [
+28 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\js-yaml',
+28 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml',
+28 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml.cmd',
+28 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml.ps1'
+28 silly reify ]
+29 silly reify mark retired [
+29 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\json5',
+29 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5',
+29 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5.cmd',
+29 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5.ps1'
+29 silly reify ]
+30 silly reify mark retired [
+30 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\mkdirp',
+30 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp',
+30 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp.cmd',
+30 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp.ps1'
+30 silly reify ]
+31 silly reify mark retired [
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\mocha',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha.cmd',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha.ps1',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha.cmd',
+31 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha.ps1'
+31 silly reify ]
+32 silly reify mark retired [
+32 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ndjson',
+32 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson',
+32 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson.cmd',
+32 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson.ps1'
+32 silly reify ]
+33 silly reify mark retired [
+33 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\nopt',
+33 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt',
+33 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt.cmd',
+33 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt.ps1'
+33 silly reify ]
+34 silly reify mark retired [
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\node-gyp-build',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build.cmd',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build.ps1',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional.cmd',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional.ps1',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test.cmd',
+34 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test.ps1'
+34 silly reify ]
+35 silly reify mark retired [
+35 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\patch-package',
+35 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package',
+35 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package.cmd',
+35 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package.ps1'
+35 silly reify ]
+36 silly reify mark retired [
+36 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\prettier',
+36 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier',
+36 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier.cmd',
+36 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier.ps1'
+36 silly reify ]
+37 silly reify mark retired [
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\esprima',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse.cmd',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse.ps1',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate.cmd',
+37 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate.ps1'
+37 silly reify ]
+38 silly reify mark retired [
+38 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\js-yaml',
+38 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml',
+38 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml.cmd',
+38 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml.ps1'
+38 silly reify ]
+39 silly reify mark retired [
+39 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\rimraf',
+39 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf',
+39 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf.cmd',
+39 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf.ps1'
+39 silly reify ]
+40 silly reify mark retired [
+40 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\rlp',
+40 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp',
+40 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.cmd',
+40 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.ps1'
+40 silly reify ]
+41 silly reify mark retired [
+41 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\sc-istanbul',
+41 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul',
+41 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul.cmd',
+41 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul.ps1'
+41 silly reify ]
+42 silly reify mark retired [
+42 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\sha.js',
+42 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js',
+42 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js.cmd',
+42 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js.ps1'
+42 silly reify ]
+43 silly reify mark retired [
+43 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\semver',
+43 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver',
+43 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver.cmd',
+43 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver.ps1'
+43 silly reify ]
+44 silly reify mark retired [
+44 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\shelljs',
+44 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs',
+44 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs.cmd',
+44 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs.ps1'
+44 silly reify ]
+45 silly reify mark retired [
+45 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\solc',
+45 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs',
+45 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs.cmd',
+45 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs.ps1'
+45 silly reify ]
+46 silly reify mark retired [
+46 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\solidity-coverage',
+46 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage',
+46 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage.cmd',
+46 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage.ps1'
+46 silly reify ]
+47 silly reify mark retired [
+47 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\which',
+47 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which',
+47 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which.cmd',
+47 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which.ps1'
+47 silly reify ]
+48 silly reify mark retired [
+48 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ts-command-line-args',
+48 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown',
+48 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown.cmd',
+48 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown.ps1'
+48 silly reify ]
+49 silly reify mark retired [
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ts-node',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node.ps1',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd.ps1',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm.ps1',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script.ps1',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only.ps1',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script.cmd',
+49 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script.ps1'
+49 silly reify ]
+50 silly reify mark retired [
+50 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\typechain',
+50 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain',
+50 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain.cmd',
+50 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain.ps1'
+50 silly reify ]
+51 silly reify mark retired [
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\typescript',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc.cmd',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc.ps1',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver.cmd',
+51 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver.ps1'
+51 silly reify ]
+52 silly reify mark retired [
+52 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\uglify-js',
+52 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs',
+52 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs.cmd',
+52 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs.ps1'
+52 silly reify ]
+53 silly reify mark retired [
+53 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\@ethereumjs\\rlp',
+53 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp',
+53 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp.cmd',
+53 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp.ps1'
+53 silly reify ]
+54 silly reify mark retired [
+54 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\which',
+54 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which',
+54 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which.cmd',
+54 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which.ps1'
+54 silly reify ]
+55 silly reify mark retired [
+55 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\uuid',
+55 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid',
+55 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid.cmd',
+55 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid.ps1'
+55 silly reify ]
+56 silly reify mark retired [
+56 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\semver',
+56 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver',
+56 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver.cmd',
+56 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver.ps1'
+56 silly reify ]
+57 silly reify mark retired [
+57 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\semver',
+57 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver',
+57 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver.cmd',
+57 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver.ps1'
+57 silly reify ]
+58 silly reify mark retired [
+58 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\cli',
+58 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset',
+58 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset.cmd',
+58 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset.ps1'
+58 silly reify ]
+59 silly reify mark retired [
+59 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\semver',
+59 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver',
+59 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver.cmd',
+59 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver.ps1'
+59 silly reify ]
+60 silly reify mark retired [
+60 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\semver',
+60 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver',
+60 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver.cmd',
+60 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver.ps1'
+60 silly reify ]
+61 silly reify mark retired [
+61 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@ethereumjs\\rlp',
+61 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp',
+61 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.cmd',
+61 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.ps1'
+61 silly reify ]
+62 silly reify mark retired [
+62 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\hardhat-upgrades',
+62 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project',
+62 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project.cmd',
+62 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project.ps1'
+62 silly reify ]
+63 silly reify mark retired [
+63 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\upgrades-core',
+63 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core',
+63 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core.cmd',
+63 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core.ps1'
+63 silly reify ]
+64 silly reify moves {
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@zksync\\contracts': 'F:\\Unstandardized_Products\\NST\\node_modules\\@zksync\\.contracts-23qKa2iT',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\acorn': 'F:\\Unstandardized_Products\\NST\\node_modules\\.acorn-lCv9hlum',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.acorn-k5DIqLjm',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.acorn.cmd-ID1Ssgfg',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\acorn.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.acorn.ps1-XMUHcDXO',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.semver-6aY5S4iM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\.semver-VIpq4vvO',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\.semver.cmd-tz4Cv6rK',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\cross-spawn\\node_modules\\.bin\\.semver.ps1-siaSQ6Mh',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\escodegen': 'F:\\Unstandardized_Products\\NST\\node_modules\\.escodegen-iIYjtYsL',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esgenerate-WkN0Fg34',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esgenerate.cmd-rDC0WZ6v',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esgenerate.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esgenerate.ps1-habajUqN',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.escodegen-LaKUXoHa',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.escodegen.cmd-7zqmes4W',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\escodegen.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.escodegen.ps1-XzgU5wnS',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\esprima': 'F:\\Unstandardized_Products\\NST\\node_modules\\.esprima-sA4GLvbk',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esparse-yoSKb4ka',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esparse.cmd-J5TI9zZi',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esparse.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esparse.ps1-9Xo37XBU',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esvalidate-DpoTBDz2',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esvalidate.cmd-5r2GotRg',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\esvalidate.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.esvalidate.ps1-nDzGyKFj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\fast-xml-parser': 'F:\\Unstandardized_Products\\NST\\node_modules\\.fast-xml-parser-aEeypLEL',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.fxparser-6kLZp6uh',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.fxparser.cmd-ZcB6KWCY',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\fxparser.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.fxparser.ps1-Zi7d1u6A',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\flat': 'F:\\Unstandardized_Products\\NST\\node_modules\\.flat-S2ecyoVo',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.flat-fjWhZcvj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.flat.cmd-uE6UwIIp',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\flat.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.flat.ps1-QMonQyYJ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ghost-testrpc': 'F:\\Unstandardized_Products\\NST\\node_modules\\.ghost-testrpc-TThbgzpG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.testrpc-sc-vrpdh63A',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.testrpc-sc.cmd-SUWLrZWq',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\testrpc-sc.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.testrpc-sc.ps1-ElJN9XMM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\hardhat': 'F:\\Unstandardized_Products\\NST\\node_modules\\.hardhat-ARj2R1nk',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.hardhat-R5X6JiFM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.hardhat.cmd-1Ne0ev7P',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\hardhat.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.hardhat.ps1-LJBl3UVt',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\handlebars': 'F:\\Unstandardized_Products\\NST\\node_modules\\.handlebars-VVGypwls',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.handlebars-hDOdNYFf',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.handlebars.cmd-JP3BC9KZ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\handlebars.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.handlebars.ps1-lfaDEqSI',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\he': 'F:\\Unstandardized_Products\\NST\\node_modules\\.he-3hTczU2m',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.he-C7Z0MtI9',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.he.cmd-PLuz4YGZ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\he.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.he.ps1-dp6O8agV',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\human-id': 'F:\\Unstandardized_Products\\NST\\node_modules\\.human-id-3gALyuRo',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.human-id-ynihjLBV',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.human-id.cmd-W3yro7QL',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\human-id.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.human-id.ps1-2YtpOEET',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\is-ci': 'F:\\Unstandardized_Products\\NST\\node_modules\\.is-ci-GWfJTl3m',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-ci-tDqtp7VN',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-ci.cmd-HuJ5GNbd',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-ci.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-ci.ps1-knGgUiKd',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\is-docker': 'F:\\Unstandardized_Products\\NST\\node_modules\\.is-docker-G1uPoTD1',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-docker-qzhGE9gB',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-docker.cmd-VEAa6UcV',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\is-docker.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.is-docker.ps1-0LAx5Hlx',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\js-yaml': 'F:\\Unstandardized_Products\\NST\\node_modules\\.js-yaml-krtYhEB5',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.js-yaml-1EqCver6',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.js-yaml.cmd-VyYsiELc',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\js-yaml.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.js-yaml.ps1-bmXjU3os',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\json5': 'F:\\Unstandardized_Products\\NST\\node_modules\\.json5-Rqf3Hdop',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.json5-Z5Na1ZPX',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.json5.cmd-RwmFT5iT',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\json5.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.json5.ps1-Vy0CUyy4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\mkdirp': 'F:\\Unstandardized_Products\\NST\\node_modules\\.mkdirp-0q22Zz6K',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mkdirp-JAUxZFX5',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mkdirp.cmd-zWLuWgZP',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mkdirp.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mkdirp.ps1-bIHeaiOQ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\mocha': 'F:\\Unstandardized_Products\\NST\\node_modules\\.mocha-3YCcGF8m',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mocha-Al5wy58E',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mocha.cmd-fhJWjky4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\mocha.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.mocha.ps1-H4pjFDz1',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\._mocha-3g02OQPd',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\._mocha.cmd-N3hm9cFQ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\_mocha.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\._mocha.ps1-epkIGkMs',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ndjson': 'F:\\Unstandardized_Products\\NST\\node_modules\\.ndjson-9FhML6qG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ndjson-nRE7pg9f',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ndjson.cmd-zPHcNDWt',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ndjson.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ndjson.ps1-LngUXfDf',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\nopt': 'F:\\Unstandardized_Products\\NST\\node_modules\\.nopt-taUigVHp',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.nopt-pbvIUPti',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.nopt.cmd-1EbbhPgx',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\nopt.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.nopt.ps1-DdV4dQOB',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\node-gyp-build': 'F:\\Unstandardized_Products\\NST\\node_modules\\.node-gyp-build-TmEWnMlX',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-8KVj9JRJ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build.cmd-DHeD57L5',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build.ps1-wc5TQgMg',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-optional-DLLYHtCV',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-optional.cmd-XEVoC6sM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-optional.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-optional.ps1-95toPwxv',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-test-eHIpDREe',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-test.cmd-HB7O9hP1',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\node-gyp-build-test.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.node-gyp-build-test.ps1-EHO76QYM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\patch-package': 'F:\\Unstandardized_Products\\NST\\node_modules\\.patch-package-q39kPQpS',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.patch-package-R4HTnOiS',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.patch-package.cmd-U1GXhN8A',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\patch-package.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.patch-package.ps1-AOcBpLBj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\prettier': 'F:\\Unstandardized_Products\\NST\\node_modules\\.prettier-Ql2HFybY',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.prettier-r13e0Enk',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.prettier.cmd-QwJtTBt3',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\prettier.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.prettier.ps1-aABccDVq',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\esprima': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.esprima-hojCqC5R',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esparse-VCy83YUX',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esparse.cmd-A2BTctxn',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esparse.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esparse.ps1-j2Qpucaa',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esvalidate-Emr2a93x',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esvalidate.cmd-tSiwJxwf',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\esvalidate.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.esvalidate.ps1-MM2Sj2wh',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\js-yaml': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.js-yaml-PDqFGlUV',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.js-yaml-0t0GmrmI',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.js-yaml.cmd-PISnqw7a',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\js-yaml.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\read-yaml-file\\node_modules\\.bin\\.js-yaml.ps1-53hNGYsp',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\rimraf': 'F:\\Unstandardized_Products\\NST\\node_modules\\.rimraf-QrlUfCmr',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rimraf-eNl4QYr4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rimraf.cmd-vwJAgEd5',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rimraf.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rimraf.ps1-IryG3ImK',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\rlp': 'F:\\Unstandardized_Products\\NST\\node_modules\\.rlp-Ld2WgF20',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rlp-pZy7YYX9',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rlp.cmd-RQjyWuCa',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\rlp.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.rlp.ps1-sEDVA7He',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\sc-istanbul': 'F:\\Unstandardized_Products\\NST\\node_modules\\.sc-istanbul-a5ggc0O1',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.istanbul-sqVtGN0b',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.istanbul.cmd-djzEIlnT',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\istanbul.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.istanbul.ps1-BSUYsqcj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\sha.js': 'F:\\Unstandardized_Products\\NST\\node_modules\\.sha.js-g1Xz7kBC',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.sha.js-Wly9zfS4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.sha.js.cmd-oni4Truz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\sha.js.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.sha.js.ps1-w0PCwcrb',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\.semver-wJHwWFUb',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.semver-SYc52rPz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.semver.cmd-pEJIs7r7',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.semver.ps1-RTDMqmqu',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\shelljs': 'F:\\Unstandardized_Products\\NST\\node_modules\\.shelljs-mdy9pLKl',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.shjs-MjeY8A6Y',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.shjs.cmd-Om2zgPU4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\shjs.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.shjs.ps1-tFaYP2Xi',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\solc': 'F:\\Unstandardized_Products\\NST\\node_modules\\.solc-3W45CFSy',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solcjs-VSAvPp04',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solcjs.cmd-iDnOQBYu',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solcjs.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solcjs.ps1-xj4zLbFY',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\solidity-coverage': 'F:\\Unstandardized_Products\\NST\\node_modules\\.solidity-coverage-k4ANAGlK',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solidity-coverage-uc42IdbR',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solidity-coverage.cmd-NWw3zSCF',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\solidity-coverage.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.solidity-coverage.ps1-25uCPnLj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\which': 'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.which-KKATCCZe',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which': 'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\.node-which-B9ZmYmW2',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\.node-which.cmd-WVKCgCsv',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\node-which.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\spawndamnit\\node_modules\\.bin\\.node-which.ps1-WqkuP806',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ts-command-line-args': 'F:\\Unstandardized_Products\\NST\\node_modules\\.ts-command-line-args-2asMcUld',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.write-markdown-r22T7CLs',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.write-markdown.cmd-AhMA72wq',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\write-markdown.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.write-markdown.ps1-rOLmhs2S',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\ts-node': 'F:\\Unstandardized_Products\\NST\\node_modules\\.ts-node-BeZ1RY3F',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-Du17QNKG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node.cmd-jT5GHKyH',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node.ps1-IHNyZiuo',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-cwd-utYixwwA',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-cwd.cmd-wOGEv8Bz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-cwd.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-cwd.ps1-UMA3t3I2',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-esm-9WFgcTPG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-esm.cmd-tw1FAOlL',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-esm.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-esm.ps1-l5qnOB2m',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-script-k4OcjnYq',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-script.cmd-Qwgxd9Kb',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-script.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-script.ps1-WdlDJfC4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-transpile-only-4QzbIvEN',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-transpile-only.cmd-ql8yZ1EN',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-node-transpile-only.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-node-transpile-only.ps1-ET0W0wcj',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-script-um53OSHc',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-script.cmd-Tpcirzfw',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\ts-script.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.ts-script.ps1-J3shIZJ6',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\typechain': 'F:\\Unstandardized_Products\\NST\\node_modules\\.typechain-Mwp3lSc0',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.typechain-t98q9nPv',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.typechain.cmd-ICjKBKze',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\typechain.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.typechain.ps1-dPwX6pcS',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\typescript': 'F:\\Unstandardized_Products\\NST\\node_modules\\.typescript-XrEcetiv',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsc-5HpJHQ2U',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsc.cmd-oGKKpHpt',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsc.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsc.ps1-weTIYwko',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsserver-KZjny9Rv',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsserver.cmd-hhfaiK22',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\tsserver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.tsserver.ps1-40MSRtrr',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\uglify-js': 'F:\\Unstandardized_Products\\NST\\node_modules\\.uglify-js-dgjUsIx5',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uglifyjs-EMqrvBHG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uglifyjs.cmd-TQvnL5IJ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uglifyjs.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uglifyjs.ps1-xDX0G2ky',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\@ethereumjs\\rlp': 'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\@ethereumjs\\.rlp-Cmfoj3jf',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp': 'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\.rlp-j4fR908K',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\.rlp.cmd-S0QN1crg',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\rlp.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\web3-utils\\node_modules\\.bin\\.rlp.ps1-SJQMtF6D',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\which': 'F:\\Unstandardized_Products\\NST\\node_modules\\.which-q0COeRXz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.which-xAezyfpp',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.which.cmd-NwVVk9ZR',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\which.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.which.ps1-X6sn9HSk',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\uuid': 'F:\\Unstandardized_Products\\NST\\node_modules\\.uuid-bFc3zs2T',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uuid-00YlCLDx',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uuid.cmd-H5Csmo9Z',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\uuid.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.uuid.ps1-PVrv7Bw9',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.semver-Rj6NXT0b',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\.semver-cfCh6D3s',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\.semver.cmd-Vy7OtblJ',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\apply-release-plan\\node_modules\\.bin\\.semver.ps1-D6eIZ9Js',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.semver-XZW53hgO',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\.semver-TqqqJm47',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\.semver.cmd-vdGdUqYB',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\@chainlink\\contracts\\node_modules\\.bin\\.semver.ps1-nKcO6NzN',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\cli': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\.cli-GZSbmWDD',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.changeset-yJsn5ISz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.changeset.cmd-MyocjcXs',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\changeset.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.changeset.ps1-38JMhGWe',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.semver-Tdr9zxbG',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\.semver-R2kmVeVz',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\.semver.cmd-vdVmjKAM',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\assemble-release-plan\\node_modules\\.bin\\.semver.ps1-ONLLqJ5w',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.semver-DgzIlx63',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\.semver-xx7FMZw8',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\.semver.cmd-uP7XAOSc',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\semver.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\@changesets\\get-dependents-graph\\node_modules\\.bin\\.semver.ps1-I7xa1Q0q',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@ethereumjs\\rlp': 'F:\\Unstandardized_Products\\NST\\node_modules\\@ethereumjs\\.rlp-NSErnWIm',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\hardhat-upgrades': 'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\.hardhat-upgrades-NJVuPf2V',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.migrate-oz-cli-project-q6mIeehs',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.migrate-oz-cli-project.cmd-SvuQy0EC',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\migrate-oz-cli-project.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.migrate-oz-cli-project.ps1-FZscvvd4',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\upgrades-core': 'F:\\Unstandardized_Products\\NST\\node_modules\\@openzeppelin\\.upgrades-core-njvi7219',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.openzeppelin-upgrades-core-z6QRLmFm',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core.cmd': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.openzeppelin-upgrades-core.cmd-Ekyl5Fii',
+64 silly reify   'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\openzeppelin-upgrades-core.ps1': 'F:\\Unstandardized_Products\\NST\\node_modules\\.bin\\.openzeppelin-upgrades-core.ps1-qjLsOyD8'
+64 silly reify }
+65 warn skipping integrity check for git dependency ssh://git@github.com/matter-labs/era-contracts.git
+66 http cache @changesets/cli@https://registry.npmmirror.com/@changesets/cli/-/cli-2.29.8.tgz 2ms (cache hit)
+67 http cache @openzeppelin/upgrades-core@https://registry.npmmirror.com/@openzeppelin/upgrades-core/-/upgrades-core-1.44.2.tgz 0ms (cache hit)
+68 http cache @openzeppelin/hardhat-upgrades@https://registry.npmmirror.com/@openzeppelin/hardhat-upgrades/-/hardhat-upgrades-3.9.1.tgz 1ms (cache hit)
+69 http cache which@https://registry.npmmirror.com/which/-/which-1.3.1.tgz 0ms (cache hit)
+70 http cache uglify-js@https://registry.npmmirror.com/uglify-js/-/uglify-js-3.19.3.tgz 0ms (cache hit)
+71 http cache typescript@https://registry.npmmirror.com/typescript/-/typescript-5.9.3.tgz 1ms (cache hit)
+72 http cache uuid@https://registry.npmmirror.com/uuid/-/uuid-8.3.2.tgz 0ms (cache hit)
+73 http cache typechain@https://registry.npmmirror.com/typechain/-/typechain-8.3.2.tgz 0ms (cache hit)
+74 http cache solidity-coverage@https://registry.npmmirror.com/solidity-coverage/-/solidity-coverage-0.8.17.tgz 0ms (cache hit)
+75 http cache ts-command-line-args@https://registry.npmmirror.com/ts-command-line-args/-/ts-command-line-args-2.5.1.tgz 1ms (cache hit)
+76 http cache solc@https://registry.npmmirror.com/solc/-/solc-0.8.26.tgz 0ms (cache hit)
+77 http cache shelljs@https://registry.npmmirror.com/shelljs/-/shelljs-0.8.5.tgz 0ms (cache hit)
+78 http cache semver@https://registry.npmmirror.com/semver/-/semver-6.3.1.tgz 0ms (cache hit)
+79 http cache sha.js@https://registry.npmmirror.com/sha.js/-/sha.js-2.4.12.tgz 0ms (cache hit)
+80 http cache rlp@https://registry.npmmirror.com/rlp/-/rlp-2.2.7.tgz 0ms (cache hit)
+81 http cache sc-istanbul@https://registry.npmmirror.com/sc-istanbul/-/sc-istanbul-0.4.6.tgz 0ms (cache hit)
+82 http cache rimraf@https://registry.npmmirror.com/rimraf/-/rimraf-2.7.1.tgz 0ms (cache hit)
+83 http cache prettier@https://registry.npmmirror.com/prettier/-/prettier-2.8.8.tgz 0ms (cache hit)
+84 http cache patch-package@https://registry.npmmirror.com/patch-package/-/patch-package-6.5.1.tgz 0ms (cache hit)
+85 http cache node-gyp-build@https://registry.npmmirror.com/node-gyp-build/-/node-gyp-build-4.8.4.tgz 0ms (cache hit)
+86 http cache ndjson@https://registry.npmmirror.com/ndjson/-/ndjson-2.0.0.tgz 0ms (cache hit)
+87 http cache mocha@https://registry.npmmirror.com/mocha/-/mocha-10.8.2.tgz 0ms (cache hit)
+88 http cache nopt@https://registry.npmmirror.com/nopt/-/nopt-3.0.6.tgz 0ms (cache hit)
+89 http cache js-yaml@https://registry.npmmirror.com/js-yaml/-/js-yaml-4.1.1.tgz 0ms (cache hit)
+90 http cache is-docker@https://registry.npmmirror.com/is-docker/-/is-docker-2.2.1.tgz 0ms (cache hit)
+91 http cache ts-node@https://registry.npmmirror.com/ts-node/-/ts-node-10.9.2.tgz 0ms (cache hit)
+92 http cache mkdirp@https://registry.npmmirror.com/mkdirp/-/mkdirp-0.5.6.tgz 0ms (cache hit)
+93 http cache is-ci@https://registry.npmmirror.com/is-ci/-/is-ci-2.0.0.tgz 0ms (cache hit)
+94 http cache human-id@https://registry.npmmirror.com/human-id/-/human-id-4.1.3.tgz 0ms (cache hit)
+95 http cache hardhat@https://registry.npmmirror.com/hardhat/-/hardhat-2.28.0.tgz 0ms (cache hit)
+96 http cache flat@https://registry.npmmirror.com/flat/-/flat-5.0.2.tgz 0ms (cache hit)
+97 http cache ghost-testrpc@https://registry.npmmirror.com/ghost-testrpc/-/ghost-testrpc-0.0.2.tgz 0ms (cache hit)
+98 http cache fast-xml-parser@https://registry.npmmirror.com/fast-xml-parser/-/fast-xml-parser-5.7.2.tgz 0ms (cache hit)
+99 http cache @ethereumjs/rlp@https://registry.npmmirror.com/@ethereumjs/rlp/-/rlp-5.0.2.tgz 0ms (cache hit)
+100 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 0ms (cache hit)
+101 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 0ms (cache hit)
+102 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 0ms (cache hit)
+103 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 0ms (cache hit)
+104 http cache he@https://registry.npmmirror.com/he/-/he-1.2.0.tgz 0ms (cache hit)
+105 http cache handlebars@https://registry.npmmirror.com/handlebars/-/handlebars-4.7.8.tgz 0ms (cache hit)
+106 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 1ms (cache hit)
+107 http cache esprima@https://registry.npmmirror.com/esprima/-/esprima-2.7.3.tgz 0ms (cache hit)
+108 http cache acorn@https://registry.npmmirror.com/acorn/-/acorn-8.15.0.tgz 0ms (cache hit)
+109 http cache @ethereumjs/rlp@https://registry.npmmirror.com/@ethereumjs/rlp/-/rlp-4.0.1.tgz 0ms (cache hit)
+110 http cache which@https://registry.npmmirror.com/which/-/which-2.0.2.tgz 0ms (cache hit)
+111 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.7.3.tgz 0ms (cache hit)
+112 http cache mkdirp@https://registry.npmmirror.com/mkdirp/-/mkdirp-1.0.4.tgz 0ms (cache hit)
+113 http cache semver@https://registry.npmmirror.com/semver/-/semver-5.7.2.tgz 0ms (cache hit)
+114 http cache json5@https://registry.npmmirror.com/json5/-/json5-2.2.3.tgz 0ms (cache hit)
+115 http cache esprima@https://registry.npmmirror.com/esprima/-/esprima-4.0.1.tgz 0ms (cache hit)
+116 http cache js-yaml@https://registry.npmmirror.com/js-yaml/-/js-yaml-3.14.2.tgz 1ms (cache hit)
+117 http cache semver@https://registry.npmmirror.com/semver/-/semver-5.7.2.tgz 1ms (cache hit)
+118 http cache escodegen@https://registry.npmmirror.com/escodegen/-/escodegen-1.8.1.tgz 0ms (cache hit)
+119 http cache semver@https://registry.npmmirror.com/semver/-/semver-5.7.2.tgz 0ms (cache hit)
+120 http cache js-yaml@https://registry.npmmirror.com/js-yaml/-/js-yaml-3.14.2.tgz 0ms (cache hit)
+121 http cache esprima@https://registry.npmmirror.com/esprima/-/esprima-4.0.1.tgz 0ms (cache hit)
+122 warn deprecated rimraf@2.7.1: Rimraf versions prior to v4 are no longer supported
+123 http fetch GET 200 https://codeload.github.com/matter-labs/era-contracts/tar.gz/446d391d34bdb48255d5f8fef8a8248925fc98b9 1528ms (cache revalidated)
+124 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+125 warn gitignore-fallback No .npmignore file found, using .gitignore for file exclusion. Consider creating a .npmignore file to explicitly control published files.

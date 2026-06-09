@@ -7,5 +7,7 @@ pragma solidity ^0.8.20;
  */
 interface ISeatManager {
     function isValidSeat(address seller) external view returns (bool);
+    function canTakeOrder(address seller, uint256 notional) external view returns (bool);
     function updateExposure(address seller, uint256 notional, bool isAdd) external;
+    function receivingWalletOf(address seller) external view returns (address);
 }

@@ -209,6 +209,9 @@ async function main() {
   await (await vaultManager.grantRole(VAULT_OPERATOR_ROLE, optionsSettlementAddress)).wait();
   await (await optionsCore.grantRole(SETTLEMENT_ROLE, optionsSettlementAddress)).wait();
   await (await optionsSettlement.setSettlementConfirmation(settlementConfirmationAddress)).wait();
+  await (await optionsSettlement.setSeatManager(seatManagerAddress)).wait();
+  await (await seatManager.grantOptionsCoreRole(quoteModuleAddress)).wait();
+  await (await seatManager.grantOptionsCoreRole(optionsSettlementAddress)).wait();
   await (await optionsCore.grantRole(FEED_PROTOCOL_ROLE, feedProtocolAddress)).wait();
   await (await optionsCore.grantRole(FEED_PROTOCOL_ROLE, volumeBasedFeedAddress)).wait();
   await (await feedProtocol.grantRole(PROTOCOL_ROLE, optionsCoreAddress)).wait();

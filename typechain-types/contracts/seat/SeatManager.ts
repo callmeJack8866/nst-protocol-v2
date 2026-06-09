@@ -64,6 +64,8 @@ export interface SeatManagerInterface extends Interface {
       | "getAllSeatOwners"
       | "getRoleAdmin"
       | "getSeat"
+      | "getSeatAccount"
+      | "getSeatCapacity"
       | "getSeatCount"
       | "grantOptionsCoreRole"
       | "grantRole"
@@ -75,14 +77,18 @@ export interface SeatManagerInterface extends Interface {
       | "paused"
       | "proxiableUUID"
       | "reactivateSeat"
+      | "receivingWalletOf"
       | "registerSeat"
+      | "registerSeatWithWallet"
       | "renounceRole"
       | "revokeRole"
       | "seatOwners"
       | "seats"
       | "setConfig"
       | "setNSTToken"
+      | "setReceivingWallet"
       | "setSeatParams"
+      | "setSeatRiskParams"
       | "stakeNST"
       | "supportsInterface"
       | "unpause"
@@ -104,6 +110,7 @@ export interface SeatManagerInterface extends Interface {
       | "NSTStaked"
       | "NSTUnstaked"
       | "Paused"
+      | "ReceivingWalletUpdated"
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
@@ -111,6 +118,8 @@ export interface SeatManagerInterface extends Interface {
       | "SeatParamsUpdated"
       | "SeatReactivated"
       | "SeatRegistered"
+      | "SeatRegisteredWithWallet"
+      | "SeatRiskParamsUpdated"
       | "Unpaused"
       | "Upgraded"
   ): EventFragment;
@@ -153,6 +162,14 @@ export interface SeatManagerInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "getSeatAccount",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getSeatCapacity",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "getSeatCount",
     values?: undefined
   ): string;
@@ -188,8 +205,16 @@ export interface SeatManagerInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "receivingWalletOf",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "registerSeat",
     values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "registerSeatWithWallet",
+    values: [AddressLike, BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "renounceRole",
@@ -213,8 +238,16 @@ export interface SeatManagerInterface extends Interface {
     values: [AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "setReceivingWallet",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
     functionFragment: "setSeatParams",
     values: [AddressLike, BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setSeatRiskParams",
+    values: [AddressLike, BigNumberish, BigNumberish, BigNumberish, boolean]
   ): string;
   encodeFunctionData(
     functionFragment: "stakeNST",
@@ -279,6 +312,14 @@ export interface SeatManagerInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "getSeat", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "getSeatAccount",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getSeatCapacity",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "getSeatCount",
     data: BytesLike
   ): Result;
@@ -305,7 +346,15 @@ export interface SeatManagerInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "receivingWalletOf",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "registerSeat",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "registerSeatWithWallet",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -321,7 +370,15 @@ export interface SeatManagerInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "setReceivingWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "setSeatParams",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setSeatRiskParams",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "stakeNST", data: BytesLike): Result;
@@ -485,6 +542,31 @@ export namespace PausedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace ReceivingWalletUpdatedEvent {
+  export type InputTuple = [
+    owner: AddressLike,
+    oldReceivingWallet: AddressLike,
+    newReceivingWallet: AddressLike,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    owner: string,
+    oldReceivingWallet: string,
+    newReceivingWallet: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    owner: string;
+    oldReceivingWallet: string;
+    newReceivingWallet: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace RoleAdminChangedEvent {
   export type InputTuple = [
     role: BytesLike,
@@ -624,6 +706,65 @@ export namespace SeatRegisteredEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace SeatRegisteredWithWalletEvent {
+  export type InputTuple = [
+    owner: AddressLike,
+    receivingWallet: AddressLike,
+    depositAmount: BigNumberish,
+    maxExposure: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    owner: string,
+    receivingWallet: string,
+    depositAmount: bigint,
+    maxExposure: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    owner: string;
+    receivingWallet: string;
+    depositAmount: bigint;
+    maxExposure: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace SeatRiskParamsUpdatedEvent {
+  export type InputTuple = [
+    owner: AddressLike,
+    requiredDeposit: BigNumberish,
+    maxExposure: BigNumberish,
+    singleOrderLimit: BigNumberish,
+    canAcceptOrder: boolean,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    owner: string,
+    requiredDeposit: bigint,
+    maxExposure: bigint,
+    singleOrderLimit: bigint,
+    canAcceptOrder: boolean,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    owner: string;
+    requiredDeposit: bigint;
+    maxExposure: bigint;
+    singleOrderLimit: bigint;
+    canAcceptOrder: boolean;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace UnpausedEvent {
   export type InputTuple = [account: AddressLike];
   export type OutputTuple = [account: string];
@@ -723,6 +864,36 @@ export interface SeatManager extends BaseContract {
     "view"
   >;
 
+  getSeatAccount: TypedContractMethod<
+    [owner: AddressLike],
+    [
+      [string, string, boolean, boolean] & {
+        paymentWallet: string;
+        receivingWallet: string;
+        registered: boolean;
+        isActive: boolean;
+      }
+    ],
+    "view"
+  >;
+
+  getSeatCapacity: TypedContractMethod<
+    [owner: AddressLike],
+    [
+      [bigint, bigint, bigint, bigint, bigint, bigint, boolean, boolean] & {
+        seatMarginRequired: bigint;
+        seatMarginPaid: bigint;
+        usedNotionalLimit: bigint;
+        totalNotionalLimit: bigint;
+        singleOrderLimit: bigint;
+        availableNotionalLimit: bigint;
+        canAcceptOrder: boolean;
+        isActive: boolean;
+      }
+    ],
+    "view"
+  >;
+
   getSeatCount: TypedContractMethod<[], [bigint], "view">;
 
   grantOptionsCoreRole: TypedContractMethod<
@@ -770,8 +941,20 @@ export interface SeatManager extends BaseContract {
     "nonpayable"
   >;
 
+  receivingWalletOf: TypedContractMethod<
+    [seller: AddressLike],
+    [string],
+    "view"
+  >;
+
   registerSeat: TypedContractMethod<
     [depositAmount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  registerSeatWithWallet: TypedContractMethod<
+    [receivingWallet: AddressLike, depositAmount: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -814,11 +997,29 @@ export interface SeatManager extends BaseContract {
     "nonpayable"
   >;
 
+  setReceivingWallet: TypedContractMethod<
+    [receivingWallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
   setSeatParams: TypedContractMethod<
     [
       seller: AddressLike,
       depositAmount: BigNumberish,
       maxExposure: BigNumberish
+    ],
+    [void],
+    "nonpayable"
+  >;
+
+  setSeatRiskParams: TypedContractMethod<
+    [
+      seller: AddressLike,
+      requiredDeposit: BigNumberish,
+      maxExposure: BigNumberish,
+      singleOrderLimit: BigNumberish,
+      canAcceptOrder: boolean
     ],
     [void],
     "nonpayable"
@@ -905,6 +1106,38 @@ export interface SeatManager extends BaseContract {
     nameOrSignature: "getSeat"
   ): TypedContractMethod<[owner: AddressLike], [SeatStructOutput], "view">;
   getFunction(
+    nameOrSignature: "getSeatAccount"
+  ): TypedContractMethod<
+    [owner: AddressLike],
+    [
+      [string, string, boolean, boolean] & {
+        paymentWallet: string;
+        receivingWallet: string;
+        registered: boolean;
+        isActive: boolean;
+      }
+    ],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "getSeatCapacity"
+  ): TypedContractMethod<
+    [owner: AddressLike],
+    [
+      [bigint, bigint, bigint, bigint, bigint, bigint, boolean, boolean] & {
+        seatMarginRequired: bigint;
+        seatMarginPaid: bigint;
+        usedNotionalLimit: bigint;
+        totalNotionalLimit: bigint;
+        singleOrderLimit: bigint;
+        availableNotionalLimit: bigint;
+        canAcceptOrder: boolean;
+        isActive: boolean;
+      }
+    ],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "getSeatCount"
   ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
@@ -955,8 +1188,18 @@ export interface SeatManager extends BaseContract {
     nameOrSignature: "reactivateSeat"
   ): TypedContractMethod<[owner: AddressLike], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "receivingWalletOf"
+  ): TypedContractMethod<[seller: AddressLike], [string], "view">;
+  getFunction(
     nameOrSignature: "registerSeat"
   ): TypedContractMethod<[depositAmount: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "registerSeatWithWallet"
+  ): TypedContractMethod<
+    [receivingWallet: AddressLike, depositAmount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
@@ -998,12 +1241,28 @@ export interface SeatManager extends BaseContract {
     nameOrSignature: "setNSTToken"
   ): TypedContractMethod<[_nstToken: AddressLike], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "setReceivingWallet"
+  ): TypedContractMethod<[receivingWallet: AddressLike], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "setSeatParams"
   ): TypedContractMethod<
     [
       seller: AddressLike,
       depositAmount: BigNumberish,
       maxExposure: BigNumberish
+    ],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "setSeatRiskParams"
+  ): TypedContractMethod<
+    [
+      seller: AddressLike,
+      requiredDeposit: BigNumberish,
+      maxExposure: BigNumberish,
+      singleOrderLimit: BigNumberish,
+      canAcceptOrder: boolean
     ],
     [void],
     "nonpayable"
@@ -1105,6 +1364,13 @@ export interface SeatManager extends BaseContract {
     PausedEvent.OutputObject
   >;
   getEvent(
+    key: "ReceivingWalletUpdated"
+  ): TypedContractEvent<
+    ReceivingWalletUpdatedEvent.InputTuple,
+    ReceivingWalletUpdatedEvent.OutputTuple,
+    ReceivingWalletUpdatedEvent.OutputObject
+  >;
+  getEvent(
     key: "RoleAdminChanged"
   ): TypedContractEvent<
     RoleAdminChangedEvent.InputTuple,
@@ -1152,6 +1418,20 @@ export interface SeatManager extends BaseContract {
     SeatRegisteredEvent.InputTuple,
     SeatRegisteredEvent.OutputTuple,
     SeatRegisteredEvent.OutputObject
+  >;
+  getEvent(
+    key: "SeatRegisteredWithWallet"
+  ): TypedContractEvent<
+    SeatRegisteredWithWalletEvent.InputTuple,
+    SeatRegisteredWithWalletEvent.OutputTuple,
+    SeatRegisteredWithWalletEvent.OutputObject
+  >;
+  getEvent(
+    key: "SeatRiskParamsUpdated"
+  ): TypedContractEvent<
+    SeatRiskParamsUpdatedEvent.InputTuple,
+    SeatRiskParamsUpdatedEvent.OutputTuple,
+    SeatRiskParamsUpdatedEvent.OutputObject
   >;
   getEvent(
     key: "Unpaused"
@@ -1257,6 +1537,17 @@ export interface SeatManager extends BaseContract {
       PausedEvent.OutputObject
     >;
 
+    "ReceivingWalletUpdated(address,address,address,uint256)": TypedContractEvent<
+      ReceivingWalletUpdatedEvent.InputTuple,
+      ReceivingWalletUpdatedEvent.OutputTuple,
+      ReceivingWalletUpdatedEvent.OutputObject
+    >;
+    ReceivingWalletUpdated: TypedContractEvent<
+      ReceivingWalletUpdatedEvent.InputTuple,
+      ReceivingWalletUpdatedEvent.OutputTuple,
+      ReceivingWalletUpdatedEvent.OutputObject
+    >;
+
     "RoleAdminChanged(bytes32,bytes32,bytes32)": TypedContractEvent<
       RoleAdminChangedEvent.InputTuple,
       RoleAdminChangedEvent.OutputTuple,
@@ -1332,6 +1623,28 @@ export interface SeatManager extends BaseContract {
       SeatRegisteredEvent.InputTuple,
       SeatRegisteredEvent.OutputTuple,
       SeatRegisteredEvent.OutputObject
+    >;
+
+    "SeatRegisteredWithWallet(address,address,uint256,uint256,uint256)": TypedContractEvent<
+      SeatRegisteredWithWalletEvent.InputTuple,
+      SeatRegisteredWithWalletEvent.OutputTuple,
+      SeatRegisteredWithWalletEvent.OutputObject
+    >;
+    SeatRegisteredWithWallet: TypedContractEvent<
+      SeatRegisteredWithWalletEvent.InputTuple,
+      SeatRegisteredWithWalletEvent.OutputTuple,
+      SeatRegisteredWithWalletEvent.OutputObject
+    >;
+
+    "SeatRiskParamsUpdated(address,uint256,uint256,uint256,bool,uint256)": TypedContractEvent<
+      SeatRiskParamsUpdatedEvent.InputTuple,
+      SeatRiskParamsUpdatedEvent.OutputTuple,
+      SeatRiskParamsUpdatedEvent.OutputObject
+    >;
+    SeatRiskParamsUpdated: TypedContractEvent<
+      SeatRiskParamsUpdatedEvent.InputTuple,
+      SeatRiskParamsUpdatedEvent.OutputTuple,
+      SeatRiskParamsUpdatedEvent.OutputObject
     >;
 
     "Unpaused(address)": TypedContractEvent<

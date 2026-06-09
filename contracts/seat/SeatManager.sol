@@ -11,15 +11,9 @@ import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 import "../core/Config.sol";
 
-/**
- * @title SeatManager
- * @notice 席位管理合约 - 席位卖方管理：席位注册、押金、敞口控�?
- * @dev 席位押金和最大敞口由后端设定
- */
 contract SeatManager is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
     using SafeERC20 for IERC20;
 
-    // ==================== Custom Errors ====================
     error AmountMustBePositive();
     error CallerIsNotOperator();
     error CallerIsNotOptionsCore();
@@ -29,88 +23,50 @@ contract SeatManager is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error InsufficientDeposit();
     error InsufficientExposure();
     error InsufficientStakedAmount();
+    error InvalidReceivingWallet();
     error NSTTokenNotSet();
     error SeatAlreadyRegistered();
+    error SeatCannotAcceptOrder();
     error SeatNotRegistered();
+    error SingleOrderLimitExceeded();
 
-    // ==================== 角色定义 ====================
     bytes32 public constant SEAT_OPERATOR_ROLE = keccak256("SEAT_OPERATOR_ROLE");
     bytes32 public constant OPTIONS_CORE_ROLE = keccak256("OPTIONS_CORE_ROLE");
 
-    // ==================== 状态变�?====================
     Config public config;
     IERC20 public usdt;
     IERC20 public nstToken;
 
-    // 席位存储
     mapping(address => Seat) public seats;
     address[] public seatOwners;
 
-    // ==================== 事件 ====================
-    event SeatRegistered(
-        address indexed owner,
-        uint256 depositAmount,
-        uint256 maxExposure,
-        uint256 timestamp
-    );
+    struct SeatRiskConfig {
+        address receivingWallet;
+        uint256 requiredDeposit;
+        uint256 singleOrderLimit;
+        bool canAcceptOrder;
+    }
 
-    event SeatDeactivated(
-        address indexed owner,
-        string reason,
-        uint256 timestamp
-    );
+    mapping(address => SeatRiskConfig) private seatRiskConfigs;
 
-    event SeatReactivated(
-        address indexed owner,
-        uint256 timestamp
-    );
+    event SeatRegistered(address indexed owner, uint256 depositAmount, uint256 maxExposure, uint256 timestamp);
+    event SeatRegisteredWithWallet(address indexed owner, address indexed receivingWallet, uint256 depositAmount, uint256 maxExposure, uint256 timestamp);
+    event SeatDeactivated(address indexed owner, string reason, uint256 timestamp);
+    event SeatReactivated(address indexed owner, uint256 timestamp);
+    event DepositUpdated(address indexed owner, uint256 oldAmount, uint256 newAmount, uint256 timestamp);
+    event ExposureUpdated(address indexed owner, uint256 oldExposure, uint256 newExposure, bool isIncrease, uint256 timestamp);
+    event NSTStaked(address indexed owner, uint256 amount, uint256 timestamp);
+    event NSTUnstaked(address indexed owner, uint256 amount, uint256 timestamp);
+    event SeatParamsUpdated(address indexed owner, uint256 depositAmount, uint256 maxExposure, uint256 timestamp);
+    event SeatRiskParamsUpdated(address indexed owner, uint256 requiredDeposit, uint256 maxExposure, uint256 singleOrderLimit, bool canAcceptOrder, uint256 timestamp);
+    event ReceivingWalletUpdated(address indexed owner, address indexed oldReceivingWallet, address indexed newReceivingWallet, uint256 timestamp);
 
-    event DepositUpdated(
-        address indexed owner,
-        uint256 oldAmount,
-        uint256 newAmount,
-        uint256 timestamp
-    );
-
-    event ExposureUpdated(
-        address indexed owner,
-        uint256 oldExposure,
-        uint256 newExposure,
-        bool isIncrease,
-        uint256 timestamp
-    );
-
-    event NSTStaked(
-        address indexed owner,
-        uint256 amount,
-        uint256 timestamp
-    );
-
-    event NSTUnstaked(
-        address indexed owner,
-        uint256 amount,
-        uint256 timestamp
-    );
-
-    event SeatParamsUpdated(
-        address indexed owner,
-        uint256 depositAmount,
-        uint256 maxExposure,
-        uint256 timestamp
-    );
-
-    // ==================== 构造函�?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
         _disableInitializers();
     }
 
-    function initialize(
-        address _config,
-        address _usdt,
-        address _nstToken,
-        address _admin
-    ) public initializer {
+    function initialize(address _config, address _usdt, address _nstToken, address _admin) public initializer {
         __AccessControl_init();
         __ReentrancyGuard_init();
         __Pausable_init();
@@ -119,21 +75,20 @@ contract SeatManager is Initializable, AccessControlUpgradeable, ReentrancyGuard
         config = Config(_config);
         usdt = IERC20(_usdt);
         nstToken = IERC20(_nstToken);
-        
+
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(SEAT_OPERATOR_ROLE, _admin);
     }
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
-    // ==================== 修改�?====================
     modifier onlyOperator() {
-        if (!(hasRole(SEAT_OPERATOR_ROLE, msg.sender))) revert CallerIsNotOperator();
+        if (!hasRole(SEAT_OPERATOR_ROLE, msg.sender)) revert CallerIsNotOperator();
         _;
     }
 
     modifier onlyOptionsCore() {
-        if (!(hasRole(OPTIONS_CORE_ROLE, msg.sender))) revert CallerIsNotOptionsCore();
+        if (!hasRole(OPTIONS_CORE_ROLE, msg.sender)) revert CallerIsNotOptionsCore();
         _;
     }
 
@@ -142,217 +97,231 @@ contract SeatManager is Initializable, AccessControlUpgradeable, ReentrancyGuard
         _;
     }
 
-    // ==================== 席位注册 ====================
-
-    /**
-     * @notice 注册席位（需要后端设定押金和敞口�?
-     * @param depositAmount 席位押金（后端设定）
-     */
     function registerSeat(uint256 depositAmount) external nonReentrant whenNotPaused {
-        if (seats[msg.sender].owner != address(0)) revert SeatAlreadyRegistered();
-        if (depositAmount <= 0) revert DepositMustBePositive();
+        _registerSeat(msg.sender, msg.sender, depositAmount);
+    }
 
-        // 收取押金
-        usdt.safeTransferFrom(msg.sender, address(this), depositAmount);
+    function registerSeatWithWallet(address receivingWallet, uint256 depositAmount) external nonReentrant whenNotPaused {
+        _registerSeat(msg.sender, receivingWallet, depositAmount);
+    }
 
-        // 创建席位
-        seats[msg.sender] = Seat({
-            owner: msg.sender,
+    function _registerSeat(address owner, address receivingWallet, uint256 depositAmount) internal {
+        if (receivingWallet == address(0)) revert InvalidReceivingWallet();
+        if (seats[owner].owner != address(0)) revert SeatAlreadyRegistered();
+        if (depositAmount == 0) revert DepositMustBePositive();
+
+        usdt.safeTransferFrom(owner, address(this), depositAmount);
+
+        seats[owner] = Seat({
+            owner: owner,
             depositAmount: depositAmount,
             nstStaked: 0,
             stakeStartTime: 0,
             currentExposure: 0,
-            maxExposure: 0,  // 由后端设�?
+            maxExposure: 0,
             isActive: true
         });
 
-        seatOwners.push(msg.sender);
+        seatRiskConfigs[owner] = SeatRiskConfig({
+            receivingWallet: receivingWallet,
+            requiredDeposit: depositAmount,
+            singleOrderLimit: 0,
+            canAcceptOrder: true
+        });
 
-        emit SeatRegistered(msg.sender, depositAmount, 0, block.timestamp);
+        seatOwners.push(owner);
+        emit SeatRegistered(owner, depositAmount, 0, block.timestamp);
+        emit SeatRegisteredWithWallet(owner, receivingWallet, depositAmount, 0, block.timestamp);
     }
 
-    /**
-     * @notice 后端设置席位参数
-     * @param seller 卖方地址
-     * @param depositAmount 押金金额
-     * @param maxExposure 最大敞�?
-     */
-    function setSeatParams(
-        address seller,
-        uint256 depositAmount,
-        uint256 maxExposure
-    ) external onlyOperator validSeatOwner(seller) {
+    function setSeatParams(address seller, uint256 depositAmount, uint256 maxExposure) external onlyOperator validSeatOwner(seller) {
         Seat storage seat = seats[seller];
-        
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
         seat.depositAmount = depositAmount;
         seat.maxExposure = maxExposure;
-
+        risk.requiredDeposit = depositAmount;
+        if (risk.receivingWallet == address(0)) {
+            risk.receivingWallet = seller;
+        }
+        if (!risk.canAcceptOrder) {
+            risk.canAcceptOrder = true;
+        }
         emit SeatParamsUpdated(seller, depositAmount, maxExposure, block.timestamp);
     }
 
-    // ==================== 押金管理 ====================
+    function setSeatRiskParams(
+        address seller,
+        uint256 requiredDeposit,
+        uint256 maxExposure,
+        uint256 singleOrderLimit,
+        bool canAcceptOrder
+    ) external onlyOperator validSeatOwner(seller) {
+        seats[seller].maxExposure = maxExposure;
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
+        risk.requiredDeposit = requiredDeposit;
+        risk.singleOrderLimit = singleOrderLimit;
+        risk.canAcceptOrder = canAcceptOrder;
+        if (risk.receivingWallet == address(0)) {
+            risk.receivingWallet = seller;
+        }
+        emit SeatRiskParamsUpdated(seller, requiredDeposit, maxExposure, singleOrderLimit, canAcceptOrder, block.timestamp);
+    }
 
-    /**
-     * @notice 追加押金
-     * @param amount 追加金额
-     */
+    function setReceivingWallet(address receivingWallet) external validSeatOwner(msg.sender) {
+        if (receivingWallet == address(0)) revert InvalidReceivingWallet();
+        SeatRiskConfig storage risk = seatRiskConfigs[msg.sender];
+        address oldReceivingWallet = risk.receivingWallet == address(0) ? msg.sender : risk.receivingWallet;
+        risk.receivingWallet = receivingWallet;
+        emit ReceivingWalletUpdated(msg.sender, oldReceivingWallet, receivingWallet, block.timestamp);
+    }
+
     function addDeposit(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
-        if (amount <= 0) revert AmountMustBePositive();
-
+        if (amount == 0) revert AmountMustBePositive();
         Seat storage seat = seats[msg.sender];
         uint256 oldAmount = seat.depositAmount;
-
         usdt.safeTransferFrom(msg.sender, address(this), amount);
         seat.depositAmount += amount;
-
         emit DepositUpdated(msg.sender, oldAmount, seat.depositAmount, block.timestamp);
     }
 
-    /**
-     * @notice 提取押金（需确保无敞口）
-     * @param amount 提取金额
-     */
     function withdrawDeposit(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
         Seat storage seat = seats[msg.sender];
         if (seat.currentExposure != 0) revert HasActiveExposure();
         if (seat.depositAmount < amount) revert InsufficientDeposit();
-
         uint256 oldAmount = seat.depositAmount;
         seat.depositAmount -= amount;
         usdt.safeTransfer(msg.sender, amount);
-
         emit DepositUpdated(msg.sender, oldAmount, seat.depositAmount, block.timestamp);
     }
 
-    // ==================== 敞口管理 ====================
-
-    /**
-     * @notice 更新风险敞口（由 OptionsCore 调用�?
-     * @param seller 卖方地址
-     * @param notional 名义本金
-     * @param isAdd 是否增加敞口
-     */
-    function updateExposure(
-        address seller,
-        uint256 notional,
-        bool isAdd
-    ) external onlyOptionsCore validSeatOwner(seller) {
+    function updateExposure(address seller, uint256 notional, bool isAdd) external onlyOptionsCore validSeatOwner(seller) {
         Seat storage seat = seats[seller];
         uint256 oldExposure = seat.currentExposure;
-
         if (isAdd) {
-            if (seat.currentExposure + notional > seat.maxExposure) revert ExceedsMaxExposure();
+            _requireCanTakeOrder(seller, notional);
             seat.currentExposure += notional;
         } else {
             if (seat.currentExposure < notional) revert InsufficientExposure();
             seat.currentExposure -= notional;
         }
-
         emit ExposureUpdated(seller, oldExposure, seat.currentExposure, isAdd, block.timestamp);
     }
 
-    // ==================== NST 质押 ====================
-
-    /**
-     * @notice 质押 NST（后期功能）
-     * @param amount 质押金额
-     */
     function stakeNST(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
-        if (amount <= 0) revert AmountMustBePositive();
+        if (amount == 0) revert AmountMustBePositive();
         if (address(nstToken) == address(0)) revert NSTTokenNotSet();
-
         Seat storage seat = seats[msg.sender];
-
         nstToken.safeTransferFrom(msg.sender, address(this), amount);
-        
         if (seat.nstStaked == 0) {
             seat.stakeStartTime = block.timestamp;
         }
         seat.nstStaked += amount;
-
         emit NSTStaked(msg.sender, amount, block.timestamp);
     }
 
-    /**
-     * @notice 解除 NST 质押
-     * @param amount 解除金额
-     */
     function unstakeNST(uint256 amount) external nonReentrant whenNotPaused validSeatOwner(msg.sender) {
         Seat storage seat = seats[msg.sender];
         if (seat.nstStaked < amount) revert InsufficientStakedAmount();
         if (seat.currentExposure != 0) revert HasActiveExposure();
-
         seat.nstStaked -= amount;
         if (seat.nstStaked == 0) {
             seat.stakeStartTime = 0;
         }
         nstToken.safeTransfer(msg.sender, amount);
-
         emit NSTUnstaked(msg.sender, amount, block.timestamp);
     }
 
-    // ==================== 席位状态管�?====================
-
-    /**
-     * @notice 停用席位
-     * @param owner 席位持有�?
-     * @param reason 停用原因
-     */
     function deactivateSeat(address owner, string calldata reason) external onlyOperator validSeatOwner(owner) {
         seats[owner].isActive = false;
         emit SeatDeactivated(owner, reason, block.timestamp);
     }
 
-    /**
-     * @notice 重新激活席�?
-     * @param owner 席位持有�?
-     */
     function reactivateSeat(address owner) external onlyOperator validSeatOwner(owner) {
         seats[owner].isActive = true;
         emit SeatReactivated(owner, block.timestamp);
     }
 
-    // ==================== 查询功能 ====================
-
-    /**
-     * @notice 检查席位是否有�?
-     */
     function isValidSeat(address seller) external view returns (bool) {
-        Seat storage seat = seats[seller];
-        return seat.owner != address(0) && seat.isActive;
+        return _isValidSeat(seller);
     }
 
-    /**
-     * @notice 获取席位信息
-     */
     function getSeat(address owner) external view returns (Seat memory) {
         return seats[owner];
     }
 
-    /**
-     * @notice 获取所有席位持有人
-     */
     function getAllSeatOwners() external view returns (address[] memory) {
         return seatOwners;
     }
 
-    /**
-     * @notice 获取席位持有人数�?
-     */
     function getSeatCount() external view returns (uint256) {
         return seatOwners.length;
     }
 
-    /**
-     * @notice 检查是否可以承接指定金额的订单
-     */
     function canTakeOrder(address seller, uint256 notional) external view returns (bool) {
-        Seat storage seat = seats[seller];
-        return seat.isActive && 
-               seat.currentExposure + notional <= seat.maxExposure;
+        return _canTakeOrder(seller, notional);
     }
 
-    // ==================== 管理功能 ====================
+    function receivingWalletOf(address seller) external view returns (address) {
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
+        return risk.receivingWallet == address(0) ? seller : risk.receivingWallet;
+    }
+
+    function getSeatAccount(address owner) external view returns (address paymentWallet, address receivingWallet, bool registered, bool isActive) {
+        Seat storage seat = seats[owner];
+        SeatRiskConfig storage risk = seatRiskConfigs[owner];
+        paymentWallet = owner;
+        receivingWallet = risk.receivingWallet == address(0) ? owner : risk.receivingWallet;
+        registered = seat.owner != address(0);
+        isActive = seat.isActive;
+    }
+
+    function getSeatCapacity(address owner) external view returns (
+        uint256 seatMarginRequired,
+        uint256 seatMarginPaid,
+        uint256 usedNotionalLimit,
+        uint256 totalNotionalLimit,
+        uint256 singleOrderLimit,
+        uint256 availableNotionalLimit,
+        bool canAcceptOrder,
+        bool isActive
+    ) {
+        Seat storage seat = seats[owner];
+        SeatRiskConfig storage risk = seatRiskConfigs[owner];
+        seatMarginRequired = risk.requiredDeposit;
+        seatMarginPaid = seat.depositAmount;
+        usedNotionalLimit = seat.currentExposure;
+        totalNotionalLimit = seat.maxExposure;
+        singleOrderLimit = risk.singleOrderLimit;
+        availableNotionalLimit = seat.maxExposure > seat.currentExposure ? seat.maxExposure - seat.currentExposure : 0;
+        isActive = seat.isActive;
+        canAcceptOrder = _isValidSeat(owner) && availableNotionalLimit > 0;
+    }
+
+    function _isValidSeat(address seller) internal view returns (bool) {
+        Seat storage seat = seats[seller];
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
+        if (seat.owner == address(0) || !seat.isActive) return false;
+        if (!risk.canAcceptOrder) return false;
+        if (seat.depositAmount < risk.requiredDeposit) return false;
+        return true;
+    }
+
+    function _canTakeOrder(address seller, uint256 notional) internal view returns (bool) {
+        if (!_isValidSeat(seller) || notional == 0) return false;
+        Seat storage seat = seats[seller];
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
+        if (risk.singleOrderLimit > 0 && notional > risk.singleOrderLimit) return false;
+        if (seat.maxExposure == 0 || seat.currentExposure + notional > seat.maxExposure) return false;
+        return true;
+    }
+
+    function _requireCanTakeOrder(address seller, uint256 notional) internal view {
+        Seat storage seat = seats[seller];
+        SeatRiskConfig storage risk = seatRiskConfigs[seller];
+        if (!_isValidSeat(seller)) revert SeatCannotAcceptOrder();
+        if (risk.singleOrderLimit > 0 && notional > risk.singleOrderLimit) revert SingleOrderLimitExceeded();
+        if (seat.maxExposure == 0 || seat.currentExposure + notional > seat.maxExposure) revert ExceedsMaxExposure();
+    }
 
     function setConfig(address _config) external onlyRole(DEFAULT_ADMIN_ROLE) {
         config = Config(_config);

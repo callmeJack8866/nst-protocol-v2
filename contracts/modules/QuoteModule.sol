@@ -36,6 +36,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error QuoteNotActive();
     error InvalidProfitShareRate();
     error SellerAlreadyQuotedThisRFQ();
+    error SeatCannotTakeOrder();
 
     uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
 
@@ -84,8 +85,10 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
         uint256 orderExpiresAt = order.createdAt + config.rfqValidityPeriod();
         if (block.timestamp > orderExpiresAt) revert OrderExpired();
-        if (order.sellerType == SellerType.SeatSeller) {
+        bool isSeatSeller = order.sellerType == SellerType.SeatSeller;
+        if (isSeatSeller) {
             if (address(seatManager) == address(0) || !seatManager.isValidSeat(actor)) revert NotSeller();
+            if (!seatManager.canTakeOrder(actor, order.notionalUSDT)) revert SeatCannotTakeOrder();
         } else if (order.sellerType == SellerType.DesignatedSeller) {
             if (actor != order.designatedSeller) revert NotSeller();
         }
@@ -102,25 +105,28 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         }
         if (activeQuoteCount >= config.maxQuotesPerBuyerOrder()) revert MaxActiveQuotesReachedForThisOrder();
         if (consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
-        if (sellerMarginCallDeadline != 0 && (sellerMarginCallDeadline < config.minMarginCallDeadline() || sellerMarginCallDeadline > config.maxMarginCallDeadline())) revert MarginCallDeadlineOutOfConfigRange();
-        if (marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
+        if (!isSeatSeller && sellerMarginCallDeadline != 0 && (sellerMarginCallDeadline < config.minMarginCallDeadline() || sellerMarginCallDeadline > config.maxMarginCallDeadline())) revert MarginCallDeadlineOutOfConfigRange();
+        if (!isSeatSeller && marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
         if (premiumRate > order.maxPremiumRate) revert PremiumRateTooHigh();
         if (order.buyerMaxOvernightRateBp > 0 && overnightRateBp > order.buyerMaxOvernightRateBp) revert OvernightRateTooHigh();
-        if (marginRate < order.minMarginRate) revert MarginRateTooLow();
+        if (!isSeatSeller && marginRate < order.minMarginRate) revert MarginRateTooLow();
         if (order.contractStructure != ContractStructure.WinWinStructure && profitShareRate != 0) revert InvalidProfitShareRate();
         if (profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
         if (buyerMarginCallDeadline != 0 && (buyerMarginCallDeadline < config.minMarginCallDeadline() || buyerMarginCallDeadline > config.maxMarginCallDeadline())) revert MarginCallDeadlineOutOfConfigRange();
 
         uint256 premiumAmount = (order.notionalUSDT * premiumRate) / 10000;
-        uint256 marginAmount = (order.notionalUSDT * marginRate) / 10000;
-        vaultManager.depositMargin(actor, address(usdt), marginAmount);
+        uint256 effectiveMarginRate = isSeatSeller ? 0 : marginRate;
+        uint256 marginAmount = isSeatSeller ? 0 : (order.notionalUSDT * marginRate) / 10000;
+        if (marginAmount > 0) {
+            vaultManager.depositMargin(actor, address(usdt), marginAmount);
+        }
 
         Quote memory quote;
         quote.seller = actor;
         quote.sellerType = order.sellerType;
         quote.premiumRate = premiumRate;
         quote.premiumAmount = premiumAmount;
-        quote.marginRate = marginRate;
+        quote.marginRate = effectiveMarginRate;
         quote.marginAmount = marginAmount;
         quote.overnightRateBp = overnightRateBp;
         quote.profitShareRate = profitShareRate;
@@ -130,11 +136,11 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.buyerAdditionalMarginRate = buyerAdditionalMarginRate == 0 ? order.buyerAdditionalMarginRate : buyerAdditionalMarginRate;
         quote.buyerMarginCallDeadline = buyerMarginCallDeadline == 0 ? order.buyerMarginCallDeadline : buyerMarginCallDeadline;
         quote.buyerWithdrawableMarginRate = buyerWithdrawableMarginRate == 0 ? order.buyerWithdrawableMarginRate : buyerWithdrawableMarginRate;
-        quote.sellerAdditionalMarginRate = sellerAdditionalMarginRate == 0 ? order.sellerAdditionalMarginRate : sellerAdditionalMarginRate;
-        quote.sellerMarginCallDeadline = sellerMarginCallDeadline == 0 ? order.sellerMarginCallDeadline : sellerMarginCallDeadline;
-        quote.sellerMaintenanceMarginRate = sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate;
-        quote.sellerLiquidationMarginRate = sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate;
-        quote.sellerWithdrawableMarginRate = sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate;
+        quote.sellerAdditionalMarginRate = isSeatSeller ? 0 : (sellerAdditionalMarginRate == 0 ? order.sellerAdditionalMarginRate : sellerAdditionalMarginRate);
+        quote.sellerMarginCallDeadline = isSeatSeller ? 0 : (sellerMarginCallDeadline == 0 ? order.sellerMarginCallDeadline : sellerMarginCallDeadline);
+        quote.sellerMaintenanceMarginRate = isSeatSeller ? 0 : (sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate);
+        quote.sellerLiquidationMarginRate = isSeatSeller ? 0 : (sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate);
+        quote.sellerWithdrawableMarginRate = isSeatSeller ? 0 : (sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate);
         quote.liquidationRule = liquidationRule;
         quote.consecutiveDays = consecutiveDays;
         quote.dailyLimitPercent = dailyLimitPercent;
@@ -207,6 +213,9 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
         orderBook.setOrder(order.orderId, order);
         orderBook.addSellerOrder(quote.seller, order.orderId);
+        if (quote.sellerType == SellerType.SeatSeller) {
+            seatManager.updateExposure(quote.seller, order.notionalUSDT, true);
+        }
         return (order.orderId, quote.seller);
     }
 

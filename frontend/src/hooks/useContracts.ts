@@ -83,8 +83,8 @@ export function useOptions() {
     }, [chainId]);
 
     /**
-     * 鑾峰彇 VaultManager 鍚堢害鍦板潃
-     * @dev 璧勯噾鎿嶄綔锛堝垱寤?鎶ヤ环/鎺ュ崟锛夐渶瑕?approve 缁?VaultManager
+     * 获取 VaultManager 合约地址
+     * @dev 资金操作（创建/报价/接单）需要 approve 给 VaultManager
      */
     const getVaultManagerAddress = useCallback(() => {
         if (!chainId) return '';
@@ -159,7 +159,7 @@ export function useOptions() {
         marginCallDeadline: number;
         dividendAdjustment: boolean;
         exerciseDelay?: number;
-        // 鏂板锛氬钩浠撹鍒欏拰鍠備环瑙勫垯
+        // 新增：平仓规则和喂价规则
         liquidationRule: number;
         consecutiveDays: number;
         dailyLimitPercent: number;
@@ -169,13 +169,13 @@ export function useOptions() {
         setError(null);
         try {
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
-            // 鍔ㄦ€佽幏鍙?USDT 绮惧害 (鍙兘鏄?6 鎴?18)
+            // 动态获取 USDT 精度（可能是 6 或 18）
             const decimals = await activeUsdt.decimals();
             const creationFee = parseUnits('1', decimals);
             const maxPremiumReserve = (params.notionalUSDT * BigInt(params.maxPremiumRate)) / 10000n;
             const buyerMarginReserve = (params.notionalUSDT * BigInt(params.buyerMarginRate ?? 0)) / 10000n;
             const totalRequired = creationFee + maxPremiumReserve + buyerMarginReserve;
-            // VaultManager 鎵ц safeTransferFrom锛岄渶瑕?approve 缁?VaultManager
+            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
             const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
@@ -214,7 +214,7 @@ export function useOptions() {
                 params.designatedSeller, params.arbitrationWindow, params.marginCallDeadline,
                 params.dividendAdjustment,
                 params.exerciseDelay ?? 1,
-                // 鏂板鍙傛暟
+                // 新增参数
                 params.liquidationRule, params.consecutiveDays, params.dailyLimitPercent,
                 params.feedRule
             );
@@ -295,8 +295,8 @@ export function useOptions() {
         liquidationRule: number;
         consecutiveDays: number;
         dailyLimitPercent: number;
-        exerciseDelay: number;       // T+X 琛屾潈寤惰繜
-        feedRule: number;            // 鍠備环瑙勫垯: 0=姝ｅ父, 1=璺熼噺鎴愪氦
+        exerciseDelay: number;       // T+X 行权延迟
+        feedRule: number;            // 喂价规则: 0=正常, 1=跟量成交
         arbitrationWindow: number;
         marginCallDeadline?: number;
         dividendAdjustment: boolean;
@@ -305,14 +305,14 @@ export function useOptions() {
         setError(null);
         try {
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
-            // 鍔ㄦ€佽幏鍙?USDT 绮惧害 (鍙兘鏄?6 鎴?18)
+            // 动态获取 USDT 精度（可能是 6 或 18）
             const decimals = await activeUsdt.decimals();
             const creationFee = parseUnits('1', decimals);
             const totalRequired = creationFee + params.marginAmount;
-            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
+            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
-            // 妫€鏌ョ敤鎴?USDT 浣欓
+            // 检查用户 USDT 余额
             const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
                 const divisor = 10 ** Number(decimals);
@@ -321,7 +321,7 @@ export function useOptions() {
                 throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
             }
 
-            // 妫€鏌ュ苟璁剧疆鎺堟潈
+            // 检查并设置授权
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < totalRequired) {
                 console.log('Approving USDT to VaultManager...', { currentAllowance: currentAllowance.toString(), needed: totalRequired.toString() });
@@ -330,7 +330,7 @@ export function useOptions() {
                 console.log('USDT approved to VaultManager successfully');
             }
 
-            // 璋冪敤鍚堢害鍒涘缓鍗栨柟璁㈠崟 (宸叉敮鎸?exerciseDelay 鍜?feedRule)
+            // 调用合约创建卖方订单（已支持 exerciseDelay 和 feedRule）
             const tx = await activeOptionsCore.createSellerOrder(
                 params.underlyingName, params.underlyingCode, params.market, params.country,
                 params.refPrice, params.direction, params.notionalUSDT, params.expiryTimestamp,
@@ -584,7 +584,7 @@ export function useOptions() {
         setError(null);
         try {
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
-            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
+            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for premium payment
@@ -637,7 +637,7 @@ export function useOptions() {
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             // Calculate margin amount (notional * marginRate / 10000)
             const marginAmount = (params.notionalUSDT * BigInt(params.marginRate)) / 10000n;
-            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
+            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for margin
@@ -861,7 +861,7 @@ export function useOptions() {
             // Calculate trading fee (0.1% of notional)
             const tradingFee = (notionalUSDT * 10n) / 10000n;
             const totalPayment = premiumAmount + tradingFee;
-            // VaultManager 鎵ц safeTransferFrom锛宎pprove 缁?VaultManager
+            // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
             // Check and approve USDT for premium + fee
@@ -902,9 +902,9 @@ export function useOptions() {
     }, [getRuntimeContracts]);
 
     /**
-     * 鍗栨柟杩藉姞淇濊瘉閲?
-     * @param orderId 璁㈠崟 ID
-     * @param amountUSDT 杩藉姞閲戦 (USDT, 6浣嶅皬鏁?
+     * 卖方追加保证金
+     * @param orderId 订单 ID
+     * @param amountUSDT 追加金额（USDT，6位小数）
      */
     const addMargin = useCallback(async (orderId: number, amountUSDT: string) => {
         if (!optionsCore || !optionsSettlement || !usdt) {
@@ -914,7 +914,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const amount = parseUnits(amountUSDT, 18); // USDT 18浣嶅皬鏁?(BSC)
+            const amount = parseUnits(amountUSDT, 18); // USDT 18位小数（BSC）
 
             const vaultAddr = getVaultManagerAddress();
 
@@ -938,9 +938,9 @@ export function useOptions() {
     }, [optionsCore, usdt, account, getVaultManagerAddress, optionsSettlement]);
 
     /**
-     * 鍗栨柟鎻愬彇瓒呴淇濊瘉閲?
-     * @param orderId 璁㈠崟 ID
-     * @param amountUSDT 鎻愬彇閲戦 (USDT, 6浣嶅皬鏁?
+     * 卖方提取超额保证金
+     * @param orderId 订单 ID
+     * @param amountUSDT 提取金额（USDT，6位小数）
      */
     const withdrawExcessMargin = useCallback(async (orderId: number, amountUSDT: string) => {
         if (!optionsCore || !optionsSettlement) {
@@ -950,9 +950,9 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const amount = parseUnits(amountUSDT, 18); // USDT 18浣嶅皬鏁?(BSC)
+            const amount = parseUnits(amountUSDT, 18); // USDT 18位小数（BSC）
 
-            // 鍓嶇疆妫€鏌ワ細璇诲彇閾句笂璁㈠崟锛岃绠楀彲鎻愬彇瓒呴淇濊瘉閲?
+            // 前置检查：读取链上订单，计算可提取超额保证金
             const order = await optionsCore.getOrder(orderId);
             const currentMargin = BigInt(order.currentMargin.toString());
             const withdrawFloor = order.sellerWithdrawableMarginRate && Number(order.sellerWithdrawableMarginRate) > 0
@@ -1046,8 +1046,8 @@ export function useOptions() {
     }, [optionsCore, optionsSettlement]);
 
     /**
-     * 涔版柟鎻愬墠琛屾潈
-     * @param orderId 璁㈠崟 ID
+     * 买方提前行权
+     * @param orderId 订单 ID
      */
     const earlyExercise = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement) {
@@ -1070,9 +1070,9 @@ export function useOptions() {
     }, [optionsCore]);
 
     /**
-     * 缁撶畻璁㈠崟
-     * @param orderId 璁㈠崟 ID
-     * @param finalPrice 鏈€缁堜环鏍?(鐢卞杺浠锋彁渚?
+     * 结算订单
+     * @param orderId 订单 ID
+     * @param finalPrice 最终价格（由喂价提供）
      */
     const settleOrder = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement) {
@@ -1186,10 +1186,61 @@ export function useOptions() {
         }
     }, [optionsCore, optionsSettlement]);
 
+    const getSeatSettlementTopUp = useCallback(async (orderId: number) => {
+        const { optionsSettlement: activeOptionsSettlement } = await getRuntimeContracts();
+        if (!activeOptionsSettlement) {
+            return {
+                requiredAmount: 0n,
+                paidAmount: 0n,
+                remainingAmount: 0n,
+                deadline: 0,
+                topUpStatus: 5,
+                configured: false,
+            };
+        }
+
+        const result = await activeOptionsSettlement.getSeatSettlementTopUp(orderId);
+        return {
+            requiredAmount: readResultBigInt(result, 'requiredAmount', 0),
+            paidAmount: readResultBigInt(result, 'paidAmount', 1),
+            remainingAmount: readResultBigInt(result, 'remainingAmount', 2),
+            deadline: readResultNumber(result, 'deadline', 3),
+            topUpStatus: readResultNumber(result, 'topUpStatus', 4),
+            configured: true,
+        };
+    }, [getRuntimeContracts]);
+
+    const topUpSeatSettlement = useCallback(async (orderId: number, amount: string) => {
+        if (!optionsSettlement || !usdt || !account) {
+            throw new Error('Contract not initialized. Please connect your wallet first.');
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const settlementAddr = getContractAddresses(chainId || TARGET_CHAIN_ID).OptionsSettlement?.toLowerCase() || '';
+            const amountWei = parseUnits(amount, 18);
+            const currentAllowance = await usdt.allowance(account, settlementAddr);
+            if (currentAllowance < amountWei) {
+                const approveTx = await usdt.approve(settlementAddr, amountWei);
+                await approveTx.wait();
+            }
+            const tx = await optionsSettlement.topUpSeatSettlement(orderId, amountWei);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Seat settlement top-up failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [account, chainId, optionsSettlement, usdt]);
+
     /**
-     * 鍙戣捣浠茶
-     * @param orderId 璁㈠崟 ID
-     * @description 浠呭湪 PENDING_SETTLEMENT 鐘舵€佸彲鍙戣捣锛屾敹鍙?30 USDT 浠茶璐?
+     * 发起仲裁
+     * @param orderId 订单 ID
+     * @description 仅在 PENDING_SETTLEMENT 状态可发起，收取 30 USDT 仲裁费
      */
     const initiateArbitration = useCallback(async (orderId: number) => {
         if (!optionsCore || !optionsSettlement || !usdt) {
@@ -1199,10 +1250,10 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            // 浠茶璐??30 USDT (6浣嶅皬鏁?
-            const arbitrationFee = parseUnits('30', 18); // 浠茶璐?0U (18浣?
+            // 仲裁费：30 USDT（18位小数）
+            const arbitrationFee = parseUnits('30', 18); // 仲裁费 30U（18位）
             // OptionsSettlement.initiateArbitration 璋冪敤 usdt.safeTransferFrom
-            // approve 瀵硅薄蹇呴』鏄?OptionsSettlement 鍦板潃
+            // approve 对象必须是 OptionsSettlement 地址
             const settlementAddr = getContractAddresses(chainId || 97).OptionsSettlement?.toLowerCase() || '';
 
             // Check and approve USDT for arbitration fee
@@ -1244,6 +1295,8 @@ export function useOptions() {
         settleOrder,
         confirmSettlement,
         getSettlementConfirmation,
+        getSeatSettlementTopUp,
+        topUpSeatSettlement,
         settleSellerDefault,
         initiateArbitration,
         getOrder,

@@ -251,8 +251,8 @@ function getRfqDeadline(order: any) {
 function getRfqDeadlineText(order: any, nowTimestamp: number) {
   const deadline = getRfqDeadline(order);
   if (!deadline) return '--';
-  if (nowTimestamp >= deadline) return '宸茶繃鏈燂紝涓嶅彲鎴愪氦';
-  return `鍓╀綑 ${formatCountdownToTimestamp(deadline, nowTimestamp)}`;
+  if (nowTimestamp >= deadline) return '已过期，不可成交';
+  return `剩余 ${formatCountdownToTimestamp(deadline, nowTimestamp)}`;
 }
 
 function isOpenOrderExpired(order: any, nowTimestamp: number) {
@@ -552,7 +552,7 @@ function shouldRefreshPnlSnapshot(order: any) {
 }
 
 function getDirectionLabel(order: any) {
-  return Number(order.direction || 0) === 0 ? '鐪嬫定 Call' : '鐪嬭穼 Put';
+  return Number(order.direction || 0) === 0 ? '看涨 Call' : '看跌 Put';
 }
 
 function getExerciseEnableAt(order: any) {
@@ -584,8 +584,8 @@ function getExerciseText(order: any, nowTimestamp = Math.floor(Date.now() / 1000
   const exerciseDelay = Number(order.exerciseDelay || 0);
   const enableAt = getExerciseEnableAt(order);
   if (!enableAt) return '--';
-  if (nowTimestamp >= enableAt) return `宸叉弧瓒?T+${exerciseDelay}锛屽彲鎻愬墠琛屾潈`;
-  return `T+${exerciseDelay}锛?{formatDate(enableAt)} 鍚庡彲鎻愬墠琛屾潈锛屽墿浣?${formatCountdownToTimestamp(enableAt, nowTimestamp)}`;
+  if (nowTimestamp >= enableAt) return `已满足 T+${exerciseDelay}，可提前行权`;
+  return `T+${exerciseDelay}，${formatDate(enableAt)} 后可提前行权，剩余 ${formatCountdownToTimestamp(enableAt, nowTimestamp)}`;
 }
 
 function getEffectiveFeedPrice(order: any) {
@@ -2033,8 +2033,10 @@ function PendingSettlementPanel({
   feeRecords,
   currentTime,
   busy,
+  seatTopUp,
   onConfirmSettlement,
   onOpenArbitration,
+  onSeatTopUp,
 }: {
   order: any;
   confirmation: SettlementConfirmationView;
@@ -2043,8 +2045,10 @@ function PendingSettlementPanel({
   feeRecords: HoldingFeeRecord[];
   currentTime: number;
   busy: boolean;
+  seatTopUp?: any;
   onConfirmSettlement: () => void;
   onOpenArbitration: () => void;
+  onSeatTopUp: () => void;
 }) {
   const viewerSide = getOrderSide(order, account);
   const isBuyer = viewerSide === 'buyer';
@@ -2069,6 +2073,7 @@ function PendingSettlementPanel({
   const txText = finalFeed?.txHash || finalFeed?.failureTxHash ? formatShortAddress(finalFeed.txHash || finalFeed.failureTxHash) : '待 indexer 归集';
   const finalPrice = finalFeed?.finalized && toNumber(finalFeed.finalPrice) > 0 ? finalFeed.finalPrice : preview?.finalPrice || getEffectiveFeedPrice(order);
   const confirmDisabled = busy || viewerConfirmed || !confirmation.configured || !ledger.balanced;
+  const showSeatTopUp = Number(order.sellerType || 0) === 1 && !isBuyer && seatTopUp?.configured && BigInt(seatTopUp?.remainingAmount || 0) > 0n;
 
   return (
     <div className={`space-y-4 rounded-xl border p-4 ${panelTone}`}>
@@ -2087,6 +2092,19 @@ function PendingSettlementPanel({
           </ActionButton>
         </div>
       </div>
+
+      {showSeatTopUp ? (
+        <div className="grid gap-3 rounded-lg border border-orange-400/25 bg-orange-400/10 p-3 text-sm md:grid-cols-[1fr_auto] md:items-center">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <SnapshotLine label="席位应补" value={formatMoney(seatTopUp.requiredAmount)} highlight />
+            <SnapshotLine label="已补资金池" value={formatMoney(seatTopUp.paidAmount)} />
+            <SnapshotLine label="剩余应补" value={formatMoney(seatTopUp.remainingAmount)} highlight />
+          </div>
+          <ActionButton size="sm" onClick={onSeatTopUp} disabled={busy}>
+            {busy ? '处理中...' : '立即补足'}
+          </ActionButton>
+        </div>
+      ) : null}
 
       <div className="grid gap-3 xl:grid-cols-2">
         <HoldingInfoPanel
@@ -2913,6 +2931,8 @@ export function MyOrders() {
     settleOrder,
     confirmSettlement,
     getSettlementConfirmation,
+    getSeatSettlementTopUp,
+    topUpSeatSettlement,
     settleSellerDefault,
     initiateArbitration,
     addMargin,
@@ -2950,6 +2970,7 @@ export function MyOrders() {
   const [feedEngineArbitrationCasesByOrder, setFeedEngineArbitrationCasesByOrder] = useState<Record<number, NstArbitrationCaseStatus | null>>({});
   const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, { buyer?: HoldingRiskSnapshot; seller?: HoldingRiskSnapshot }>>({});
   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
+  const [seatTopUpsByOrder, setSeatTopUpsByOrder] = useState<Record<number, any>>({});
   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
   const [confirmSettlementTarget, setConfirmSettlementTarget] = useState<any | null>(null);
 
@@ -3187,6 +3208,47 @@ export function MyOrders() {
       cancelled = true;
     };
   }, [getSettlementConfirmation, isConnected, pendingSettlementOrderIdsKey, refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadSeatTopUps = async () => {
+      if (!isConnected) {
+        setSeatTopUpsByOrder({});
+        return;
+      }
+
+      const orderIds = Array.from(
+        new Set(
+          sourceOrders
+            .filter((order) => {
+              const status = getStatusValue(order);
+              return Number(order.sellerType || 0) === 1 && (status === ORDER_STATUS.PENDING_SETTLEMENT || status === ORDER_STATUS.ARBITRATION);
+            })
+            .map((order) => Number(order.orderId || 0))
+            .filter(Boolean)
+        )
+      );
+
+      if (orderIds.length === 0) {
+        setSeatTopUpsByOrder({});
+        return;
+      }
+
+      try {
+        const entries = await Promise.all(orderIds.map(async (orderId) => [orderId, await getSeatSettlementTopUp(orderId)] as const));
+        if (!cancelled) setSeatTopUpsByOrder(Object.fromEntries(entries));
+      } catch (err) {
+        console.error('Failed to load seat settlement top-ups:', err);
+        if (!cancelled) setSeatTopUpsByOrder({});
+      }
+    };
+
+    loadSeatTopUps();
+    return () => {
+      cancelled = true;
+    };
+  }, [getSeatSettlementTopUp, isConnected, refreshKey, sourceOrders]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3580,7 +3642,7 @@ export function MyOrders() {
       showToast('success', successText);
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.message || '鍠備环璇锋眰澶辫触');
+      showToast('error', err?.reason || err?.message || '喂价请求失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -3648,7 +3710,7 @@ export function MyOrders() {
       }
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.message || '鎻愬墠琛屾潈澶辫触');
+      showToast('error', err?.reason || err?.message || '提前行权失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -3719,6 +3781,27 @@ export function MyOrders() {
     }
   };
 
+  const handleSeatTopUp = async (order: any) => {
+    const orderId = Number(order.orderId);
+    const topUp = seatTopUpsByOrder[orderId];
+    const suggested = topUp?.remainingAmount ? formatUnits(topUp.remainingAmount, 18) : '';
+    const amount = window.prompt('请输入本订单结算补足金额（USDT）', suggested);
+    if (!amount || Number(amount) <= 0) return;
+
+    try {
+      setWorkingOrderId(orderId);
+      await topUpSeatSettlement(orderId, amount);
+      const latestTopUp = await getSeatSettlementTopUp(orderId);
+      setSeatTopUpsByOrder((prev) => ({ ...prev, [orderId]: latestTopUp }));
+      showToast('success', '订单结算补足已提交');
+      refreshOrders();
+    } catch (err: any) {
+      showToast('error', err?.reason || err?.message || '订单结算补足失败');
+    } finally {
+      setWorkingOrderId(null);
+    }
+  };
+
   const requestCancelOrder = (order: any, isSellerOrder: boolean) => {
     setCancelTarget({ order, isSellerOrder });
   };
@@ -3771,7 +3854,7 @@ export function MyOrders() {
     try {
       setWorkingOrderId(orderId);
       await acceptQuote(Number(quote.quoteId), quote.premiumAmount, order.notionalUSDT);
-      showToast('success', '宸查€夋嫨鍗栨柟鎶ヤ环鎴愪氦');
+      showToast('success', '已选择卖方报价成交');
       refreshOrders();
     } catch (err: any) {
       showToast('error', err?.reason || err?.shortMessage || err?.message || '选择报价失败，请刷新订单后重试');
@@ -3789,7 +3872,7 @@ export function MyOrders() {
     try {
       setWorkingOrderId(orderId);
       await rejectQuote(Number(quote.quoteId));
-      showToast('success', '宸叉嫆缁濊鍗栨柟鎶ヤ环');
+      showToast('success', '已拒绝该卖方报价');
       refreshOrders();
     } catch (err: any) {
       showToast('error', err?.reason || err?.shortMessage || err?.message || '拒绝报价失败，请刷新订单后重试');
@@ -3816,14 +3899,14 @@ export function MyOrders() {
         } else {
           await addMargin(marginOrderId, marginAmount);
         }
-        showToast('success', '淇濊瘉閲戝凡杩藉姞');
+        showToast('success', '保证金已追加');
       } else {
         if (marginSide === 'buyer') {
           await withdrawBuyerExcessMargin(marginOrderId, marginAmount);
         } else {
           await withdrawExcessMargin(marginOrderId, marginAmount);
         }
-        showToast('success', '瓒呴淇濊瘉閲戝凡鎻愬彇');
+        showToast('success', '超额保证金已提取');
       }
       setMarginModalOpen(false);
       refreshOrders();
@@ -3871,7 +3954,7 @@ export function MyOrders() {
       setArbitrationOrderId(null);
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.message || '浠茶鐢宠澶辫触');
+      showToast('error', err?.reason || err?.message || '仲裁申请失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -3882,11 +3965,11 @@ export function MyOrders() {
     try {
       setWorkingOrderId(vbfOrderId);
       await submitSuggestedPrice(vbfOrderId, vbfSuggestedPrice, vbfEvidence, vbfFeedType, vbfFeedType === FEED_TYPE.INITIAL);
-      showToast('success', '寤鸿浠锋牸宸叉彁浜よ嚦璺熼噺鎴愪氦鍠備环娴佺▼');
+      showToast('success', '建议价格已提交至跟量成交喂价流程');
       setVbfModalOpen(false);
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.message || '鎻愪氦寤鸿浠锋牸澶辫触');
+      showToast('error', err?.reason || err?.message || '提交建议价格失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -4003,7 +4086,7 @@ export function MyOrders() {
       showToast('success', '已快捷发布新的询价订单');
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.shortMessage || err?.message || '蹇嵎鍙戝竷璇环澶辫触');
+      showToast('error', err?.reason || err?.shortMessage || err?.message || '快捷发布询价失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -4044,10 +4127,10 @@ export function MyOrders() {
         exerciseDelay: Number(order.exerciseDelay || 1),
         feedRule: Number(order.feedRule || 0),
       });
-      showToast('success', '宸插揩鎹峰彂甯冩柊鐨勫叕寮€鎶ヤ环');
+      showToast('success', '已快捷发布新的公开报价');
       refreshOrders();
     } catch (err: any) {
-      showToast('error', err?.reason || err?.shortMessage || err?.message || '蹇嵎鍙戝竷鎶ヤ环澶辫触');
+      showToast('error', err?.reason || err?.shortMessage || err?.message || '快捷发布报价失败');
     } finally {
       setWorkingOrderId(null);
     }
@@ -4105,27 +4188,27 @@ export function MyOrders() {
             className="w-full overflow-x-auto sm:w-auto"
           />
           <ActionButton variant="ghost" onClick={refreshOrders}>
-            鍒锋柊璁㈠崟
+            刷新订单
           </ActionButton>
         </div>
       </SectionCard>
 
       {loading ? (
         <SectionCard>
-          <div className="py-10 text-center text-sm text-muted-foreground">姝ｅ湪鍚屾閾句笂璁㈠崟...</div>
+          <div className="py-10 text-center text-sm text-muted-foreground">正在同步链上订单...</div>
         </SectionCard>
       ) : orders.length === 0 ? (
         <EmptyState
-          title="褰撳墠绛涢€変笅鏆傛棤璁㈠崟"
+          title="当前筛选下暂无订单"
           message={`当前钱包 ${formatShortAddress(account || undefined)} 在 ${targetChain.name} 下没有可展示订单。若订单是用其他钱包创建的，请切换到对应钱包后刷新。`}
           action={
             <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
               <Link to="/buyer-hall">
-                <ActionButton className="w-full">杩涘叆涔版柟澶у巺</ActionButton>
+                <ActionButton className="w-full">进入买方大厅</ActionButton>
               </Link>
               <Link to="/seller-hall">
                 <ActionButton className="w-full" variant="ghost">
-                  杩涘叆鍗栨柟澶у巺
+                  进入卖方大厅
                 </ActionButton>
               </Link>
             </div>
@@ -4175,8 +4258,8 @@ export function MyOrders() {
               : status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED
                 ? '待初始喂价'
                 : initialFeedReady
-                  ? '鎸佷粨/缁撶畻闃舵'
-                  : '璇环/鎶ヤ环闃舵';
+                  ? '持仓/结算阶段'
+                  : '询价/报价阶段';
             const sellerReasonOptions = getSellerExerciseReasons(order);
             const selectedBuyerReason = findExerciseReason(
               buyerExerciseReasons,
@@ -4279,9 +4362,9 @@ export function MyOrders() {
                         <div className="text-sm font-semibold text-foreground">
                           {order.underlyingName} ({order.underlyingCode})
                         </div>
-                        <div className="mt-1 text-xs text-muted-foreground">璁㈠崟 #{orderId}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">订单 #{orderId}</div>
                       </div>
-                      <StatusBadge status={openOrderExpired ? 'EXPIRED' : getStatusLabel(status)} customLabel={openOrderExpired ? '宸茶繃鏈燂紝涓嶅彲鎴愪氦' : undefined} />
+                      <StatusBadge status={openOrderExpired ? 'EXPIRED' : getStatusLabel(status)} customLabel={openOrderExpired ? '已过期，不可成交' : undefined} />
                       {showSellerQuoteSummary ? (
                         <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
                           <span className="text-emerald-300">{sellerQuoteLabel}</span>
@@ -4307,7 +4390,7 @@ export function MyOrders() {
                       setDetailOrderId(orderId);
                     }}
                   >
-                    鏌ョ湅璇︽儏
+                    查看详情
                   </button>
                 }
               >
@@ -4525,11 +4608,11 @@ export function MyOrders() {
                     <>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
-                      <div className="text-xs text-muted-foreground">鏂瑰悜</div>
+                      <div className="text-xs text-muted-foreground">方向</div>
                       <div className="mt-2 text-base font-semibold text-foreground">{getDirectionLabel(order)}</div>
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
-                      <div className="text-xs text-muted-foreground">鍚嶄箟鏈噾</div>
+                      <div className="text-xs text-muted-foreground">名义本金</div>
                       <div className="mt-2 text-base font-semibold text-foreground">{formatMoney(order.notionalUSDT)}</div>
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
@@ -4547,12 +4630,12 @@ export function MyOrders() {
                       <div className="mt-2 text-sm font-semibold text-foreground">{formatDate(order.createdAt)}</div>
                     </div>
                     <div className="rounded-xl border border-border bg-secondary/20 p-3">
-                      <div className="text-xs text-muted-foreground">鍒版湡鏃堕棿</div>
+                      <div className="text-xs text-muted-foreground">到期时间</div>
                       <div className="mt-2 text-sm font-semibold text-foreground">{formatDate(order.expiryTimestamp)}</div>
                     </div>
                     {rfqDeadline ? (
                       <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3">
-                        <div className="text-xs text-amber-200/80">璇环鎴</div>
+                        <div className="text-xs text-amber-200/80">询价截止</div>
                         <div className="mt-2 text-sm font-semibold text-foreground">{formatDate(rfqDeadline)}</div>
                         <div className={`mt-1 text-xs ${currentTime >= rfqDeadline ? 'text-rose-300' : 'text-amber-200'}`}>
                           {getRfqDeadlineText(order, currentTime)}
@@ -4579,8 +4662,10 @@ export function MyOrders() {
                       feeRecords={feeRecordsByOrder[orderId] || []}
                       currentTime={currentTime}
                       busy={busy}
+                      seatTopUp={seatTopUpsByOrder[orderId]}
                       onConfirmSettlement={() => setConfirmSettlementTarget(order)}
                       onOpenArbitration={() => openArbitrationModal(orderId)}
+                      onSeatTopUp={() => handleSeatTopUp(order)}
                     />
                   ) : status === ORDER_STATUS.ARBITRATION ? (
                     <ArbitrationPanel
@@ -4619,7 +4704,7 @@ export function MyOrders() {
                     <div className="rounded-xl border border-primary/25 bg-primary/10 p-4">
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-sm font-semibold text-foreground">鍗栨柟鎶ヤ环</div>
+                          <div className="text-sm font-semibold text-foreground">卖方报价</div>
                           <div className="mt-1 text-xs text-muted-foreground">
                             {openOrderExpired ? '该询价单已过期，已有报价不可成交。' : activeQuotes.length > 0 ? `已收到 ${activeQuotes.length} 个有效报价，可选择成交。` : '订单已进入报价中，正在同步卖方报价。'}
                           </div>
@@ -4633,15 +4718,15 @@ export function MyOrders() {
                               className="grid gap-3 rounded-lg border border-border/80 bg-background/45 p-3 text-sm sm:grid-cols-[1.2fr_0.8fr_0.8fr_auto] sm:items-center"
                             >
                               <div>
-                                <div className="text-xs text-muted-foreground">鍗栨柟鍦板潃</div>
+                                <div className="text-xs text-muted-foreground">卖方地址</div>
                                 <div className="mt-1 font-medium text-foreground">{formatShortAddress(quote.seller)}</div>
                               </div>
                               <div>
-                                <div className="text-xs text-muted-foreground">鏈熸潈璐圭巼</div>
+                                <div className="text-xs text-muted-foreground">期权费率</div>
                                 <div className="mt-1 font-medium text-foreground">{formatPercentFromBp(quote.premiumRate)}</div>
                               </div>
                               <div>
-                                <div className="text-xs text-muted-foreground">淇濊瘉閲戠巼</div>
+                                <div className="text-xs text-muted-foreground">保证金率</div>
                                 <div className="mt-1 font-medium text-foreground">{formatPercentFromBp(quote.marginRate)}</div>
                               </div>
                               <div className="text-xs text-muted-foreground">{getQuoteStatusText(quote, order)}</div>
@@ -4650,7 +4735,7 @@ export function MyOrders() {
                               </ActionButton>
                               {Number(quote.status || 0) === 0 ? (
                                 <ActionButton size="sm" variant="ghost" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired}>
-                                  鎷掔粷鎶ヤ环
+                                  拒绝报价
                                 </ActionButton>
                               ) : null}
                             </div>
@@ -4663,7 +4748,7 @@ export function MyOrders() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {canCancelOrder ? (
                       <ActionButton variant="ghost" onClick={() => requestCancelOrder(order, isSellerOrder)} disabled={busy}>
-                        {busy ? '澶勭悊涓?..' : '鍙栨秷璁㈠崟'}
+                        {busy ? '处理中...' : '取消订单'}
                       </ActionButton>
                     ) : null}
 
@@ -4671,14 +4756,15 @@ export function MyOrders() {
                       openOrderExpired ? (
                         <>
                           <ActionButton onClick={() => quickRepublishBuyerRFQ(order)} disabled={busy}>
-                            蹇嵎鍙戝竷
+                            快捷发布
                           </ActionButton>
                           <ActionButton variant="ghost" onClick={() => republishBuyerRFQ(order)} disabled={busy}>
-                            澶嶅埗骞剁紪杈?                          </ActionButton>
+                            复制并编辑
+                          </ActionButton>
                         </>
                       ) : (
                         <ActionButton onClick={() => republishBuyerRFQ(order)} disabled={busy}>
-                          閲嶆柊鍙戝竷璇环
+                          重新发布询价
                         </ActionButton>
                       )
                     ) : null}
@@ -4687,27 +4773,28 @@ export function MyOrders() {
                       openOrderExpired ? (
                         <>
                           <ActionButton onClick={() => quickRepublishSellerOrder(order)} disabled={busy}>
-                            蹇嵎鍙戝竷
+                            快捷发布
                           </ActionButton>
                           <ActionButton variant="ghost" onClick={() => republishSellerOrder(order)} disabled={busy}>
-                            澶嶅埗骞剁紪杈?                          </ActionButton>
+                            复制并编辑
+                          </ActionButton>
                         </>
                       ) : (
                         <ActionButton onClick={() => republishSellerOrder(order)} disabled={busy}>
-                          閲嶆柊鍙戝竷鎶ヤ环
+                          重新发布报价
                         </ActionButton>
                       )
                     ) : null}
 
                     {!isSellerOrder && status === ORDER_STATUS.MATCHED ? (
                       <ActionButton onClick={() => handleInitialFeed(order)} disabled={busy}>
-                        {busy ? '澶勭悊涓?..' : '鍙戣捣鍒濆鍠備环'}
+                        {busy ? '处理中...' : '发起初始喂价'}
                       </ActionButton>
                     ) : null}
 
                     {isSellerOrder && status === ORDER_STATUS.MATCHED ? (
                       <div className="col-span-full rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
-                        鈴?绛夊緟涔版柟鍙戣捣鍒濆鍠備环...
+                        等待买方发起初始喂价...
                       </div>
                     ) : null}
 
@@ -4743,10 +4830,10 @@ export function MyOrders() {
                     {isSellerOrder && (status === ORDER_STATUS.LIVE || status === ORDER_STATUS.WAITING_FINAL_FEED) && !holdingSnapshot ? (
                       <>
                         <ActionButton onClick={() => openMarginModal(orderId, 'add', 'seller')} disabled={busy}>
-                          杩藉姞淇濊瘉閲?
+                          追加保证金
                         </ActionButton>
                         <ActionButton variant="ghost" onClick={() => openMarginModal(orderId, 'withdraw', 'seller')} disabled={busy}>
-                          鎻愬彇瓒呴淇濊瘉閲?
+                          提取超额保证金
                         </ActionButton>
                       </>
                     ) : null}
@@ -4761,12 +4848,12 @@ export function MyOrders() {
         </div>
       )}
 
-      <Modal open={cancelTarget !== null} title="纭鍙栨秷璁㈠崟" onClose={() => setCancelTarget(null)}>
+      <Modal open={cancelTarget !== null} title="确认取消订单" onClose={() => setCancelTarget(null)}>
         {cancelTarget ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3">
               <div className="text-sm font-semibold text-foreground">
-                {cancelTarget.order.underlyingName} ({cancelTarget.order.underlyingCode}) 路 璁㈠崟 #{Number(cancelTarget.order.orderId)}
+                {cancelTarget.order.underlyingName} ({cancelTarget.order.underlyingCode}) · 订单 #{Number(cancelTarget.order.orderId)}
               </div>
               <div className="mt-2 text-sm leading-6 text-muted-foreground">
                 {cancelTarget.isSellerOrder
@@ -4775,13 +4862,14 @@ export function MyOrders() {
               </div>
             </div>
             <div className="text-xs leading-5 text-muted-foreground">
-              濡傛灉璁㈠崟宸茬粡鍦ㄤ綘纭鍓嶈鎺ュ崟鎴栫姸鎬佸彂鐢熷彉鍖栵紝绯荤粺浼氬仠姝㈠彇娑堝苟鎻愮ず鈥滃凡鎴愪氦/鏃犳硶鍙栨秷鈥濓紝涓嶄細鎶婇〉闈㈠仠鐣欏湪鏃х姸鎬併€?            </div>
+              如果订单已经在你确认前被接单或状态发生变化，系统会停止取消并提示“已成交/无法取消”，不会把页面停留在旧状态。
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <ActionButton variant="ghost" onClick={() => setCancelTarget(null)} disabled={workingOrderId === Number(cancelTarget.order.orderId)}>
-                鏆備笉鍙栨秷
+                暂不取消
               </ActionButton>
               <ActionButton onClick={handleCancelOrder} disabled={workingOrderId === Number(cancelTarget.order.orderId)}>
-                {workingOrderId === Number(cancelTarget.order.orderId) ? '澶勭悊涓?..' : '纭鍙栨秷'}
+                {workingOrderId === Number(cancelTarget.order.orderId) ? '处理中...' : '确认取消'}
               </ActionButton>
             </div>
           </div>
@@ -4822,13 +4910,13 @@ export function MyOrders() {
           <div className="text-sm text-muted-foreground">
             {marginAction === 'add' ? '输入本次需要追加的保证金额度。' : '仅可提取超出当前保证金底线的余额。'}
           </div>
-          <input className="nst-input" value={marginAmount} onChange={(e) => setMarginAmount(e.target.value)} placeholder="杈撳叆 USDT 閲戦" />
+          <input className="nst-input" value={marginAmount} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
           <div className="grid grid-cols-2 gap-3">
             <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)}>
-              鍙栨秷
+              取消
             </ActionButton>
             <ActionButton onClick={handleMarginSubmit} disabled={!marginAmount || Number(marginAmount) <= 0}>
-              纭鎻愪氦
+              确认提交
             </ActionButton>
           </div>
         </div>
@@ -4895,7 +4983,7 @@ export function MyOrders() {
         </div>
       </Modal>
 
-      <Modal open={vbfModalOpen} title="鎻愪氦璺熼噺鎴愪氦浠锋牸" onClose={() => setVbfModalOpen(false)}>
+      <Modal open={vbfModalOpen} title="提交跟量成交价格" onClose={() => setVbfModalOpen(false)}>
         <div className="space-y-4">
           <div className="text-sm text-muted-foreground">请输入建议成交价，并补充成交依据或参考说明。</div>
           <input className="nst-input" value={vbfSuggestedPrice} onChange={(e) => setVbfSuggestedPrice(e.target.value)} placeholder="建议成交价" />
@@ -4903,14 +4991,14 @@ export function MyOrders() {
             className="nst-input min-h-[120px] resize-none py-3"
             value={vbfEvidence}
             onChange={(e) => setVbfEvidence(e.target.value)}
-            placeholder="鎴愪氦渚濇嵁銆佺洏鍙ｈ鏄庛€佹埅鍥炬憳瑕佺瓑"
+            placeholder="成交依据、盘口说明、截图摘要等"
           />
           <div className="grid grid-cols-2 gap-3">
             <ActionButton variant="ghost" onClick={() => setVbfModalOpen(false)}>
-              鍙栨秷
+              取消
             </ActionButton>
             <ActionButton onClick={handleVbfSubmit} disabled={!vbfSuggestedPrice || !vbfEvidence.trim()}>
-              鎻愪氦寤鸿浠锋牸
+              提交建议价格
             </ActionButton>
           </div>
         </div>

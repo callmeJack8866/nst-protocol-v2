@@ -1406,8 +1406,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\seat\\SeatManager.sol": {
-      "lastModificationDate": 1779951286153,
-      "contentHash": "12316deaea27784987cea85751e23343",
+      "lastModificationDate": 1780563031103,
+      "contentHash": "8ad664e72a7cbc736ca9f02a8bb86d9a",
       "sourceName": "contracts/seat/SeatManager.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1859,8 +1859,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\modules\\QuoteModule.sol": {
-      "lastModificationDate": 1780213114966,
-      "contentHash": "a3b76260beb2f8c1eec737629b5b88e0",
+      "lastModificationDate": 1780561700769,
+      "contentHash": "09381afbc516d992046ef0dbf4eeca2a",
       "sourceName": "contracts/modules/QuoteModule.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1952,8 +1952,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\interfaces\\ISeatManager.sol": {
-      "lastModificationDate": 1779951286149,
-      "contentHash": "b9a4a26c0c53f5f64a0b8af76f22eaa4",
+      "lastModificationDate": 1780561556482,
+      "contentHash": "5d9d29032ebda609a88f292c07f1a5f0",
       "sourceName": "contracts/interfaces/ISeatManager.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2129,8 +2129,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\core\\OptionsSettlement.sol": {
-      "lastModificationDate": 1780559243402,
-      "contentHash": "f5e2e1196832b57ef5beda79d2b413f1",
+      "lastModificationDate": 1780562139233,
+      "contentHash": "661f58578caaaa0c70732816f1e366c5",
       "sourceName": "contracts/core/OptionsSettlement.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2168,6 +2168,7 @@
         "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol",
         "../libraries/NSTTypes.sol",
         "../interfaces/IOptionsSettlement.sol",
+        "../interfaces/ISeatManager.sol",
         "../vault/VaultManager.sol",
         "./Config.sol"
       ],
@@ -2181,8 +2182,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\interfaces\\IOptionsSettlement.sol": {
-      "lastModificationDate": 1780493774371,
-      "contentHash": "1160319c0950e097c3d5aa47c8e654a3",
+      "lastModificationDate": 1780562056508,
+      "contentHash": "b5268c26ed36cf4142d2f634e49d884e",
       "sourceName": "contracts/interfaces/IOptionsSettlement.sol",
       "solcConfig": {
         "version": "0.8.20",

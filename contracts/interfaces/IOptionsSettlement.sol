@@ -92,10 +92,28 @@ interface IOptionsSettlement {
         uint256 deadline
     );
 
+    event SeatSettlementTopUp(
+        uint256 indexed orderId,
+        address indexed seller,
+        uint256 amount,
+        uint256 newMargin,
+        uint256 remainingAmount,
+        uint256 timestamp
+    );
+
     // ==================== 结算功能 ====================
 
     function settle(uint256 orderId) external;
     function setSettlementConfirmation(address settlementConfirmation) external;
+    function setSeatManager(address seatManager) external;
+    function getSeatSettlementTopUp(uint256 orderId) external view returns (
+        uint256 requiredAmount,
+        uint256 paidAmount,
+        uint256 remainingAmount,
+        uint256 deadline,
+        uint8 topUpStatus
+    );
+    function topUpSeatSettlement(uint256 orderId, uint256 amount) external;
     function earlyExercise(uint256 orderId) external;
     function settleSellerDefault(uint256 orderId, bool fullDefault) external;
 

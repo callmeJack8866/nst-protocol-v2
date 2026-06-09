@@ -38,6 +38,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "forceLiquidate"
       | "forceLiquidateMarginCall"
       | "getRoleAdmin"
+      | "getSeatSettlementTopUp"
       | "grantRole"
       | "hasRole"
       | "initialize"
@@ -50,13 +51,16 @@ export interface OptionsSettlementInterface extends Interface {
       | "renounceRole"
       | "resolveArbitration"
       | "revokeRole"
+      | "seatManager"
       | "setConfig"
       | "setOptionsCore"
+      | "setSeatManager"
       | "setSettlementConfirmation"
       | "settle"
       | "settleSellerDefault"
       | "settlementConfirmation"
       | "supportsInterface"
+      | "topUpSeatSettlement"
       | "unpause"
       | "upgradeTo"
       | "upgradeToAndCall"
@@ -84,6 +88,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
+      | "SeatSettlementTopUp"
       | "SellerDefaultSettled"
       | "Unpaused"
       | "Upgraded"
@@ -135,6 +140,10 @@ export interface OptionsSettlementInterface extends Interface {
     values: [BytesLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "getSeatSettlementTopUp",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "grantRole",
     values: [BytesLike, AddressLike]
   ): string;
@@ -177,11 +186,19 @@ export interface OptionsSettlementInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "seatManager",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "setConfig",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "setOptionsCore",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setSeatManager",
     values: [AddressLike]
   ): string;
   encodeFunctionData(
@@ -203,6 +220,10 @@ export interface OptionsSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "supportsInterface",
     values: [BytesLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "topUpSeatSettlement",
+    values: [BigNumberish, BigNumberish]
   ): string;
   encodeFunctionData(functionFragment: "unpause", values?: undefined): string;
   encodeFunctionData(
@@ -269,6 +290,10 @@ export interface OptionsSettlementInterface extends Interface {
     functionFragment: "getRoleAdmin",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "getSeatSettlementTopUp",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
@@ -299,9 +324,17 @@ export interface OptionsSettlementInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "revokeRole", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "seatManager",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "setConfig", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "setOptionsCore",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "setSeatManager",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -319,6 +352,10 @@ export interface OptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "supportsInterface",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "topUpSeatSettlement",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "unpause", data: BytesLike): Result;
@@ -704,6 +741,37 @@ export namespace RoleRevokedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace SeatSettlementTopUpEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    seller: AddressLike,
+    amount: BigNumberish,
+    newMargin: BigNumberish,
+    remainingAmount: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    seller: string,
+    amount: bigint,
+    newMargin: bigint,
+    remainingAmount: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    seller: string;
+    amount: bigint;
+    newMargin: bigint;
+    remainingAmount: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace SellerDefaultSettledEvent {
   export type InputTuple = [
     orderId: BigNumberish,
@@ -859,6 +927,20 @@ export interface OptionsSettlement extends BaseContract {
 
   getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], "view">;
 
+  getSeatSettlementTopUp: TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [bigint, bigint, bigint, bigint, bigint] & {
+        requiredAmount: bigint;
+        paidAmount: bigint;
+        remainingAmount: bigint;
+        deadline: bigint;
+        topUpStatus: bigint;
+      }
+    ],
+    "view"
+  >;
+
   grantRole: TypedContractMethod<
     [role: BytesLike, account: AddressLike],
     [void],
@@ -925,10 +1007,18 @@ export interface OptionsSettlement extends BaseContract {
     "nonpayable"
   >;
 
+  seatManager: TypedContractMethod<[], [string], "view">;
+
   setConfig: TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
 
   setOptionsCore: TypedContractMethod<
     [_optionsCore: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  setSeatManager: TypedContractMethod<
+    [_seatManager: AddressLike],
     [void],
     "nonpayable"
   >;
@@ -953,6 +1043,12 @@ export interface OptionsSettlement extends BaseContract {
     [interfaceId: BytesLike],
     [boolean],
     "view"
+  >;
+
+  topUpSeatSettlement: TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
   >;
 
   unpause: TypedContractMethod<[], [void], "nonpayable">;
@@ -1034,6 +1130,21 @@ export interface OptionsSettlement extends BaseContract {
     nameOrSignature: "getRoleAdmin"
   ): TypedContractMethod<[role: BytesLike], [string], "view">;
   getFunction(
+    nameOrSignature: "getSeatSettlementTopUp"
+  ): TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [bigint, bigint, bigint, bigint, bigint] & {
+        requiredAmount: bigint;
+        paidAmount: bigint;
+        remainingAmount: bigint;
+        deadline: bigint;
+        topUpStatus: bigint;
+      }
+    ],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "grantRole"
   ): TypedContractMethod<
     [role: BytesLike, account: AddressLike],
@@ -1108,11 +1219,17 @@ export interface OptionsSettlement extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "seatManager"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "setConfig"
   ): TypedContractMethod<[_config: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "setOptionsCore"
   ): TypedContractMethod<[_optionsCore: AddressLike], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "setSeatManager"
+  ): TypedContractMethod<[_seatManager: AddressLike], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "setSettlementConfirmation"
   ): TypedContractMethod<
@@ -1136,6 +1253,13 @@ export interface OptionsSettlement extends BaseContract {
   getFunction(
     nameOrSignature: "supportsInterface"
   ): TypedContractMethod<[interfaceId: BytesLike], [boolean], "view">;
+  getFunction(
+    nameOrSignature: "topUpSeatSettlement"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, amount: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
   getFunction(
     nameOrSignature: "unpause"
   ): TypedContractMethod<[], [void], "nonpayable">;
@@ -1285,6 +1409,13 @@ export interface OptionsSettlement extends BaseContract {
     RoleRevokedEvent.InputTuple,
     RoleRevokedEvent.OutputTuple,
     RoleRevokedEvent.OutputObject
+  >;
+  getEvent(
+    key: "SeatSettlementTopUp"
+  ): TypedContractEvent<
+    SeatSettlementTopUpEvent.InputTuple,
+    SeatSettlementTopUpEvent.OutputTuple,
+    SeatSettlementTopUpEvent.OutputObject
   >;
   getEvent(
     key: "SellerDefaultSettled"
@@ -1483,6 +1614,17 @@ export interface OptionsSettlement extends BaseContract {
       RoleRevokedEvent.InputTuple,
       RoleRevokedEvent.OutputTuple,
       RoleRevokedEvent.OutputObject
+    >;
+
+    "SeatSettlementTopUp(uint256,address,uint256,uint256,uint256,uint256)": TypedContractEvent<
+      SeatSettlementTopUpEvent.InputTuple,
+      SeatSettlementTopUpEvent.OutputTuple,
+      SeatSettlementTopUpEvent.OutputObject
+    >;
+    SeatSettlementTopUp: TypedContractEvent<
+      SeatSettlementTopUpEvent.InputTuple,
+      SeatSettlementTopUpEvent.OutputTuple,
+      SeatSettlementTopUpEvent.OutputObject
     >;
 
     "SellerDefaultSettled(uint256,bool,uint256,uint256,uint256)": TypedContractEvent<

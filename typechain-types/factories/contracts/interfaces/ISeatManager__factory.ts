@@ -16,6 +16,30 @@ const _abi = [
         name: "seller",
         type: "address",
       },
+      {
+        internalType: "uint256",
+        name: "notional",
+        type: "uint256",
+      },
+    ],
+    name: "canTakeOrder",
+    outputs: [
+      {
+        internalType: "bool",
+        name: "",
+        type: "bool",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "seller",
+        type: "address",
+      },
     ],
     name: "isValidSeat",
     outputs: [
@@ -23,6 +47,25 @@ const _abi = [
         internalType: "bool",
         name: "",
         type: "bool",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "address",
+        name: "seller",
+        type: "address",
+      },
+    ],
+    name: "receivingWalletOf",
+    outputs: [
+      {
+        internalType: "address",
+        name: "",
+        type: "address",
       },
     ],
     stateMutability: "view",

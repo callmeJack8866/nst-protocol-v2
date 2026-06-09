@@ -1,0 +1,602 @@
+0 verbose cli E:\nodejs\node.exe E:\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.6.2
+2 info using node@v24.11.1
+3 silly config load:file:E:\nodejs\node_modules\npm\npmrc
+4 silly config load:file:F:\Unstandardized_Products\NST\.npmrc
+5 silly config load:file:C:\Users\MT\.npmrc
+6 silly config load:file:E:\nodejs\node_global\etc\npmrc
+7 verbose title npm exec hardhat compile
+8 verbose argv "--cache" ".tmp-npm-cache" "exec" "--" "hardhat" "compile"
+9 verbose logfile logs-max:10 dir:F:\Unstandardized_Products\NST\.tmp-npm-cache\_logs\2026-06-09T11_49_52_003Z-
+10 verbose logfile F:\Unstandardized_Products\NST\.tmp-npm-cache\_logs\2026-06-09T11_49_52_003Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 http fetch GET 200 https://registry.npmmirror.com/hardhat 589ms (cache miss)
+14 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+15 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+16 warn exec The following package was not found and will be installed: hardhat@3.9.0
+17 silly idealTree buildDeps
+18 silly fetch manifest hardhat@3.9.0
+19 silly packumentCache full:https://registry.npmmirror.com/hardhat cache-miss
+20 http fetch GET 200 https://registry.npmmirror.com/hardhat 410ms (cache miss)
+21 silly packumentCache full:https://registry.npmmirror.com/hardhat set size:204662 disposed:false
+22 silly placeDep ROOT hardhat@3.9.0 OK for:  want: 3.9.0
+23 silly fetch manifest @nomicfoundation/edr@0.12.0
+24 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr cache-miss
+25 silly fetch manifest @nomicfoundation/hardhat-errors@^3.0.15
+26 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-errors cache-miss
+27 silly fetch manifest @nomicfoundation/hardhat-utils@^4.1.3
+28 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-utils cache-miss
+29 silly fetch manifest @nomicfoundation/hardhat-vendored@^3.0.4
+30 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-vendored cache-miss
+31 silly fetch manifest @nomicfoundation/hardhat-zod-utils@^3.0.5
+32 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-zod-utils cache-miss
+33 silly fetch manifest @nomicfoundation/solidity-analyzer@^0.1.1
+34 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer cache-miss
+35 silly fetch manifest @sentry/core@^9.4.0
+36 silly packumentCache full:https://registry.npmmirror.com/@sentry%2fcore cache-miss
+37 silly fetch manifest adm-zip@^0.4.16
+38 silly packumentCache full:https://registry.npmmirror.com/adm-zip cache-miss
+39 silly fetch manifest chokidar@^4.0.3
+40 silly packumentCache full:https://registry.npmmirror.com/chokidar cache-miss
+41 silly fetch manifest enquirer@^2.3.0
+42 silly packumentCache full:https://registry.npmmirror.com/enquirer cache-miss
+43 silly fetch manifest ethereum-cryptography@^2.2.1
+44 silly packumentCache full:https://registry.npmmirror.com/ethereum-cryptography cache-miss
+45 silly fetch manifest micro-eth-signer@^0.14.0
+46 silly packumentCache full:https://registry.npmmirror.com/micro-eth-signer cache-miss
+47 silly fetch manifest p-map@^7.0.2
+48 silly packumentCache full:https://registry.npmmirror.com/p-map cache-miss
+49 silly fetch manifest resolve.exports@^2.0.3
+50 silly packumentCache full:https://registry.npmmirror.com/resolve.exports cache-miss
+51 silly fetch manifest semver@^7.6.3
+52 silly packumentCache full:https://registry.npmmirror.com/semver cache-miss
+53 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer 543ms (cache miss)
+54 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer set size:8013 disposed:false
+55 silly fetch manifest tsx@^4.19.3
+56 silly packumentCache full:https://registry.npmmirror.com/tsx cache-miss
+57 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fhardhat-vendored 558ms (cache miss)
+58 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-vendored set size:3794 disposed:false
+59 silly fetch manifest ws@^8.18.0
+60 silly packumentCache full:https://registry.npmmirror.com/ws cache-miss
+61 http fetch GET 200 https://registry.npmmirror.com/p-map 558ms (cache miss)
+62 silly packumentCache full:https://registry.npmmirror.com/p-map set size:12023 disposed:false
+63 silly fetch manifest zod@^3.23.8
+64 silly packumentCache full:https://registry.npmmirror.com/zod cache-miss
+65 http fetch GET 200 https://registry.npmmirror.com/resolve.exports 563ms (cache miss)
+66 silly packumentCache full:https://registry.npmmirror.com/resolve.exports set size:13396 disposed:false
+67 http fetch GET 200 https://registry.npmmirror.com/adm-zip 592ms (cache miss)
+68 silly packumentCache full:https://registry.npmmirror.com/adm-zip set size:14915 disposed:false
+69 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fhardhat-errors 615ms (cache miss)
+70 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-errors set size:22984 disposed:false
+71 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fhardhat-zod-utils 633ms (cache miss)
+72 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-zod-utils set size:19040 disposed:false
+73 http fetch GET 200 https://registry.npmmirror.com/micro-eth-signer 650ms (cache miss)
+74 silly packumentCache full:https://registry.npmmirror.com/micro-eth-signer set size:42100 disposed:false
+75 http fetch GET 200 https://registry.npmmirror.com/ethereum-cryptography 676ms (cache miss)
+76 silly packumentCache full:https://registry.npmmirror.com/ethereum-cryptography set size:41670 disposed:false
+77 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fhardhat-utils 715ms (cache miss)
+78 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fhardhat-utils set size:26205 disposed:false
+79 http fetch GET 200 https://registry.npmmirror.com/chokidar 712ms (cache miss)
+80 silly packumentCache full:https://registry.npmmirror.com/chokidar set size:40008 disposed:false
+81 http fetch GET 200 https://registry.npmmirror.com/semver 724ms (cache miss)
+82 silly packumentCache full:https://registry.npmmirror.com/semver set size:46691 disposed:false
+83 http fetch GET 200 https://registry.npmmirror.com/enquirer 743ms (cache miss)
+84 silly packumentCache full:https://registry.npmmirror.com/enquirer set size:31047 disposed:false
+85 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr 786ms (cache miss)
+86 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr set size:38950 disposed:false
+87 http fetch GET 200 https://registry.npmmirror.com/tsx 365ms (cache miss)
+88 silly packumentCache full:https://registry.npmmirror.com/tsx set size:69786 disposed:false
+89 http fetch GET 200 https://registry.npmmirror.com/ws 392ms (cache miss)
+90 silly packumentCache full:https://registry.npmmirror.com/ws set size:94945 disposed:false
+91 http fetch GET 200 https://registry.npmmirror.com/@sentry%2fcore 1106ms (cache miss)
+92 silly packumentCache full:https://registry.npmmirror.com/@sentry%2fcore set size:317532 disposed:false
+93 http fetch GET 200 https://registry.npmmirror.com/zod 693ms (cache miss)
+94 silly packumentCache full:https://registry.npmmirror.com/zod set size:431552 disposed:false
+95 silly fetch manifest bufferutil@^4.0.1
+96 silly packumentCache full:https://registry.npmmirror.com/bufferutil cache-miss
+97 http fetch GET 200 https://registry.npmmirror.com/bufferutil 68ms (cache miss)
+98 silly packumentCache full:https://registry.npmmirror.com/bufferutil set size:11537 disposed:false
+99 silly fetch manifest utf-8-validate@>=5.0.2
+100 silly packumentCache full:https://registry.npmmirror.com/utf-8-validate cache-miss
+101 http fetch GET 200 https://registry.npmmirror.com/utf-8-validate 70ms (cache miss)
+102 silly packumentCache full:https://registry.npmmirror.com/utf-8-validate set size:17208 disposed:false
+103 silly placeDep ROOT @nomicfoundation/edr@0.12.0 OK for: hardhat@3.9.0 want: 0.12.0
+104 silly placeDep ROOT @nomicfoundation/hardhat-errors@3.0.15 OK for: hardhat@3.9.0 want: ^3.0.15
+105 silly placeDep ROOT @nomicfoundation/hardhat-utils@4.1.3 OK for: hardhat@3.9.0 want: ^4.1.3
+106 silly placeDep ROOT @nomicfoundation/hardhat-vendored@3.0.4 OK for: hardhat@3.9.0 want: ^3.0.4
+107 silly placeDep ROOT @nomicfoundation/hardhat-zod-utils@3.0.5 OK for: hardhat@3.9.0 want: ^3.0.5
+108 silly placeDep ROOT zod@3.25.76 OK for: @nomicfoundation/hardhat-zod-utils@3.0.5 want: ^3.23.8
+109 silly placeDep ROOT @nomicfoundation/solidity-analyzer@0.1.2 OK for: hardhat@3.9.0 want: ^0.1.1
+110 silly placeDep ROOT @sentry/core@9.47.1 OK for: hardhat@3.9.0 want: ^9.4.0
+111 silly placeDep ROOT adm-zip@0.4.16 OK for: hardhat@3.9.0 want: ^0.4.16
+112 silly placeDep ROOT chokidar@4.0.3 OK for: hardhat@3.9.0 want: ^4.0.3
+113 silly placeDep ROOT enquirer@2.4.1 OK for: hardhat@3.9.0 want: ^2.3.0
+114 silly placeDep ROOT ethereum-cryptography@2.2.1 OK for: hardhat@3.9.0 want: ^2.2.1
+115 silly placeDep ROOT micro-eth-signer@0.14.0 OK for: hardhat@3.9.0 want: ^0.14.0
+116 silly placeDep ROOT p-map@7.0.4 OK for: hardhat@3.9.0 want: ^7.0.2
+117 silly placeDep ROOT resolve.exports@2.0.3 OK for: hardhat@3.9.0 want: ^2.0.3
+118 silly placeDep ROOT semver@7.8.3 OK for: hardhat@3.9.0 want: ^7.6.3
+119 silly placeDep ROOT tsx@4.22.4 OK for: hardhat@3.9.0 want: ^4.19.3
+120 silly placeDep ROOT ws@8.21.0 OK for: hardhat@3.9.0 want: ^8.18.0
+121 silly fetch manifest @nomicfoundation/edr-darwin-arm64@0.12.0
+122 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-arm64 cache-miss
+123 silly fetch manifest @nomicfoundation/edr-darwin-x64@0.12.0
+124 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-x64 cache-miss
+125 silly fetch manifest @nomicfoundation/edr-linux-arm64-gnu@0.12.0
+126 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-gnu cache-miss
+127 silly fetch manifest @nomicfoundation/edr-linux-arm64-musl@0.12.0
+128 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-musl cache-miss
+129 silly fetch manifest @nomicfoundation/edr-linux-x64-gnu@0.12.0
+130 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-gnu cache-miss
+131 silly fetch manifest @nomicfoundation/edr-linux-x64-musl@0.12.0
+132 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-musl cache-miss
+133 silly fetch manifest @nomicfoundation/edr-win32-x64-msvc@0.12.0
+134 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-win32-x64-msvc cache-miss
+135 silly fetch manifest @streamparser/json-node@^0.0.22
+136 silly packumentCache full:https://registry.npmmirror.com/@streamparser%2fjson-node cache-miss
+137 silly fetch manifest env-paths@^2.2.0
+138 silly packumentCache full:https://registry.npmmirror.com/env-paths cache-miss
+139 silly fetch manifest fast-equals@^5.4.0
+140 silly packumentCache full:https://registry.npmmirror.com/fast-equals cache-miss
+141 silly fetch manifest json-stream-stringify@^3.1.6
+142 silly packumentCache full:https://registry.npmmirror.com/json-stream-stringify cache-miss
+143 silly fetch manifest rfdc@^1.3.1
+144 silly packumentCache full:https://registry.npmmirror.com/rfdc cache-miss
+145 silly fetch manifest undici@^6.16.1
+146 silly packumentCache full:https://registry.npmmirror.com/undici cache-miss
+147 silly fetch manifest @nomicfoundation/solidity-analyzer-darwin-arm64@0.1.2
+148 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-arm64 cache-miss
+149 silly fetch manifest @nomicfoundation/solidity-analyzer-darwin-x64@0.1.2
+150 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-x64 cache-miss
+151 http fetch GET 200 https://registry.npmmirror.com/env-paths 224ms (cache miss)
+152 silly packumentCache full:https://registry.npmmirror.com/env-paths set size:5253 disposed:false
+153 silly fetch manifest @nomicfoundation/solidity-analyzer-linux-arm64-gnu@0.1.2
+154 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-gnu cache-miss
+155 http fetch GET 200 https://registry.npmmirror.com/@streamparser%2fjson-node 233ms (cache miss)
+156 silly packumentCache full:https://registry.npmmirror.com/@streamparser%2fjson-node set size:7023 disposed:false
+157 silly fetch manifest @nomicfoundation/solidity-analyzer-linux-arm64-musl@0.1.2
+158 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-musl cache-miss
+159 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-arm64 227ms (cache miss)
+160 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-arm64 set size:5980 disposed:false
+161 silly fetch manifest @nomicfoundation/solidity-analyzer-linux-x64-gnu@0.1.2
+162 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-gnu cache-miss
+163 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-x64 231ms (cache miss)
+164 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-darwin-x64 set size:5979 disposed:false
+165 silly fetch manifest @nomicfoundation/solidity-analyzer-linux-x64-musl@0.1.2
+166 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-musl cache-miss
+167 http fetch GET 200 https://registry.npmmirror.com/rfdc 257ms (cache miss)
+168 silly packumentCache full:https://registry.npmmirror.com/rfdc set size:7941 disposed:false
+169 silly fetch manifest @nomicfoundation/solidity-analyzer-win32-x64-msvc@0.1.2
+170 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-win32-x64-msvc cache-miss
+171 http fetch GET 200 https://registry.npmmirror.com/json-stream-stringify 278ms (cache miss)
+172 silly packumentCache full:https://registry.npmmirror.com/json-stream-stringify set size:15697 disposed:false
+173 silly fetch manifest readdirp@^4.0.1
+174 silly packumentCache full:https://registry.npmmirror.com/readdirp cache-miss
+175 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-arm64 315ms (cache miss)
+176 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-arm64 set size:27405 disposed:false
+177 silly fetch manifest ansi-colors@^4.1.1
+178 silly packumentCache full:https://registry.npmmirror.com/ansi-colors cache-miss
+179 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-musl 317ms (cache miss)
+180 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-musl set size:27416 disposed:false
+181 silly fetch manifest strip-ansi@^6.0.1
+182 silly packumentCache full:https://registry.npmmirror.com/strip-ansi cache-miss
+183 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-x64 333ms (cache miss)
+184 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-darwin-x64 set size:27027 disposed:false
+185 silly fetch manifest @noble/curves@1.4.2
+186 silly packumentCache full:https://registry.npmmirror.com/@noble%2fcurves cache-miss
+187 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-gnu 346ms (cache miss)
+188 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-x64-gnu set size:27241 disposed:false
+189 silly fetch manifest @noble/hashes@1.4.0
+190 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes cache-miss
+191 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-gnu 358ms (cache miss)
+192 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-gnu set size:27448 disposed:false
+193 silly fetch manifest @scure/bip32@1.4.0
+194 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbip32 cache-miss
+195 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-musl 369ms (cache miss)
+196 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-linux-arm64-musl set size:27338 disposed:false
+197 silly fetch manifest @scure/bip39@1.3.0
+198 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbip39 cache-miss
+199 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fedr-win32-x64-msvc 400ms (cache miss)
+200 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fedr-win32-x64-msvc set size:27211 disposed:false
+201 silly fetch manifest @noble/curves@~1.8.1
+202 silly packumentCache full:https://registry.npmmirror.com/@noble%2fcurves cache-miss
+203 http fetch GET 200 https://registry.npmmirror.com/fast-equals 482ms (cache miss)
+204 silly packumentCache full:https://registry.npmmirror.com/fast-equals set size:57164 disposed:false
+205 silly fetch manifest @noble/hashes@~1.7.1
+206 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes cache-miss
+207 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-gnu 279ms (cache miss)
+208 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-gnu set size:5966 disposed:false
+209 silly fetch manifest micro-packed@~0.7.2
+210 silly packumentCache full:https://registry.npmmirror.com/micro-packed cache-miss
+211 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-musl 290ms (cache miss)
+212 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-arm64-musl set size:5987 disposed:false
+213 silly fetch manifest esbuild@~0.28.0
+214 silly packumentCache full:https://registry.npmmirror.com/esbuild cache-miss
+215 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-gnu 290ms (cache miss)
+216 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-gnu set size:5981 disposed:false
+217 silly fetch manifest fsevents@~2.3.3
+218 silly packumentCache full:https://registry.npmmirror.com/fsevents cache-miss
+219 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-musl 299ms (cache miss)
+220 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-linux-x64-musl set size:5997 disposed:false
+221 http fetch GET 200 https://registry.npmmirror.com/strip-ansi 247ms (cache miss)
+222 silly packumentCache full:https://registry.npmmirror.com/strip-ansi set size:8259 disposed:false
+223 http fetch GET 200 https://registry.npmmirror.com/readdirp 279ms (cache miss)
+224 silly packumentCache full:https://registry.npmmirror.com/readdirp set size:18552 disposed:false
+225 http fetch GET 200 https://registry.npmmirror.com/ansi-colors 277ms (cache miss)
+226 silly packumentCache full:https://registry.npmmirror.com/ansi-colors set size:16364 disposed:false
+227 http fetch GET 200 https://registry.npmmirror.com/@scure%2fbip32 252ms (cache miss)
+228 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbip32 set size:20479 disposed:false
+229 http fetch GET 200 https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-win32-x64-msvc 348ms (cache miss)
+230 silly packumentCache full:https://registry.npmmirror.com/@nomicfoundation%2fsolidity-analyzer-win32-x64-msvc set size:5978 disposed:false
+231 http fetch GET 200 https://registry.npmmirror.com/@scure%2fbip39 274ms (cache miss)
+232 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbip39 set size:16640 disposed:false
+233 http fetch GET 200 https://registry.npmmirror.com/@noble%2fhashes 311ms (cache miss)
+234 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes set size:49253 disposed:false
+235 http fetch GET 200 https://registry.npmmirror.com/@noble%2fcurves 344ms (cache miss)
+236 silly packumentCache full:https://registry.npmmirror.com/@noble%2fcurves set size:68911 disposed:false
+237 http fetch GET 200 https://registry.npmmirror.com/@noble%2fcurves 288ms (cache miss)
+238 silly packumentCache full:https://registry.npmmirror.com/@noble%2fcurves set size:68911 disposed:false
+239 silly packumentCache full:https://registry.npmmirror.com/@noble%2fcurves dispose
+240 http fetch GET 200 https://registry.npmmirror.com/micro-packed 191ms (cache miss)
+241 silly packumentCache full:https://registry.npmmirror.com/micro-packed set size:20404 disposed:false
+242 http fetch GET 200 https://registry.npmmirror.com/fsevents 170ms (cache miss)
+243 silly packumentCache full:https://registry.npmmirror.com/fsevents set size:16344 disposed:false
+244 http fetch GET 200 https://registry.npmmirror.com/@noble%2fhashes 219ms (cache miss)
+245 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes set size:49253 disposed:false
+246 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes dispose
+247 http fetch GET 200 https://registry.npmmirror.com/undici 746ms (cache miss)
+248 silly packumentCache full:https://registry.npmmirror.com/undici set size:197903 disposed:false
+249 http fetch GET 200 https://registry.npmmirror.com/esbuild 279ms (cache miss)
+250 silly packumentCache full:https://registry.npmmirror.com/esbuild set size:212453 disposed:false
+251 silly placeDep ROOT @nomicfoundation/edr-darwin-arm64@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+252 silly placeDep ROOT @nomicfoundation/edr-darwin-x64@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+253 silly placeDep ROOT @nomicfoundation/edr-linux-arm64-gnu@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+254 silly placeDep ROOT @nomicfoundation/edr-linux-arm64-musl@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+255 silly placeDep ROOT @nomicfoundation/edr-linux-x64-gnu@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+256 silly placeDep ROOT @nomicfoundation/edr-linux-x64-musl@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+257 silly placeDep ROOT @nomicfoundation/edr-win32-x64-msvc@0.12.0 OK for: @nomicfoundation/edr@0.12.0 want: 0.12.0
+258 silly placeDep ROOT @streamparser/json-node@0.0.22 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^0.0.22
+259 silly placeDep ROOT env-paths@2.2.1 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^2.2.0
+260 silly placeDep ROOT fast-equals@5.4.0 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^5.4.0
+261 silly placeDep ROOT json-stream-stringify@3.1.6 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^3.1.6
+262 silly placeDep ROOT rfdc@1.4.1 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^1.3.1
+263 silly placeDep ROOT undici@6.26.0 OK for: @nomicfoundation/hardhat-utils@4.1.3 want: ^6.16.1
+264 silly fetch manifest @streamparser/json@^0.0.22
+265 silly packumentCache full:https://registry.npmmirror.com/@streamparser%2fjson cache-miss
+266 http fetch GET 200 https://registry.npmmirror.com/@streamparser%2fjson 80ms (cache miss)
+267 silly packumentCache full:https://registry.npmmirror.com/@streamparser%2fjson set size:21419 disposed:false
+268 silly placeDep ROOT @nomicfoundation/solidity-analyzer-darwin-arm64@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+269 silly placeDep ROOT @nomicfoundation/solidity-analyzer-darwin-x64@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+270 silly placeDep ROOT @nomicfoundation/solidity-analyzer-linux-arm64-gnu@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+271 silly placeDep ROOT @nomicfoundation/solidity-analyzer-linux-arm64-musl@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+272 silly placeDep ROOT @nomicfoundation/solidity-analyzer-linux-x64-gnu@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+273 silly placeDep ROOT @nomicfoundation/solidity-analyzer-linux-x64-musl@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+274 silly placeDep ROOT @nomicfoundation/solidity-analyzer-win32-x64-msvc@0.1.2 OK for: @nomicfoundation/solidity-analyzer@0.1.2 want: 0.1.2
+275 silly placeDep ROOT @streamparser/json@0.0.22 OK for: @streamparser/json-node@0.0.22 want: ^0.0.22
+276 silly placeDep ROOT readdirp@4.1.2 OK for: chokidar@4.0.3 want: ^4.0.1
+277 silly placeDep ROOT ansi-colors@4.1.3 OK for: enquirer@2.4.1 want: ^4.1.1
+278 silly placeDep ROOT strip-ansi@6.0.1 OK for: enquirer@2.4.1 want: ^6.0.1
+279 silly fetch manifest ansi-regex@^5.0.1
+280 silly packumentCache full:https://registry.npmmirror.com/ansi-regex cache-miss
+281 http fetch GET 200 https://registry.npmmirror.com/ansi-regex 65ms (cache miss)
+282 silly packumentCache full:https://registry.npmmirror.com/ansi-regex set size:9857 disposed:false
+283 silly placeDep ROOT @noble/curves@1.4.2 OK for: ethereum-cryptography@2.2.1 want: 1.4.2
+284 silly placeDep ROOT @noble/hashes@1.4.0 OK for: ethereum-cryptography@2.2.1 want: 1.4.0
+285 silly placeDep ROOT @scure/bip32@1.4.0 OK for: ethereum-cryptography@2.2.1 want: 1.4.0
+286 silly placeDep ROOT @scure/bip39@1.3.0 OK for: ethereum-cryptography@2.2.1 want: 1.3.0
+287 silly fetch manifest @scure/base@~1.1.6
+288 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase cache-miss
+289 silly fetch manifest @scure/base@~1.1.6
+290 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase cache-miss
+291 http fetch GET 200 https://registry.npmmirror.com/@scure%2fbase 71ms (cache miss)
+292 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase set size:17332 disposed:false
+293 http fetch GET 200 https://registry.npmmirror.com/@scure%2fbase 76ms (cache miss)
+294 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase set size:17332 disposed:false
+295 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase dispose
+296 silly placeDep ROOT @scure/base@1.1.9 OK for: @scure/bip32@1.4.0 want: ~1.1.6
+297 silly placeDep node_modules/micro-eth-signer @noble/curves@1.8.2 OK for: micro-eth-signer@0.14.0 want: ~1.8.1
+298 silly placeDep node_modules/micro-eth-signer @noble/hashes@1.7.2 OK for: micro-eth-signer@0.14.0 want: ~1.7.1
+299 silly placeDep ROOT micro-packed@0.7.3 OK for: micro-eth-signer@0.14.0 want: ~0.7.2
+300 silly fetch manifest @noble/hashes@1.7.2
+301 silly packumentCache full:https://registry.npmmirror.com/@noble%2fhashes cache-hit
+302 silly fetch manifest @scure/base@~1.2.5
+303 silly packumentCache full:https://registry.npmmirror.com/@scure%2fbase cache-hit
+304 silly placeDep node_modules/micro-packed @scure/base@1.2.6 OK for: micro-packed@0.7.3 want: ~1.2.5
+305 silly placeDep ROOT ansi-regex@5.0.1 OK for: strip-ansi@6.0.1 want: ^5.0.1
+306 silly placeDep ROOT esbuild@0.28.0 OK for: tsx@4.22.4 want: ~0.28.0
+307 silly placeDep ROOT fsevents@2.3.3 OK for: tsx@4.22.4 want: ~2.3.3
+308 silly fetch manifest @esbuild/aix-ppc64@0.28.0
+309 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2faix-ppc64 cache-miss
+310 silly fetch manifest @esbuild/android-arm@0.28.0
+311 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-arm cache-miss
+312 silly fetch manifest @esbuild/android-arm64@0.28.0
+313 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-arm64 cache-miss
+314 silly fetch manifest @esbuild/android-x64@0.28.0
+315 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-x64 cache-miss
+316 silly fetch manifest @esbuild/darwin-arm64@0.28.0
+317 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fdarwin-arm64 cache-miss
+318 silly fetch manifest @esbuild/darwin-x64@0.28.0
+319 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fdarwin-x64 cache-miss
+320 silly fetch manifest @esbuild/freebsd-arm64@0.28.0
+321 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2ffreebsd-arm64 cache-miss
+322 silly fetch manifest @esbuild/freebsd-x64@0.28.0
+323 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2ffreebsd-x64 cache-miss
+324 silly fetch manifest @esbuild/linux-arm@0.28.0
+325 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-arm cache-miss
+326 silly fetch manifest @esbuild/linux-arm64@0.28.0
+327 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-arm64 cache-miss
+328 silly fetch manifest @esbuild/linux-ia32@0.28.0
+329 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-ia32 cache-miss
+330 silly fetch manifest @esbuild/linux-loong64@0.28.0
+331 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-loong64 cache-miss
+332 silly fetch manifest @esbuild/linux-mips64el@0.28.0
+333 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-mips64el cache-miss
+334 silly fetch manifest @esbuild/linux-ppc64@0.28.0
+335 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-ppc64 cache-miss
+336 silly fetch manifest @esbuild/linux-riscv64@0.28.0
+337 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-riscv64 cache-miss
+338 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2faix-ppc64 234ms (cache miss)
+339 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2faix-ppc64 set size:15436 disposed:false
+340 silly fetch manifest @esbuild/linux-s390x@0.28.0
+341 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-s390x cache-miss
+342 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fandroid-arm64 251ms (cache miss)
+343 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-arm64 set size:60626 disposed:false
+344 silly fetch manifest @esbuild/linux-x64@0.28.0
+345 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-x64 cache-miss
+346 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fandroid-arm 277ms (cache miss)
+347 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-arm set size:70088 disposed:false
+348 silly fetch manifest @esbuild/netbsd-arm64@0.28.0
+349 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fnetbsd-arm64 cache-miss
+350 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2ffreebsd-arm64 282ms (cache miss)
+351 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2ffreebsd-arm64 set size:59761 disposed:false
+352 silly fetch manifest @esbuild/netbsd-x64@0.28.0
+353 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fnetbsd-x64 cache-miss
+354 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2ffreebsd-x64 295ms (cache miss)
+355 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2ffreebsd-x64 set size:60079 disposed:false
+356 silly fetch manifest @esbuild/openbsd-arm64@0.28.0
+357 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenbsd-arm64 cache-miss
+358 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-arm 303ms (cache miss)
+359 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-arm set size:59341 disposed:false
+360 silly fetch manifest @esbuild/openbsd-x64@0.28.0
+361 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenbsd-x64 cache-miss
+362 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-arm64 315ms (cache miss)
+363 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-arm64 set size:59820 disposed:false
+364 silly fetch manifest @esbuild/openharmony-arm64@0.28.0
+365 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenharmony-arm64 cache-miss
+366 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fdarwin-arm64 336ms (cache miss)
+367 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fdarwin-arm64 set size:60199 disposed:false
+368 silly fetch manifest @esbuild/sunos-x64@0.28.0
+369 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fsunos-x64 cache-miss
+370 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fdarwin-x64 349ms (cache miss)
+371 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fdarwin-x64 set size:59848 disposed:false
+372 silly fetch manifest @esbuild/win32-arm64@0.28.0
+373 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-arm64 cache-miss
+374 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-mips64el 362ms (cache miss)
+375 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-mips64el set size:60066 disposed:false
+376 silly fetch manifest @esbuild/win32-ia32@0.28.0
+377 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-ia32 cache-miss
+378 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fandroid-x64 401ms (cache miss)
+379 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fandroid-x64 set size:59942 disposed:false
+380 silly fetch manifest @esbuild/win32-x64@0.28.0
+381 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-x64 cache-miss
+382 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-ia32 402ms (cache miss)
+383 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-ia32 set size:60049 disposed:false
+384 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-riscv64 422ms (cache miss)
+385 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-riscv64 set size:60122 disposed:false
+386 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-ppc64 430ms (cache miss)
+387 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-ppc64 set size:59770 disposed:false
+388 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-loong64 481ms (cache miss)
+389 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-loong64 set size:79436 disposed:false
+390 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fopenharmony-arm64 239ms (cache miss)
+391 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenharmony-arm64 set size:6910 disposed:false
+392 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fopenbsd-arm64 269ms (cache miss)
+393 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenbsd-arm64 set size:11028 disposed:false
+394 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fnetbsd-arm64 302ms (cache miss)
+395 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fnetbsd-arm64 set size:9833 disposed:false
+396 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-s390x 436ms (cache miss)
+397 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-s390x set size:60000 disposed:false
+398 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2flinux-x64 431ms (cache miss)
+399 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2flinux-x64 set size:59790 disposed:false
+400 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fopenbsd-x64 390ms (cache miss)
+401 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fopenbsd-x64 set size:59989 disposed:false
+402 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fnetbsd-x64 420ms (cache miss)
+403 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fnetbsd-x64 set size:59931 disposed:false
+404 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fwin32-ia32 347ms (cache miss)
+405 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-ia32 set size:60484 disposed:false
+406 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fsunos-x64 389ms (cache miss)
+407 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fsunos-x64 set size:59992 disposed:false
+408 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fwin32-arm64 383ms (cache miss)
+409 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-arm64 set size:59988 disposed:false
+410 http fetch GET 200 https://registry.npmmirror.com/@esbuild%2fwin32-x64 345ms (cache miss)
+411 silly packumentCache full:https://registry.npmmirror.com/@esbuild%2fwin32-x64 set size:59897 disposed:false
+412 silly placeDep ROOT @esbuild/aix-ppc64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+413 silly placeDep ROOT @esbuild/android-arm@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+414 silly placeDep ROOT @esbuild/android-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+415 silly placeDep ROOT @esbuild/android-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+416 silly placeDep ROOT @esbuild/darwin-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+417 silly placeDep ROOT @esbuild/darwin-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+418 silly placeDep ROOT @esbuild/freebsd-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+419 silly placeDep ROOT @esbuild/freebsd-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+420 silly placeDep ROOT @esbuild/linux-arm@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+421 silly placeDep ROOT @esbuild/linux-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+422 silly placeDep ROOT @esbuild/linux-ia32@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+423 silly placeDep ROOT @esbuild/linux-loong64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+424 silly placeDep ROOT @esbuild/linux-mips64el@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+425 silly placeDep ROOT @esbuild/linux-ppc64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+426 silly placeDep ROOT @esbuild/linux-riscv64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+427 silly placeDep ROOT @esbuild/linux-s390x@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+428 silly placeDep ROOT @esbuild/linux-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+429 silly placeDep ROOT @esbuild/netbsd-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+430 silly placeDep ROOT @esbuild/netbsd-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+431 silly placeDep ROOT @esbuild/openbsd-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+432 silly placeDep ROOT @esbuild/openbsd-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+433 silly placeDep ROOT @esbuild/openharmony-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+434 silly placeDep ROOT @esbuild/sunos-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+435 silly placeDep ROOT @esbuild/win32-arm64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+436 silly placeDep ROOT @esbuild/win32-ia32@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+437 silly placeDep ROOT @esbuild/win32-x64@0.28.0 OK for: esbuild@0.28.0 want: 0.28.0
+438 silly reify moves {}
+439 http cache @esbuild/win32-x64@https://registry.npmmirror.com/@esbuild/win32-x64/-/win32-x64-0.28.0.tgz 1ms (cache hit)
+440 http cache ansi-regex@https://registry.npmmirror.com/ansi-regex/-/ansi-regex-5.0.1.tgz 1ms (cache hit)
+441 http cache micro-packed@https://registry.npmmirror.com/micro-packed/-/micro-packed-0.7.3.tgz 0ms (cache hit)
+442 http cache @scure/base@https://registry.npmmirror.com/@scure/base/-/base-1.1.9.tgz 1ms (cache hit)
+443 http cache @noble/curves@https://registry.npmmirror.com/@noble/curves/-/curves-1.4.2.tgz 0ms (cache hit)
+444 http cache @noble/hashes@https://registry.npmmirror.com/@noble/hashes/-/hashes-1.4.0.tgz 0ms (cache hit)
+445 http cache @scure/bip39@https://registry.npmmirror.com/@scure/bip39/-/bip39-1.3.0.tgz 0ms (cache hit)
+446 http cache @scure/bip32@https://registry.npmmirror.com/@scure/bip32/-/bip32-1.4.0.tgz 0ms (cache hit)
+447 http cache esbuild@https://registry.npmmirror.com/esbuild/-/esbuild-0.28.0.tgz 0ms (cache hit)
+448 http cache @streamparser/json@https://registry.npmmirror.com/@streamparser/json/-/json-0.0.22.tgz 1ms (cache hit)
+449 http cache strip-ansi@https://registry.npmmirror.com/strip-ansi/-/strip-ansi-6.0.1.tgz 0ms (cache hit)
+450 http cache @nomicfoundation/solidity-analyzer-linux-x64-musl@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-x64-musl/-/solidity-analyzer-linux-x64-musl-0.1.2.tgz 0ms (cache hit)
+451 http cache ansi-colors@https://registry.npmmirror.com/ansi-colors/-/ansi-colors-4.1.3.tgz 1ms (cache hit)
+452 http cache @nomicfoundation/solidity-analyzer-win32-x64-msvc@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-win32-x64-msvc/-/solidity-analyzer-win32-x64-msvc-0.1.2.tgz 0ms (cache hit)
+453 http cache readdirp@https://registry.npmmirror.com/readdirp/-/readdirp-4.1.2.tgz 0ms (cache hit)
+454 http cache @nomicfoundation/solidity-analyzer-linux-x64-gnu@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-x64-gnu/-/solidity-analyzer-linux-x64-gnu-0.1.2.tgz 0ms (cache hit)
+455 http cache @nomicfoundation/solidity-analyzer-linux-arm64-musl@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-arm64-musl/-/solidity-analyzer-linux-arm64-musl-0.1.2.tgz 0ms (cache hit)
+456 http cache @nomicfoundation/solidity-analyzer-linux-arm64-gnu@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-arm64-gnu/-/solidity-analyzer-linux-arm64-gnu-0.1.2.tgz 0ms (cache hit)
+457 http cache @nomicfoundation/solidity-analyzer-darwin-x64@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-darwin-x64/-/solidity-analyzer-darwin-x64-0.1.2.tgz 0ms (cache hit)
+458 http cache @nomicfoundation/solidity-analyzer-darwin-arm64@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-darwin-arm64/-/solidity-analyzer-darwin-arm64-0.1.2.tgz 0ms (cache hit)
+459 http cache rfdc@https://registry.npmmirror.com/rfdc/-/rfdc-1.4.1.tgz 0ms (cache hit)
+460 http cache undici@https://registry.npmmirror.com/undici/-/undici-6.26.0.tgz 0ms (cache hit)
+461 http cache @streamparser/json-node@https://registry.npmmirror.com/@streamparser/json-node/-/json-node-0.0.22.tgz 0ms (cache hit)
+462 http cache @nomicfoundation/edr-win32-x64-msvc@https://registry.npmmirror.com/@nomicfoundation/edr-win32-x64-msvc/-/edr-win32-x64-msvc-0.12.0.tgz 0ms (cache hit)
+463 http cache json-stream-stringify@https://registry.npmmirror.com/json-stream-stringify/-/json-stream-stringify-3.1.6.tgz 0ms (cache hit)
+464 http cache @nomicfoundation/edr-linux-x64-musl@https://registry.npmmirror.com/@nomicfoundation/edr-linux-x64-musl/-/edr-linux-x64-musl-0.12.0.tgz 0ms (cache hit)
+465 http cache fast-equals@https://registry.npmmirror.com/fast-equals/-/fast-equals-5.4.0.tgz 0ms (cache hit)
+466 http cache env-paths@https://registry.npmmirror.com/env-paths/-/env-paths-2.2.1.tgz 0ms (cache hit)
+467 http cache @nomicfoundation/edr-linux-x64-gnu@https://registry.npmmirror.com/@nomicfoundation/edr-linux-x64-gnu/-/edr-linux-x64-gnu-0.12.0.tgz 0ms (cache hit)
+468 http cache @nomicfoundation/edr-linux-arm64-musl@https://registry.npmmirror.com/@nomicfoundation/edr-linux-arm64-musl/-/edr-linux-arm64-musl-0.12.0.tgz 0ms (cache hit)
+469 http cache ws@https://registry.npmmirror.com/ws/-/ws-8.21.0.tgz 1ms (cache hit)
+470 http cache tsx@https://registry.npmmirror.com/tsx/-/tsx-4.22.4.tgz 1ms (cache hit)
+471 http cache @nomicfoundation/edr-linux-arm64-gnu@https://registry.npmmirror.com/@nomicfoundation/edr-linux-arm64-gnu/-/edr-linux-arm64-gnu-0.12.0.tgz 0ms (cache hit)
+472 http cache semver@https://registry.npmmirror.com/semver/-/semver-7.8.3.tgz 0ms (cache hit)
+473 http cache resolve.exports@https://registry.npmmirror.com/resolve.exports/-/resolve.exports-2.0.3.tgz 0ms (cache hit)
+474 http cache @nomicfoundation/edr-darwin-x64@https://registry.npmmirror.com/@nomicfoundation/edr-darwin-x64/-/edr-darwin-x64-0.12.0.tgz 0ms (cache hit)
+475 http cache p-map@https://registry.npmmirror.com/p-map/-/p-map-7.0.4.tgz 1ms (cache hit)
+476 http cache @nomicfoundation/edr-darwin-arm64@https://registry.npmmirror.com/@nomicfoundation/edr-darwin-arm64/-/edr-darwin-arm64-0.12.0.tgz 0ms (cache hit)
+477 http cache micro-eth-signer@https://registry.npmmirror.com/micro-eth-signer/-/micro-eth-signer-0.14.0.tgz 0ms (cache hit)
+478 http cache ethereum-cryptography@https://registry.npmmirror.com/ethereum-cryptography/-/ethereum-cryptography-2.2.1.tgz 0ms (cache hit)
+479 http cache chokidar@https://registry.npmmirror.com/chokidar/-/chokidar-4.0.3.tgz 0ms (cache hit)
+480 http cache enquirer@https://registry.npmmirror.com/enquirer/-/enquirer-2.4.1.tgz 0ms (cache hit)
+481 http cache adm-zip@https://registry.npmmirror.com/adm-zip/-/adm-zip-0.4.16.tgz 0ms (cache hit)
+482 http cache @nomicfoundation/solidity-analyzer@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer/-/solidity-analyzer-0.1.2.tgz 0ms (cache hit)
+483 http cache @sentry/core@https://registry.npmmirror.com/@sentry/core/-/core-9.47.1.tgz 0ms (cache hit)
+484 http cache @nomicfoundation/hardhat-vendored@https://registry.npmmirror.com/@nomicfoundation/hardhat-vendored/-/hardhat-vendored-3.0.4.tgz 0ms (cache hit)
+485 http cache zod@https://registry.npmmirror.com/zod/-/zod-3.25.76.tgz 0ms (cache hit)
+486 http cache @nomicfoundation/hardhat-zod-utils@https://registry.npmmirror.com/@nomicfoundation/hardhat-zod-utils/-/hardhat-zod-utils-3.0.5.tgz 0ms (cache hit)
+487 http cache hardhat@https://registry.npmmirror.com/hardhat/-/hardhat-3.9.0.tgz 0ms (cache hit)
+488 http cache @noble/hashes@https://registry.npmmirror.com/@noble/hashes/-/hashes-1.7.2.tgz 0ms (cache hit)
+489 http cache @nomicfoundation/hardhat-utils@https://registry.npmmirror.com/@nomicfoundation/hardhat-utils/-/hardhat-utils-4.1.3.tgz 0ms (cache hit)
+490 http cache @nomicfoundation/hardhat-errors@https://registry.npmmirror.com/@nomicfoundation/hardhat-errors/-/hardhat-errors-3.0.15.tgz 0ms (cache hit)
+491 silly tarball no local data for @esbuild/win32-x64@https://registry.npmmirror.com/@esbuild/win32-x64/-/win32-x64-0.28.0.tgz. Extracting by manifest.
+492 silly tarball no local data for micro-packed@https://registry.npmmirror.com/micro-packed/-/micro-packed-0.7.3.tgz. Extracting by manifest.
+493 http cache @scure/base@https://registry.npmmirror.com/@scure/base/-/base-1.2.6.tgz 0ms (cache hit)
+494 silly tarball no local data for @scure/base@https://registry.npmmirror.com/@scure/base/-/base-1.1.9.tgz. Extracting by manifest.
+495 http cache @nomicfoundation/edr@https://registry.npmmirror.com/@nomicfoundation/edr/-/edr-0.12.0.tgz 0ms (cache hit)
+496 silly tarball no local data for @noble/curves@https://registry.npmmirror.com/@noble/curves/-/curves-1.4.2.tgz. Extracting by manifest.
+497 silly tarball no local data for @noble/hashes@https://registry.npmmirror.com/@noble/hashes/-/hashes-1.4.0.tgz. Extracting by manifest.
+498 silly tarball no local data for @scure/bip39@https://registry.npmmirror.com/@scure/bip39/-/bip39-1.3.0.tgz. Extracting by manifest.
+499 http cache @noble/curves@https://registry.npmmirror.com/@noble/curves/-/curves-1.8.2.tgz 0ms (cache hit)
+500 silly tarball no local data for @scure/bip32@https://registry.npmmirror.com/@scure/bip32/-/bip32-1.4.0.tgz. Extracting by manifest.
+501 silly tarball no local data for esbuild@https://registry.npmmirror.com/esbuild/-/esbuild-0.28.0.tgz. Extracting by manifest.
+502 silly tarball no local data for @streamparser/json@https://registry.npmmirror.com/@streamparser/json/-/json-0.0.22.tgz. Extracting by manifest.
+503 silly tarball no local data for @nomicfoundation/solidity-analyzer-linux-x64-musl@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-x64-musl/-/solidity-analyzer-linux-x64-musl-0.1.2.tgz. Extracting by manifest.
+504 silly tarball no local data for ansi-colors@https://registry.npmmirror.com/ansi-colors/-/ansi-colors-4.1.3.tgz. Extracting by manifest.
+505 silly tarball no local data for @nomicfoundation/solidity-analyzer-win32-x64-msvc@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-win32-x64-msvc/-/solidity-analyzer-win32-x64-msvc-0.1.2.tgz. Extracting by manifest.
+506 silly tarball no local data for @nomicfoundation/solidity-analyzer-linux-x64-gnu@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-x64-gnu/-/solidity-analyzer-linux-x64-gnu-0.1.2.tgz. Extracting by manifest.
+507 silly tarball no local data for @nomicfoundation/solidity-analyzer-linux-arm64-musl@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-arm64-musl/-/solidity-analyzer-linux-arm64-musl-0.1.2.tgz. Extracting by manifest.
+508 silly tarball no local data for @nomicfoundation/solidity-analyzer-linux-arm64-gnu@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-linux-arm64-gnu/-/solidity-analyzer-linux-arm64-gnu-0.1.2.tgz. Extracting by manifest.
+509 silly tarball no local data for @nomicfoundation/solidity-analyzer-darwin-x64@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-darwin-x64/-/solidity-analyzer-darwin-x64-0.1.2.tgz. Extracting by manifest.
+510 silly tarball no local data for @nomicfoundation/solidity-analyzer-darwin-arm64@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer-darwin-arm64/-/solidity-analyzer-darwin-arm64-0.1.2.tgz. Extracting by manifest.
+511 silly tarball no local data for rfdc@https://registry.npmmirror.com/rfdc/-/rfdc-1.4.1.tgz. Extracting by manifest.
+512 silly tarball no local data for undici@https://registry.npmmirror.com/undici/-/undici-6.26.0.tgz. Extracting by manifest.
+513 silly tarball no local data for @streamparser/json-node@https://registry.npmmirror.com/@streamparser/json-node/-/json-node-0.0.22.tgz. Extracting by manifest.
+514 silly tarball no local data for @nomicfoundation/edr-win32-x64-msvc@https://registry.npmmirror.com/@nomicfoundation/edr-win32-x64-msvc/-/edr-win32-x64-msvc-0.12.0.tgz. Extracting by manifest.
+515 silly tarball no local data for json-stream-stringify@https://registry.npmmirror.com/json-stream-stringify/-/json-stream-stringify-3.1.6.tgz. Extracting by manifest.
+516 silly tarball no local data for @nomicfoundation/edr-linux-x64-musl@https://registry.npmmirror.com/@nomicfoundation/edr-linux-x64-musl/-/edr-linux-x64-musl-0.12.0.tgz. Extracting by manifest.
+517 silly tarball no local data for fast-equals@https://registry.npmmirror.com/fast-equals/-/fast-equals-5.4.0.tgz. Extracting by manifest.
+518 silly tarball no local data for env-paths@https://registry.npmmirror.com/env-paths/-/env-paths-2.2.1.tgz. Extracting by manifest.
+519 silly tarball no local data for @nomicfoundation/edr-linux-x64-gnu@https://registry.npmmirror.com/@nomicfoundation/edr-linux-x64-gnu/-/edr-linux-x64-gnu-0.12.0.tgz. Extracting by manifest.
+520 silly tarball no local data for @nomicfoundation/edr-linux-arm64-musl@https://registry.npmmirror.com/@nomicfoundation/edr-linux-arm64-musl/-/edr-linux-arm64-musl-0.12.0.tgz. Extracting by manifest.
+521 silly tarball no local data for ws@https://registry.npmmirror.com/ws/-/ws-8.21.0.tgz. Extracting by manifest.
+522 silly tarball no local data for tsx@https://registry.npmmirror.com/tsx/-/tsx-4.22.4.tgz. Extracting by manifest.
+523 silly tarball no local data for @nomicfoundation/edr-linux-arm64-gnu@https://registry.npmmirror.com/@nomicfoundation/edr-linux-arm64-gnu/-/edr-linux-arm64-gnu-0.12.0.tgz. Extracting by manifest.
+524 silly tarball no local data for semver@https://registry.npmmirror.com/semver/-/semver-7.8.3.tgz. Extracting by manifest.
+525 silly tarball no local data for resolve.exports@https://registry.npmmirror.com/resolve.exports/-/resolve.exports-2.0.3.tgz. Extracting by manifest.
+526 silly tarball no local data for @nomicfoundation/edr-darwin-x64@https://registry.npmmirror.com/@nomicfoundation/edr-darwin-x64/-/edr-darwin-x64-0.12.0.tgz. Extracting by manifest.
+527 silly tarball no local data for p-map@https://registry.npmmirror.com/p-map/-/p-map-7.0.4.tgz. Extracting by manifest.
+528 silly tarball no local data for @nomicfoundation/edr-darwin-arm64@https://registry.npmmirror.com/@nomicfoundation/edr-darwin-arm64/-/edr-darwin-arm64-0.12.0.tgz. Extracting by manifest.
+529 silly tarball no local data for micro-eth-signer@https://registry.npmmirror.com/micro-eth-signer/-/micro-eth-signer-0.14.0.tgz. Extracting by manifest.
+530 silly tarball no local data for ethereum-cryptography@https://registry.npmmirror.com/ethereum-cryptography/-/ethereum-cryptography-2.2.1.tgz. Extracting by manifest.
+531 silly tarball no local data for enquirer@https://registry.npmmirror.com/enquirer/-/enquirer-2.4.1.tgz. Extracting by manifest.
+532 silly tarball no local data for adm-zip@https://registry.npmmirror.com/adm-zip/-/adm-zip-0.4.16.tgz. Extracting by manifest.
+533 silly tarball no local data for @nomicfoundation/solidity-analyzer@https://registry.npmmirror.com/@nomicfoundation/solidity-analyzer/-/solidity-analyzer-0.1.2.tgz. Extracting by manifest.
+534 silly tarball no local data for @sentry/core@https://registry.npmmirror.com/@sentry/core/-/core-9.47.1.tgz. Extracting by manifest.
+535 silly tarball no local data for @nomicfoundation/hardhat-vendored@https://registry.npmmirror.com/@nomicfoundation/hardhat-vendored/-/hardhat-vendored-3.0.4.tgz. Extracting by manifest.
+536 silly tarball no local data for zod@https://registry.npmmirror.com/zod/-/zod-3.25.76.tgz. Extracting by manifest.
+537 silly tarball no local data for @nomicfoundation/hardhat-zod-utils@https://registry.npmmirror.com/@nomicfoundation/hardhat-zod-utils/-/hardhat-zod-utils-3.0.5.tgz. Extracting by manifest.
+538 silly tarball no local data for hardhat@https://registry.npmmirror.com/hardhat/-/hardhat-3.9.0.tgz. Extracting by manifest.
+539 silly tarball no local data for @noble/hashes@https://registry.npmmirror.com/@noble/hashes/-/hashes-1.7.2.tgz. Extracting by manifest.
+540 silly tarball no local data for @nomicfoundation/hardhat-utils@https://registry.npmmirror.com/@nomicfoundation/hardhat-utils/-/hardhat-utils-4.1.3.tgz. Extracting by manifest.
+541 silly tarball no local data for @nomicfoundation/hardhat-errors@https://registry.npmmirror.com/@nomicfoundation/hardhat-errors/-/hardhat-errors-3.0.15.tgz. Extracting by manifest.
+542 silly tarball no local data for @nomicfoundation/edr@https://registry.npmmirror.com/@nomicfoundation/edr/-/edr-0.12.0.tgz. Extracting by manifest.
+543 silly tarball no local data for @noble/curves@https://registry.npmmirror.com/@noble/curves/-/curves-1.8.2.tgz. Extracting by manifest.
+544 http fetch GET 200 https://cdn.npmmirror.com/packages/%40scure/bip32/1.4.0/bip32-1.4.0.tgz 2591ms (cache miss)
+545 http fetch GET 200 https://cdn.npmmirror.com/packages/ansi-colors/4.1.3/ansi-colors-4.1.3.tgz 2626ms (cache miss)
+546 http fetch GET 200 https://cdn.npmmirror.com/packages/env-paths/2.2.1/env-paths-2.2.1.tgz 2836ms (cache miss)
+547 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer/0.1.2/solidity-analyzer-0.1.2.tgz 2964ms (cache miss)
+548 http fetch GET 200 https://cdn.npmmirror.com/packages/resolve.exports/2.0.3/resolve.exports-2.0.3.tgz 3086ms (cache miss)
+549 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/hardhat-zod-utils/3.0.5/hardhat-zod-utils-3.0.5.tgz 3156ms (cache miss)
+550 http fetch GET 200 https://cdn.npmmirror.com/packages/p-map/7.0.4/p-map-7.0.4.tgz 3331ms (cache miss)
+551 http fetch GET 200 https://cdn.npmmirror.com/packages/esbuild/0.28.0/esbuild-0.28.0.tgz 3508ms (cache miss)
+552 http fetch GET 200 https://cdn.npmmirror.com/packages/rfdc/1.4.1/rfdc-1.4.1.tgz 3493ms (cache miss)
+553 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-win32-x64-msvc/0.1.2/solidity-analyzer-win32-x64-msvc-0.1.2.tgz 3737ms (cache miss)
+554 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-darwin-x64/0.1.2/solidity-analyzer-darwin-x64-0.1.2.tgz 3838ms (cache miss)
+555 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-darwin-arm64/0.1.2/solidity-analyzer-darwin-arm64-0.1.2.tgz 3972ms (cache miss)
+556 http fetch GET 200 https://cdn.npmmirror.com/packages/%40scure/base/1.1.9/base-1.1.9.tgz 4913ms (cache miss)
+557 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr/0.12.0/edr-0.12.0.tgz 4944ms (cache miss)
+558 http fetch GET 200 https://cdn.npmmirror.com/packages/adm-zip/0.4.16/adm-zip-0.4.16.tgz 5302ms (cache miss)
+559 http fetch GET 200 https://cdn.npmmirror.com/packages/ws/8.21.0/ws-8.21.0.tgz 5383ms (cache miss)
+560 http fetch GET 200 https://cdn.npmmirror.com/packages/json-stream-stringify/3.1.6/json-stream-stringify-3.1.6.tgz 6186ms (cache miss)
+561 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-linux-x64-gnu/0.1.2/solidity-analyzer-linux-x64-gnu-0.1.2.tgz 6412ms (cache miss)
+562 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-linux-arm64-gnu/0.1.2/solidity-analyzer-linux-arm64-gnu-0.1.2.tgz 6510ms (cache miss)
+563 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-linux-x64-musl/0.1.2/solidity-analyzer-linux-x64-musl-0.1.2.tgz 6547ms (cache miss)
+564 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/solidity-analyzer-linux-arm64-musl/0.1.2/solidity-analyzer-linux-arm64-musl-0.1.2.tgz 6685ms (cache miss)
+565 http fetch GET 200 https://cdn.npmmirror.com/packages/micro-packed/0.7.3/micro-packed-0.7.3.tgz 7137ms (cache miss)
+566 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/hardhat-errors/3.0.15/hardhat-errors-3.0.15.tgz 6890ms (cache miss)
+567 http fetch GET 200 https://cdn.npmmirror.com/packages/fast-equals/5.4.0/fast-equals-5.4.0.tgz 7133ms (cache miss)
+568 http fetch GET 200 https://cdn.npmmirror.com/packages/%40scure/bip39/1.3.0/bip39-1.3.0.tgz 8546ms (cache miss)
+569 http fetch GET 200 https://cdn.npmmirror.com/packages/semver/7.8.3/semver-7.8.3.tgz 9348ms (cache miss)
+570 http fetch GET 200 https://cdn.npmmirror.com/packages/enquirer/2.4.1/enquirer-2.4.1.tgz 10078ms (cache miss)
+571 http fetch GET 200 https://cdn.npmmirror.com/packages/tsx/4.22.4/tsx-4.22.4.tgz 10446ms (cache miss)
+572 http fetch GET 200 https://cdn.npmmirror.com/packages/%40streamparser/json-node/0.0.22/json-node-0.0.22.tgz 11521ms (cache miss)
+573 http fetch GET 200 https://cdn.npmmirror.com/packages/ethereum-cryptography/2.2.1/ethereum-cryptography-2.2.1.tgz 11543ms (cache miss)
+574 http fetch GET 200 https://cdn.npmmirror.com/packages/%40esbuild/win32-x64/0.28.0/win32-x64-0.28.0.tgz 14278ms (cache miss)
+575 http fetch GET 200 https://cdn.npmmirror.com/packages/%40noble/hashes/1.4.0/hashes-1.4.0.tgz 14240ms (cache miss)
+576 http fetch GET 200 https://cdn.npmmirror.com/packages/%40streamparser/json/0.0.22/json-0.0.22.tgz 16647ms (cache miss)
+577 http fetch GET 200 https://cdn.npmmirror.com/packages/%40noble/curves/1.4.2/curves-1.4.2.tgz 16933ms (cache miss)
+578 http fetch GET 200 https://cdn.npmmirror.com/packages/%40noble/hashes/1.7.2/hashes-1.7.2.tgz 17155ms (cache miss)
+579 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-darwin-arm64/0.12.0/edr-darwin-arm64-0.12.0.tgz 17264ms (cache miss)
+580 http fetch GET 200 https://cdn.npmmirror.com/packages/%40noble/curves/1.8.2/curves-1.8.2.tgz 17373ms (cache miss)
+581 http fetch GET 200 https://cdn.npmmirror.com/packages/undici/6.26.0/undici-6.26.0.tgz 17882ms (cache miss)
+582 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-win32-x64-msvc/0.12.0/edr-win32-x64-msvc-0.12.0.tgz 18152ms (cache miss)
+583 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-darwin-x64/0.12.0/edr-darwin-x64-0.12.0.tgz 18140ms (cache miss)
+584 http fetch GET 200 https://cdn.npmmirror.com/packages/micro-eth-signer/0.14.0/micro-eth-signer-0.14.0.tgz 18602ms (cache miss)
+585 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/hardhat-vendored/3.0.4/hardhat-vendored-3.0.4.tgz 18669ms (cache miss)
+586 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/hardhat-utils/4.1.3/hardhat-utils-4.1.3.tgz 19001ms (cache miss)
+587 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-linux-arm64-musl/0.12.0/edr-linux-arm64-musl-0.12.0.tgz 19453ms (cache miss)
+588 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-linux-arm64-gnu/0.12.0/edr-linux-arm64-gnu-0.12.0.tgz 19453ms (cache miss)
+589 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-linux-x64-gnu/0.12.0/edr-linux-x64-gnu-0.12.0.tgz 19642ms (cache miss)
+590 http fetch GET 200 https://cdn.npmmirror.com/packages/%40nomicfoundation/edr-linux-x64-musl/0.12.0/edr-linux-x64-musl-0.12.0.tgz 19671ms (cache miss)
+591 http fetch GET 200 https://cdn.npmmirror.com/packages/zod/3.25.76/zod-3.25.76.tgz 22877ms (cache miss)
+592 http fetch GET 200 https://cdn.npmmirror.com/packages/%40sentry/core/9.47.1/core-9.47.1.tgz 27731ms (cache miss)
+593 http fetch GET 200 https://cdn.npmmirror.com/packages/hardhat/3.9.0/hardhat-3.9.0.tgz 31036ms (cache miss)
+594 info run esbuild@0.28.0 postinstall node_modules/esbuild node install.js
+595 info run esbuild@0.28.0 postinstall { code: 0, signal: null }
+596 verbose cwd F:\Unstandardized_Products\NST
+597 verbose os Windows_NT 10.0.26200
+598 verbose node v24.11.1
+599 verbose npm  v11.6.2
+600 verbose exit 1
+601 verbose code 1

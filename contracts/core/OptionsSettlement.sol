@@ -10,6 +10,7 @@ import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.
 import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "../libraries/NSTTypes.sol";
 import "../interfaces/IOptionsSettlement.sol";
+import "../interfaces/ISeatManager.sol";
 import "../vault/VaultManager.sol";
 import "./Config.sol";
 
@@ -78,6 +79,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     error OrderNotMatchedYet();
     error StrikePriceNotSetInitialFeedRequired();
     error SettlementNotConfirmed();
+    error SeatSettlementTopUpRequired();
+    error SeatTopUpNotAllowed();
 
     // ==================== 浜嬩欢 ====================
 
@@ -119,6 +122,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         settlementConfirmation = ISettlementConfirmationForSettlement(_settlementConfirmation);
     }
 
+    function setSeatManager(address _seatManager) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        seatManager = ISeatManager(_seatManager);
+    }
+
     // ==================== 鍐呴儴杈呭姪 ====================
 
     /**
@@ -151,6 +158,54 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
     }
 
+    function _isSeatSeller(Order memory order) internal pure returns (bool) {
+        return order.sellerType == SellerType.SeatSeller;
+    }
+
+    function _sellerPayoutWallet(Order memory order) internal view returns (address) {
+        if (_isSeatSeller(order) && address(seatManager) != address(0)) {
+            address receivingWallet = seatManager.receivingWalletOf(order.seller);
+            if (receivingWallet != address(0)) {
+                return receivingWallet;
+            }
+        }
+        return order.seller;
+    }
+
+    function _transferToSeller(Order memory order, uint256 amount, string memory reason) internal {
+        if (amount == 0) {
+            return;
+        }
+        address receiver = _sellerPayoutWallet(order);
+        if (receiver != order.seller) {
+            vaultManager.transferMargin(order.seller, receiver, address(usdt), amount, reason);
+            vaultManager.withdrawMargin(receiver, address(usdt), amount);
+        } else {
+            vaultManager.withdrawMargin(order.seller, address(usdt), amount);
+        }
+    }
+
+    function _releaseSeatExposure(Order memory order) internal {
+        if (_isSeatSeller(order) && address(seatManager) != address(0) && order.notionalUSDT > 0) {
+            seatManager.updateExposure(order.seller, order.notionalUSDT, false);
+        }
+    }
+
+    function _seatTopUpForPrice(Order memory order, uint256 finalPrice) internal pure returns (uint256 requiredAmount, uint256 paidAmount, uint256 remainingAmount) {
+        if (!_isSeatSeller(order) || finalPrice == 0) {
+            return (0, 0, 0);
+        }
+        (uint256 buyerProfit, ) = _calculatePnL(order, finalPrice);
+        requiredAmount = buyerProfit;
+        paidAmount = order.currentMargin;
+        remainingAmount = requiredAmount > paidAmount ? requiredAmount - paidAmount : 0;
+    }
+
+    function _requireSeatTopUpSatisfied(Order memory order, uint256 finalPrice) internal pure {
+        (, , uint256 remainingAmount) = _seatTopUpForPrice(order, finalPrice);
+        if (remainingAmount > 0) revert SeatSettlementTopUpRequired();
+    }
+
     function _releasePremiumToSeller(uint256 orderId, Order memory order) internal returns (uint256 premiumReleased) {
         premiumReleased = order.premiumEscrowAmount;
         if (premiumReleased > 0) {
@@ -181,7 +236,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (sellerEarned > 0) {
             vaultManager.transferMargin(order.buyer, order.seller, address(usdt), sellerEarned, "prp");
             emit OrderFeeDetailRecorded(orderId, bytes32("p"), bytes32("prp"), sellerEarned, order.buyer, order.seller, bytes32("sd"));
-            vaultManager.withdrawMargin(order.seller, address(usdt), sellerEarned);
+            _transferToSeller(order, sellerEarned, "prp");
         }
         if (buyerRefund > 0) {
             emit OrderFeeDetailRecorded(orderId, bytes32("p"), bytes32("prr"), buyerRefund, order.buyer, order.buyer, bytes32("sd"));
@@ -257,11 +312,12 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerPayout);
         }
         if (sellerPayout > 0) {
-            vaultManager.withdrawMargin(order.seller, address(usdt), sellerPayout);
+            _transferToSeller(order, sellerPayout, "stp");
         }
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
         _emitMarginCloseRecords(orderId, order, "s", "bs");
+        _releaseSeatExposure(order);
     }
 
     function _calculatePnL(Order memory order, uint256 finalPrice) internal pure returns (uint256 buyerProfit, uint256 sellerProfit) {
@@ -319,12 +375,13 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
             vaultManager.withdrawMargin(order.buyer, address(usdt), buyerPayout);
         }
         if (sellerPayout > 0) {
-            vaultManager.withdrawMargin(order.seller, address(usdt), sellerPayout);
+            _transferToSeller(order, sellerPayout, "sdp");
         }
 
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
         _emitMarginCloseRecords(orderId, order, "d", "bd");
+        _releaseSeatExposure(order);
         if (order.marginCallDeadline > 0) {
             optionsCore.updateOrderMarginCallDeadline(orderId, 0);
         }
@@ -391,6 +448,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         // 浣跨敤棣栬疆鍠備环纭鐨勬寮忚鏉冧环锛堜笉鍐嶇敤 refPrice 瀛楃涓茶В鏋愶級
         (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, order.lastFeedPrice);
+        _requireSeatTopUpSatisfied(order, order.lastFeedPrice);
 
         (uint256 buyerPayout, uint256 sellerPayout) = _payoutSettlement(orderId, order, buyerProfit, sellerProfit);
 
@@ -407,6 +465,54 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     /**
      * @notice 鍗栨柟杩藉姞淇濊瘉閲?
      */
+    function getSeatSettlementTopUp(uint256 orderId) external view override returns (
+        uint256 requiredAmount,
+        uint256 paidAmount,
+        uint256 remainingAmount,
+        uint256 deadline,
+        uint8 topUpStatus
+    ) {
+        Order memory order = optionsCore.getOrder(orderId);
+        bool eligibleStatus = order.status == OrderStatus.PENDING_SETTLEMENT || order.status == OrderStatus.ARBITRATION;
+        if (!_isSeatSeller(order) || !eligibleStatus || order.lastFeedPrice == 0) {
+            return (0, order.currentMargin, 0, 0, 5);
+        }
+
+        (requiredAmount, paidAmount, remainingAmount) = _seatTopUpForPrice(order, order.lastFeedPrice);
+        deadline = order.settledAt > 0 && order.arbitrationWindow > 0 ? order.settledAt + order.arbitrationWindow : 0;
+        if (remainingAmount == 0) {
+            topUpStatus = 3;
+        } else if (deadline > 0 && block.timestamp > deadline) {
+            topUpStatus = 4;
+        } else if (paidAmount > 0) {
+            topUpStatus = 2;
+        } else {
+            topUpStatus = 1;
+        }
+    }
+
+    function topUpSeatSettlement(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
+        if (amount == 0) revert AmountMustBePositive();
+        Order memory order = optionsCore.getOrder(orderId);
+        if (!_isSeatSeller(order)) revert SeatTopUpNotAllowed();
+        if (msg.sender != order.seller) revert NotSeller();
+        if (order.status != OrderStatus.PENDING_SETTLEMENT && order.status != OrderStatus.ARBITRATION) revert SeatTopUpNotAllowed();
+        if (order.lastFeedPrice == 0) revert NoFeedPrice();
+
+        (, , uint256 remainingBefore) = _seatTopUpForPrice(order, order.lastFeedPrice);
+        if (remainingBefore == 0) revert SeatTopUpNotAllowed();
+
+        uint256 oldMargin = order.currentMargin;
+        vaultManager.depositMargin(msg.sender, address(usdt), amount);
+        uint256 newMargin = oldMargin + amount;
+        optionsCore.updateOrderMargin(orderId, newMargin);
+        order.currentMargin = newMargin;
+        (, , uint256 remainingAfter) = _seatTopUpForPrice(order, order.lastFeedPrice);
+
+        emit SeatSettlementTopUp(orderId, msg.sender, amount, newMargin, remainingAfter, block.timestamp);
+        emit MarginChanged(orderId, msg.sender, oldMargin, newMargin, "seat_topup", block.timestamp);
+    }
+
     function addMargin(uint256 orderId, uint256 amount) external override nonReentrant whenNotPaused {
         if (amount <= 0) revert AmountMustBePositive();
         Order memory order = optionsCore.getOrder(orderId);
@@ -504,6 +610,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     // 璁板綍浠茶鍙戣捣浜猴紙涔版柟鎴栧崠鏂癸級
     mapping(uint256 => address) public arbitrationInitiator;
     ISettlementConfirmationForSettlement public settlementConfirmation;
+    ISeatManager public seatManager;
 
     /**
      * @notice 鍙戣捣浠茶
@@ -577,6 +684,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
      */
     function _settleWithPrice(uint256 orderId, Order memory order, uint256 finalPrice) internal {
         (uint256 buyerProfit, uint256 sellerProfit) = _calculatePnL(order, finalPrice);
+        _requireSeatTopUpSatisfied(order, finalPrice);
 
         // 鍒嗙孩璋冩暣
 
@@ -625,6 +733,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (order.marginCallDeadline > 0) {
             optionsCore.updateOrderMarginCallDeadline(orderId, 0);
         }
+        _releaseSeatExposure(order);
 
         emit OrderLiquidated(orderId, order.buyer, payout, block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "fl", block.timestamp);
@@ -657,10 +766,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
         // 鍗栨柟鍓╀綑淇濊瘉閲戞彁鐜?
         if (sellerRefund > 0) {
-            vaultManager.withdrawMargin(order.seller, address(usdt), sellerRefund);
+            _transferToSeller(order, sellerRefund, "ift");
         }
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
+        _releaseSeatExposure(order);
 
         emit OrderCancelled(orderId, "ift", block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "ift", block.timestamp);
@@ -690,10 +800,11 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         }
         // 閫€杩樺崠鏂瑰叏閮ㄤ繚璇侀噾锛堟棤杩濈害閲戯級
         if (order.currentMargin > 0) {
-            vaultManager.withdrawMargin(order.seller, address(usdt), order.currentMargin);
+            _transferToSeller(order, order.currentMargin, "fft");
         }
         optionsCore.updateOrderMargin(orderId, 0);
         optionsCore.updateBuyerMargin(orderId, 0);
+        _releaseSeatExposure(order);
 
         emit OrderCancelled(orderId, "fft", block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "fft", block.timestamp);
@@ -746,6 +857,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateBuyerMargin(orderId, 0);
         _emitMarginCloseRecords(orderId, order, "mliq", "bm");
         optionsCore.updateOrderMarginCallDeadline(orderId, 0);
+        _releaseSeatExposure(order);
 
         emit OrderLiquidated(orderId, order.buyer, buyerPayout, block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIQUIDATED, "mct", block.timestamp);

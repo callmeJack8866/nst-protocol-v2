@@ -72,6 +72,7 @@ export const OptionsSettlementABI = [
     'function cancelOrderDueToFeedTimeout(uint256 orderId)',
     'function config() view returns (address)',
     'function earlyExercise(uint256 orderId)',
+    'function getSeatSettlementTopUp(uint256 orderId) view returns (uint256 requiredAmount, uint256 paidAmount, uint256 remainingAmount, uint256 deadline, uint8 topUpStatus)',
      'function finalizeStaleExerciseToPendingSettlement(uint256 orderId)',
      'function settleSellerDefault(uint256 orderId, bool fullDefault)',
      'function forceLiquidate(uint256 orderId)',
@@ -90,8 +91,10 @@ export const OptionsSettlementABI = [
     'function setConfig(address _config)',
     'function setOptionsCore(address _optionsCore)',
     'function settlementConfirmation() view returns (address)',
+    'function setSeatManager(address _seatManager)',
     'function setSettlementConfirmation(address _settlementConfirmation)',
     'function settle(uint256 orderId)',
+    'function topUpSeatSettlement(uint256 orderId, uint256 amount)',
     'function supportsInterface(bytes4 interfaceId) view returns (bool)',
     'function unpause()',
     'function usdt() view returns (address)',
@@ -113,6 +116,7 @@ export const OptionsSettlementABI = [
     'event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender)',
     'event RoleRevoked(bytes32 indexed role, address indexed account, address indexed sender)',
     'event Unpaused(address account)',
+    'event SeatSettlementTopUp(uint256 indexed orderId, address indexed seller, uint256 amount, uint256 newMargin, uint256 remainingAmount, uint256 timestamp)',
 ] as const;
 
 export const SettlementConfirmationABI = [
@@ -285,6 +289,8 @@ export const SeatManagerABI = [
     'function getAllSeatOwners() view returns (address[])',
     'function getRoleAdmin(bytes32 role) view returns (bytes32)',
     'function getSeat(address owner) view returns (tuple(address owner, uint256 depositAmount, uint256 nstStaked, uint256 stakeStartTime, uint256 currentExposure, uint256 maxExposure, bool isActive))',
+    'function getSeatAccount(address owner) view returns (address paymentWallet, address receivingWallet, bool registered, bool isActive)',
+    'function getSeatCapacity(address owner) view returns (uint256 seatMarginRequired, uint256 seatMarginPaid, uint256 usedNotionalLimit, uint256 totalNotionalLimit, uint256 singleOrderLimit, uint256 availableNotionalLimit, bool canAcceptOrder, bool isActive)',
     'function getSeatCount() view returns (uint256)',
     'function grantOptionsCoreRole(address _optionsCore)',
     'function grantRole(bytes32 role, address account)',
@@ -295,6 +301,7 @@ export const SeatManagerABI = [
     'function paused() view returns (bool)',
     'function reactivateSeat(address owner)',
     'function registerSeat(uint256 depositAmount)',
+    'function registerSeatWithWallet(address receivingWallet, uint256 depositAmount)',
     'function renounceRole(bytes32 role, address callerConfirmation)',
     'function revokeRole(bytes32 role, address account)',
     'function seatOwners(uint256) view returns (address)',
@@ -302,6 +309,8 @@ export const SeatManagerABI = [
     'function setConfig(address _config)',
     'function setNSTToken(address _nstToken)',
     'function setSeatParams(address seller, uint256 depositAmount, uint256 maxExposure)',
+    'function setSeatRiskParams(address seller, uint256 requiredDeposit, uint256 maxExposure, uint256 singleOrderLimit, bool canAcceptOrder)',
+    'function setReceivingWallet(address receivingWallet)',
     'function stakeNST(uint256 amount)',
     'function supportsInterface(bytes4 interfaceId) view returns (bool)',
     'function unpause()',
@@ -322,6 +331,7 @@ export const SeatManagerABI = [
     'event SeatParamsUpdated(address indexed owner, uint256 depositAmount, uint256 maxExposure, uint256 timestamp)',
     'event SeatReactivated(address indexed owner, uint256 timestamp)',
     'event SeatRegistered(address indexed owner, uint256 depositAmount, uint256 maxExposure, uint256 timestamp)',
+    'event SeatRegisteredWithWallet(address indexed owner, address indexed receivingWallet, uint256 depositAmount, uint256 maxExposure, uint256 timestamp)',
     'event Unpaused(address account)',
 ] as const;
 
