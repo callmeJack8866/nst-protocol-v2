@@ -1,4 +1,4 @@
-﻿import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Contract, decodeBytes32String, formatUnits, parseUnits } from 'ethers';
 
@@ -240,6 +240,20 @@ function formatDate(value: any) {
   });
 }
 
+function formatFullDateTime(value: any) {
+  const timestamp = typeof value === 'bigint' ? Number(value) : Number(value || 0);
+  if (!timestamp) return '--';
+  return new Date(timestamp * 1000).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+}
+
 function getRfqDeadline(order: any) {
   const status = getStatusValue(order);
   const createdAt = Number(order.createdAt || 0);
@@ -253,6 +267,12 @@ function getRfqDeadlineText(order: any, nowTimestamp: number) {
   if (!deadline) return '--';
   if (nowTimestamp >= deadline) return '已过期，不可成交';
   return `剩余 ${formatCountdownToTimestamp(deadline, nowTimestamp)}`;
+}
+
+function getBuyerInquiryCollapsedStatus(order: any, quoteCapacity: number, nowTimestamp: number) {
+  if (isOpenOrderExpired(order, nowTimestamp)) return '已过期';
+  if (quoteCapacity >= 5) return '报价已满';
+  return '等待报价';
 }
 
 function isOpenOrderExpired(order: any, nowTimestamp: number) {
@@ -323,7 +343,7 @@ function getSellerTypeLabel(value: any) {
   const normalized = Number(value || 0);
   if (normalized === 1) return '席位卖方';
   if (normalized === 2) return '指定卖方';
-  return '开放卖方';
+  return '开放+席位';
 }
 
 function getSellerExerciseReasons(order: any) {
@@ -337,7 +357,7 @@ function findExerciseReason(options: ExerciseReasonOption[], value: string) {
 }
 
 function getFeedRuleLabel(value: any) {
-  return Number(value || 0) === 1 ? '跟量成交' : '共识喂价';
+  return Number(value || 0) === 1 ? '跟量成交' : '市价成交';
 }
 
 function formatHoursFromSeconds(value: any) {
@@ -366,6 +386,52 @@ function getActiveQuoteCapacity(order: any) {
   const quotes = Array.isArray(order?.quotes) ? order.quotes : [];
   if (!quotes.length) return order?.sellerQuotePending ? 1 : 0;
   return quotes.filter((quote: any) => Number(quote.status || 0) === 0).length;
+}
+
+function getQuoteKey(orderId: number, quote: any, index: number) {
+  return `${orderId}-${Number(quote?.quoteId || index + 1)}`;
+}
+
+function getSellerTypeText(quote: any) {
+  const normalized = Number(quote?.sellerType || 0);
+  if (normalized === 1) return '席位卖方';
+  return '开放卖方';
+}
+
+function getSellerNameText(quote: any, index: number) {
+  const rawName = quote?.sellerName || quote?.sellerAlias || quote?.sellerLabel;
+  if (rawName) return String(rawName);
+  return `${getSellerTypeText(quote)}${String.fromCharCode(65 + index)}`;
+}
+
+function getQuoteChangedCount(order: any, quote: any) {
+  const comparisons = [
+    [order.maxPremiumRate, quote.premiumRate],
+    [order.minMarginRate, quote.marginRate],
+  ];
+  if (Number(order.contractStructure || 0) === 2) comparisons.push([order.profitShareRate, quote.profitShareRate]);
+  if (Number(order.contractStructure || 0) === 1) comparisons.push([order.buyerMaxOvernightRateBp, quote.overnightRateBp]);
+  comparisons.push([order.sellerMarginCallDeadline || order.marginCallDeadline, quote.sellerMarginCallDeadline]);
+  return comparisons.filter(([original, changed]) => Number(original || 0) !== Number(changed || 0)).length;
+}
+
+function getQuoteSummaryItems(order: any, quote: any) {
+  const structure = Number(order.contractStructure || 0);
+  const items = [
+    { label: '卖方报价开仓费率', value: formatPercentFromBp(quote.premiumRate) },
+  ];
+  if (structure === 2) {
+    items.push({ label: '卖方要求分成比例', value: formatPercentFromBp(quote.profitShareRate || 0) });
+  }
+  if (structure === 1) {
+    items.push({ label: '卖方报价隔夜利率', value: `${formatPercentFromBp(quote.overnightRateBp || 0)}/天` });
+  }
+  items.push(
+    { label: '卖方初始保证金率', value: formatPercentFromBp(quote.marginRate) },
+    { label: '结算币种', value: 'USDT' },
+    { label: '已更改', value: `${getQuoteChangedCount(order, quote)} 项` }
+  );
+  return items;
 }
 
 function getSellerQuotedBuyerValue(order: any, quoteKey: string, orderKey: string) {
@@ -538,16 +604,6 @@ function hasInitialFeed(status: number) {
     status === ORDER_STATUS.ARBITRATION ||
     status === ORDER_STATUS.SETTLED ||
     status === ORDER_STATUS.LIQUIDATED
-  );
-}
-
-function shouldRefreshPnlSnapshot(order: any) {
-  const status = getStatusValue(order);
-  return (
-    status === ORDER_STATUS.LIVE ||
-    status === ORDER_STATUS.WAITING_FINAL_FEED ||
-    status === ORDER_STATUS.PENDING_SETTLEMENT ||
-    status === ORDER_STATUS.ARBITRATION
   );
 }
 
@@ -2954,7 +3010,7 @@ export function MyOrders() {
   const [workingOrderId, setWorkingOrderId] = useState<number | null>(null);
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const [expandedBuyerInquiryIds, setExpandedBuyerInquiryIds] = useState<Record<number, boolean>>({});
-  const [buyerInquiryConfirmedIds, setBuyerInquiryConfirmedIds] = useState<Record<number, boolean>>({});
+  const [expandedQuoteChangeIds, setExpandedQuoteChangeIds] = useState<Record<string, boolean>>({});
   const [expandedSellerQuoteIds, setExpandedSellerQuoteIds] = useState<Record<number, boolean>>({});
   const [sellerQuoteDetailOpenIds, setSellerQuoteDetailOpenIds] = useState<Record<number, boolean>>({});
   const [sellerQuoteConfirmedIds, setSellerQuoteConfirmedIds] = useState<Record<number, boolean>>({});
@@ -2991,12 +3047,6 @@ export function MyOrders() {
   const [vbfSuggestedPrice, setVbfSuggestedPrice] = useState('');
   const [vbfEvidence, setVbfEvidence] = useState('');
   const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
-  const pnlRefreshInFlightRef = useRef(false);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -3027,43 +3077,6 @@ export function MyOrders() {
       cancelled = true;
     };
   }, [chainId, provider]);
-
-  useEffect(() => {
-    if (!isConnected) return;
-    const timer = setInterval(() => setRefreshKey((prev) => prev + 1), 30000);
-    return () => clearInterval(timer);
-  }, [isConnected]);
-
-  useEffect(() => {
-    if (!isConnected || !account) return;
-
-    const refreshPnlSnapshots = async () => {
-      if (pnlRefreshInFlightRef.current) return;
-
-      const sourceOrders = [...buyerOrders, ...sellerOrders];
-      const activeOrderIds = sourceOrders.filter(shouldRefreshPnlSnapshot).map((order) => Number(order.orderId));
-      if (activeOrderIds.length === 0) return;
-
-      pnlRefreshInFlightRef.current = true;
-      try {
-        const updatedOrders = await Promise.all(activeOrderIds.map((orderId) => getOrder(orderId)));
-        const updatedById = new Map(updatedOrders.map((order) => {
-          const plainOrder = toPlainOrder(order);
-          return [getOrderId(plainOrder), plainOrder];
-        }));
-
-        setBuyerOrders((prev) => prev.map((order) => updatedById.get(getOrderId(order)) ?? order));
-        setSellerOrders((prev) => prev.map((order) => updatedById.get(getOrderId(order)) ?? order));
-      } catch (err) {
-        console.error('Failed to refresh order PnL snapshots:', err);
-      } finally {
-        pnlRefreshInFlightRef.current = false;
-      }
-    };
-
-    const timer = setInterval(refreshPnlSnapshots, 1000);
-    return () => clearInterval(timer);
-  }, [account, buyerOrders, getOrder, isConnected, sellerOrders]);
 
   useEffect(() => {
     const load = async () => {
@@ -3633,7 +3646,10 @@ export function MyOrders() {
     return rawOrder ? normalizeOrderForDetail(rawOrder) : null;
   }, [buyerOrders, detailOrderId, sellerOrders]);
 
-  const refreshOrders = () => setRefreshKey((prev) => prev + 1);
+  const refreshOrders = () => {
+    setCurrentTime(Math.floor(Date.now() / 1000));
+    setRefreshKey((prev) => prev + 1);
+  };
 
   const handleStandardFeed = async (orderId: number, feedType: number, successText: string) => {
     try {
@@ -4231,9 +4247,7 @@ export function MyOrders() {
             const activeQuotes = !isSellerOrder ? getActiveQuotes(order) : [];
             const displayQuotes = !isSellerOrder ? getDisplayQuotes(order) : [];
             const isBuyerInquiryOrder = !isSellerOrder && (status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING);
-            const buyerInquiryExpanded = isBuyerInquiryOrder ? (expandedBuyerInquiryIds[orderId] ?? statusFilter === 'inquiry') : false;
-            const buyerInquiryConfirmed = Boolean(buyerInquiryConfirmedIds[orderId]);
-            const primaryQuote = activeQuotes[0] ?? displayQuotes[0];
+            const buyerInquiryExpanded = isBuyerInquiryOrder ? Boolean(expandedBuyerInquiryIds[orderId]) : false;
             const matched = hasMatched(status);
             const initialFeedReady = hasInitialFeed(status);
             const showPnL = initialFeedReady && getEffectiveFeedPrice(order) > 0;
@@ -4247,12 +4261,9 @@ export function MyOrders() {
             const sellerQuoteDetailsOpen = Boolean(sellerQuoteDetailOpenIds[orderId]);
             const sellerQuoteConfirmed = Boolean(sellerQuoteConfirmedIds[orderId]);
             const quoteCapacity = getActiveQuoteCapacity(order);
+            const visibleQuoteCapacity = Math.min(5, Math.max(0, quoteCapacity));
             const sellerQuoteStatusLabel = getQuoteStatusLabel(order);
-            const buyerInquiryStatusLabel = openOrderExpired
-              ? '已过期'
-              : activeQuotes.length > 0
-                ? '已收到卖方报价'
-                : '等待报价';
+            const buyerInquiryStatusLabel = getBuyerInquiryCollapsedStatus(order, quoteCapacity, currentTime);
             const phaseLabel = isWaitingBuyerAcceptance
               ? '待买方接单'
               : status === ORDER_STATUS.MATCHED || status === ORDER_STATUS.WAITING_INITIAL_FEED
@@ -4324,37 +4335,60 @@ export function MyOrders() {
                       </button>
                     </div>
                   ) : isBuyerInquiryOrder ? (
-                    <div className="grid w-full gap-3 md:grid-cols-[1.1fr_1.4fr_0.8fr_0.7fr_auto] md:items-center">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/35 bg-primary/10 text-primary">询</div>
+                    <div className="relative w-full pr-0 md:pr-72">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="text-base font-semibold text-foreground">询价订单 {orderId}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">#Q-{orderId.toString().padStart(5, '0')}</div>
+                          <div className="text-lg font-semibold text-foreground">
+                            {order.underlyingName}（{order.underlyingCode}）
+                          </div>
+                          <div className="mt-1 text-xs font-medium text-muted-foreground">
+                            询价订单 {orderId} · #Q-{orderId.toString().padStart(5, '0')}
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
+                            <span className="text-muted-foreground">｜</span>
+                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
+                            <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
+                              {buyerInquiryStatusLabel}
+                            </span>
+                            <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
+                            <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '')}</span>
+                          </div>
+                          <div className="mt-3 text-xs text-muted-foreground">
+                            创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）
+                          </div>
+                          <div className="mt-2 text-xs text-muted-foreground">
+                            {order.underlyingCode} · {order.market} · {order.country} · #{orderId}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-2 md:absolute md:right-0 md:top-0">
+                          <button
+                            type="button"
+                            className="rounded-full border border-primary/50 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)]"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDetailOrderId(orderId);
+                            }}
+                          >
+                            查看订单详情
+                          </button>
+                          <button
+                            type="button"
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                              openOrderExpired
+                                ? 'border-primary/50 bg-primary px-4 py-2 text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)]'
+                                : 'cursor-not-allowed border-border bg-secondary/40 text-muted-foreground opacity-60'
+                            }`}
+                            disabled={!openOrderExpired || busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (openOrderExpired) requestCancelOrder(order, false);
+                            }}
+                          >
+                            归档历史
+                          </button>
                         </div>
                       </div>
-                      <div className="border-border/70 md:border-l md:pl-4">
-                        <div className="text-sm font-semibold text-foreground">{order.underlyingName} ({order.underlyingCode})</div>
-                        <div className="mt-1 text-xs text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</div>
-                      </div>
-                      <div className="border-border/70 md:border-l md:pl-4">
-                        <div className="text-xs text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</div>
-                        <div className="mt-1 text-sm font-semibold text-foreground">报价 <span className="text-primary">{activeQuotes.length}</span> / 5</div>
-                      </div>
-                      <div className="border-border/70 md:border-l md:pl-4">
-                        <div className="text-xs text-muted-foreground">剩余</div>
-                        <div className="mt-1 text-sm font-semibold text-primary">{getRfqDeadlineText(order, currentTime).replace('剩余 ', '')}</div>
-                      </div>
-                      <button
-                        type="button"
-                        className="flex items-center justify-end gap-2 text-sm font-semibold text-primary"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: !(prev[orderId] ?? statusFilter === 'inquiry') }));
-                        }}
-                      >
-                        {buyerInquiryStatusLabel}
-                        <span className="text-lg text-muted-foreground">{buyerInquiryExpanded ? '⌃' : '›'}</span>
-                      </button>
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-3">
@@ -4412,7 +4446,7 @@ export function MyOrders() {
                             <SellerQuotePair label="合约结构" value={getContractStructureLabel(order.contractStructure)} />
                             <SellerQuotePair label="方向" value={getDirectionLabel(order)} />
                             <SellerQuotePair label="名义本金" value={formatMoney(order.notionalUSDT)} />
-                            <SellerQuotePair label="买方允许卖方类型" value="开放卖方 + 席位卖方" highlight />
+                            <SellerQuotePair label="买方允许卖方类型" value="开放+席位" highlight />
                             <SellerQuotePair label="合约期限" value={order.expiryTimestamp && order.createdAt ? `${Math.max(1, Math.ceil((Number(order.expiryTimestamp) - Number(order.createdAt)) / 86400))} 天` : '--'} />
                             <SellerQuotePair label="最高开仓费率" value={formatPercentFromBp(order.maxPremiumRate)} highlight />
                             <SellerQuotePair label="最高可接受分成比例" value={formatPercentFromBp(order.profitShareRate || 0)} highlight />
@@ -4428,7 +4462,7 @@ export function MyOrders() {
                             <SellerQuotePair label="我的要求分成比例" value={formatPercentFromBp(order.profitShareRate || 0)} />
                             <SellerQuotePair label="结算币种" value="USDT" />
                             <SellerQuotePair label="报价状态" value={sellerQuoteStatusLabel} highlight />
-                            <SellerQuotePair label="买方允许卖方类型" value="开放卖方 + 席位卖方" highlight />
+                            <SellerQuotePair label="买方允许卖方类型" value="开放+席位" highlight />
                             <SellerQuotePair label="我的实际参与身份" value={getSellerTypeLabel(order.sellerType)} highlight />
                           </div>
                         </div>
@@ -4502,108 +4536,87 @@ export function MyOrders() {
                       </>
                     ) : null
                   ) : isBuyerInquiryOrder ? (
-                    buyerInquiryExpanded ? (
-                      <>
-                        <div className="rounded-xl border border-border/80 bg-secondary/15">
-                          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
-                            <div className="text-sm font-semibold text-foreground">原始询价订单摘要</div>
-                            <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrderId(orderId)}>
-                              查看原始询价详情
-                            </ActionButton>
-                          </div>
-                          <div className="grid gap-3 p-4 sm:grid-cols-2">
-                            <SellerQuotePair label="标的名称" value={order.underlyingName || '--'} />
-                            <SellerQuotePair label="标的代码" value={order.underlyingCode || '--'} />
-                            <SellerQuotePair label="交易市场" value={order.market || '--'} />
-                            <SellerQuotePair label="合约结构" value={getContractStructureLabel(order.contractStructure)} />
-                            <SellerQuotePair label="方向" value={getDirectionLabel(order)} />
-                            <SellerQuotePair label="名义本金" value={formatMoney(order.notionalUSDT)} />
-                            <SellerQuotePair label="结算币种" value="USDT" />
-                            <SellerQuotePair label="合约期限" value={order.expiryTimestamp && order.createdAt ? `${Math.max(1, Math.ceil((Number(order.expiryTimestamp) - Number(order.createdAt)) / 86400))} 天` : '--'} />
-                            <SellerQuotePair label="最高开仓费率" value={formatPercentFromBp(order.maxPremiumRate)} highlight />
-                            <SellerQuotePair label="最高可接受分成比例" value={formatPercentFromBp(order.profitShareRate || 0)} highlight />
-                          </div>
-                        </div>
+                    <>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-2xl border border-primary/45 bg-primary/12 px-4 py-3 text-left text-sm font-semibold text-primary shadow-[0_0_18px_rgba(16,185,129,0.12)] transition hover:border-primary/70 hover:bg-primary/15"
+                        onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
+                      >
+                        <span>
+                          {visibleQuoteCapacity === 0 ? '暂无报价' : `已有报价 ${visibleQuoteCapacity} 条`} · {buyerInquiryExpanded ? '收起报价列表' : `展开查看报价（${visibleQuoteCapacity}）`}
+                        </span>
+                        <span className="text-lg text-primary">{buyerInquiryExpanded ? '⌃' : '⌄'}</span>
+                      </button>
 
-                        <div className="rounded-xl border border-border/80 bg-secondary/15">
-                          <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">报价条款摘要</div>
-                          <div className="grid gap-3 p-4 sm:grid-cols-2">
-                            <SellerQuotePair label="买方最高开仓费率" value={formatPercentFromBp(order.maxPremiumRate)} highlight />
-                            <SellerQuotePair label="卖方报价开仓费率" value={primaryQuote ? formatPercentFromBp(primaryQuote.premiumRate) : '等待卖方报价'} highlight />
-                            <SellerQuotePair label="买方最高可接受分成比例" value={formatPercentFromBp(order.profitShareRate || 0)} />
-                            <SellerQuotePair label="卖方要求分成比例" value={primaryQuote ? formatPercentFromBp(primaryQuote.profitShareRate || 0) : '等待卖方报价'} />
-                            <SellerQuotePair label="结算币种" value="USDT" />
-                            <SellerQuotePair label="报价状态" value={primaryQuote ? getQuoteStatusText(primaryQuote, order) : '等待报价'} highlight />
-                          </div>
-                        </div>
+                      {buyerInquiryExpanded ? (
+                        <div className="space-y-3">
+                          {activeQuotes.slice(0, 5).length === 0 ? (
+                            <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
+                              暂无有效报价。
+                            </div>
+                          ) : (
+                            activeQuotes.slice(0, 5).map((quote: any, index: number) => {
+                              const quoteKey = getQuoteKey(orderId, quote, index);
+                              const quoteChangeOpen = Boolean(expandedQuoteChangeIds[quoteKey]);
+                              return (
+                                <div key={quoteKey} className="rounded-xl border border-primary/30 bg-secondary/15 p-4 shadow-[0_0_18px_rgba(16,185,129,0.08)]">
+                                  <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div>
+                                      <div className="text-sm font-semibold text-foreground">
+                                        {getContractStructureLabel(order.contractStructure).replace('结构', '')} · 报价{index + 1} · {getSellerNameText(quote, index)}
+                                      </div>
+                                      <div className="mt-1 text-xs text-muted-foreground">
+                                        报价时间 {formatFullDateTime(quote.createdAt || quote.timestamp || order.createdAt)}
+                                      </div>
+                                      <div className="mt-1 text-xs text-muted-foreground">卖方类型：{getSellerTypeText(quote)}</div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                      <ActionButton
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => setExpandedQuoteChangeIds((prev) => ({ ...prev, [quoteKey]: !prev[quoteKey] }))}
+                                      >
+                                        查看更改参数
+                                      </ActionButton>
+                                      <ActionButton size="sm" variant="ghost" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired || Number(quote.status || 0) !== 0}>
+                                        拒绝报价
+                                      </ActionButton>
+                                      <ActionButton size="sm" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired || Number(quote.status || 0) !== 0}>
+                                        接受报价
+                                      </ActionButton>
+                                    </div>
+                                  </div>
 
-                        <div className="rounded-xl border border-border/80 bg-secondary/15">
-                          <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">4.1 买方资金责任（可协商）</div>
-                          <div className="grid grid-cols-[1fr_0.8fr_0.8fr_0.6fr] border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
-                            <span>参数</span><span>买方原值</span><span>买方修改为</span><span>状态</span>
-                          </div>
-                          <BuyerInquiryChangeRow label="买方初始保证金率" original={formatPercentFromBp(order.buyerMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.buyerMarginRate) : '--'} />
-                          <BuyerInquiryChangeRow label="买方追加保证金率" original={formatPercentFromBp(order.buyerAdditionalMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.buyerAdditionalMarginRate) : '--'} />
-                          <BuyerInquiryChangeRow label="买方追保触发线" original={formatPercentFromBp(order.buyerMaintenanceMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.buyerMaintenanceMarginRate) : '--'} />
-                          <BuyerInquiryChangeRow label="买方追保时限" original={formatHoursFromSeconds(order.buyerMarginCallDeadline)} changed={primaryQuote ? formatHoursFromSeconds(primaryQuote.buyerMarginCallDeadline) : '--'} />
-                          <BuyerInquiryChangeRow label="买方强平线" original={formatPercentFromBp(order.buyerLiquidationMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.buyerLiquidationMarginRate) : '--'} />
-                          <BuyerInquiryChangeRow label="买方可提取保证金比例" original={formatPercentFromBp(order.buyerWithdrawableMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.buyerWithdrawableMarginRate) : '--'} />
-                        </div>
+                                  <div className="mt-4 grid gap-3 sm:grid-cols-5">
+                                    {getQuoteSummaryItems(order, quote).map((item) => (
+                                      <SellerQuotePair key={item.label} label={item.label} value={item.value} highlight={item.label === '已更改'} />
+                                    ))}
+                                  </div>
 
-                        <div className="rounded-xl border border-border/80 bg-secondary/15 p-4">
-                          <div className="mb-3 text-sm font-semibold text-foreground">4.2 卖方参与方式与信用规则（只读）</div>
-                          <div className="space-y-2 text-sm text-muted-foreground">
-                            <div>买方允许卖方类型：<span className="font-medium text-foreground">开放卖方 + 席位卖方</span></div>
-                            <div>本次报价参与身份：<span className="font-medium text-foreground">{primaryQuote ? getSellerTypeLabel(primaryQuote.sellerType) : '等待卖方报价'}</span></div>
-                            <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-primary">当前钱包已通过席位卖方校验，可按席位卖方身份报价。</div>
-                            <div className="rounded-xl border border-sky-400/25 bg-sky-400/10 px-4 py-3 text-sky-100">本次报价以席位卖方身份参与，按平台席位信用规则履约，不适用卖方保证金参数修改。</div>
-                          </div>
+                                  {quoteChangeOpen ? (
+                                    <div className="mt-4 rounded-xl border border-border/80 bg-background/40">
+                                      <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">参数对比</div>
+                                      <div className="grid grid-cols-[1fr_0.8fr_0.8fr_0.6fr] border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
+                                        <span>参数</span><span>买方原始要求</span><span>卖方报价修改值</span><span>状态</span>
+                                      </div>
+                                      <BuyerInquiryChangeRow label="最高开仓费率" original={formatPercentFromBp(order.maxPremiumRate)} changed={formatPercentFromBp(quote.premiumRate)} />
+                                      {Number(order.contractStructure || 0) === 2 ? (
+                                        <BuyerInquiryChangeRow label="买方最高可接受分成比例" original={formatPercentFromBp(order.profitShareRate || 0)} changed={formatPercentFromBp(quote.profitShareRate || 0)} />
+                                      ) : null}
+                                      {Number(order.contractStructure || 0) === 1 ? (
+                                        <BuyerInquiryChangeRow label="买方最高可接受隔夜利率" original={`${formatPercentFromBp(order.buyerMaxOvernightRateBp || 0)}/天`} changed={`${formatPercentFromBp(quote.overnightRateBp || 0)}/天`} />
+                                      ) : null}
+                                      <BuyerInquiryChangeRow label="卖方最低保证金率%" original={formatPercentFromBp(order.minMarginRate)} changed={formatPercentFromBp(quote.marginRate)} />
+                                      <BuyerInquiryChangeRow label="结算币种" original="USDT" changed="USDT" />
+                                    </div>
+                                  ) : null}
+                                </div>
+                              );
+                            })
+                          )}
                         </div>
-
-                        <div className="rounded-xl border border-border/80 bg-secondary/15">
-                          <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">4.3 执行规则（可协商）</div>
-                          <div className="grid grid-cols-[1fr_0.8fr_0.8fr_0.6fr] border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
-                            <span>条款</span><span>买方原值</span><span>买方修改为</span><span>状态</span>
-                          </div>
-                          <BuyerInquiryChangeRow label="买方初始保证金率" original={formatPercentFromBp(order.buyerMarginRate)} changed={formatPercentFromBp(order.buyerMarginRate)} />
-                          <BuyerInquiryChangeRow label="买方追保触发线" original={formatPercentFromBp(order.buyerMaintenanceMarginRate)} changed={formatPercentFromBp(order.buyerMaintenanceMarginRate)} />
-                          <BuyerInquiryChangeRow label="买方强平线" original={formatPercentFromBp(order.buyerLiquidationMarginRate)} changed={formatPercentFromBp(order.buyerLiquidationMarginRate)} />
-                          <BuyerInquiryChangeRow label="最低卖方初始保证金率" original={formatPercentFromBp(order.minMarginRate)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.marginRate) : '--'} />
-                          <BuyerInquiryChangeRow label="卖方追保时限" original={formatHoursFromSeconds(order.sellerMarginCallDeadline || order.marginCallDeadline)} changed={primaryQuote ? formatHoursFromSeconds(primaryQuote.sellerMarginCallDeadline) : '--'} />
-                          <BuyerInquiryChangeRow label="浮动比例" original={formatPercentFromBp(order.dailyLimitPercent)} changed={primaryQuote ? formatPercentFromBp(primaryQuote.dailyLimitPercent) : '--'} />
-                          <div className="px-3 py-2 text-xs text-muted-foreground">其余条款沿用买方原始规则。</div>
-                        </div>
-
-                        <div className="rounded-xl border border-border/80 bg-secondary/15">
-                          <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-foreground">
-                            收益与费用条款
-                            <span className="text-lg text-muted-foreground">⌄</span>
-                          </button>
-                        </div>
-
-                        <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-3">
-                          <div className="text-sm font-semibold text-foreground">风险与结算确认</div>
-                          <label className="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              className="h-5 w-5 rounded border-border bg-background"
-                              checked={buyerInquiryConfirmed}
-                              onChange={(event) => setBuyerInquiryConfirmedIds((prev) => ({ ...prev, [orderId]: event.target.checked }))}
-                            />
-                            我已确认卖方参与方式、修改内容、费用与结算规则。
-                          </label>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <ActionButton variant="ghost" onClick={() => primaryQuote && handleRejectQuote(order, primaryQuote)} disabled={busy || !primaryQuote || openOrderExpired || Number(primaryQuote.status || 0) !== 0}>
-                            拒绝报价
-                          </ActionButton>
-                          <ActionButton onClick={() => primaryQuote && handleAcceptQuote(order, primaryQuote)} disabled={busy || !buyerInquiryConfirmed || !primaryQuote || openOrderExpired || Number(primaryQuote.status || 0) !== 0}>
-                            接受报价
-                          </ActionButton>
-                        </div>
-                      </>
-                    ) : null
+                      ) : null}
+                    </>
                   ) : (
                     <>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
