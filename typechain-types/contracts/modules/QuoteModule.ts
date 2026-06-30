@@ -29,7 +29,11 @@ export interface QuoteModuleInterface extends Interface {
       | "CORE_ROLE"
       | "DEFAULT_ADMIN_ROLE"
       | "acceptQuote"
+      | "archiveQuote"
+      | "cancelQuote"
       | "config"
+      | "getQuoteChangedFieldsMask"
+      | "getQuoteMeta"
       | "getRoleAdmin"
       | "grantRole"
       | "hasRole"
@@ -68,7 +72,23 @@ export interface QuoteModuleInterface extends Interface {
     functionFragment: "acceptQuote",
     values: [AddressLike, BigNumberish]
   ): string;
+  encodeFunctionData(
+    functionFragment: "archiveQuote",
+    values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelQuote",
+    values: [AddressLike, BigNumberish]
+  ): string;
   encodeFunctionData(functionFragment: "config", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "getQuoteChangedFieldsMask",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getQuoteMeta",
+    values: [BigNumberish]
+  ): string;
   encodeFunctionData(
     functionFragment: "getRoleAdmin",
     values: [BytesLike]
@@ -165,7 +185,23 @@ export interface QuoteModuleInterface extends Interface {
     functionFragment: "acceptQuote",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "archiveQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelQuote",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "config", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getQuoteChangedFieldsMask",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getQuoteMeta",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "getRoleAdmin",
     data: BytesLike
@@ -371,7 +407,40 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
 
+  archiveQuote: TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+
+  cancelQuote: TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+
   config: TypedContractMethod<[], [string], "view">;
+
+  getQuoteChangedFieldsMask: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [bigint],
+    "view"
+  >;
+
+  getQuoteMeta: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [
+      [bigint, bigint, bigint, boolean, bigint, bigint] & {
+        changedFieldsCount: bigint;
+        cancelledAt: bigint;
+        buyerProcessedAt: bigint;
+        archivedBySeller: boolean;
+        archivedAt: bigint;
+        version: bigint;
+      }
+    ],
+    "view"
+  >;
 
   getRoleAdmin: TypedContractMethod<[role: BytesLike], [string], "view">;
 
@@ -432,12 +501,12 @@ export interface QuoteModule extends BaseContract {
       marginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
-      buyerMarginRate: BigNumberish,
-      buyerMaintenanceMarginRate: BigNumberish,
-      buyerLiquidationMarginRate: BigNumberish,
-      buyerAdditionalMarginRate: BigNumberish,
+      arg6: BigNumberish,
+      arg7: BigNumberish,
+      arg8: BigNumberish,
+      arg9: BigNumberish,
       buyerMarginCallDeadline: BigNumberish,
-      buyerWithdrawableMarginRate: BigNumberish,
+      arg11: BigNumberish,
       sellerAdditionalMarginRate: BigNumberish,
       sellerMarginCallDeadline: BigNumberish,
       sellerMaintenanceMarginRate: BigNumberish,
@@ -491,8 +560,41 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "archiveQuote"
+  ): TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "cancelQuote"
+  ): TypedContractMethod<
+    [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "config"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "getQuoteChangedFieldsMask"
+  ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "getQuoteMeta"
+  ): TypedContractMethod<
+    [quoteId: BigNumberish],
+    [
+      [bigint, bigint, bigint, boolean, bigint, bigint] & {
+        changedFieldsCount: bigint;
+        cancelledAt: bigint;
+        buyerProcessedAt: bigint;
+        archivedBySeller: boolean;
+        archivedAt: bigint;
+        version: bigint;
+      }
+    ],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "getRoleAdmin"
   ): TypedContractMethod<[role: BytesLike], [string], "view">;
@@ -564,12 +666,12 @@ export interface QuoteModule extends BaseContract {
       marginRate: BigNumberish,
       overnightRateBp: BigNumberish,
       profitShareRate: BigNumberish,
-      buyerMarginRate: BigNumberish,
-      buyerMaintenanceMarginRate: BigNumberish,
-      buyerLiquidationMarginRate: BigNumberish,
-      buyerAdditionalMarginRate: BigNumberish,
+      arg6: BigNumberish,
+      arg7: BigNumberish,
+      arg8: BigNumberish,
+      arg9: BigNumberish,
       buyerMarginCallDeadline: BigNumberish,
-      buyerWithdrawableMarginRate: BigNumberish,
+      arg11: BigNumberish,
       sellerAdditionalMarginRate: BigNumberish,
       sellerMarginCallDeadline: BigNumberish,
       sellerMaintenanceMarginRate: BigNumberish,

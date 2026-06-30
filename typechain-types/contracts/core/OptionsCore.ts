@@ -297,7 +297,9 @@ export interface OptionsCoreInterface extends Interface {
       | "SETTLEMENT_ROLE"
       | "acceptQuote"
       | "acceptSellerOrder"
+      | "archiveQuote"
       | "buyerRFQModule"
+      | "cancelQuote"
       | "cancelRFQ"
       | "cancelSellerOrder"
       | "createBuyerRFQ"
@@ -305,6 +307,8 @@ export interface OptionsCoreInterface extends Interface {
       | "feedModule"
       | "getBuyerOrders"
       | "getOrder"
+      | "getQuoteChangedFieldsMask"
+      | "getQuoteMeta"
       | "getQuotes"
       | "getRoleAdmin"
       | "getSellerOrders"
@@ -350,6 +354,8 @@ export interface OptionsCoreInterface extends Interface {
       | "OrderCreated"
       | "OrderMatched"
       | "OrderStatusChanged"
+      | "QuoteArchived"
+      | "QuoteCancelled"
       | "QuoteRejected"
       | "QuoteSubmitted"
       | "RoleAdminChanged"
@@ -379,8 +385,16 @@ export interface OptionsCoreInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "archiveQuote",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "buyerRFQModule",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelQuote",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "cancelRFQ",
@@ -476,6 +490,14 @@ export interface OptionsCoreInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "getOrder",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getQuoteChangedFieldsMask",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getQuoteMeta",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -660,7 +682,15 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "archiveQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "buyerRFQModule",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelQuote",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "cancelRFQ", data: BytesLike): Result;
@@ -682,6 +712,14 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getQuoteChangedFieldsMask",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getQuoteMeta",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "getQuotes", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "getRoleAdmin",
@@ -921,6 +959,56 @@ export namespace OrderStatusChangedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace QuoteArchivedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    quoteId: BigNumberish,
+    seller: AddressLike,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    quoteId: bigint,
+    seller: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    quoteId: bigint;
+    seller: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace QuoteCancelledEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    quoteId: BigNumberish,
+    seller: AddressLike,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    quoteId: bigint,
+    seller: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    quoteId: bigint;
+    seller: string;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace QuoteRejectedEvent {
   export type InputTuple = [
     orderId: BigNumberish,
@@ -1105,7 +1193,19 @@ export interface OptionsCore extends BaseContract {
     "nonpayable"
   >;
 
+  archiveQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   buyerRFQModule: TypedContractMethod<[], [string], "view">;
+
+  cancelQuote: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
 
   cancelRFQ: TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
 
@@ -1202,6 +1302,27 @@ export interface OptionsCore extends BaseContract {
   getOrder: TypedContractMethod<
     [orderId: BigNumberish],
     [OrderStructOutput],
+    "view"
+  >;
+
+  getQuoteChangedFieldsMask: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [bigint],
+    "view"
+  >;
+
+  getQuoteMeta: TypedContractMethod<
+    [quoteId: BigNumberish],
+    [
+      [bigint, bigint, bigint, boolean, bigint, bigint] & {
+        changedFieldsCount: bigint;
+        cancelledAt: bigint;
+        buyerProcessedAt: bigint;
+        archivedBySeller: boolean;
+        archivedAt: bigint;
+        version: bigint;
+      }
+    ],
     "view"
   >;
 
@@ -1437,8 +1558,14 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "acceptSellerOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "archiveQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "buyerRFQModule"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "cancelQuote"
+  ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "cancelRFQ"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
@@ -1536,6 +1663,25 @@ export interface OptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;
+  getFunction(
+    nameOrSignature: "getQuoteChangedFieldsMask"
+  ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "getQuoteMeta"
+  ): TypedContractMethod<
+    [quoteId: BigNumberish],
+    [
+      [bigint, bigint, bigint, boolean, bigint, bigint] & {
+        changedFieldsCount: bigint;
+        cancelledAt: bigint;
+        buyerProcessedAt: bigint;
+        archivedBySeller: boolean;
+        archivedAt: bigint;
+        version: bigint;
+      }
+    ],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "getQuotes"
   ): TypedContractMethod<
@@ -1821,6 +1967,20 @@ export interface OptionsCore extends BaseContract {
     OrderStatusChangedEvent.OutputObject
   >;
   getEvent(
+    key: "QuoteArchived"
+  ): TypedContractEvent<
+    QuoteArchivedEvent.InputTuple,
+    QuoteArchivedEvent.OutputTuple,
+    QuoteArchivedEvent.OutputObject
+  >;
+  getEvent(
+    key: "QuoteCancelled"
+  ): TypedContractEvent<
+    QuoteCancelledEvent.InputTuple,
+    QuoteCancelledEvent.OutputTuple,
+    QuoteCancelledEvent.OutputObject
+  >;
+  getEvent(
     key: "QuoteRejected"
   ): TypedContractEvent<
     QuoteRejectedEvent.InputTuple,
@@ -1939,6 +2099,28 @@ export interface OptionsCore extends BaseContract {
       OrderStatusChangedEvent.InputTuple,
       OrderStatusChangedEvent.OutputTuple,
       OrderStatusChangedEvent.OutputObject
+    >;
+
+    "QuoteArchived(uint256,uint256,address,uint256)": TypedContractEvent<
+      QuoteArchivedEvent.InputTuple,
+      QuoteArchivedEvent.OutputTuple,
+      QuoteArchivedEvent.OutputObject
+    >;
+    QuoteArchived: TypedContractEvent<
+      QuoteArchivedEvent.InputTuple,
+      QuoteArchivedEvent.OutputTuple,
+      QuoteArchivedEvent.OutputObject
+    >;
+
+    "QuoteCancelled(uint256,uint256,address,uint256)": TypedContractEvent<
+      QuoteCancelledEvent.InputTuple,
+      QuoteCancelledEvent.OutputTuple,
+      QuoteCancelledEvent.OutputObject
+    >;
+    QuoteCancelled: TypedContractEvent<
+      QuoteCancelledEvent.InputTuple,
+      QuoteCancelledEvent.OutputTuple,
+      QuoteCancelledEvent.OutputObject
     >;
 
     "QuoteRejected(uint256,uint256,address,uint256)": TypedContractEvent<

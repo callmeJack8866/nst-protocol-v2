@@ -25,6 +25,8 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
     event OrderCreated(uint256 indexed orderId, address indexed creator, bool isBuyerOrder, uint256 timestamp);
     event QuoteSubmitted(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 premiumRate, uint256 timestamp);
     event QuoteRejected(uint256 indexed orderId, uint256 indexed quoteId, address indexed buyer, uint256 timestamp);
+    event QuoteCancelled(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 timestamp);
+    event QuoteArchived(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 timestamp);
     event OrderMatched(uint256 indexed orderId, address indexed buyer, address indexed seller, uint256 timestamp);
     event OrderCancelled(uint256 indexed orderId, uint256 timestamp);
     event OrderStatusChanged(uint256 indexed orderId, OrderStatus oldStatus, OrderStatus newStatus, uint256 timestamp);
@@ -293,6 +295,16 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         emit QuoteRejected(orderId, quoteId, msg.sender, block.timestamp);
     }
 
+    function cancelQuote(uint256 quoteId) external {
+        uint256 orderId = quoteModule.cancelQuote(msg.sender, quoteId);
+        emit QuoteCancelled(orderId, quoteId, msg.sender, block.timestamp);
+    }
+
+    function archiveQuote(uint256 quoteId) external {
+        uint256 orderId = quoteModule.archiveQuote(msg.sender, quoteId);
+        emit QuoteArchived(orderId, quoteId, msg.sender, block.timestamp);
+    }
+
     function acceptSellerOrder(uint256 orderId) external validOrder(orderId) {
         Order memory orderBefore = orderBook.getOrder(orderId);
         sellerOrderModule.acceptSellerOrder(msg.sender, orderId);
@@ -408,6 +420,21 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function getQuotes(uint256 orderId) external view returns (Quote[] memory) {
         return orderBook.getQuotes(orderId);
+    }
+
+    function getQuoteMeta(uint256 quoteId) external view returns (
+        uint256 changedFieldsCount,
+        uint256 cancelledAt,
+        uint256 buyerProcessedAt,
+        bool archivedBySeller,
+        uint256 archivedAt,
+        uint256 version
+    ) {
+        return quoteModule.getQuoteMeta(quoteId);
+    }
+
+    function getQuoteChangedFieldsMask(uint256 quoteId) external view returns (uint256) {
+        return quoteModule.getQuoteChangedFieldsMask(quoteId);
     }
 
     function getBuyerOrders(address buyer) external view returns (uint256[] memory) {

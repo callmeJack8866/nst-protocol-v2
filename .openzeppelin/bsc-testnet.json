@@ -8544,6 +8544,916 @@
         },
         "namespaces": {}
       }
+    },
+    "640ad64a3c3737d92d4c7b96a19974ffef364186da35d8899acde9318681b953": {
+      "address": "0x4B77643b869A409e54102Af8172678e37aA464f5",
+      "txHash": "0x052ed2b7a57d269dba36ceae35cfd104384d44b0d7d1c268e2032702efa3138c",
+      "layout": {
+        "solcVersion": "0.8.20",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC165Upgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+          },
+          {
+            "label": "_roles",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC1967UpgradeUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "251",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "UUPSUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+          },
+          {
+            "label": "config",
+            "offset": 0,
+            "slot": "301",
+            "type": "t_contract(Config)5980",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:27"
+          },
+          {
+            "label": "orderBook",
+            "offset": 0,
+            "slot": "302",
+            "type": "t_contract(OrderBook)27593",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:28"
+          },
+          {
+            "label": "vaultManager",
+            "offset": 0,
+            "slot": "303",
+            "type": "t_contract(VaultManager)29451",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:29"
+          },
+          {
+            "label": "usdt",
+            "offset": 0,
+            "slot": "304",
+            "type": "t_contract(IERC20)3590",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:30"
+          },
+          {
+            "label": "seatManager",
+            "offset": 0,
+            "slot": "305",
+            "type": "t_contract(ISeatManager)17178",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:31"
+          },
+          {
+            "label": "quoteMeta",
+            "offset": 0,
+            "slot": "306",
+            "type": "t_mapping(t_uint256,t_struct(QuoteMeta)19767_storage)",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:32"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_contract(Config)5980": {
+            "label": "contract Config",
+            "numberOfBytes": "20"
+          },
+          "t_contract(IERC20)3590": {
+            "label": "contract IERC20",
+            "numberOfBytes": "20"
+          },
+          "t_contract(ISeatManager)17178": {
+            "label": "contract ISeatManager",
+            "numberOfBytes": "20"
+          },
+          "t_contract(OrderBook)27593": {
+            "label": "contract OrderBook",
+            "numberOfBytes": "20"
+          },
+          "t_contract(VaultManager)29451": {
+            "label": "contract VaultManager",
+            "numberOfBytes": "20"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_uint256,t_struct(QuoteMeta)19767_storage)": {
+            "label": "mapping(uint256 => struct QuoteModule.QuoteMeta)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(QuoteMeta)19767_storage": {
+            "label": "struct QuoteModule.QuoteMeta",
+            "members": [
+              {
+                "label": "changedFieldsCount",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "cancelledAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "1"
+              },
+              {
+                "label": "buyerProcessedAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "2"
+              },
+              {
+                "label": "archivedBySeller",
+                "type": "t_bool",
+                "offset": 0,
+                "slot": "3"
+              },
+              {
+                "label": "archivedAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "4"
+              },
+              {
+                "label": "version",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "5"
+              }
+            ],
+            "numberOfBytes": "192"
+          },
+          "t_struct(RoleData)23_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "members",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "c42af4497d8565b06a5d1df99a573c07dff2438d1caddc96b73c78ef16a292e6": {
+      "address": "0xB4e6e8b3269143B31Ab91105810bA9517fD4d85D",
+      "txHash": "0x3d060810ca0275617d78a0972fac209113ac2b981b9336f6a9bf6cfe6f117f1d",
+      "layout": {
+        "solcVersion": "0.8.20",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC165Upgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+          },
+          {
+            "label": "_roles",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC1967UpgradeUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "UUPSUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+          },
+          {
+            "label": "orderBook",
+            "offset": 0,
+            "slot": "251",
+            "type": "t_contract(OrderBook)27593",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:19"
+          },
+          {
+            "label": "buyerRFQModule",
+            "offset": 0,
+            "slot": "252",
+            "type": "t_contract(BuyerRFQModule)19145",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:20"
+          },
+          {
+            "label": "sellerOrderModule",
+            "offset": 0,
+            "slot": "253",
+            "type": "t_contract(SellerOrderModule)22862",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:21"
+          },
+          {
+            "label": "quoteModule",
+            "offset": 0,
+            "slot": "254",
+            "type": "t_contract(QuoteModule)21784",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:22"
+          },
+          {
+            "label": "feedModule",
+            "offset": 0,
+            "slot": "255",
+            "type": "t_contract(FeedModule)19729",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:23"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_contract(BuyerRFQModule)19145": {
+            "label": "contract BuyerRFQModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(FeedModule)19729": {
+            "label": "contract FeedModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(OrderBook)27593": {
+            "label": "contract OrderBook",
+            "numberOfBytes": "20"
+          },
+          "t_contract(QuoteModule)21784": {
+            "label": "contract QuoteModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(SellerOrderModule)22862": {
+            "label": "contract SellerOrderModule",
+            "numberOfBytes": "20"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(RoleData)23_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "members",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "e156c5dc510c525c0479de6e3c9cae5862a6be3fcd9746ca8ca2bde19a7a9fb0": {
+      "address": "0xC48A476f47a3e0eF4d44D0923d687B57f415fde8",
+      "txHash": "0xfd35d78452b31c59dfab37885363862fd2e1d04ee202938414a1efd783dbe8c5",
+      "layout": {
+        "solcVersion": "0.8.20",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC165Upgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+          },
+          {
+            "label": "_roles",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC1967UpgradeUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "251",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "UUPSUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+          },
+          {
+            "label": "config",
+            "offset": 0,
+            "slot": "301",
+            "type": "t_contract(Config)5150",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:28"
+          },
+          {
+            "label": "orderBook",
+            "offset": 0,
+            "slot": "302",
+            "type": "t_contract(OrderBook)20115",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:29"
+          },
+          {
+            "label": "vaultManager",
+            "offset": 0,
+            "slot": "303",
+            "type": "t_contract(VaultManager)21973",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:30"
+          },
+          {
+            "label": "usdt",
+            "offset": 0,
+            "slot": "304",
+            "type": "t_contract(IERC20)3590",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:31"
+          },
+          {
+            "label": "seatManager",
+            "offset": 0,
+            "slot": "305",
+            "type": "t_contract(ISeatManager)11966",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:32"
+          },
+          {
+            "label": "quoteMeta",
+            "offset": 0,
+            "slot": "306",
+            "type": "t_mapping(t_uint256,t_struct(QuoteMeta)14557_storage)",
+            "contract": "QuoteModule",
+            "src": "contracts\\modules\\QuoteModule.sol:33"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_contract(Config)5150": {
+            "label": "contract Config",
+            "numberOfBytes": "20"
+          },
+          "t_contract(IERC20)3590": {
+            "label": "contract IERC20",
+            "numberOfBytes": "20"
+          },
+          "t_contract(ISeatManager)11966": {
+            "label": "contract ISeatManager",
+            "numberOfBytes": "20"
+          },
+          "t_contract(OrderBook)20115": {
+            "label": "contract OrderBook",
+            "numberOfBytes": "20"
+          },
+          "t_contract(VaultManager)21973": {
+            "label": "contract VaultManager",
+            "numberOfBytes": "20"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_uint256,t_struct(QuoteMeta)14557_storage)": {
+            "label": "mapping(uint256 => struct QuoteModule.QuoteMeta)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(QuoteMeta)14557_storage": {
+            "label": "struct QuoteModule.QuoteMeta",
+            "members": [
+              {
+                "label": "changedFieldsCount",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "cancelledAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "1"
+              },
+              {
+                "label": "buyerProcessedAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "2"
+              },
+              {
+                "label": "archivedBySeller",
+                "type": "t_bool",
+                "offset": 0,
+                "slot": "3"
+              },
+              {
+                "label": "archivedAt",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "4"
+              },
+              {
+                "label": "version",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "5"
+              },
+              {
+                "label": "changedFieldsMask",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "6"
+              }
+            ],
+            "numberOfBytes": "224"
+          },
+          "t_struct(RoleData)23_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "members",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "f47e71d4836653abf5e00ebea1cb205dbca3782fbd5baf28eaa9d7b04d0114e2": {
+      "address": "0xd5EC3898Eaa36F6fF9790358f673dc6D322A2eC8",
+      "txHash": "0xa438c2538bb65f2aa16df2f95e4d8acacce0c19387fdafc2dcdda408e952c613",
+      "layout": {
+        "solcVersion": "0.8.20",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC165Upgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+          },
+          {
+            "label": "_roles",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "AccessControlUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ERC1967UpgradeUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "UUPSUpgradeable",
+            "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+          },
+          {
+            "label": "orderBook",
+            "offset": 0,
+            "slot": "251",
+            "type": "t_contract(OrderBook)20115",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:19"
+          },
+          {
+            "label": "buyerRFQModule",
+            "offset": 0,
+            "slot": "252",
+            "type": "t_contract(BuyerRFQModule)13933",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:20"
+          },
+          {
+            "label": "sellerOrderModule",
+            "offset": 0,
+            "slot": "253",
+            "type": "t_contract(SellerOrderModule)17784",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:21"
+          },
+          {
+            "label": "quoteModule",
+            "offset": 0,
+            "slot": "254",
+            "type": "t_contract(QuoteModule)16706",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:22"
+          },
+          {
+            "label": "feedModule",
+            "offset": 0,
+            "slot": "255",
+            "type": "t_contract(FeedModule)14517",
+            "contract": "OptionsCore",
+            "src": "contracts\\core\\OptionsCore.sol:23"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_contract(BuyerRFQModule)13933": {
+            "label": "contract BuyerRFQModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(FeedModule)14517": {
+            "label": "contract FeedModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(OrderBook)20115": {
+            "label": "contract OrderBook",
+            "numberOfBytes": "20"
+          },
+          "t_contract(QuoteModule)16706": {
+            "label": "contract QuoteModule",
+            "numberOfBytes": "20"
+          },
+          "t_contract(SellerOrderModule)17784": {
+            "label": "contract SellerOrderModule",
+            "numberOfBytes": "20"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(RoleData)23_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "members",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
     }
   }
 }

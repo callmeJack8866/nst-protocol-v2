@@ -503,6 +503,97 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 createBuyerRFQTx(optionsCore, buyer, { expiryTimestamp: exp })
             ).to.emit(optionsCore, "OrderCreated");
         });
+
+        it("卖方可以取消未成交的有效报价并记录取消时间", async function () {
+            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const orderId = await createRFQ(optionsCore, buyer);
+            await submitQuoteTx(optionsCore, seller, orderId);
+
+            await expect(optionsCore.connect(seller).cancelQuote(1))
+                .to.emit(optionsCore, "QuoteCancelled");
+
+            const quote = (await optionsCore.getQuotes(orderId))[0];
+            const meta = await optionsCore.getQuoteMeta(1);
+            expect(quote.status).to.equal(4);
+            expect(meta.cancelledAt).to.be.gt(0);
+        });
+
+        it("卖方报价有效期从提交报价时间按 quoteValidityPeriod 独立计算", async function () {
+            const { optionsCore, config, buyer, seller, admin } = await loadFixture(deployFullSystemFixture);
+            await config.connect(admin).setRfqValidityPeriod(12 * 60 * 60);
+            await config.connect(admin).setQuoteValidityPeriod(60 * 60);
+
+            const orderId = await createRFQ(optionsCore, buyer);
+            await time.increase(120);
+            await submitQuoteTx(optionsCore, seller, orderId);
+
+            const quote = (await optionsCore.getQuotes(orderId))[0];
+            expect(quote.expiresAt).to.equal(quote.createdAt + 60n * 60n);
+        });
+
+        it("卖方报价保存具体变更字段 bitmask，供前端稳定展示参数对比", async function () {
+            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const orderId = await createRFQ(optionsCore, buyer, {
+                maxPremiumRate: 800,
+                minMarginRate: 1000,
+            });
+
+            await submitQuoteTx(optionsCore, seller, orderId, {
+                premiumRate: 750,
+                marginRate: 1500,
+            });
+
+            const changedFieldsMask = await optionsCore.getQuoteChangedFieldsMask(1);
+            const meta = await optionsCore.getQuoteMeta(1);
+            expect(changedFieldsMask).to.equal((1n << 0n) | (1n << 1n));
+            expect(meta.changedFieldsCount).to.equal(2);
+        });
+
+        it("卖方只能归档已结束报价并记录链上归档状态", async function () {
+            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const orderId = await createRFQ(optionsCore, buyer);
+            await submitQuoteTx(optionsCore, seller, orderId);
+            await optionsCore.connect(buyer).rejectQuote(1);
+
+            await expect(optionsCore.connect(seller).archiveQuote(1))
+                .to.emit(optionsCore, "QuoteArchived");
+
+            const quote = (await optionsCore.getQuotes(orderId))[0];
+            const meta = await optionsCore.getQuoteMeta(1);
+            expect(meta.archivedBySeller).to.equal(true);
+            expect(meta.archivedAt).to.be.gt(0);
+        });
+
+        it("卖方报价不能修改买方资金责任字段", async function () {
+            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            await createBuyerRFQTx(optionsCore, buyer, {
+                buyerMarginRate: 600,
+                buyerMaintenanceMarginRate: 500,
+                buyerLiquidationMarginRate: 400,
+                buyerAdditionalMarginRate: 300,
+                buyerMarginCallDeadline: 7200,
+                buyerWithdrawableMarginRate: 200,
+                contractStructure: 1,
+            });
+            const orderId = Number(await optionsCore.nextOrderId()) - 1;
+
+            await submitQuoteTx(optionsCore, seller, orderId, {
+                buyerMarginRate: 900,
+                buyerMaintenanceMarginRate: 800,
+                buyerLiquidationMarginRate: 700,
+                buyerAdditionalMarginRate: 600,
+                buyerMarginCallDeadline: 10800,
+                buyerWithdrawableMarginRate: 500,
+            });
+
+            const quote = (await optionsCore.getQuotes(orderId))[0];
+            expect(quote.buyerMarginRate).to.equal(600);
+            expect(quote.buyerMaintenanceMarginRate).to.equal(500);
+            expect(quote.buyerLiquidationMarginRate).to.equal(400);
+            expect(quote.buyerAdditionalMarginRate).to.equal(300);
+            expect(quote.buyerMarginCallDeadline).to.equal(7200);
+            expect(quote.buyerWithdrawableMarginRate).to.equal(200);
+        });
     });
 
     // ======================================================================

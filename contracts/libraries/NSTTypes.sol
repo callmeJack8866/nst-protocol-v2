@@ -57,7 +57,8 @@ enum QuoteStatus {
     Active,     // 有效
     Accepted,   // 已接受
     Rejected,   // 已拒绝
-    Expired     // 已过期
+    Expired,    // 已过期
+    Cancelled   // 已取消
 }
 
 /**

@@ -55,6 +55,20 @@ interface IOptionsCore {
         uint256 timestamp
     );
 
+    event QuoteCancelled(
+        uint256 indexed orderId,
+        uint256 indexed quoteId,
+        address indexed seller,
+        uint256 timestamp
+    );
+
+    event QuoteArchived(
+        uint256 indexed orderId,
+        uint256 indexed quoteId,
+        address indexed seller,
+        uint256 timestamp
+    );
+
     // ==================== 买方功能 ====================
 
     function createBuyerRFQ(
@@ -96,6 +110,8 @@ interface IOptionsCore {
 
     function acceptQuote(uint256 quoteId) external;
     function rejectQuote(uint256 quoteId) external;
+    function cancelQuote(uint256 quoteId) external;
+    function archiveQuote(uint256 quoteId) external;
     function cancelRFQ(uint256 orderId) external;
 
     // ==================== 卖方功能 ====================
@@ -164,6 +180,15 @@ interface IOptionsCore {
 
     function getOrder(uint256 orderId) external view returns (Order memory);
     function getQuotes(uint256 orderId) external view returns (Quote[] memory);
+    function getQuoteMeta(uint256 quoteId) external view returns (
+        uint256 changedFieldsCount,
+        uint256 cancelledAt,
+        uint256 buyerProcessedAt,
+        bool archivedBySeller,
+        uint256 archivedAt,
+        uint256 version
+    );
+    function getQuoteChangedFieldsMask(uint256 quoteId) external view returns (uint256);
     function getBuyerOrders(address buyer) external view returns (uint256[] memory);
     function getSellerOrders(address seller) external view returns (uint256[] memory);
 
@@ -186,9 +211,6 @@ interface IOptionsCore {
         string calldata reason
     ) external;
 }
-
-// Deprecated interface entries kept as comments while OptionsCore is size-reduced.
-// function cancelQuote(uint256 quoteId) external;
 
 // Deprecated interface entry kept as comment while OptionsCore is size-reduced.
 // function requestFeed(uint256 orderId, FeedTier tier) external payable;

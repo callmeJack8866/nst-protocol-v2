@@ -32,8 +32,10 @@ interface RFQOrder {
   buyerMaxOvernightRateBp?: number;
   buyerMarginRate?: number;
   buyerAdditionalMarginRate?: number;
+  buyerMarginCallDeadline?: number;
   buyerMaintenanceMarginRate?: number;
   buyerLiquidationMarginRate?: number;
+  buyerWithdrawableMarginRate?: number;
   sellerAdditionalMarginRate?: number;
   sellerMaintenanceMarginRate?: number;
   sellerLiquidationMarginRate?: number;
@@ -61,6 +63,23 @@ type StructureFilter = 'all' | 'option' | 'winwin' | 'spread';
 const PAGE_SIZE = 10;
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const MAX_QUOTES_PER_RFQ = MAX_QUOTES_PER_BUYER_RFQ;
+const LOAD_TIMEOUT_MS = 20000;
+const SEAT_STATUS_TIMEOUT_MS = 12000;
+
+const withTimeout = <T,>(promise: Promise<T>, label: string, timeoutMs = LOAD_TIMEOUT_MS): Promise<T> => (
+  new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(`${label}超时，请稍后重试。`)), timeoutMs);
+    promise
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch((error) => {
+        window.clearTimeout(timer);
+        reject(error);
+      });
+  })
+);
 
 const structureName = (value?: number) => {
   if (Number(value) === 1) return '差价结构';
@@ -124,9 +143,10 @@ const formatDateOnly = (timestamp?: number) =>
 const formatCountdown = (targetTimestamp: number, nowTimestamp: number) => {
   const remaining = Math.max(0, targetTimestamp - nowTimestamp);
   if (remaining <= 0) return '已结束';
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const displayRemaining = Math.min(remaining, 3600);
+  const minutes = Math.floor(displayRemaining / 60);
+  const seconds = displayRemaining % 60;
+  return `${String(minutes).padStart(2, '0')}分${seconds.toString().padStart(2, '0')}秒`;
 };
 
 const formatAmount = (value: bigint) =>
@@ -196,6 +216,28 @@ const structureFilterValue = (value?: number): StructureFilter => {
   return 'option';
 };
 
+function hasActiveQuoteFromAccount(quotes: any[], account?: string | null, nowTimestamp = Math.floor(Date.now() / 1000)) {
+  const seller = String(account || '').toLowerCase();
+  if (!seller) return false;
+  return quotes.some((quote) => {
+    const quoteSeller = String(quote?.seller || '').toLowerCase();
+    const expiresAt = Number(quote?.expiresAt || 0);
+    return quoteSeller === seller && Number(quote?.status || 0) === 0 && (!expiresAt || nowTimestamp <= expiresAt);
+  });
+}
+
+function getQuoteSubmitErrorMessage(error: unknown) {
+  const text = error instanceof Error ? error.message : String(error || '');
+  if (/SellerAlreadyQuotedThisRFQ|0x3f612302|同一卖方对同一询价单/i.test(text)) {
+    return '同一卖方对同一询价单只能保留一条有效报价。你已经提交过报价，请到“我的订单 - 报价中”查看、取消或等待该报价失效后再重新报价。';
+  }
+  if (/ActiveSellerOrderAlreadyExists|0x3f9ca604/i.test(text)) {
+    return '你已经有同标的、同结构、同方向的有效卖方挂单。请先到“卖方大厅 / 我的订单”处理原挂单，再重新提交。';
+  }
+  if (/user rejected|ACTION_REJECTED|4001/i.test(text)) return '你已取消钱包确认，报价没有提交。';
+  return text || '报价提交失败，请检查参数和钱包授权后重试。';
+}
+
 export function BuyerHall() {
   const { account, connect } = useWalletContext();
   const { getAllActiveRFQs, getQuotesForOrder, submitQuote, createSellerOrder, isConnected } = useOptions();
@@ -210,6 +252,7 @@ export function BuyerHall() {
   const [loading, setLoading] = useState(true);
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [quoteForm, setQuoteForm] = useState({
     premiumRate: '6.50',
     marginRate: '15.00',
@@ -237,31 +280,50 @@ export function BuyerHall() {
   const loadRFQs = async () => {
     setNowTimestamp(Math.floor(Date.now() / 1000));
     setLoading(true);
+    setLoadError('');
     try {
-      const orders = await getAllActiveRFQs();
-      const summaries = await Promise.all(
+      const orders = await withTimeout(getAllActiveRFQs(), '买方询价订单读取');
+      const summaries = await withTimeout(Promise.all(
         (orders as RFQOrder[]).map(async (order) => {
           const quotes = await getQuotesForOrder(Number(order.orderId));
           const activeCount = quotes.filter((quote: any) => Number(quote.status || 0) === 0).length;
           return [Number(order.orderId), activeCount] as const;
         })
-      );
+      ), '报价数量读取');
       const nextQuoteCounts = Object.fromEntries(summaries);
       setRfqs((orders as RFQOrder[]).filter((order) => (nextQuoteCounts[Number(order.orderId)] || 0) < MAX_QUOTES_PER_RFQ && !isMarketListingExpired(order)));
       setQuoteCounts(nextQuoteCounts);
       if (account) {
-        setSeatActive(await isSeatActive(account));
-        const capacity = await getSeatCapacity(account);
-        setSeatAvailableLimit(capacity?.availableNotionalLimit ?? 0n);
-        setSeatSingleOrderLimit(capacity?.singleOrderLimit ?? 0n);
+        try {
+          const nextSeatActive = await withTimeout(isSeatActive(account), '席位状态读取', SEAT_STATUS_TIMEOUT_MS);
+          setSeatActive(nextSeatActive);
+          if (nextSeatActive) {
+            const capacity = await withTimeout(getSeatCapacity(account), '席位额度读取', SEAT_STATUS_TIMEOUT_MS);
+            setSeatAvailableLimit(capacity?.availableNotionalLimit ?? 0n);
+            setSeatSingleOrderLimit(capacity?.singleOrderLimit ?? 0n);
+          } else {
+            setSeatAvailableLimit(0n);
+            setSeatSingleOrderLimit(0n);
+          }
+        } catch (seatErr) {
+          console.warn('Failed to refresh seat status in buyer hall:', seatErr);
+          setSeatActive(false);
+          setSeatAvailableLimit(0n);
+          setSeatSingleOrderLimit(0n);
+        }
       }
+    } catch (err) {
+      console.error('Failed to load buyer hall RFQs:', err);
+      setLoadError('买方大厅加载失败，请检查钱包网络或稍后重新刷新订单。');
+      setRfqs([]);
+      setQuoteCounts({});
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadRFQs().catch(console.error);
+    loadRFQs();
   }, [account]);
 
   const filtered = useMemo(() => {
@@ -309,7 +371,7 @@ export function BuyerHall() {
   };
 
   const toggleNotionalSort = () => {
-    setSortMode((prev) => (prev === 'notional_desc' ? 'notional_asc' : 'notional_desc'));
+    setSortMode((prev) => (prev === 'notional_desc' ? 'notional_asc' : prev === 'notional_asc' ? 'newest' : 'notional_desc'));
     setCurrentPage(1);
   };
 
@@ -369,10 +431,14 @@ export function BuyerHall() {
       if (profitShareRate > 10000) throw new Error('盈利分成不能超过 100%。');
       const sellerMaintenance = Number(quoteForm.sellerMaintenanceMarginRate || 0);
       const sellerLiquidation = Number(quoteForm.sellerLiquidationMarginRate || 0);
-      if (sellerMaintenance > 0 && sellerMaintenance > Number(quoteForm.marginRate || 0)) throw new Error('卖方补足目标线不能高于本次报价保证金率。');
+      if (sellerMaintenance > 0 && sellerMaintenance > Number(quoteForm.marginRate || 0)) throw new Error('卖方强平触发线不能高于本次报价保证金率。');
       if (sellerLiquidation > 0 && sellerMaintenance > 0 && sellerLiquidation >= sellerMaintenance) throw new Error('追保触发线必须低于补足目标线。');
       const consecutiveDays = Math.max(1, Math.round(Number(quoteForm.consecutiveDays || 1)));
       const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(quoteForm.dailyLimitPercent || 0))));
+      const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
+      if (hasActiveQuoteFromAccount(latestQuotes, account, nowTimestamp)) {
+        throw new Error('同一卖方对同一询价单只能保留一条有效报价。你已经提交过报价，请到“我的订单 - 报价中”查看、取消或等待该报价失效后再重新报价。');
+      }
       const route = getQuoteSubmissionRoute(premiumRateBp, maxPremiumRate);
 
       if (route.kind === 'seller-order') {
@@ -399,6 +465,9 @@ export function BuyerHall() {
           buyerMarginRate: Number(selectedRFQ.buyerMarginRate || 0),
           buyerMaintenanceMarginRate: Number(selectedRFQ.buyerMaintenanceMarginRate || 0),
           buyerLiquidationMarginRate: Number(selectedRFQ.buyerLiquidationMarginRate || 0),
+          buyerAdditionalMarginRate: Number(selectedRFQ.buyerAdditionalMarginRate || 0),
+          buyerMarginCallDeadline: Number(selectedRFQ.buyerMarginCallDeadline || 0),
+          buyerWithdrawableMarginRate: Number(selectedRFQ.buyerWithdrawableMarginRate || 0),
           overnightRateBp,
           profitShareRate,
           contractStructure,
@@ -425,6 +494,12 @@ export function BuyerHall() {
         marginRate: marginRateBp,
         overnightRateBp,
         profitShareRate,
+        buyerMarginRate: Number(selectedRFQ.buyerMarginRate || 0),
+        buyerMaintenanceMarginRate: Number(selectedRFQ.buyerMaintenanceMarginRate || 0),
+        buyerLiquidationMarginRate: Number(selectedRFQ.buyerLiquidationMarginRate || 0),
+        buyerAdditionalMarginRate: Number(selectedRFQ.buyerAdditionalMarginRate || 0),
+        buyerMarginCallDeadline: Number(selectedRFQ.buyerMarginCallDeadline || 0),
+        buyerWithdrawableMarginRate: Number(selectedRFQ.buyerWithdrawableMarginRate || 0),
         sellerAdditionalMarginRate: Math.round(Number(quoteForm.sellerAdditionalMarginRate || 0) * 100),
         sellerMarginCallDeadline: Number(clampHoursInput(quoteForm.sellerMarginCallHours)) * 3600,
         sellerMaintenanceMarginRate: Math.round(Number(quoteForm.sellerMaintenanceMarginRate || 0) * 100),
@@ -438,7 +513,7 @@ export function BuyerHall() {
       setSelectedRFQ(null);
       await loadRFQs();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : '报价提交失败，请检查参数和钱包授权后重试。');
+      setSubmitError(getQuoteSubmitErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -450,6 +525,7 @@ export function BuyerHall() {
         title="买方大厅"
         description="展示买方发布的 RFQ，买方可以按自己的费率和保证金条件提交报价。"
         action={<ActionButton onClick={() => navigate('/create-rfq')}>创建询价单</ActionButton>}
+        sticky
       />
 
       <SectionCard>
@@ -520,9 +596,23 @@ export function BuyerHall() {
         </SectionCard>
       ) : null}
 
+      {loadError ? (
+        <SectionCard className="border-amber-400/30 bg-amber-400/10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-semibold text-amber-100">买方大厅加载异常</div>
+              <div className="mt-1 text-sm text-amber-100/80">{loadError}</div>
+            </div>
+            <ActionButton variant="ghost" onClick={() => loadRFQs()} disabled={loading}>
+              重新加载
+            </ActionButton>
+          </div>
+        </SectionCard>
+      ) : null}
+
       {loading ? (
         <LoadingState text="正在加载买方询价单..." />
-      ) : pageOrders.length === 0 ? (
+      ) : loadError ? null : pageOrders.length === 0 ? (
         <EmptyState title="暂无买方询价单" message="当前没有匹配的买方询价单。" />
       ) : (
         <div className="space-y-4">
@@ -550,13 +640,7 @@ export function BuyerHall() {
                     {Number(rfq.contractStructure || 0) === 2 ? (
                       <>
                         <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <div className="border-b border-l border-border p-4">
-                          <div className="text-xs text-muted-foreground">结算币种</div>
-                          <select className="nst-input mt-2 h-10 text-sm" value={rfq.settlementCurrency || 'USDT'} onChange={() => undefined}>
-                            <option value="USDT">USDT</option>
-                            <option value="USDC">USDC</option>
-                          </select>
-                        </div>
+                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="买方最高可接受分成比例" value={`${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(rfq)} />
@@ -568,13 +652,7 @@ export function BuyerHall() {
                     ) : Number(rfq.contractStructure || 0) === 1 ? (
                       <>
                         <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <div className="border-b border-l border-border p-4">
-                          <div className="text-xs text-muted-foreground">结算币种</div>
-                          <select className="nst-input mt-2 h-10 text-sm" value={rfq.settlementCurrency || 'USDT'} onChange={() => undefined}>
-                            <option value="USDT">USDT</option>
-                            <option value="USDC">USDC</option>
-                          </select>
-                        </div>
+                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="买方最高可接受隔夜利率" value={`${(Number(rfq.buyerMaxOvernightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(rfq)} />
@@ -586,13 +664,7 @@ export function BuyerHall() {
                     ) : (
                       <>
                         <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <div className="border-b border-l border-border p-4">
-                          <div className="text-xs text-muted-foreground">结算币种</div>
-                          <select className="nst-input mt-2 h-10 text-sm" value={rfq.settlementCurrency || 'USDT'} onChange={() => undefined}>
-                            <option value="USDT">USDT</option>
-                            <option value="USDC">USDC</option>
-                          </select>
-                        </div>
+                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="合约期限" value={getContractDays(rfq)} borderLeft />
                         <MobileField label="当前参考价格" value={formatPrice(rfq.refPrice)} />
@@ -698,10 +770,10 @@ export function BuyerHall() {
 
                 <QuoteTable title="2. 买方资金责任">
                   <QuoteRow label="买方初始保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerMarginRate, '0.00%')} locked />
-                  <QuoteRow label="买方追保时限" original={selectedStructure === 0 ? '无' : formatHoursFromSeconds(selectedRFQ.marginCallDeadline)} locked />
-                  <QuoteRow label="买方追加保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerAdditionalMarginRate, '0.00%')} locked />
-                  <QuoteRow label="买方补足目标线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerMaintenanceMarginRate, '0.00%')} locked />
-                  <QuoteRow label="买方追保触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerLiquidationMarginRate, '0.00%')} locked />
+                  <QuoteRow label="买方追保时限" original={selectedStructure === 0 ? '无' : formatHoursFromSeconds(selectedRFQ.buyerMarginCallDeadline)} locked />
+                  <QuoteRow label="买方方单次最低追加保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerAdditionalMarginRate, '0.00%')} locked />
+                  <QuoteRow label="买方追保触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerMaintenanceMarginRate, '0.00%')} locked />
+                  <QuoteRow label="买方强平触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerLiquidationMarginRate, '0.00%')} locked />
                 </QuoteTable>
 
                 <QuoteTable title="3. 卖方类型与履约要求">
@@ -717,10 +789,10 @@ export function BuyerHall() {
                   <QuoteRow label="卖方追保时限" original={formatHoursFromSeconds(selectedRFQ.sellerMarginCallDeadline || selectedRFQ.marginCallDeadline)} changed={quoteForm.sellerMarginCallHours ? `${quoteForm.sellerMarginCallHours}小时` : ''}>
                     <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" type="number" min="1" max="24" value={quoteForm.sellerMarginCallHours} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerMarginCallHours: e.target.value.replace(/[^\d]/g, '') }))} onBlur={(e) => setQuoteForm((p) => ({ ...p, sellerMarginCallHours: clampHoursInput(e.target.value) }))} />
                   </QuoteRow>
-                  <QuoteRow label="卖方追加保证金率" original={formatRateFromBp(selectedRFQ.sellerAdditionalMarginRate, '0.00%')} changed={formatPercentInput(quoteForm.sellerAdditionalMarginRate)}>
+                  <QuoteRow label="卖方单次最低追加保证金率" original={formatRateFromBp(selectedRFQ.sellerAdditionalMarginRate, '0.00%')} changed={formatPercentInput(quoteForm.sellerAdditionalMarginRate)}>
                     <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" value={quoteForm.sellerAdditionalMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerAdditionalMarginRate: sanitizePercentInput(e.target.value) }))} placeholder="选填" />
                   </QuoteRow>
-                  <QuoteRow label="卖方补足目标线" original={formatRateFromBp(selectedRFQ.sellerMaintenanceMarginRate, '0.00%')} changed={formatPercentInput(quoteForm.sellerMaintenanceMarginRate)}>
+                  <QuoteRow label="卖方强平触发线" original={formatRateFromBp(selectedRFQ.sellerMaintenanceMarginRate, '0.00%')} changed={formatPercentInput(quoteForm.sellerMaintenanceMarginRate)}>
                     <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" value={quoteForm.sellerMaintenanceMarginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, sellerMaintenanceMarginRate: sanitizePercentInput(e.target.value) }))} placeholder="选填" />
                   </QuoteRow>
                   <QuoteRow label="卖方追保触发线" original={formatRateFromBp(selectedRFQ.sellerLiquidationMarginRate, '0.00%')} changed={formatPercentInput(quoteForm.sellerLiquidationMarginRate)}>

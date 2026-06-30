@@ -110,6 +110,7 @@ const Header = () => {
       <Link
         key={item.path}
         to={item.path}
+        onClick={() => setIsMenuOpen(false)}
         className={[
           'flex items-center transition-all duration-200',
           mobile
@@ -149,7 +150,7 @@ const Header = () => {
             {NAV_ITEMS.map((item) => renderNavLink(item))}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               className="glass hidden h-9 w-9 items-center justify-center rounded-full bg-transparent text-muted-foreground sm:flex"
@@ -162,7 +163,7 @@ const Header = () => {
               </svg>
             </button>
 
-            <div className="glass inline-flex h-9 items-center rounded-full bg-transparent px-3">
+            <div className="glass inline-flex h-9 shrink-0 items-center rounded-full bg-transparent px-2 sm:px-3">
               <span className="text-xs font-semibold text-foreground">{targetChain.name}</span>
             </div>
 
@@ -178,16 +179,17 @@ const Header = () => {
             ) : (
               <button
                 type="button"
-                className="glass inline-flex h-9 items-center gap-1.5 rounded-full bg-transparent px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8"
+                className="glass inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-transparent px-0 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8 sm:w-auto sm:px-3"
+                title={formattedAddress}
               >
                 <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(16,185,129,0.45)]" />
-                <span className="font-mono">{formattedAddress}</span>
+                <span className="hidden font-mono sm:inline">{formattedAddress}</span>
               </button>
             )}
 
             <button
               type="button"
-              className="glass inline-flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-foreground md:hidden"
+              className="glass inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-foreground md:hidden"
               onClick={() => setIsMenuOpen((value) => !value)}
               aria-label="打开菜单"
             >

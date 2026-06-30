@@ -23,6 +23,96 @@ const readResultBigInt = (value: any, key: string, index: number) => BigInt((rea
 const readResultAddress = (value: any, key: string, index: number) => String(readResultField(value, key, index) || '');
 const readResultText = (value: any, key: string, index: number) => String(readResultField(value, key, index) || '');
 
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+const ACTIVE_BUYER_RFQ_EXISTS_MESSAGE = '当前钱包已有同标的、同合约结构、同方向的有效询价单。请先到“我的订单 - 询价中”取消原询价单，或等待该询价单过期后再发布。';
+
+const errorText = (err: any) => [
+    err?.reason,
+    err?.shortMessage,
+    err?.message,
+    err?.data,
+    err?.info?.error?.data,
+    err?.info?.error?.message,
+].filter(Boolean).join(' ');
+
+const getReadableContractError = (err: any) => {
+    const text = errorText(err);
+    if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
+    if (/ActiveSellerOrderAlreadyExists|0x3f9ca604/i.test(text)) return '你已经有同标的、同结构、同方向的有效卖方挂单。请先到“卖方大厅 / 我的订单”处理原挂单，再重新提交。';
+    if (/SellerAlreadyQuotedThisRFQ|0x3f612302/i.test(text)) return '同一卖方对同一询价单只能保留一条有效报价。请到“我的订单 - 报价中”查看或取消原报价后再重新提交。';
+    if (/user rejected|ACTION_REJECTED|4001/i.test(text)) return '你已取消钱包确认，交易没有提交。';
+    return err instanceof Error ? err.message : 'Transaction failed';
+};
+
+const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
+
+const assertNoActiveSameClassBuyerRFQ = async (
+    activeOptionsCore: Contract,
+    buyer: string,
+    params: { underlyingCode: string; underlyingName: string; contractStructure?: number; direction: number },
+) => {
+    if (typeof activeOptionsCore.getBuyerOrders !== 'function' || typeof activeOptionsCore.getOrder !== 'function') return;
+    const targetAssetKey = buyerRfqAssetKey(params.underlyingCode, params.underlyingName);
+    if (!targetAssetKey) return;
+    try {
+        const orderIds = await activeOptionsCore.getBuyerOrders(buyer);
+        for (const rawId of orderIds) {
+            const order = await activeOptionsCore.getOrder(rawId);
+            const orderBuyer = readResultAddress(order, 'buyer', 1).toLowerCase();
+            const orderSeller = readResultAddress(order, 'seller', 2).toLowerCase();
+            const orderAssetKey = buyerRfqAssetKey(readResultText(order, 'underlyingCode', 4), readResultText(order, 'underlyingName', 3));
+            const sameClass =
+                orderBuyer === buyer.toLowerCase() &&
+                orderSeller === ZERO_ADDRESS &&
+                Number(readResultNumber(order, 'contractStructure', 7)) === Number(params.contractStructure ?? 0) &&
+                Number(readResultNumber(order, 'direction', 8)) === Number(params.direction) &&
+                orderAssetKey === targetAssetKey;
+            if (sameClass && isBuyerRfqOpenForMarket(order)) {
+                throw new Error(ACTIVE_BUYER_RFQ_EXISTS_MESSAGE);
+            }
+        }
+    } catch (err) {
+        if (errorText(err).includes(ACTIVE_BUYER_RFQ_EXISTS_MESSAGE)) throw err;
+        console.warn('Buyer RFQ duplicate precheck skipped:', err);
+    }
+};
+
+const emptyQuoteMeta = {
+    changedFieldsCount: 0,
+    cancelledAt: 0,
+    buyerProcessedAt: 0,
+    archivedBySeller: false,
+    archivedAt: 0,
+    version: 0,
+    changedFieldsMask: 0,
+};
+
+const readQuoteMeta = async (activeOptionsCore: Contract, quoteId: number) => {
+    if (!quoteId || typeof activeOptionsCore.getQuoteMeta !== 'function') return emptyQuoteMeta;
+    try {
+        const meta = await activeOptionsCore.getQuoteMeta(quoteId);
+        let changedFieldsMask = 0;
+        if (typeof activeOptionsCore.getQuoteChangedFieldsMask === 'function') {
+            try {
+                changedFieldsMask = Number(await activeOptionsCore.getQuoteChangedFieldsMask(quoteId));
+            } catch {
+                changedFieldsMask = 0;
+            }
+        }
+        return {
+            changedFieldsCount: readResultNumber(meta, 'changedFieldsCount', 0),
+            cancelledAt: readResultNumber(meta, 'cancelledAt', 1),
+            buyerProcessedAt: readResultNumber(meta, 'buyerProcessedAt', 2),
+            archivedBySeller: Boolean(readResultField(meta, 'archivedBySeller', 3)),
+            archivedAt: readResultNumber(meta, 'archivedAt', 4),
+            version: readResultNumber(meta, 'version', 5),
+            changedFieldsMask,
+        };
+    } catch {
+        return emptyQuoteMeta;
+    }
+};
+
 // Re-export the wallet context hook for backwards compatibility
 export { useWalletContext as useWallet } from '../context/WalletContext';
 
@@ -169,6 +259,7 @@ export function useOptions() {
         setError(null);
         try {
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+            await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
             // 动态获取 USDT 精度（可能是 6 或 18）
             const decimals = await activeUsdt.decimals();
             const creationFee = parseUnits('1', decimals);
@@ -185,10 +276,19 @@ export function useOptions() {
                 throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
             }
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-
-            if (currentAllowance < totalRequired) {
-                const approveTx = await activeUsdt.approve(vaultAddr, parseUnits('1000000', decimals));
+            try {
+                // Force an exact per-order approval so MetaMask can show the USDT amount.
+                // If a previous allowance exists, reset it first to avoid token implementations
+                // that reject non-zero -> non-zero approval changes.
+                if (currentAllowance > 0n) {
+                    const resetTx = await activeUsdt.approve(vaultAddr, 0);
+                    await resetTx.wait();
+                }
+                const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
                 await approveTx.wait();
+            } catch (approveErr) {
+                if (/user rejected|ACTION_REJECTED|4001/i.test(errorText(approveErr))) throw approveErr;
+                throw approveErr;
             }
 
             const tx = await activeOptionsCore.createBuyerRFQ(
@@ -221,9 +321,9 @@ export function useOptions() {
 
             return await tx.wait();
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Transaction failed';
+            const message = getReadableContractError(err);
             setError(message);
-            throw err;
+            throw new Error(message);
         } finally {
             setLoading(false);
         }
@@ -325,7 +425,7 @@ export function useOptions() {
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < totalRequired) {
                 console.log('Approving USDT to VaultManager...', { currentAllowance: currentAllowance.toString(), needed: totalRequired.toString() });
-                const approveTx = await activeUsdt.approve(vaultAddr, parseUnits('1000000', decimals));
+                const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
                 await approveTx.wait();
                 console.log('USDT approved to VaultManager successfully');
             }
@@ -590,7 +690,7 @@ export function useOptions() {
             // Check and approve USDT for premium payment
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < params.premiumAmount) {
-                const approveTx = await activeUsdt.approve(vaultAddr, params.premiumAmount * 10n);
+                const approveTx = await activeUsdt.approve(vaultAddr, params.premiumAmount);
                 await approveTx.wait();
             }
 
@@ -643,7 +743,7 @@ export function useOptions() {
             // Check and approve USDT for margin
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < marginAmount) {
-                const approveTx = await activeUsdt.approve(vaultAddr, marginAmount * 10n);
+                const approveTx = await activeUsdt.approve(vaultAddr, marginAmount);
                 await approveTx.wait();
             }
 
@@ -688,8 +788,11 @@ export function useOptions() {
             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
             // getQuotes returns an array of Quote structs
             const quotes = await activeOptionsCore.getQuotes(orderId);
-	            return quotes.map((quote: any) => ({
-	                quoteId: readResultNumber(quote, 'quoteId', 0),
+	            return Promise.all(quotes.map(async (quote: any) => {
+                    const quoteId = readResultNumber(quote, 'quoteId', 0);
+                    const meta = await readQuoteMeta(activeOptionsCore, quoteId);
+                    return ({
+	                quoteId,
 	                orderId: readResultNumber(quote, 'orderId', 1),
 	                seller: readResultAddress(quote, 'seller', 2),
 	                sellerType: readResultNumber(quote, 'sellerType', 3),
@@ -709,14 +812,16 @@ export function useOptions() {
 	                dailyLimitPercent: readResultNumber(quote, 'dailyLimitPercent', 17),
 	                createdAt: readResultNumber(quote, 'createdAt', 18),
 	                expiresAt: readResultNumber(quote, 'expiresAt', 19),
-	                status: readResultNumber(quote, 'status', 20), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired
+	                status: readResultNumber(quote, 'status', 20), // 0=Active, 1=Accepted, 2=Rejected, 3=Expired, 4=Cancelled
 	                buyerMarginRate: readResultNumber(quote, 'buyerMarginRate', 21),
 	                buyerMaintenanceMarginRate: readResultNumber(quote, 'buyerMaintenanceMarginRate', 22),
 	                buyerLiquidationMarginRate: readResultNumber(quote, 'buyerLiquidationMarginRate', 23),
 	                buyerAdditionalMarginRate: readResultNumber(quote, 'buyerAdditionalMarginRate', 24),
 	                buyerMarginCallDeadline: readResultNumber(quote, 'buyerMarginCallDeadline', 25),
 	                buyerWithdrawableMarginRate: readResultNumber(quote, 'buyerWithdrawableMarginRate', 26),
-	            }));
+	                ...meta,
+	            });
+                }));
         } catch (err) {
             console.error('Fetch quotes error:', err);
             return [];
@@ -737,6 +842,8 @@ export function useOptions() {
 	                    const quotes = await activeOptionsCore.getQuotes(i);
 	                    const ownQuote = quotes.find((quote: any) => readResultAddress(quote, 'seller', 2).toLowerCase() === sellerAddress);
 	                    if (!ownQuote) continue;
+	                    const ownQuoteId = readResultNumber(ownQuote, 'quoteId', 0);
+	                    const ownQuoteMeta = await readQuoteMeta(activeOptionsCore, ownQuoteId);
 
 	                    const order = await activeOptionsCore.getOrder(i);
 	                    quotedOrders.push({
@@ -773,6 +880,16 @@ export function useOptions() {
 	                        buyerMarginCallDeadline: readResultNumber(order, 'buyerMarginCallDeadline', 31),
 	                        buyerWithdrawableMarginRate: readResultNumber(order, 'buyerWithdrawableMarginRate', 32),
 	                        buyerMaxOvernightRateBp: readResultNumber(order, 'buyerMaxOvernightRateBp', 33),
+	                        originalOvernightRateBp: readResultNumber(order, 'overnightRateBp', 28),
+	                        originalProfitShareRate: readResultNumber(order, 'profitShareRate', 29),
+	                        originalSellerAdditionalMarginRate: readResultNumber(order, 'sellerAdditionalMarginRate', 34),
+	                        originalSellerMarginCallDeadline: readResultNumber(order, 'sellerMarginCallDeadline', 35),
+	                        originalSellerMaintenanceMarginRate: readResultNumber(order, 'sellerMaintenanceMarginRate', 36),
+	                        originalSellerLiquidationMarginRate: readResultNumber(order, 'sellerLiquidationMarginRate', 37),
+	                        originalSellerWithdrawableMarginRate: readResultNumber(order, 'sellerWithdrawableMarginRate', 38),
+	                        originalLiquidationRule: readResultNumber(order, 'liquidationRule', 39),
+	                        originalConsecutiveDays: readResultNumber(order, 'consecutiveDays', 40),
+	                        originalDailyLimitPercent: readResultNumber(order, 'dailyLimitPercent', 41),
 	                        sellerAdditionalMarginRate: readResultNumber(ownQuote, 'sellerAdditionalMarginRate', 10) || readResultNumber(order, 'sellerAdditionalMarginRate', 34),
 	                        sellerMarginCallDeadline: readResultNumber(ownQuote, 'sellerMarginCallDeadline', 11) || readResultNumber(order, 'sellerMarginCallDeadline', 35),
 	                        sellerMaintenanceMarginRate: readResultNumber(ownQuote, 'sellerMaintenanceMarginRate', 12) || readResultNumber(order, 'sellerMaintenanceMarginRate', 36),
@@ -796,14 +913,23 @@ export function useOptions() {
 	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 53),
 	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 54),
 	                        dividendAmount: readResultBigInt(order, 'dividendAmount', 55),
-	                        quoteId: readResultNumber(ownQuote, 'quoteId', 0),
+	                        quoteId: ownQuoteId,
 	                        quoteStatus: readResultNumber(ownQuote, 'status', 20),
+	                        quoteSellerType: readResultNumber(ownQuote, 'sellerType', 3),
 	                        quoteBuyerMarginRate: readResultNumber(ownQuote, 'buyerMarginRate', 21),
 	                        quoteBuyerMaintenanceMarginRate: readResultNumber(ownQuote, 'buyerMaintenanceMarginRate', 22),
 	                        quoteBuyerLiquidationMarginRate: readResultNumber(ownQuote, 'buyerLiquidationMarginRate', 23),
 	                        quoteBuyerAdditionalMarginRate: readResultNumber(ownQuote, 'buyerAdditionalMarginRate', 24),
 	                        quoteBuyerMarginCallDeadline: readResultNumber(ownQuote, 'buyerMarginCallDeadline', 25),
 	                        quoteBuyerWithdrawableMarginRate: readResultNumber(ownQuote, 'buyerWithdrawableMarginRate', 26),
+	                        changedFieldsCount: ownQuoteMeta.changedFieldsCount,
+	                        changedFieldsMask: ownQuoteMeta.changedFieldsMask,
+	                        cancelledAt: ownQuoteMeta.cancelledAt,
+	                        buyerProcessedAt: ownQuoteMeta.buyerProcessedAt,
+	                        archivedBySeller: ownQuoteMeta.archivedBySeller,
+	                        archivedAt: ownQuoteMeta.archivedAt,
+	                        quoteVersion: ownQuoteMeta.version,
+	                        quoteCreatedAt: readResultNumber(ownQuote, 'createdAt', 18),
 	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 19),
 	                        sellerQuotePending: true,
 	                    });
@@ -867,7 +993,7 @@ export function useOptions() {
             // Check and approve USDT for premium + fee
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             if (currentAllowance < totalPayment) {
-                const approveTx = await activeUsdt.approve(vaultAddr, totalPayment * 2n);
+                const approveTx = await activeUsdt.approve(vaultAddr, totalPayment);
                 await approveTx.wait();
             }
 
@@ -901,6 +1027,40 @@ export function useOptions() {
         }
     }, [getRuntimeContracts]);
 
+    const cancelQuote = useCallback(async (quoteId: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            const tx = await activeOptionsCore.cancelQuote(quoteId);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Cancel quote failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [getRuntimeContracts]);
+
+    const archiveQuote = useCallback(async (quoteId: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            const tx = await activeOptionsCore.archiveQuote(quoteId);
+            const receipt = await tx.wait();
+            return receipt;
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Archive quote failed';
+            setError(message);
+            throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [getRuntimeContracts]);
+
     /**
      * 卖方追加保证金
      * @param orderId 订单 ID
@@ -920,7 +1080,7 @@ export function useOptions() {
 
             const currentAllowance = await usdt.allowance(account, vaultAddr);
             if (currentAllowance < amount) {
-                const approveTx = await usdt.approve(vaultAddr, amount * 10n); // 10x for convenience
+                const approveTx = await usdt.approve(vaultAddr, amount);
                 await approveTx.wait();
             }
 
@@ -994,7 +1154,7 @@ export function useOptions() {
             const vaultAddr = getVaultManagerAddress();
             const currentAllowance = await usdt.allowance(account, vaultAddr);
             if (currentAllowance < amount) {
-                const approveTx = await usdt.approve(vaultAddr, amount * 10n);
+                const approveTx = await usdt.approve(vaultAddr, amount);
                 await approveTx.wait();
             }
 
@@ -1259,7 +1419,7 @@ export function useOptions() {
             // Check and approve USDT for arbitration fee
             const currentAllowance = await usdt.allowance(account, settlementAddr);
             if (currentAllowance < arbitrationFee) {
-                const approveTx = await usdt.approve(settlementAddr, arbitrationFee * 10n);
+                const approveTx = await usdt.approve(settlementAddr, arbitrationFee);
                 await approveTx.wait();
             }
 
@@ -1287,6 +1447,8 @@ export function useOptions() {
         submitQuote,
         acceptQuote,
         rejectQuote,
+        cancelQuote,
+        archiveQuote,
         addMargin,
         withdrawExcessMargin,
         addBuyerMargin,

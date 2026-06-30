@@ -5,7 +5,6 @@ import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
-import { OrderCard } from '../components/OrderCard';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
@@ -18,6 +17,8 @@ interface SellerOrder {
   market: string;
   country: string;
   refPrice: string;
+  settlementToken?: string;
+  settlementCurrency?: string;
   direction: string;
   notionalUSDT: bigint;
   premiumRate: number;
@@ -27,6 +28,9 @@ interface SellerOrder {
   currentMargin?: bigint;
   maxPremiumRate?: number;
   minMarginRate?: number;
+  contractStructure?: number;
+  overnightRateBp?: number;
+  profitShareRate?: number;
   liquidationRule?: number;
   consecutiveDays?: number;
   dailyLimitPercent?: number;
@@ -46,7 +50,7 @@ interface SellerOrder {
   dividendAmount?: bigint;
 }
 
-type SortMode = 'newest' | 'oldest' | 'notional_desc';
+type SortMode = 'newest' | 'oldest' | 'notional_desc' | 'notional_asc';
 const PAGE_SIZE = 10;
 
 function isZeroAddress(address?: string) {
@@ -57,6 +61,82 @@ function getPremiumAmount(order: SellerOrder) {
   if (order.premiumAmount && order.premiumAmount > 0n) return order.premiumAmount;
   return (order.notionalUSDT * BigInt(order.premiumRate || 0)) / 10000n;
 }
+
+const structureName = (value?: number) => {
+  if (Number(value) === 1) return '差价结构';
+  if (Number(value) === 2) return '共赢结构';
+  return '期权结构';
+};
+
+const directionName = (value?: string) => {
+  const normalized = String(value || '').toUpperCase();
+  if (normalized === '1' || normalized === 'PUT') return '买入看跌';
+  return '买入看涨';
+};
+
+const formatAmount = (value: bigint) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(usdtToNumber(value));
+
+const formatFullDateTime = (timestamp?: number) =>
+  timestamp
+    ? new Date(timestamp * 1000).toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      })
+    : '--';
+
+const formatDateOnly = (timestamp?: number) =>
+  timestamp
+    ? new Date(timestamp * 1000).toLocaleDateString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+    : '--';
+
+const formatCountdown = (targetTimestamp: number, nowTimestamp: number) => {
+  const remaining = Math.max(0, targetTimestamp - nowTimestamp);
+  if (remaining <= 0) return '已结束';
+  const displayRemaining = Math.min(remaining, 3600);
+  const minutes = Math.floor(displayRemaining / 60);
+  const seconds = displayRemaining % 60;
+  return `${String(minutes).padStart(2, '0')}分${String(seconds).padStart(2, '0')}秒`;
+};
+
+const formatPrice = (value?: string) => {
+  const parsed = Number(String(value || '').replace(/[^\d.-]/g, ''));
+  if (!Number.isFinite(parsed)) return value || '--';
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(parsed);
+};
+
+const getContractDays = (order: SellerOrder) => {
+  const createdAt = Number(order.createdAt || 0);
+  const expiry = Number(order.expiryTimestamp || 0);
+  if (!createdAt || !expiry || expiry <= createdAt) return '--';
+  return `${Math.max(1, Math.ceil((expiry - createdAt) / 86400))}天`;
+};
+
+const getSettlementCurrency = (order: SellerOrder) => order.settlementCurrency || 'USDT';
+
+const getSellerRequirementLabel = (value?: number | string) => {
+  const normalized = Number(value || 0);
+  if (normalized === 1) return '席位卖方';
+  if (normalized === 2) return '指定地址';
+  return '开放 + 席位卖方';
+};
+
+const getInitialMarginRate = (order: SellerOrder) => {
+  const margin = order.marginAmount && order.marginAmount > 0n ? order.marginAmount : order.initialMargin || 0n;
+  if (!margin || !order.notionalUSDT) return '--';
+  return `${((Number(margin) / Number(order.notionalUSDT)) * 100).toFixed(2)}%`;
+};
+
+const getStatusText = (order: SellerOrder, nowTimestamp: number) => (isMarketListingExpired(order, nowTimestamp) ? '已过期' : '等待接单');
 
 function getAcceptErrorMessage(error: unknown) {
   const text = error instanceof Error ? error.message : String(error || '');
@@ -132,6 +212,7 @@ export function SellerHall() {
       const bCreated = Number(b.createdAt || 0);
       if (sortMode === 'oldest') return aCreated - bCreated || a.orderId - b.orderId;
       if (sortMode === 'notional_desc') return usdtToNumber(b.notionalUSDT) - usdtToNumber(a.notionalUSDT) || b.orderId - a.orderId;
+      if (sortMode === 'notional_asc') return usdtToNumber(a.notionalUSDT) - usdtToNumber(b.notionalUSDT) || a.orderId - b.orderId;
       return bCreated - aCreated || b.orderId - a.orderId;
     });
   }, [directionFilter, marketFilter, nowTimestamp, orders, searchQuery, sortMode]);
@@ -143,6 +224,10 @@ export function SellerHall() {
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedOrders = filteredOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const toggleNotionalSort = () => {
+    setSortMode((current) => (current === 'notional_desc' ? 'notional_asc' : current === 'notional_asc' ? 'newest' : 'notional_desc'));
+  };
 
   const handleAcceptSellerOrder = async (order: SellerOrder) => {
     setAcceptError('');
@@ -175,8 +260,9 @@ export function SellerHall() {
     <div className="pb-10">
       <PageHeader
         title="卖方大厅"
-        description="展示卖方发布的挂单，买方可以按当前费率和保证金条件直接接单成交。"
+        description="展示卖方主动创建或超出买方要求后转入的挂单，买方可以按当前费率和保证金条件直接接单。"
         action={<ActionButton onClick={() => navigate('/create-seller-order')}>创建卖方单</ActionButton>}
+        sticky
       />
 
       <SectionCard className="mt-6">
@@ -195,18 +281,39 @@ export function SellerHall() {
             </svg>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
-              options={[
-                { label: '全部市场', value: 'ALL' },
-                { label: '美股', value: 'US' },
-                { label: '加密资产', value: 'CRYPTO' },
-              ]}
-              activeValue={marketFilter}
-              onChange={setMarketFilter}
-            />
+          <div className="grid grid-cols-5 gap-1.5">
+            {[
+              { label: '全部市场', value: 'ALL' },
+              { label: '美股', value: 'US' },
+              { label: '加密资产', value: 'CRYPTO' },
+            ].map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`h-12 rounded-lg border px-1 text-[11px] font-semibold transition ${marketFilter === item.value ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-secondary/20 text-foreground'}`}
+                onClick={() => setMarketFilter(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`h-12 rounded-lg border px-1 text-[11px] font-semibold transition ${(sortMode === 'notional_desc' || sortMode === 'notional_asc') ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-secondary/20 text-foreground'}`}
+              onClick={toggleNotionalSort}
+            >
+              名义本金 {sortMode === 'notional_desc' ? '↓' : sortMode === 'notional_asc' ? '↑' : '↑↓'}
+            </button>
+            <button
+              type="button"
+              className="h-12 rounded-lg border border-border bg-secondary/20 px-1 text-[11px] font-semibold text-foreground transition hover:border-primary/60 disabled:opacity-50"
+              onClick={() => loadOrders()}
+              disabled={loading}
+            >
+              刷新订单
+            </button>
+          </div>
 
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <PillTab
               className="max-w-full overflow-x-auto hide-scrollbar"
               options={[
@@ -217,11 +324,8 @@ export function SellerHall() {
               activeValue={directionFilter}
               onChange={setDirectionFilter}
             />
-          </div>
-
-          <div className="flex justify-end">
             <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
+              className="hidden max-w-full overflow-x-auto hide-scrollbar sm:flex"
               options={[
                 { label: '最新发布', value: 'newest' },
                 { label: '最早发布', value: 'oldest' },
@@ -253,29 +357,71 @@ export function SellerHall() {
           <EmptyState title="暂无卖方挂单" message="当前没有匹配的卖方挂单。" />
         ) : (
           <div className="space-y-4">
-            {paginatedOrders.map((order) => (
-              <OrderCard
-                key={order.orderId}
-                order={{
-                  orderId: order.orderId,
-                  underlyingName: order.underlyingName,
-                  underlyingCode: order.underlyingCode,
-                  market: order.market,
-                  direction: order.direction,
-                  notionalUSDT: usdtToNumber(order.notionalUSDT),
-                  premiumRate: order.premiumRate,
-                  expiryTimestamp: order.expiryTimestamp,
-                  marketExpiresAt: getMarketListingExpiresAt(order),
-                  status: order.status,
-                  sellerType: '卖方挂单',
-                  refPrice: order.refPrice,
-                  createdAt: order.createdAt,
-                }}
-                actionLabel={acceptingOrderId === order.orderId ? '接单中...' : '立即接单'}
-                onOpenDetail={() => setDetailOrder(order)}
-                onAction={() => handleAcceptSellerOrder(order)}
-              />
-            ))}
+            {paginatedOrders.map((order) => {
+              const marketExpiresAt = getMarketListingExpiresAt(order);
+              const countdownText = formatCountdown(marketExpiresAt, nowTimestamp);
+              const structure = Number(order.contractStructure || 0);
+              return (
+                <SectionCard key={order.orderId} className="relative overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xl font-semibold leading-none text-foreground">{order.underlyingName}</h3>
+                    <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(order.contractStructure)}</span>
+                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(order.direction)}</span>
+                    <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-300">{getStatusText(order, nowTimestamp)}</span>
+                    <span className="ml-auto text-xs font-semibold text-foreground">卖方挂单 #{order.orderId}</span>
+                    <span className="text-xs font-semibold text-rose-400">倒计时 {countdownText}</span>
+                  </div>
+                  <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
+                    <div>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</div>
+                    <div>{order.underlyingCode} · {order.market} · {order.country} · #{order.orderId}</div>
+                  </div>
+                  <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border">
+                    {structure === 2 ? (
+                      <>
+                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+                        <MobileField label="卖方要求分成比例" value={`${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
+                        <MobileField label="合约期限" value={getContractDays(order)} />
+                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} borderLeft />
+                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
+                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
+                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
+                      </>
+                    ) : structure === 1 ? (
+                      <>
+                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+                        <MobileField label="卖方隔夜利率" value={`${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
+                        <MobileField label="合约期限" value={getContractDays(order)} />
+                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} borderLeft />
+                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
+                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
+                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
+                      </>
+                    ) : (
+                      <>
+                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+                        <MobileField label="合约期限" value={getContractDays(order)} borderLeft />
+                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} />
+                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} borderLeft highlight />
+                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderBottom={false} />
+                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderLeft borderBottom={false} />
+                      </>
+                    )}
+                  </div>
+                  <div className="mt-3 flex justify-end gap-3">
+                    <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
+                    <ActionButton size="sm" disabled={acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
+                      {acceptingOrderId === order.orderId ? '接单中...' : '立即接单'}
+                    </ActionButton>
+                  </div>
+                </SectionCard>
+              );
+            })}
 
             {filteredOrders.length > PAGE_SIZE ? (
               <SectionCard className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -332,6 +478,15 @@ export function SellerHall() {
           ) : null
         }
       />
+    </div>
+  );
+}
+
+function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {
+  return (
+    <div className={`${borderBottom ? 'border-b' : ''} ${borderLeft ? 'border-l' : ''} ${className} border-border p-4`}>
+      <div className={`text-xs font-medium ${highlight ? 'text-yellow-300' : 'text-muted-foreground'}`}>{label}</div>
+      <div className={`mt-2 text-base font-semibold ${highlight ? 'text-yellow-300' : 'text-foreground'}`}>{value}</div>
     </div>
   );
 }

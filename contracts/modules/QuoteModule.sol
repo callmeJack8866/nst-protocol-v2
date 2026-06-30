@@ -15,11 +15,22 @@ import "../core/Config.sol";
 contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
     bytes32 public constant CORE_ROLE = keccak256("CORE_ROLE");
 
+    struct QuoteMeta {
+        uint256 changedFieldsCount;
+        uint256 cancelledAt;
+        uint256 buyerProcessedAt;
+        bool archivedBySeller;
+        uint256 archivedAt;
+        uint256 version;
+        uint256 changedFieldsMask;
+    }
+
     Config public config;
     OrderBook public orderBook;
     VaultManager public vaultManager;
     IERC20 public usdt;
     ISeatManager public seatManager;
+    mapping(uint256 => QuoteMeta) private quoteMeta;
 
     error ConsecutiveDaysExceedsConfigMaximum();
     error MarginRateBelowConfigMinimum();
@@ -34,11 +45,24 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error OvernightRateTooHigh();
     error QuoteExpired();
     error QuoteNotActive();
+    error QuoteStillActive();
     error InvalidProfitShareRate();
     error SellerAlreadyQuotedThisRFQ();
     error SeatCannotTakeOrder();
 
     uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
+    uint256 private constant CHANGED_PREMIUM_RATE = 1 << 0;
+    uint256 private constant CHANGED_MARGIN_RATE = 1 << 1;
+    uint256 private constant CHANGED_OVERNIGHT_RATE = 1 << 2;
+    uint256 private constant CHANGED_PROFIT_SHARE_RATE = 1 << 3;
+    uint256 private constant CHANGED_SELLER_ADDITIONAL_MARGIN_RATE = 1 << 4;
+    uint256 private constant CHANGED_SELLER_MARGIN_CALL_DEADLINE = 1 << 5;
+    uint256 private constant CHANGED_SELLER_MAINTENANCE_MARGIN_RATE = 1 << 6;
+    uint256 private constant CHANGED_SELLER_LIQUIDATION_MARGIN_RATE = 1 << 7;
+    uint256 private constant CHANGED_SELLER_WITHDRAWABLE_MARGIN_RATE = 1 << 8;
+    uint256 private constant CHANGED_LIQUIDATION_RULE = 1 << 9;
+    uint256 private constant CHANGED_CONSECUTIVE_DAYS = 1 << 10;
+    uint256 private constant CHANGED_DAILY_LIMIT_PERCENT = 1 << 11;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -59,6 +83,21 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
+    function _refreshOrderQuoteState(uint256 orderId) private {
+        Order memory order = orderBook.getOrder(orderId);
+        if (order.status != OrderStatus.QUOTING) return;
+
+        Quote[] memory quotes = orderBook.getQuotes(orderId);
+        for (uint256 i = 0; i < quotes.length; i++) {
+            if (quotes[i].status == QuoteStatus.Active && block.timestamp <= quotes[i].expiresAt) {
+                return;
+            }
+        }
+
+        order.status = OrderStatus.RFQ_CREATED;
+        orderBook.setOrder(orderId, order);
+    }
+
     function submitQuote(
         address actor,
         uint256 orderId,
@@ -66,12 +105,12 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 marginRate,
         uint256 overnightRateBp,
         uint256 profitShareRate,
-        uint256 buyerMarginRate,
-        uint256 buyerMaintenanceMarginRate,
-        uint256 buyerLiquidationMarginRate,
-        uint256 buyerAdditionalMarginRate,
+        uint256 /* buyerMarginRate */,
+        uint256 /* buyerMaintenanceMarginRate */,
+        uint256 /* buyerLiquidationMarginRate */,
+        uint256 /* buyerAdditionalMarginRate */,
         uint256 buyerMarginCallDeadline,
-        uint256 buyerWithdrawableMarginRate,
+        uint256 /* buyerWithdrawableMarginRate */,
         uint256 sellerAdditionalMarginRate,
         uint256 sellerMarginCallDeadline,
         uint256 sellerMaintenanceMarginRate,
@@ -84,6 +123,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         Order memory order = orderBook.getOrder(orderId);
         if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
         uint256 orderExpiresAt = order.createdAt + config.rfqValidityPeriod();
+        uint256 quoteExpiresAt = block.timestamp + config.quoteValidityPeriod();
+        if (quoteExpiresAt > orderExpiresAt) quoteExpiresAt = orderExpiresAt;
         if (block.timestamp > orderExpiresAt) revert OrderExpired();
         bool isSeatSeller = order.sellerType == SellerType.SeatSeller;
         if (isSeatSeller) {
@@ -96,8 +137,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         Quote[] memory existingQuotes = orderBook.getQuotes(orderId);
         uint256 activeQuoteCount = 0;
         for (uint256 i = 0; i < existingQuotes.length; i++) {
-            if (existingQuotes[i].status == QuoteStatus.Active) {
-                if (existingQuotes[i].seller == actor && block.timestamp <= existingQuotes[i].expiresAt) {
+            if (existingQuotes[i].status == QuoteStatus.Active && block.timestamp <= existingQuotes[i].expiresAt) {
+                if (existingQuotes[i].seller == actor) {
                     revert SellerAlreadyQuotedThisRFQ();
                 }
                 activeQuoteCount++;
@@ -117,6 +158,11 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 premiumAmount = (order.notionalUSDT * premiumRate) / 10000;
         uint256 effectiveMarginRate = isSeatSeller ? 0 : marginRate;
         uint256 marginAmount = isSeatSeller ? 0 : (order.notionalUSDT * marginRate) / 10000;
+        uint256 effectiveSellerAdditionalMarginRate = isSeatSeller ? 0 : (sellerAdditionalMarginRate == 0 ? order.sellerAdditionalMarginRate : sellerAdditionalMarginRate);
+        uint256 effectiveSellerMarginCallDeadline = isSeatSeller ? 0 : (sellerMarginCallDeadline == 0 ? order.sellerMarginCallDeadline : sellerMarginCallDeadline);
+        uint256 effectiveSellerMaintenanceMarginRate = isSeatSeller ? 0 : (sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate);
+        uint256 effectiveSellerLiquidationMarginRate = isSeatSeller ? 0 : (sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate);
+        uint256 effectiveSellerWithdrawableMarginRate = isSeatSeller ? 0 : (sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate);
         if (marginAmount > 0) {
             vaultManager.depositMargin(actor, address(usdt), marginAmount);
         }
@@ -130,25 +176,50 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.marginAmount = marginAmount;
         quote.overnightRateBp = overnightRateBp;
         quote.profitShareRate = profitShareRate;
-        quote.buyerMarginRate = buyerMarginRate == 0 ? order.buyerMarginRate : buyerMarginRate;
-        quote.buyerMaintenanceMarginRate = buyerMaintenanceMarginRate == 0 ? order.buyerMaintenanceMarginRate : buyerMaintenanceMarginRate;
-        quote.buyerLiquidationMarginRate = buyerLiquidationMarginRate == 0 ? order.buyerLiquidationMarginRate : buyerLiquidationMarginRate;
-        quote.buyerAdditionalMarginRate = buyerAdditionalMarginRate == 0 ? order.buyerAdditionalMarginRate : buyerAdditionalMarginRate;
-        quote.buyerMarginCallDeadline = buyerMarginCallDeadline == 0 ? order.buyerMarginCallDeadline : buyerMarginCallDeadline;
-        quote.buyerWithdrawableMarginRate = buyerWithdrawableMarginRate == 0 ? order.buyerWithdrawableMarginRate : buyerWithdrawableMarginRate;
-        quote.sellerAdditionalMarginRate = isSeatSeller ? 0 : (sellerAdditionalMarginRate == 0 ? order.sellerAdditionalMarginRate : sellerAdditionalMarginRate);
-        quote.sellerMarginCallDeadline = isSeatSeller ? 0 : (sellerMarginCallDeadline == 0 ? order.sellerMarginCallDeadline : sellerMarginCallDeadline);
-        quote.sellerMaintenanceMarginRate = isSeatSeller ? 0 : (sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate);
-        quote.sellerLiquidationMarginRate = isSeatSeller ? 0 : (sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate);
-        quote.sellerWithdrawableMarginRate = isSeatSeller ? 0 : (sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate);
+        quote.buyerMarginRate = order.buyerMarginRate;
+        quote.buyerMaintenanceMarginRate = order.buyerMaintenanceMarginRate;
+        quote.buyerLiquidationMarginRate = order.buyerLiquidationMarginRate;
+        quote.buyerAdditionalMarginRate = order.buyerAdditionalMarginRate;
+        quote.buyerMarginCallDeadline = order.buyerMarginCallDeadline;
+        quote.buyerWithdrawableMarginRate = order.buyerWithdrawableMarginRate;
+        quote.sellerAdditionalMarginRate = effectiveSellerAdditionalMarginRate;
+        quote.sellerMarginCallDeadline = effectiveSellerMarginCallDeadline;
+        quote.sellerMaintenanceMarginRate = effectiveSellerMaintenanceMarginRate;
+        quote.sellerLiquidationMarginRate = effectiveSellerLiquidationMarginRate;
+        quote.sellerWithdrawableMarginRate = effectiveSellerWithdrawableMarginRate;
         quote.liquidationRule = liquidationRule;
         quote.consecutiveDays = consecutiveDays;
         quote.dailyLimitPercent = dailyLimitPercent;
         quote.createdAt = block.timestamp;
-        quote.expiresAt = orderExpiresAt;
+        quote.expiresAt = quoteExpiresAt;
         quote.status = QuoteStatus.Active;
 
         quoteId = orderBook.createQuote(orderId, quote);
+        uint256 changedFieldsMask = _getChangedFieldsMask(
+            order,
+            premiumRate,
+            effectiveMarginRate,
+            overnightRateBp,
+            profitShareRate,
+            effectiveSellerAdditionalMarginRate,
+            effectiveSellerMarginCallDeadline,
+            effectiveSellerMaintenanceMarginRate,
+            effectiveSellerLiquidationMarginRate,
+            effectiveSellerWithdrawableMarginRate,
+            liquidationRule,
+            consecutiveDays,
+            dailyLimitPercent
+        );
+        quoteMeta[quoteId] = QuoteMeta({
+            changedFieldsCount: _countChangedBits(changedFieldsMask),
+            cancelledAt: 0,
+            buyerProcessedAt: 0,
+            archivedBySeller: false,
+            archivedAt: 0,
+            version: 1,
+            changedFieldsMask: changedFieldsMask
+        });
+
         if (order.status == OrderStatus.RFQ_CREATED) {
             order.status = OrderStatus.QUOTING;
             orderBook.setOrder(orderId, order);
@@ -202,8 +273,12 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         for (uint256 i = 0; i < allQuotes.length; i++) {
             if (allQuotes[i].quoteId == quoteId) {
                 allQuotes[i].status = QuoteStatus.Accepted;
+                quoteMeta[allQuotes[i].quoteId].buyerProcessedAt = block.timestamp;
+                quoteMeta[allQuotes[i].quoteId].version++;
             } else if (allQuotes[i].status == QuoteStatus.Active) {
                 allQuotes[i].status = QuoteStatus.Rejected;
+                quoteMeta[allQuotes[i].quoteId].buyerProcessedAt = block.timestamp;
+                quoteMeta[allQuotes[i].quoteId].version++;
                 if (allQuotes[i].marginAmount > 0) {
                     vaultManager.withdrawMargin(allQuotes[i].seller, address(usdt), allQuotes[i].marginAmount);
                 }
@@ -230,6 +305,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
         quote.status = QuoteStatus.Rejected;
+        quoteMeta[quoteId].buyerProcessedAt = block.timestamp;
+        quoteMeta[quoteId].version++;
         orderBook.setQuote(quoteId, quote);
         if (quote.marginAmount > 0) {
             vaultManager.withdrawMargin(quote.seller, address(usdt), quote.marginAmount);
@@ -258,5 +335,105 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         }
 
         return order.orderId;
+    }
+
+    function cancelQuote(address actor, uint256 quoteId) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
+        Quote memory quote = orderBook.getQuote(quoteId);
+        if (quote.seller != actor) revert NotSeller();
+        if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
+        if (block.timestamp > quote.expiresAt) revert QuoteExpired();
+
+        quote.status = QuoteStatus.Cancelled;
+        quoteMeta[quoteId].cancelledAt = block.timestamp;
+        quoteMeta[quoteId].version++;
+        orderBook.setQuote(quoteId, quote);
+
+        if (quote.marginAmount > 0) {
+            vaultManager.withdrawMargin(quote.seller, address(usdt), quote.marginAmount);
+        }
+
+        _refreshOrderQuoteState(quote.orderId);
+        return quote.orderId;
+    }
+
+    function archiveQuote(address actor, uint256 quoteId) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
+        Quote memory quote = orderBook.getQuote(quoteId);
+        if (quote.seller != actor) revert NotSeller();
+        if (quoteMeta[quoteId].archivedBySeller) return quote.orderId;
+
+        if (quote.status == QuoteStatus.Active) {
+            if (block.timestamp <= quote.expiresAt) revert QuoteStillActive();
+            quote.status = QuoteStatus.Expired;
+            quoteMeta[quoteId].version++;
+            if (quote.marginAmount > 0) {
+                vaultManager.withdrawMargin(quote.seller, address(usdt), quote.marginAmount);
+            }
+        }
+
+        quoteMeta[quoteId].archivedBySeller = true;
+        quoteMeta[quoteId].archivedAt = block.timestamp;
+        quoteMeta[quoteId].version++;
+        orderBook.setQuote(quoteId, quote);
+        _refreshOrderQuoteState(quote.orderId);
+        return quote.orderId;
+    }
+
+    function getQuoteMeta(uint256 quoteId) external view returns (
+        uint256 changedFieldsCount,
+        uint256 cancelledAt,
+        uint256 buyerProcessedAt,
+        bool archivedBySeller,
+        uint256 archivedAt,
+        uint256 version
+    ) {
+        QuoteMeta memory meta = quoteMeta[quoteId];
+        return (
+            meta.changedFieldsCount,
+            meta.cancelledAt,
+            meta.buyerProcessedAt,
+            meta.archivedBySeller,
+            meta.archivedAt,
+            meta.version
+        );
+    }
+
+    function getQuoteChangedFieldsMask(uint256 quoteId) external view returns (uint256) {
+        return quoteMeta[quoteId].changedFieldsMask;
+    }
+
+    function _countChangedBits(uint256 mask) private pure returns (uint256 count) {
+        while (mask != 0) {
+            count += mask & 1;
+            mask >>= 1;
+        }
+    }
+
+    function _getChangedFieldsMask(
+        Order memory order,
+        uint256 premiumRate,
+        uint256 marginRate,
+        uint256 overnightRateBp,
+        uint256 profitShareRate,
+        uint256 sellerAdditionalMarginRate,
+        uint256 sellerMarginCallDeadline,
+        uint256 sellerMaintenanceMarginRate,
+        uint256 sellerLiquidationMarginRate,
+        uint256 sellerWithdrawableMarginRate,
+        LiquidationRule liquidationRule,
+        uint8 consecutiveDays,
+        uint8 dailyLimitPercent
+    ) private pure returns (uint256 mask) {
+        if (order.maxPremiumRate != premiumRate) mask |= CHANGED_PREMIUM_RATE;
+        if (order.minMarginRate != marginRate) mask |= CHANGED_MARGIN_RATE;
+        if (order.contractStructure == ContractStructure.SpreadStructure && order.buyerMaxOvernightRateBp != overnightRateBp) mask |= CHANGED_OVERNIGHT_RATE;
+        if (order.contractStructure == ContractStructure.WinWinStructure && order.profitShareRate != profitShareRate) mask |= CHANGED_PROFIT_SHARE_RATE;
+        if (order.sellerAdditionalMarginRate != sellerAdditionalMarginRate) mask |= CHANGED_SELLER_ADDITIONAL_MARGIN_RATE;
+        if (order.sellerMarginCallDeadline != sellerMarginCallDeadline) mask |= CHANGED_SELLER_MARGIN_CALL_DEADLINE;
+        if (order.sellerMaintenanceMarginRate != sellerMaintenanceMarginRate) mask |= CHANGED_SELLER_MAINTENANCE_MARGIN_RATE;
+        if (order.sellerLiquidationMarginRate != sellerLiquidationMarginRate) mask |= CHANGED_SELLER_LIQUIDATION_MARGIN_RATE;
+        if (order.sellerWithdrawableMarginRate != sellerWithdrawableMarginRate) mask |= CHANGED_SELLER_WITHDRAWABLE_MARGIN_RATE;
+        if (order.liquidationRule != liquidationRule) mask |= CHANGED_LIQUIDATION_RULE;
+        if (order.consecutiveDays != consecutiveDays) mask |= CHANGED_CONSECUTIVE_DAYS;
+        if (order.dailyLimitPercent != dailyLimitPercent) mask |= CHANGED_DAILY_LIMIT_PERCENT;
     }
 }
