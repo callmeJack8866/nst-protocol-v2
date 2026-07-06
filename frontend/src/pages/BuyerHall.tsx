@@ -771,7 +771,7 @@ export function BuyerHall() {
                 <QuoteTable title="2. 买方资金责任">
                   <QuoteRow label="买方初始保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerMarginRate, '0.00%')} locked />
                   <QuoteRow label="买方追保时限" original={selectedStructure === 0 ? '无' : formatHoursFromSeconds(selectedRFQ.buyerMarginCallDeadline)} locked />
-                  <QuoteRow label="买方方单次最低追加保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerAdditionalMarginRate, '0.00%')} locked />
+                  <QuoteRow label="买方单次最低追加保证金率" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerAdditionalMarginRate, '0.00%')} locked />
                   <QuoteRow label="买方追保触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerMaintenanceMarginRate, '0.00%')} locked />
                   <QuoteRow label="买方强平触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerLiquidationMarginRate, '0.00%')} locked />
                 </QuoteTable>

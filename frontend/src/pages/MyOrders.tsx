@@ -736,7 +736,7 @@ function getBuyerResponsibilityPairs(order: any) {
     return [
       { label: '买方初始保证金率', value: '无' },
       { label: '买方追保时限', value: '无' },
-      { label: '买方方单次最低追加保证金率', value: '无' },
+      { label: '买方单次最低追加保证金率', value: '无' },
       { label: '买方追保触发线', value: '无' },
       { label: '买方强平触发线', value: '无' },
     ];
@@ -744,7 +744,7 @@ function getBuyerResponsibilityPairs(order: any) {
   return [
     { label: '买方初始保证金率', value: formatPercentFromBp(pickOriginal(order.buyerMarginRate, order.quoteBuyerMarginRate) || 0) },
     { label: '买方追保时限', value: formatHoursFromSeconds(pickOriginal(order.buyerMarginCallDeadline, order.quoteBuyerMarginCallDeadline) || 0) },
-    { label: '买方方单次最低追加保证金率', value: formatPercentFromBp(pickOriginal(order.buyerAdditionalMarginRate, order.quoteBuyerAdditionalMarginRate) || 0) },
+    { label: '买方单次最低追加保证金率', value: formatPercentFromBp(pickOriginal(order.buyerAdditionalMarginRate, order.quoteBuyerAdditionalMarginRate) || 0) },
     { label: '买方追保触发线', value: formatPercentFromBp(pickOriginal(order.buyerMaintenanceMarginRate, order.quoteBuyerMaintenanceMarginRate) || 0) },
     { label: '买方强平触发线', value: formatPercentFromBp(pickOriginal(order.buyerLiquidationMarginRate, order.quoteBuyerLiquidationMarginRate) || 0) },
   ];

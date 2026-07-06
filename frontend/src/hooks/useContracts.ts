@@ -1,5 +1,5 @@
 ﻿import { useState, useCallback } from 'react';
-import { Contract, parseUnits } from 'ethers';
+import { Contract, formatUnits, parseUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
@@ -25,6 +25,12 @@ const readResultText = (value: any, key: string, index: number) => String(readRe
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const ACTIVE_BUYER_RFQ_EXISTS_MESSAGE = '当前钱包已有同标的、同合约结构、同方向的有效询价单。请先到“我的订单 - 询价中”取消原询价单，或等待该询价单过期后再发布。';
+
+const formatTokenAmount = (value: bigint, decimals: number | bigint) => {
+    const formatted = formatUnits(value, Number(decimals));
+    const numeric = Number(formatted);
+    return Number.isFinite(numeric) ? numeric.toFixed(2) : formatted;
+};
 
 const errorText = (err: any) => [
     err?.reason,
@@ -270,10 +276,9 @@ export function useOptions() {
             const vaultAddr = getVaultManagerAddress();
             const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
-                const divisor = 10 ** Number(decimals);
-                const needed = Number(totalRequired) / divisor;
-                const has = Number(balance) / divisor;
-                throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
+                const needed = formatTokenAmount(totalRequired, decimals);
+                const has = formatTokenAmount(balance, decimals);
+                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
             const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
             try {
@@ -415,10 +420,9 @@ export function useOptions() {
             // 检查用户 USDT 余额
             const balance = await activeUsdt.balanceOf(account);
             if (balance < totalRequired) {
-                const divisor = 10 ** Number(decimals);
-                const needed = Number(totalRequired) / divisor;
-                const has = Number(balance) / divisor;
-                throw new Error('USDT 余额不足。需要 ' + needed.toFixed(2) + ' USDT，当前余额 ' + has.toFixed(2) + ' USDT。');
+                const needed = formatTokenAmount(totalRequired, decimals);
+                const has = formatTokenAmount(balance, decimals);
+                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
 
             // 检查并设置授权
