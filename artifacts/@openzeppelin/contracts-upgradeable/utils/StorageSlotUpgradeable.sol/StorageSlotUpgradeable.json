@@ -3,8 +3,8 @@
   "contractName": "StorageSlotUpgradeable",
   "sourceName": "@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol",
   "abi": [],
-  "bytecode": "0x60808060405234601757603a9081601d823930815050f35b600080fdfe600080fdfea26469706673582212200a348e6e19c87c330bb51cbc1ff52d9a362084ea294e5a18986d91a95f130db664736f6c63430008140033",
-  "deployedBytecode": "0x600080fdfea26469706673582212200a348e6e19c87c330bb51cbc1ff52d9a362084ea294e5a18986d91a95f130db664736f6c63430008140033",
+  "bytecode": "0x6080806040523460175760119081601d823930815050f35b600080fdfe600080fdfea164736f6c6343000814000a",
+  "deployedBytecode": "0x600080fdfea164736f6c6343000814000a",
   "linkReferences": {},
   "deployedLinkReferences": {}
 }

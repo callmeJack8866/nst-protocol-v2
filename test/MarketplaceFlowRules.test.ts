@@ -68,7 +68,7 @@ describe("NST marketplace flow rules", function () {
     ], { kind: "uups" });
     await optionsCore.waitForDeployment();
 
-    const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
+    const OptionsSettlement = await ethers.getContractFactory("OptionsSettlementExerciseV2");
     const settlement = await upgrades.deployProxy(OptionsSettlement, [
       await optionsCore.getAddress(),
       await config.getAddress(),
@@ -652,6 +652,48 @@ describe("NST marketplace flow rules", function () {
     const updated = await fixture.orderBook.getOrder(orderId);
     expect(updated.status).to.equal(5);
     expect(updated.finalFeedRequestedAt).to.be.gt(0);
+  });
+
+  it("allows only the seller to exercise after an unresolved buyer margin-call timeout", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createLiveOrder(
+      fixture,
+      {
+        contractStructure: 1,
+        buyerMarginRate: 1000,
+        buyerMaintenanceMarginRate: 800,
+        buyerLiquidationMarginRate: 500,
+        buyerMarginCallDeadline: 2 * 60 * 60,
+      },
+      {
+        buyerMarginRate: 1000,
+        buyerMaintenanceMarginRate: 800,
+        buyerLiquidationMarginRate: 500,
+        buyerMarginCallDeadline: 2 * 60 * 60,
+      }
+    );
+
+    await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 1, ethers.parseEther("63050"));
+    await fixture.marginCallManager.connect(fixture.admin).triggerBuyerMarginCall(orderId, true);
+
+    await expect(
+      fixture.settlement.connect(fixture.seller2).forceLiquidateMarginCall(orderId)
+    ).to.be.revertedWithCustomError(fixture.settlement, "NotSeller");
+    await expect(
+      fixture.settlement.connect(fixture.seller).forceLiquidateMarginCall(orderId)
+    ).to.be.revertedWithCustomError(fixture.settlement, "DeadlineNotReached");
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    await time.increaseTo(Number(order.marginCallDeadline) + 1);
+
+    await expect(fixture.settlement.connect(fixture.seller).forceLiquidateMarginCall(orderId))
+      .to.emit(fixture.settlement, "OrderStatusChanged");
+
+    const updated = await fixture.orderBook.getOrder(orderId);
+    expect(updated.status).to.equal(5);
+    expect(updated.finalFeedRequestedAt).to.be.gt(0);
+    expect(updated.marginCallSide).to.equal(2);
+    expect(updated.marginCallDeadline).to.equal(order.marginCallDeadline);
   });
 
   it("allows buyer exercise when seller margin reaches liquidation line even before T plus N", async function () {

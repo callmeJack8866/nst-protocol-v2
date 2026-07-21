@@ -174,6 +174,18 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.OptionsSettlement__factory>;
     getContractFactory(
+      name: "IOptionsCoreForSettlement",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOptionsCoreForSettlement__factory>;
+    getContractFactory(
+      name: "ISettlementConfirmationForSettlement",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement__factory>;
+    getContractFactory(
+      name: "OptionsSettlementExerciseV2",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.OptionsSettlementExerciseV2__factory>;
+    getContractFactory(
       name: "FeederSelector",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.FeederSelector__factory>;
@@ -209,6 +221,10 @@ declare module "hardhat/types/runtime" {
       name: "IOptionsSettlement",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IOptionsSettlement__factory>;
+    getContractFactory(
+      name: "IOptionsSettlementExerciseV2",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOptionsSettlementExerciseV2__factory>;
     getContractFactory(
       name: "ISeatManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -483,6 +499,21 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.OptionsSettlement>;
     getContractAt(
+      name: "IOptionsCoreForSettlement",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOptionsCoreForSettlement>;
+    getContractAt(
+      name: "ISettlementConfirmationForSettlement",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    getContractAt(
+      name: "OptionsSettlementExerciseV2",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.OptionsSettlementExerciseV2>;
+    getContractAt(
       name: "FeederSelector",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -527,6 +558,11 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.IOptionsSettlement>;
+    getContractAt(
+      name: "IOptionsSettlementExerciseV2",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOptionsSettlementExerciseV2>;
     getContractAt(
       name: "ISeatManager",
       address: string | ethers.Addressable,
@@ -779,6 +815,18 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.OptionsSettlement>;
     deployContract(
+      name: "IOptionsCoreForSettlement",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForSettlement>;
+    deployContract(
+      name: "ISettlementConfirmationForSettlement",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    deployContract(
+      name: "OptionsSettlementExerciseV2",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.OptionsSettlementExerciseV2>;
+    deployContract(
       name: "FeederSelector",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.FeederSelector>;
@@ -814,6 +862,10 @@ declare module "hardhat/types/runtime" {
       name: "IOptionsSettlement",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsSettlement>;
+    deployContract(
+      name: "IOptionsSettlementExerciseV2",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsSettlementExerciseV2>;
     deployContract(
       name: "ISeatManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1088,6 +1140,21 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.OptionsSettlement>;
     deployContract(
+      name: "IOptionsCoreForSettlement",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsCoreForSettlement>;
+    deployContract(
+      name: "ISettlementConfirmationForSettlement",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ISettlementConfirmationForSettlement>;
+    deployContract(
+      name: "OptionsSettlementExerciseV2",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.OptionsSettlementExerciseV2>;
+    deployContract(
       name: "FeederSelector",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1132,6 +1199,11 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IOptionsSettlement>;
+    deployContract(
+      name: "IOptionsSettlementExerciseV2",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOptionsSettlementExerciseV2>;
     deployContract(
       name: "ISeatManager",
       args: any[],

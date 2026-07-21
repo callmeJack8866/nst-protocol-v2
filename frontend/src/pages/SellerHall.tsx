@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
-import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
+import { ActionButton, EmptyState, LoadingState, PageHeader, SectionCard } from '../components/UI';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
@@ -23,6 +23,7 @@ interface SellerOrder {
   notionalUSDT: bigint;
   premiumRate: number;
   premiumAmount?: bigint;
+  buyerMarginRate?: number;
   marginAmount?: bigint;
   initialMargin?: bigint;
   currentMargin?: bigint;
@@ -51,6 +52,7 @@ interface SellerOrder {
 }
 
 type SortMode = 'newest' | 'oldest' | 'notional_desc' | 'notional_asc';
+type StructureFilter = 'all' | 'option' | 'spread' | 'winwin';
 const PAGE_SIZE = 10;
 
 function isZeroAddress(address?: string) {
@@ -66,6 +68,12 @@ const structureName = (value?: number) => {
   if (Number(value) === 1) return '差价结构';
   if (Number(value) === 2) return '共赢结构';
   return '期权结构';
+};
+
+const structureFilterValue = (value?: number): StructureFilter => {
+  if (Number(value) === 1) return 'spread';
+  if (Number(value) === 2) return 'winwin';
+  return 'option';
 };
 
 const directionName = (value?: string) => {
@@ -136,10 +144,11 @@ const getInitialMarginRate = (order: SellerOrder) => {
   return `${((Number(margin) / Number(order.notionalUSDT)) * 100).toFixed(2)}%`;
 };
 
-const getStatusText = (order: SellerOrder, nowTimestamp: number) => (isMarketListingExpired(order, nowTimestamp) ? '已过期' : '等待接单');
+const getStatusText = (order: SellerOrder, nowTimestamp: number) => (isMarketListingExpired(order, nowTimestamp) ? '已过期' : '等待成交');
 
 function getAcceptErrorMessage(error: unknown) {
   const text = error instanceof Error ? error.message : String(error || '');
+  if (/^USDT |^该挂单|^不能选择自己/.test(text)) return text;
   if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
   if (/OrderNotAvailable|InvalidStatus|NotASellerOrder/i.test(text)) return '该卖方挂单已成交、取消或状态已变化，请刷新后再试。';
   if (/insufficient|balance|余额不足/i.test(text)) return 'USDT 余额或授权不足，请确认钱包有足够余额后重试。';
@@ -152,8 +161,7 @@ export function SellerHall() {
   const { getAllActiveSellerOrders, acceptSellerOrder, isConnected } = useOptions();
   const navigate = useNavigate();
 
-  const [marketFilter, setMarketFilter] = useState('ALL');
-  const [directionFilter, setDirectionFilter] = useState('ALL');
+  const [structureFilter, setStructureFilter] = useState<StructureFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
@@ -165,7 +173,11 @@ export function SellerHall() {
   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNowTimestamp(Math.floor(Date.now() / 1000)), 1000);
+    const timer = window.setInterval(() => {
+      const nextTimestamp = Math.floor(Date.now() / 1000);
+      setNowTimestamp(nextTimestamp);
+      setOrders((current) => current.filter((order) => !isMarketListingExpired(order, nextTimestamp)));
+    }, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -193,15 +205,9 @@ export function SellerHall() {
   const filteredOrders = useMemo(() => {
     const filtered = orders.filter((order) => {
       if (isMarketListingExpired(order, nowTimestamp)) return false;
-      const direction = typeof order.direction === 'string' ? order.direction.toUpperCase() : Number(order.direction) === 0 ? 'CALL' : 'PUT';
       const search = searchQuery.trim().toLowerCase();
 
-      if (marketFilter !== 'ALL') {
-        const marketMatch = order.market.toUpperCase().includes(marketFilter) || order.country.toUpperCase().includes(marketFilter);
-        if (!marketMatch) return false;
-      }
-
-      if (directionFilter !== 'ALL' && direction !== directionFilter) return false;
+      if (structureFilter !== 'all' && structureFilterValue(order.contractStructure) !== structureFilter) return false;
 
       if (!search) return true;
       return orderMatchesAssetPresetSearch(order, search);
@@ -215,11 +221,11 @@ export function SellerHall() {
       if (sortMode === 'notional_asc') return usdtToNumber(a.notionalUSDT) - usdtToNumber(b.notionalUSDT) || a.orderId - b.orderId;
       return bCreated - aCreated || b.orderId - a.orderId;
     });
-  }, [directionFilter, marketFilter, nowTimestamp, orders, searchQuery, sortMode]);
+  }, [nowTimestamp, orders, searchQuery, sortMode, structureFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [directionFilter, marketFilter, searchQuery, sortMode]);
+  }, [searchQuery, sortMode, structureFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -227,6 +233,10 @@ export function SellerHall() {
 
   const toggleNotionalSort = () => {
     setSortMode((current) => (current === 'notional_desc' ? 'notional_asc' : current === 'notional_asc' ? 'newest' : 'notional_desc'));
+  };
+
+  const toggleStructureFilter = (value: StructureFilter) => {
+    setStructureFilter((current) => (current === value ? 'all' : value));
   };
 
   const handleAcceptSellerOrder = async (order: SellerOrder) => {
@@ -246,6 +256,8 @@ export function SellerHall() {
       await acceptSellerOrder({
         orderId: order.orderId,
         premiumAmount: getPremiumAmount(order),
+        notionalUSDT: order.notionalUSDT,
+        buyerMarginRate: Number(order.buyerMarginRate || 0),
       });
       setDetailOrder(null);
       await loadOrders();
@@ -283,15 +295,15 @@ export function SellerHall() {
 
           <div className="grid grid-cols-5 gap-1.5">
             {[
-              { label: '全部市场', value: 'ALL' },
-              { label: '美股', value: 'US' },
-              { label: '加密资产', value: 'CRYPTO' },
+              { label: '期权结构', value: 'option' as StructureFilter },
+              { label: '共赢结构', value: 'winwin' as StructureFilter },
+              { label: '差价结构', value: 'spread' as StructureFilter },
             ].map((item) => (
               <button
                 key={item.value}
                 type="button"
-                className={`h-12 rounded-lg border px-1 text-[11px] font-semibold transition ${marketFilter === item.value ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-secondary/20 text-foreground'}`}
-                onClick={() => setMarketFilter(item.value)}
+                className={`h-12 rounded-lg border px-1 text-[11px] font-semibold transition ${structureFilter === item.value ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-secondary/20 text-foreground'}`}
+                onClick={() => toggleStructureFilter(item.value)}
               >
                 {item.label}
               </button>
@@ -313,28 +325,6 @@ export function SellerHall() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <PillTab
-              className="max-w-full overflow-x-auto hide-scrollbar"
-              options={[
-                { label: '全部方向', value: 'ALL' },
-                { label: '看涨 Call', value: 'CALL' },
-                { label: '看跌 Put', value: 'PUT' },
-              ]}
-              activeValue={directionFilter}
-              onChange={setDirectionFilter}
-            />
-            <PillTab
-              className="hidden max-w-full overflow-x-auto hide-scrollbar sm:flex"
-              options={[
-                { label: '最新发布', value: 'newest' },
-                { label: '最早发布', value: 'oldest' },
-                { label: '名义本金高', value: 'notional_desc' },
-              ]}
-              activeValue={sortMode}
-              onChange={(value) => setSortMode(value as SortMode)}
-            />
-          </div>
         </div>
       </SectionCard>
 
@@ -416,7 +406,7 @@ export function SellerHall() {
                   <div className="mt-3 flex justify-end gap-3">
                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
                     <ActionButton size="sm" disabled={acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
-                      {acceptingOrderId === order.orderId ? '接单中...' : '立即接单'}
+                      {acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
                     </ActionButton>
                   </div>
                 </SectionCard>
@@ -466,6 +456,7 @@ export function SellerHall() {
             : null
         }
         title="卖方挂单详情"
+        origin="seller"
         onClose={() => setDetailOrder(null)}
         actions={
           detailOrder ? (
@@ -473,7 +464,7 @@ export function SellerHall() {
               disabled={acceptingOrderId === detailOrder.orderId}
               onClick={() => handleAcceptSellerOrder(detailOrder)}
             >
-              {acceptingOrderId === detailOrder.orderId ? '接单中...' : '立即接单'}
+              {acceptingOrderId === detailOrder.orderId ? '接单中...' : '选择成交'}
             </ActionButton>
           ) : null
         }

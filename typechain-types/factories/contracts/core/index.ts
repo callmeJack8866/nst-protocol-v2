@@ -2,5 +2,6 @@
 /* tslint:disable */
 /* eslint-disable */
 export * as optionsSettlementSol from "./OptionsSettlement.sol";
+export * as optionsSettlementExerciseV2Sol from "./OptionsSettlementExerciseV2.sol";
 export { Config__factory } from "./Config__factory";
 export { OptionsCore__factory } from "./OptionsCore__factory";

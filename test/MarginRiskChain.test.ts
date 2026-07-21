@@ -101,8 +101,8 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         const marginCallManager = await MarginCallManager.deploy(await optionsCore.getAddress(), await config.getAddress(), admin.address);
         await marginCallManager.waitForDeployment();
 
-        // OptionsSettlement
-        const OptionsSettlement = await ethers.getContractFactory("OptionsSettlement");
+        // Production settlement implementation currently used by the UUPS proxy.
+        const OptionsSettlement = await ethers.getContractFactory("OptionsSettlementExerciseV2");
         const optionsSettlement = await upgrades.deployProxy(OptionsSettlement, [
             await optionsCore.getAddress(),
             await config.getAddress(),
@@ -566,7 +566,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             ).to.be.revertedWithCustomError(optionsSettlement, "DeadlineNotReached");
         });
 
-        it("buyer-side margin-call timeout cannot use seller force liquidation", async function () {
+        it("buyer-side margin-call timeout lets only the order seller start final-feed exercise", async function () {
             const { optionsCore, optionsSettlement, marginCallManager, admin, buyer, seller } = await loadFixture(deployFixture);
 
             const orderId = await createStructuredMatchedOrder(optionsCore, buyer, seller);
@@ -575,11 +575,22 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await marginCallManager.triggerBuyerMarginCall(orderId, false);
 
             const order = await optionsCore.getOrder(orderId);
+
+            await expect(
+                optionsSettlement.connect(buyer).forceLiquidateMarginCall(orderId)
+            ).to.be.revertedWithCustomError(optionsSettlement, "NotSeller");
+
             await time.increaseTo(Number(order.marginCallDeadline) + 1);
 
             await expect(
-                optionsSettlement.forceLiquidateMarginCall(orderId)
-            ).to.be.revertedWithCustomError(optionsSettlement, "NoMarginCallActive");
+                optionsSettlement.connect(seller).forceLiquidateMarginCall(orderId)
+            ).to.emit(optionsSettlement, "OrderStatusChanged");
+
+            const updated = await optionsCore.getOrder(orderId);
+            expect(updated.status).to.equal(5); // WAITING_FINAL_FEED
+            expect(updated.finalFeedRequestedAt).to.be.gt(0);
+            expect(updated.marginCallSide).to.equal(2);
+            expect(updated.marginCallDeadline).to.equal(order.marginCallDeadline);
         });
 
         it("保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored", async function () {

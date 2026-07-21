@@ -1,0 +1,17 @@
+
+> frontend@0.0.0 dev
+> vite --host 0.0.0.0 --port 4173 --strictPort
+
+
+  [32m[1mVITE[22m v7.3.0[39m  [2mready in [0m[1m488[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m4173[22m/nst/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://192.168.1.32:[1m4173[22m/nst/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.31.112.1:[1m4173[22m/nst/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.31.128.1:[1m4173[22m/nst/[39m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m21:30:42[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MyOrders.tsx, /src/index.css[22m
+[2m21:30:42[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MyOrders.tsx, /src/index.css[22m
+[2m21:51:45[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/CreateBuyerRFQ.tsx, /src/index.css[22m
+[2m21:51:45[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/PointsCenter.tsx, /src/pages/Leaderboard.tsx, /src/pages/UserProfile.tsx, /src/pages/OrderMarket.tsx, /src/pages/OrderDetail.tsx, /src/pages/SellerHall.tsx, /src/pages/SubmitQuotePage.tsx, /src/pages/BuyerHall.tsx, /src/pages/CreateSellerOrder.tsx, /src/pages/CreateBuyerRFQ.tsx, /src/pages/MyOrders.tsx[22m
+[2m21:51:45[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/SubmitQuotePage.tsx, /src/index.css[22m

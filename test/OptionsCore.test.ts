@@ -1376,6 +1376,23 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 submitQuoteTx(optionsCore, seller, orderId, { marginRate: 1000, consecutiveDays: 10, dailyLimitPercent: 10 })
             ).to.emit(optionsCore, "QuoteSubmitted");
         });
+
+        it("submitQuote: designated seller order rejects other sellers and allows designated seller", async function () {
+            const { optionsCore, buyer, seller, admin } = await loadFixture(deployFullSystemFixture);
+            const orderId = Number(await optionsCore.nextOrderId());
+            await createBuyerRFQTx(optionsCore, buyer, {
+                acceptedSellerType: 2,
+                designatedSeller: seller.address,
+            });
+
+            await expect(
+                submitQuoteTx(optionsCore, admin, orderId)
+            ).to.be.reverted;
+
+            await expect(
+                submitQuoteTx(optionsCore, seller, orderId)
+            ).to.emit(optionsCore, "QuoteSubmitted");
+        });
     });
 });
 

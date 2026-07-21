@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { WalletProvider } from './context/WalletContext';
@@ -19,6 +20,16 @@ import CreateBuyerRFQ from './pages/CreateBuyerRFQ';
 import CreateSellerOrder from './pages/CreateSellerOrder';
 import Leaderboard from './pages/Leaderboard';
 
+function RouteScrollReset() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   const { t } = useTranslation();
 
@@ -27,6 +38,7 @@ function App() {
       <WalletProvider>
         <PerspectiveProvider>
           <BrowserRouter basename="/nst">
+            <RouteScrollReset />
             <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
               <Header />
 

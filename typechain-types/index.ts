@@ -88,6 +88,8 @@ export type { ISettlementConfirmationForSettlement } from "./contracts/core/Opti
 export { ISettlementConfirmationForSettlement__factory } from "./factories/contracts/core/OptionsSettlement.sol/ISettlementConfirmationForSettlement__factory";
 export type { OptionsSettlement } from "./contracts/core/OptionsSettlement.sol/OptionsSettlement";
 export { OptionsSettlement__factory } from "./factories/contracts/core/OptionsSettlement.sol/OptionsSettlement__factory";
+export type { OptionsSettlementExerciseV2 } from "./contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2";
+export { OptionsSettlementExerciseV2__factory } from "./factories/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2__factory";
 export type { FeederSelector } from "./contracts/feed/FeederSelector";
 export { FeederSelector__factory } from "./factories/contracts/feed/FeederSelector__factory";
 export type { FeedProtocol } from "./contracts/feed/FeedProtocol";
@@ -106,6 +108,8 @@ export type { IOptionsCore } from "./contracts/interfaces/IOptionsCore";
 export { IOptionsCore__factory } from "./factories/contracts/interfaces/IOptionsCore__factory";
 export type { IOptionsSettlement } from "./contracts/interfaces/IOptionsSettlement";
 export { IOptionsSettlement__factory } from "./factories/contracts/interfaces/IOptionsSettlement__factory";
+export type { IOptionsSettlementExerciseV2 } from "./contracts/interfaces/IOptionsSettlementExerciseV2";
+export { IOptionsSettlementExerciseV2__factory } from "./factories/contracts/interfaces/IOptionsSettlementExerciseV2__factory";
 export type { ISeatManager } from "./contracts/interfaces/ISeatManager";
 export { ISeatManager__factory } from "./factories/contracts/interfaces/ISeatManager__factory";
 export type { IOptionsCoreForMarginCall } from "./contracts/margin/MarginCallManager.sol/IOptionsCoreForMarginCall";
