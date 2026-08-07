@@ -275,6 +275,8 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
      */
     async function makeOrderLive(oc: any, admin: any, orderId: number, strikePrice = 600) {
         await oc.connect(admin).processFeedCallback(orderId, 0, UNITS(strikePrice)); // FeedType.Initial=0
+        const order = await oc.getOrder(orderId);
+        await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
     }
 
     // ==================== 公式验证 ====================

@@ -289,6 +289,117 @@ export type QuoteStructOutput = [
   buyerWithdrawableMarginRate: bigint;
 };
 
+export declare namespace NSTModuleTypes {
+  export type BuyerRFQParamsStruct = {
+    underlyingName: string;
+    underlyingCode: string;
+    market: string;
+    country: string;
+    refPrice: string;
+    settlementToken: AddressLike;
+    contractStructure: BigNumberish;
+    direction: BigNumberish;
+    notionalUSDT: BigNumberish;
+    expiryTimestamp: BigNumberish;
+    maxPremiumRate: BigNumberish;
+    buyerMarginRate: BigNumberish;
+    buyerMaintenanceMarginRate: BigNumberish;
+    buyerLiquidationMarginRate: BigNumberish;
+    buyerAdditionalMarginRate: BigNumberish;
+    buyerMarginCallDeadline: BigNumberish;
+    buyerWithdrawableMarginRate: BigNumberish;
+    buyerMaxOvernightRateBp: BigNumberish;
+    minMarginRate: BigNumberish;
+    sellerAdditionalMarginRate: BigNumberish;
+    sellerMarginCallDeadline: BigNumberish;
+    sellerMaintenanceMarginRate: BigNumberish;
+    sellerLiquidationMarginRate: BigNumberish;
+    sellerWithdrawableMarginRate: BigNumberish;
+    acceptedSellerType: BigNumberish;
+    designatedSeller: AddressLike;
+    arbitrationWindow: BigNumberish;
+    marginCallDeadline: BigNumberish;
+    dividendAdjustment: boolean;
+    exerciseDelay: BigNumberish;
+    liquidationRule: BigNumberish;
+    consecutiveDays: BigNumberish;
+    dailyLimitPercent: BigNumberish;
+    feedRule: BigNumberish;
+  };
+
+  export type BuyerRFQParamsStructOutput = [
+    underlyingName: string,
+    underlyingCode: string,
+    market: string,
+    country: string,
+    refPrice: string,
+    settlementToken: string,
+    contractStructure: bigint,
+    direction: bigint,
+    notionalUSDT: bigint,
+    expiryTimestamp: bigint,
+    maxPremiumRate: bigint,
+    buyerMarginRate: bigint,
+    buyerMaintenanceMarginRate: bigint,
+    buyerLiquidationMarginRate: bigint,
+    buyerAdditionalMarginRate: bigint,
+    buyerMarginCallDeadline: bigint,
+    buyerWithdrawableMarginRate: bigint,
+    buyerMaxOvernightRateBp: bigint,
+    minMarginRate: bigint,
+    sellerAdditionalMarginRate: bigint,
+    sellerMarginCallDeadline: bigint,
+    sellerMaintenanceMarginRate: bigint,
+    sellerLiquidationMarginRate: bigint,
+    sellerWithdrawableMarginRate: bigint,
+    acceptedSellerType: bigint,
+    designatedSeller: string,
+    arbitrationWindow: bigint,
+    marginCallDeadline: bigint,
+    dividendAdjustment: boolean,
+    exerciseDelay: bigint,
+    liquidationRule: bigint,
+    consecutiveDays: bigint,
+    dailyLimitPercent: bigint,
+    feedRule: bigint
+  ] & {
+    underlyingName: string;
+    underlyingCode: string;
+    market: string;
+    country: string;
+    refPrice: string;
+    settlementToken: string;
+    contractStructure: bigint;
+    direction: bigint;
+    notionalUSDT: bigint;
+    expiryTimestamp: bigint;
+    maxPremiumRate: bigint;
+    buyerMarginRate: bigint;
+    buyerMaintenanceMarginRate: bigint;
+    buyerLiquidationMarginRate: bigint;
+    buyerAdditionalMarginRate: bigint;
+    buyerMarginCallDeadline: bigint;
+    buyerWithdrawableMarginRate: bigint;
+    buyerMaxOvernightRateBp: bigint;
+    minMarginRate: bigint;
+    sellerAdditionalMarginRate: bigint;
+    sellerMarginCallDeadline: bigint;
+    sellerMaintenanceMarginRate: bigint;
+    sellerLiquidationMarginRate: bigint;
+    sellerWithdrawableMarginRate: bigint;
+    acceptedSellerType: bigint;
+    designatedSeller: string;
+    arbitrationWindow: bigint;
+    marginCallDeadline: bigint;
+    dividendAdjustment: boolean;
+    exerciseDelay: bigint;
+    liquidationRule: bigint;
+    consecutiveDays: bigint;
+    dailyLimitPercent: bigint;
+    feedRule: bigint;
+  };
+}
+
 export interface OptionsCoreInterface extends Interface {
   getFunction(
     nameOrSignature:
@@ -302,11 +413,15 @@ export interface OptionsCoreInterface extends Interface {
       | "cancelQuote"
       | "cancelRFQ"
       | "cancelSellerOrder"
+      | "confirmTradeAfterInitialFeed"
       | "createBuyerRFQ"
+      | "createBuyerRFQWithAssetCategory"
       | "createSellerOrder"
       | "feedModule"
       | "getBuyerOrders"
       | "getOrder"
+      | "getOrderAssetCategory"
+      | "getOrderWithAssetCategory"
       | "getQuoteChangedFieldsMask"
       | "getQuoteMeta"
       | "getQuotes"
@@ -324,6 +439,7 @@ export interface OptionsCoreInterface extends Interface {
       | "proxiableUUID"
       | "quoteModule"
       | "rejectQuote"
+      | "rejectTradeAfterInitialFeed"
       | "renounceRole"
       | "revokeRole"
       | "sellerOrderModule"
@@ -349,6 +465,8 @@ export interface OptionsCoreInterface extends Interface {
     nameOrSignatureOrTopic:
       | "AdminChanged"
       | "BeaconUpgraded"
+      | "InitialFeedPriceReady"
+      | "InitialFeedRequired"
       | "Initialized"
       | "OrderCancelled"
       | "OrderCreated"
@@ -361,6 +479,7 @@ export interface OptionsCoreInterface extends Interface {
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
+      | "TradeRejectedAfterInitialFeed"
       | "Upgraded"
   ): EventFragment;
 
@@ -405,6 +524,10 @@ export interface OptionsCoreInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "confirmTradeAfterInitialFeed",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "createBuyerRFQ",
     values: [
       string,
@@ -442,6 +565,10 @@ export interface OptionsCoreInterface extends Interface {
       BigNumberish,
       BigNumberish
     ]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "createBuyerRFQWithAssetCategory",
+    values: [NSTModuleTypes.BuyerRFQParamsStruct, string]
   ): string;
   encodeFunctionData(
     functionFragment: "createSellerOrder",
@@ -490,6 +617,14 @@ export interface OptionsCoreInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "getOrder",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getOrderAssetCategory",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getOrderWithAssetCategory",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -562,6 +697,10 @@ export interface OptionsCoreInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "rejectQuote",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "rejectTradeAfterInitialFeed",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -699,7 +838,15 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "confirmTradeAfterInitialFeed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "createBuyerRFQ",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "createBuyerRFQWithAssetCategory",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -712,6 +859,14 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getOrderAssetCategory",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getOrderWithAssetCategory",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "getQuoteChangedFieldsMask",
     data: BytesLike
@@ -763,6 +918,10 @@ export interface OptionsCoreInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "rejectQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "rejectTradeAfterInitialFeed",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -852,6 +1011,53 @@ export namespace BeaconUpgradedEvent {
   export type OutputTuple = [beacon: string];
   export interface OutputObject {
     beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitialFeedPriceReadyEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    anchorPrice: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    anchorPrice: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    anchorPrice: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitialFeedRequiredEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    buyer: AddressLike,
+    seller: AddressLike,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    buyer: string,
+    seller: string,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    buyer: string;
+    seller: string;
+    timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -1120,6 +1326,37 @@ export namespace RoleRevokedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace TradeRejectedAfterInitialFeedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    buyer: AddressLike,
+    seller: AddressLike,
+    buyerRefund: BigNumberish,
+    sellerRefund: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    buyer: string,
+    seller: string,
+    buyerRefund: bigint,
+    sellerRefund: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    buyer: string;
+    seller: string;
+    buyerRefund: bigint;
+    sellerRefund: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace UpgradedEvent {
   export type InputTuple = [implementation: AddressLike];
   export type OutputTuple = [implementation: string];
@@ -1215,6 +1452,12 @@ export interface OptionsCore extends BaseContract {
     "nonpayable"
   >;
 
+  confirmTradeAfterInitialFeed: TypedContractMethod<
+    [orderId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   createBuyerRFQ: TypedContractMethod<
     [
       underlyingName: string,
@@ -1252,6 +1495,12 @@ export interface OptionsCore extends BaseContract {
       dailyLimitPercent: BigNumberish,
       feedRule: BigNumberish
     ],
+    [bigint],
+    "nonpayable"
+  >;
+
+  createBuyerRFQWithAssetCategory: TypedContractMethod<
+    [p: NSTModuleTypes.BuyerRFQParamsStruct, assetCategory: string],
     [bigint],
     "nonpayable"
   >;
@@ -1302,6 +1551,23 @@ export interface OptionsCore extends BaseContract {
   getOrder: TypedContractMethod<
     [orderId: BigNumberish],
     [OrderStructOutput],
+    "view"
+  >;
+
+  getOrderAssetCategory: TypedContractMethod<
+    [orderId: BigNumberish],
+    [string],
+    "view"
+  >;
+
+  getOrderWithAssetCategory: TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [OrderStructOutput, string] & {
+        order: OrderStructOutput;
+        assetCategory: string;
+      }
+    ],
     "view"
   >;
 
@@ -1395,6 +1661,12 @@ export interface OptionsCore extends BaseContract {
 
   rejectQuote: TypedContractMethod<
     [quoteId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  rejectTradeAfterInitialFeed: TypedContractMethod<
+    [orderId: BigNumberish],
     [void],
     "nonpayable"
   >;
@@ -1573,6 +1845,9 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "cancelSellerOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "confirmTradeAfterInitialFeed"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "createBuyerRFQ"
   ): TypedContractMethod<
     [
@@ -1611,6 +1886,13 @@ export interface OptionsCore extends BaseContract {
       dailyLimitPercent: BigNumberish,
       feedRule: BigNumberish
     ],
+    [bigint],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "createBuyerRFQWithAssetCategory"
+  ): TypedContractMethod<
+    [p: NSTModuleTypes.BuyerRFQParamsStruct, assetCategory: string],
     [bigint],
     "nonpayable"
   >;
@@ -1663,6 +1945,21 @@ export interface OptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;
+  getFunction(
+    nameOrSignature: "getOrderAssetCategory"
+  ): TypedContractMethod<[orderId: BigNumberish], [string], "view">;
+  getFunction(
+    nameOrSignature: "getOrderWithAssetCategory"
+  ): TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [OrderStructOutput, string] & {
+        order: OrderStructOutput;
+        assetCategory: string;
+      }
+    ],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "getQuoteChangedFieldsMask"
   ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
@@ -1762,6 +2059,9 @@ export interface OptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "rejectQuote"
   ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "rejectTradeAfterInitialFeed"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "renounceRole"
   ): TypedContractMethod<
@@ -1932,6 +2232,20 @@ export interface OptionsCore extends BaseContract {
     BeaconUpgradedEvent.OutputObject
   >;
   getEvent(
+    key: "InitialFeedPriceReady"
+  ): TypedContractEvent<
+    InitialFeedPriceReadyEvent.InputTuple,
+    InitialFeedPriceReadyEvent.OutputTuple,
+    InitialFeedPriceReadyEvent.OutputObject
+  >;
+  getEvent(
+    key: "InitialFeedRequired"
+  ): TypedContractEvent<
+    InitialFeedRequiredEvent.InputTuple,
+    InitialFeedRequiredEvent.OutputTuple,
+    InitialFeedRequiredEvent.OutputObject
+  >;
+  getEvent(
     key: "Initialized"
   ): TypedContractEvent<
     InitializedEvent.InputTuple,
@@ -2016,6 +2330,13 @@ export interface OptionsCore extends BaseContract {
     RoleRevokedEvent.OutputObject
   >;
   getEvent(
+    key: "TradeRejectedAfterInitialFeed"
+  ): TypedContractEvent<
+    TradeRejectedAfterInitialFeedEvent.InputTuple,
+    TradeRejectedAfterInitialFeedEvent.OutputTuple,
+    TradeRejectedAfterInitialFeedEvent.OutputObject
+  >;
+  getEvent(
     key: "Upgraded"
   ): TypedContractEvent<
     UpgradedEvent.InputTuple,
@@ -2044,6 +2365,28 @@ export interface OptionsCore extends BaseContract {
       BeaconUpgradedEvent.InputTuple,
       BeaconUpgradedEvent.OutputTuple,
       BeaconUpgradedEvent.OutputObject
+    >;
+
+    "InitialFeedPriceReady(uint256,uint256,uint256)": TypedContractEvent<
+      InitialFeedPriceReadyEvent.InputTuple,
+      InitialFeedPriceReadyEvent.OutputTuple,
+      InitialFeedPriceReadyEvent.OutputObject
+    >;
+    InitialFeedPriceReady: TypedContractEvent<
+      InitialFeedPriceReadyEvent.InputTuple,
+      InitialFeedPriceReadyEvent.OutputTuple,
+      InitialFeedPriceReadyEvent.OutputObject
+    >;
+
+    "InitialFeedRequired(uint256,address,address,uint256)": TypedContractEvent<
+      InitialFeedRequiredEvent.InputTuple,
+      InitialFeedRequiredEvent.OutputTuple,
+      InitialFeedRequiredEvent.OutputObject
+    >;
+    InitialFeedRequired: TypedContractEvent<
+      InitialFeedRequiredEvent.InputTuple,
+      InitialFeedRequiredEvent.OutputTuple,
+      InitialFeedRequiredEvent.OutputObject
     >;
 
     "Initialized(uint8)": TypedContractEvent<
@@ -2176,6 +2519,17 @@ export interface OptionsCore extends BaseContract {
       RoleRevokedEvent.InputTuple,
       RoleRevokedEvent.OutputTuple,
       RoleRevokedEvent.OutputObject
+    >;
+
+    "TradeRejectedAfterInitialFeed(uint256,address,address,uint256,uint256,uint256)": TypedContractEvent<
+      TradeRejectedAfterInitialFeedEvent.InputTuple,
+      TradeRejectedAfterInitialFeedEvent.OutputTuple,
+      TradeRejectedAfterInitialFeedEvent.OutputObject
+    >;
+    TradeRejectedAfterInitialFeed: TypedContractEvent<
+      TradeRejectedAfterInitialFeedEvent.InputTuple,
+      TradeRejectedAfterInitialFeedEvent.OutputTuple,
+      TradeRejectedAfterInitialFeedEvent.OutputObject
     >;
 
     "Upgraded(address)": TypedContractEvent<

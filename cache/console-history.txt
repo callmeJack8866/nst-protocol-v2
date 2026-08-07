@@ -1,0 +1,3 @@
+.exit
+var os=await Promise.all(Array.from({length:92},(_,i)=>c.getOrder(i+1).catch(()=>null))); os.filter(o=>o&&Number(o.createdAt)>0&&new Date(Number(o.createdAt)*1000).toISOString()>='2026-07-21').map(o=>({id:Number(o.orderId),created:new Date(Number(o.createdAt)*1000).toISOString(),name:o.underlyingName,structure:Number(o.contractStructure),notional:ethers.formatUnits(o.notionalUSDT,18),reserve:ethers.formatUnits(o.buyerPremiumReserve,18),buyerInitial:ethers.formatUnits(o.buyerInitialMargin,18),buyerCurrent:ethers.formatUnits(o.buyerCurrentMargin,18),maxPremiumRate:Number(o.maxPremiumRate)}))
+var a=require('./deployed-addresses.bscTestnet.uups.json'); var c=await ethers.getContractAt('OptionsCore',a.OptionsCore); Number(await c.nextOrderId())

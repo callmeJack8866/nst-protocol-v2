@@ -250,6 +250,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.FeedModule__factory>;
     getContractFactory(
+      name: "ILockedFeeVault",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.ILockedFeeVault__factory>;
+    getContractFactory(
       name: "QuoteModule",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.QuoteModule__factory>;
@@ -297,6 +301,10 @@ declare module "hardhat/types/runtime" {
       name: "VaultManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.VaultManager__factory>;
+    getContractFactory(
+      name: "VaultManagerV2",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.VaultManagerV2__factory>;
 
     getContractAt(
       name: "ConfirmedOwner",
@@ -594,6 +602,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.FeedModule>;
     getContractAt(
+      name: "ILockedFeeVault",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.ILockedFeeVault>;
+    getContractAt(
       name: "QuoteModule",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -653,6 +666,11 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.VaultManager>;
+    getContractAt(
+      name: "VaultManagerV2",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.VaultManagerV2>;
 
     deployContract(
       name: "ConfirmedOwner",
@@ -891,6 +909,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.FeedModule>;
     deployContract(
+      name: "ILockedFeeVault",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ILockedFeeVault>;
+    deployContract(
       name: "QuoteModule",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.QuoteModule>;
@@ -938,6 +960,10 @@ declare module "hardhat/types/runtime" {
       name: "VaultManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.VaultManager>;
+    deployContract(
+      name: "VaultManagerV2",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.VaultManagerV2>;
 
     deployContract(
       name: "ConfirmedOwner",
@@ -1235,6 +1261,11 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.FeedModule>;
     deployContract(
+      name: "ILockedFeeVault",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.ILockedFeeVault>;
+    deployContract(
       name: "QuoteModule",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1294,6 +1325,11 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.VaultManager>;
+    deployContract(
+      name: "VaultManagerV2",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.VaultManagerV2>;
 
     // default types
     getContractFactory(

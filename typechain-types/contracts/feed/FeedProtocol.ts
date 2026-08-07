@@ -195,6 +195,7 @@ export interface FeedProtocolInterface extends Interface {
       | "setFeederSelector"
       | "setOptionsCore"
       | "setTierConfig"
+      | "submitExternalConsensus"
       | "submitFeed"
       | "supportsInterface"
       | "tierConfigs"
@@ -211,6 +212,7 @@ export interface FeedProtocolInterface extends Interface {
       | "AdminChanged"
       | "BeaconUpgraded"
       | "CallbackFailed"
+      | "CallbackRetried"
       | "FeedFinalizeSkipped"
       | "FeedFinalized"
       | "FeedRejected"
@@ -450,6 +452,10 @@ export interface FeedProtocolInterface extends Interface {
     ]
   ): string;
   encodeFunctionData(
+    functionFragment: "submitExternalConsensus",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "submitFeed",
     values: [BigNumberish, BigNumberish]
   ): string;
@@ -654,6 +660,10 @@ export interface FeedProtocolInterface extends Interface {
     functionFragment: "setTierConfig",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "submitExternalConsensus",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "submitFeed", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "supportsInterface",
@@ -720,6 +730,31 @@ export namespace CallbackFailedEvent {
     requestId: bigint;
     orderId: bigint;
     reason: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace CallbackRetriedEvent {
+  export type InputTuple = [
+    requestId: BigNumberish,
+    orderId: BigNumberish,
+    finalPrice: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    requestId: bigint,
+    orderId: bigint,
+    finalPrice: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    requestId: bigint;
+    orderId: bigint;
+    finalPrice: bigint;
+    timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -1557,6 +1592,12 @@ export interface FeedProtocol extends BaseContract {
     "nonpayable"
   >;
 
+  submitExternalConsensus: TypedContractMethod<
+    [requestId: BigNumberish, finalPrice: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   submitFeed: TypedContractMethod<
     [requestId: BigNumberish, price: BigNumberish],
     [void],
@@ -1935,6 +1976,13 @@ export interface FeedProtocol extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "submitExternalConsensus"
+  ): TypedContractMethod<
+    [requestId: BigNumberish, finalPrice: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "submitFeed"
   ): TypedContractMethod<
     [requestId: BigNumberish, price: BigNumberish],
@@ -2006,6 +2054,13 @@ export interface FeedProtocol extends BaseContract {
     CallbackFailedEvent.InputTuple,
     CallbackFailedEvent.OutputTuple,
     CallbackFailedEvent.OutputObject
+  >;
+  getEvent(
+    key: "CallbackRetried"
+  ): TypedContractEvent<
+    CallbackRetriedEvent.InputTuple,
+    CallbackRetriedEvent.OutputTuple,
+    CallbackRetriedEvent.OutputObject
   >;
   getEvent(
     key: "FeedFinalizeSkipped"
@@ -2194,6 +2249,17 @@ export interface FeedProtocol extends BaseContract {
       CallbackFailedEvent.InputTuple,
       CallbackFailedEvent.OutputTuple,
       CallbackFailedEvent.OutputObject
+    >;
+
+    "CallbackRetried(uint256,uint256,uint256,uint256)": TypedContractEvent<
+      CallbackRetriedEvent.InputTuple,
+      CallbackRetriedEvent.OutputTuple,
+      CallbackRetriedEvent.OutputObject
+    >;
+    CallbackRetried: TypedContractEvent<
+      CallbackRetriedEvent.InputTuple,
+      CallbackRetriedEvent.OutputTuple,
+      CallbackRetriedEvent.OutputObject
     >;
 
     "FeedFinalizeSkipped(uint256,string)": TypedContractEvent<

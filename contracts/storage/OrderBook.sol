@@ -17,6 +17,9 @@ contract OrderBook is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
     mapping(uint256 => Quote[]) private orderQuotes;
     mapping(address => uint256[]) private buyerOrders;
     mapping(address => uint256[]) private sellerOrders;
+    mapping(uint256 => string) private orderAssetCategories;
+
+    event OrderAssetCategorySet(uint256 indexed orderId, string assetCategory);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -121,6 +124,11 @@ contract OrderBook is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
         orders[orderId].finalFeedRequestedAt = timestamp;
     }
 
+    function setOrderAssetCategory(uint256 orderId, string calldata assetCategory) external onlyRole(WRITER_ROLE) validOrder(orderId) {
+        orderAssetCategories[orderId] = assetCategory;
+        emit OrderAssetCategorySet(orderId, assetCategory);
+    }
+
     function setOrderPremiumAccounting(
         uint256 orderId,
         uint256 escrowAmount,
@@ -140,6 +148,10 @@ contract OrderBook is Initializable, AccessControlUpgradeable, UUPSUpgradeable {
 
     function getOrder(uint256 orderId) external view validOrder(orderId) returns (Order memory) {
         return orders[orderId];
+    }
+
+    function getOrderAssetCategory(uint256 orderId) external view validOrder(orderId) returns (string memory) {
+        return orderAssetCategories[orderId];
     }
 
     function getQuote(uint256 quoteId) external view returns (Quote memory) {

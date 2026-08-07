@@ -59,6 +59,10 @@ function isZeroAddress(address?: string) {
   return !address || address.toLowerCase() === '0x0000000000000000000000000000000000000000';
 }
 
+function isOwnSellerOrder(order: SellerOrder, account?: string | null) {
+  return Boolean(account && !isZeroAddress(order.seller) && order.seller.toLowerCase() === account.toLowerCase());
+}
+
 function getPremiumAmount(order: SellerOrder) {
   if (order.premiumAmount && order.premiumAmount > 0n) return order.premiumAmount;
   return (order.notionalUSDT * BigInt(order.premiumRate || 0)) / 10000n;
@@ -242,7 +246,7 @@ export function SellerHall() {
   const handleAcceptSellerOrder = async (order: SellerOrder) => {
     setAcceptError('');
 
-    if (account && !isZeroAddress(order.seller) && order.seller.toLowerCase() === account.toLowerCase()) {
+    if (isOwnSellerOrder(order, account)) {
       setAcceptError('不能承接自己发布的卖方挂单。');
       return;
     }
@@ -351,6 +355,7 @@ export function SellerHall() {
               const marketExpiresAt = getMarketListingExpiresAt(order);
               const countdownText = formatCountdown(marketExpiresAt, nowTimestamp);
               const structure = Number(order.contractStructure || 0);
+              const ownOrder = isOwnSellerOrder(order, account);
               return (
                 <SectionCard key={order.orderId} className="relative overflow-hidden">
                   <div className="flex flex-wrap items-center gap-2">
@@ -405,8 +410,8 @@ export function SellerHall() {
                   </div>
                   <div className="mt-3 flex justify-end gap-3">
                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
-                    <ActionButton size="sm" disabled={acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
-                      {acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
+                    <ActionButton size="sm" disabled={ownOrder || acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
+                      {ownOrder ? '不能成交自己的挂单' : acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
                     </ActionButton>
                   </div>
                 </SectionCard>
@@ -461,10 +466,10 @@ export function SellerHall() {
         actions={
           detailOrder ? (
             <ActionButton
-              disabled={acceptingOrderId === detailOrder.orderId}
+              disabled={isOwnSellerOrder(detailOrder, account) || acceptingOrderId === detailOrder.orderId}
               onClick={() => handleAcceptSellerOrder(detailOrder)}
             >
-              {acceptingOrderId === detailOrder.orderId ? '接单中...' : '选择成交'}
+              {isOwnSellerOrder(detailOrder, account) ? '不能成交自己的挂单' : acceptingOrderId === detailOrder.orderId ? '接单中...' : '选择成交'}
             </ActionButton>
           ) : null
         }

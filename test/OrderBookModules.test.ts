@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { ethers, upgrades } from "hardhat";
+import { time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 describe("OrderBook module architecture", function () {
   async function deployFixture() {
@@ -155,16 +156,16 @@ describe("OrderBook module architecture", function () {
 
   it("creates a buyer RFQ, accepts a seller quote, and stores state in OrderBook", async function () {
     const { buyer, seller, usdt, vaultManager, orderBook, optionsCore } = await deployFixture();
-    const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const expiry = (await time.latest()) + 86400 * 30;
     const notional = ethers.parseEther("10000");
 
     await expect(createBuyerRFQ(optionsCore, buyer, usdt, { notional, expiry })).to.emit(optionsCore, "OrderCreated");
 
     await expect(optionsCore.connect(seller).submitQuote(1, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10)).to.emit(optionsCore, "QuoteSubmitted");
-    await expect(optionsCore.connect(buyer).acceptQuote(1)).to.emit(optionsCore, "OrderMatched");
+    await expect(optionsCore.connect(buyer).acceptQuote(1)).to.emit(optionsCore, "InitialFeedRequired");
 
     const order = await orderBook.getOrder(1);
-    expect(order.status).to.equal(2);
+    expect(order.status).to.equal(3);
     expect(order.buyer).to.equal(buyer.address);
     expect(order.seller).to.equal(seller.address);
     expect(order.premiumAmount).to.equal(ethers.parseEther("400"));
@@ -176,9 +177,62 @@ describe("OrderBook module architecture", function () {
     expect(await vaultManager.userMarginBalance(buyer.address, await usdt.getAddress())).to.equal(ethers.parseEther("400"));
   });
 
+  it("stores and returns the buyer RFQ asset category independently from market metadata", async function () {
+    const { buyer, usdt, orderBook, optionsCore } = await deployFixture();
+    const expiry = (await time.latest()) + 86400 * 30;
+    const params = {
+      underlyingName: "Codex Low 0805",
+      underlyingCode: "CL0805",
+      market: "TEST MARKET",
+      country: "Global",
+      refPrice: "1.23",
+      settlementToken: await usdt.getAddress(),
+      contractStructure: 0,
+      direction: 0,
+      notionalUSDT: ethers.parseEther("10000"),
+      expiryTimestamp: expiry,
+      maxPremiumRate: 500,
+      buyerMarginRate: 0,
+      buyerMaintenanceMarginRate: 0,
+      buyerLiquidationMarginRate: 0,
+      buyerAdditionalMarginRate: 0,
+      buyerMarginCallDeadline: 0,
+      buyerWithdrawableMarginRate: 0,
+      buyerMaxOvernightRateBp: 0,
+      minMarginRate: 1000,
+      sellerAdditionalMarginRate: 0,
+      sellerMarginCallDeadline: 7200,
+      sellerMaintenanceMarginRate: 0,
+      sellerLiquidationMarginRate: 0,
+      sellerWithdrawableMarginRate: 0,
+      acceptedSellerType: 0,
+      designatedSeller: ethers.ZeroAddress,
+      arbitrationWindow: 86400,
+      marginCallDeadline: 7200,
+      dividendAdjustment: false,
+      exerciseDelay: 1,
+      liquidationRule: 0,
+      consecutiveDays: 3,
+      dailyLimitPercent: 10,
+      feedRule: 0,
+    };
+
+    await expect(optionsCore.connect(buyer).createBuyerRFQWithAssetCategory(params, "测试资产"))
+      .to.emit(orderBook, "OrderAssetCategorySet")
+      .withArgs(1, "测试资产");
+
+    const [order, assetCategory] = await optionsCore.getOrderWithAssetCategory(1);
+    expect(order.market).to.equal("TEST MARKET");
+    expect(order.country).to.equal("Global");
+    expect(assetCategory).to.equal("测试资产");
+
+    await orderBook.setOrderAssetCategory(1, "修正后的测试资产");
+    expect(await optionsCore.getOrderAssetCategory(1)).to.equal("修正后的测试资产");
+  });
+
   it("rejects invalid buyer margin rules by contract structure", async function () {
     const { buyer, usdt, optionsCore } = await deployFixture();
-    const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const expiry = (await time.latest()) + 86400 * 30;
     const notional = ethers.parseEther("10000");
 
     await expect(createBuyerRFQ(optionsCore, buyer, usdt, {
@@ -209,7 +263,7 @@ describe("OrderBook module architecture", function () {
 
   it("stores overnight rate and win-win profit share on quote acceptance", async function () {
     const { buyer, seller, usdt, orderBook, optionsCore } = await deployFixture();
-    const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const expiry = (await time.latest()) + 86400 * 30;
     const notional = ethers.parseEther("10000");
 
     await createBuyerRFQ(optionsCore, buyer, usdt, {

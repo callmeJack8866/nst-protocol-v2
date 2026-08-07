@@ -30,6 +30,7 @@ export interface IFeedProtocolInterface extends Interface {
       | "finalizeFeed"
       | "getFeedFee"
       | "rejectFeed"
+      | "submitExternalConsensus"
       | "submitFeed"
   ): FunctionFragment;
 
@@ -58,6 +59,10 @@ export interface IFeedProtocolInterface extends Interface {
     values: [BigNumberish, string]
   ): string;
   encodeFunctionData(
+    functionFragment: "submitExternalConsensus",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "submitFeed",
     values: [BigNumberish, BigNumberish]
   ): string;
@@ -72,6 +77,10 @@ export interface IFeedProtocolInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "getFeedFee", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "rejectFeed", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "submitExternalConsensus",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "submitFeed", data: BytesLike): Result;
 }
 
@@ -256,6 +265,12 @@ export interface IFeedProtocol extends BaseContract {
     "nonpayable"
   >;
 
+  submitExternalConsensus: TypedContractMethod<
+    [requestId: BigNumberish, finalPrice: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   submitFeed: TypedContractMethod<
     [requestId: BigNumberish, price: BigNumberish],
     [void],
@@ -283,6 +298,13 @@ export interface IFeedProtocol extends BaseContract {
     nameOrSignature: "rejectFeed"
   ): TypedContractMethod<
     [requestId: BigNumberish, reason: string],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "submitExternalConsensus"
+  ): TypedContractMethod<
+    [requestId: BigNumberish, finalPrice: BigNumberish],
     [void],
     "nonpayable"
   >;

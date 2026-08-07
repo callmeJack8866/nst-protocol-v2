@@ -66,7 +66,10 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         if (p.minMarginRate < config.minMarginRate()) revert MinMarginRateBelowConfigMinimum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
         if (p.marginCallDeadline < config.minMarginCallDeadline() || p.marginCallDeadline > config.maxMarginCallDeadline()) revert MarginCallDeadlineOutOfConfigRange();
-        if (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
+        if (
+            p.exerciseDelay != 0 &&
+            (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay())
+        ) revert ExerciseDelayOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
         if (p.contractStructure == ContractStructure.OptionStructure) {
             if (p.buyerMarginRate != 0 || p.buyerMaintenanceMarginRate != 0 || p.buyerLiquidationMarginRate != 0) revert InvalidOptionBuyerMargin();
@@ -76,7 +79,9 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
         }
         if (_hasActiveSameClassRFQ(actor, p)) revert ActiveBuyerRFQAlreadyExists();
 
-        uint256 buyerPremiumReserve = (p.notionalUSDT * p.maxPremiumRate) / 10000;
+        uint256 maxPremiumAmount = (p.notionalUSDT * p.maxPremiumRate) / 10000;
+        uint256 tradingFeeReserve = (p.notionalUSDT * config.tradingFeeRate()) / 10000;
+        uint256 buyerPremiumReserve = maxPremiumAmount + tradingFeeReserve;
         uint256 buyerMarginAmount = (p.notionalUSDT * p.buyerMarginRate) / 10000;
 
         vaultManager.collectFee(actor, address(usdt), config.creationFee(), "creation_fee");
@@ -161,14 +166,20 @@ contract BuyerRFQModule is Initializable, AccessControlUpgradeable, ReentrancyGu
 
     function _hasActiveSameClassRFQ(address actor, NSTModuleTypes.BuyerRFQParams calldata p) internal view returns (bool) {
         bytes32 newAssetKey = _assetKey(p.underlyingCode, p.underlyingName);
-        uint256 nextId = orderBook.nextOrderId();
-        for (uint256 orderId = 1; orderId < nextId; orderId++) {
-            Order memory existing = orderBook.getOrder(orderId);
+        uint256[] memory buyerOrderIds = orderBook.getBuyerOrders(actor);
+        uint256 validityPeriod = config.rfqValidityPeriod();
+
+        // Buyer order ids are appended chronologically. Checking only this buyer's
+        // recent orders avoids an unbounded scan of the entire global order book.
+        for (uint256 i = buyerOrderIds.length; i > 0; i--) {
+            Order memory existing = orderBook.getOrder(buyerOrderIds[i - 1]);
+            if (existing.createdAt == 0 || block.timestamp > existing.createdAt + validityPeriod) {
+                break;
+            }
             if (
                 existing.buyer == actor &&
                 existing.seller == address(0) &&
                 (existing.status == OrderStatus.RFQ_CREATED || existing.status == OrderStatus.QUOTING) &&
-                block.timestamp <= existing.createdAt + config.rfqValidityPeriod() &&
                 existing.contractStructure == p.contractStructure &&
                 existing.direction == p.direction &&
                 _assetKey(existing.underlyingCode, existing.underlyingName) == newAssetKey

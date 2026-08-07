@@ -51,8 +51,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\libraries\\NSTTypes.sol": {
-      "lastModificationDate": 1784104044106,
-      "contentHash": "cad810715fd97dcaa395d44523e49fd1",
+      "lastModificationDate": 1785978969959,
+      "contentHash": "92279db02eabe6ce3a0c86e595f0eccd",
       "sourceName": "contracts/libraries/NSTTypes.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1601,8 +1601,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\storage\\OrderBook.sol": {
-      "lastModificationDate": 1784104044112,
-      "contentHash": "a823d52688c5bfec519544f7b3dc0021",
+      "lastModificationDate": 1785944670247,
+      "contentHash": "03b30a095e2011de62895595dfe4f7a0",
       "sourceName": "contracts/storage/OrderBook.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1749,8 +1749,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\modules\\SellerOrderModule.sol": {
-      "lastModificationDate": 1784104044108,
-      "contentHash": "52b433cc3a6a5cb03f8c51cbfbcb498e",
+      "lastModificationDate": 1785909621023,
+      "contentHash": "c0c8f7ceaed2f06a758a316529d50fe9",
       "sourceName": "contracts/modules/SellerOrderModule.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1844,8 +1844,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\modules\\BuyerRFQModule.sol": {
-      "lastModificationDate": 1784104044108,
-      "contentHash": "72a28c4b0248a00546dcaee61f29d588",
+      "lastModificationDate": 1785911007977,
+      "contentHash": "568adca58d9e4307327a70bf1e983371",
       "sourceName": "contracts/modules/BuyerRFQModule.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1896,8 +1896,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\core\\OptionsCore.sol": {
-      "lastModificationDate": 1784104044099,
-      "contentHash": "df17fb8a3d1055453a75673df56444e7",
+      "lastModificationDate": 1785978969963,
+      "contentHash": "fc1e629f2ba1c5f31d923e6d8cf31cf8",
       "sourceName": "contracts/core/OptionsCore.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1948,8 +1948,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\modules\\QuoteModule.sol": {
-      "lastModificationDate": 1784104044108,
-      "contentHash": "60d28c98295df002423a6a2f8bb6221c",
+      "lastModificationDate": 1785934085038,
+      "contentHash": "d12ee54c2aff74a78368b2ad3159cdaa",
       "sourceName": "contracts/modules/QuoteModule.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -1996,12 +1996,13 @@
         "^0.8.20"
       ],
       "artifacts": [
+        "ILockedFeeVault",
         "QuoteModule"
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\modules\\FeedModule.sol": {
-      "lastModificationDate": 1784104044108,
-      "contentHash": "100d8977ee5525a1f5f6ee6bca464fc2",
+      "lastModificationDate": 1785857767868,
+      "contentHash": "07d6ea713aa61321b8d5484e48d4a852",
       "sourceName": "contracts/modules/FeedModule.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2329,8 +2330,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\feed\\FeedProtocol.sol": {
-      "lastModificationDate": 1784104044102,
-      "contentHash": "695f4863109203b5accacb8d100bcd74",
+      "lastModificationDate": 1785410898772,
+      "contentHash": "864a832d98c0b1787a82493751463a53",
       "sourceName": "contracts/feed/FeedProtocol.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2382,8 +2383,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\interfaces\\IFeedProtocol.sol": {
-      "lastModificationDate": 1784104044103,
-      "contentHash": "341533ee531840a6faeef5bb0695a2ed",
+      "lastModificationDate": 1785408756521,
+      "contentHash": "53dd198bbdc4ded3abceaa0c7179170a",
       "sourceName": "contracts/interfaces/IFeedProtocol.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -3128,6 +3129,49 @@
       ],
       "artifacts": [
         "MockERC20"
+      ]
+    },
+    "F:\\Unstandardized_Products\\NST\\contracts\\vault\\VaultManagerV2.sol": {
+      "lastModificationDate": 1785911007986,
+      "contentHash": "b5c5141104b295707fcc15cb1ffbcdaf",
+      "sourceName": "contracts/vault/VaultManagerV2.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 1
+          },
+          "viaIR": true,
+          "metadata": {
+            "bytecodeHash": "none"
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata",
+                "storageLayout"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [
+        "./VaultManager.sol"
+      ],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "VaultManagerV2"
       ]
     }
   }

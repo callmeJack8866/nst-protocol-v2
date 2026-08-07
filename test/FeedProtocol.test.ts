@@ -190,6 +190,7 @@ describe("FeedProtocol", function () {
         for (let i = 0; i < feeders.length; i++) {
             await feedProtocol.connect(feeders[i]).submitFeed(requestId, ethers.parseUnits("2000", 18));
         }
+        await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
         const order = await optionsCore.getOrder(orderId);
         expect(order.status).to.equal(4);
         return orderId;
@@ -590,6 +591,68 @@ describe("FeedProtocol", function () {
     // Finalize 回调 OptionsCore
     // ======================================================================
     describe("Finalize → OptionsCore 回调", function () {
+        it("allows the official operator to settle an expired external consensus", async function () {
+            const {
+                feedProtocol,
+                optionsCore,
+                feeder1,
+                feeder2,
+                feeder3,
+                feeder4,
+                feeder5,
+                buyer,
+                seller,
+                admin,
+            } = await loadFixture(deployFeedProtocolFixture);
+
+            await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+            const requestId = Number(await feedProtocol.nextRequestId()) - 1;
+            const request = await feedProtocol.getFeedRequest(requestId);
+            await time.increaseTo(Number(request.deadline) + 1);
+
+            const finalPrice = ethers.parseUnits("2050", 18);
+            await expect(feedProtocol.connect(admin).submitExternalConsensus(requestId, finalPrice))
+                .to.emit(feedProtocol, "FeedFinalized");
+
+            const finalized = await feedProtocol.getFeedRequest(requestId);
+            let order = await optionsCore.getOrder(orderId);
+            expect(finalized.finalized).to.equal(true);
+            expect(finalized.finalPrice).to.equal(finalPrice);
+            expect(order.status).to.equal(2);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+            expect(order.lastFeedPrice).to.equal(finalPrice);
+        });
+
+        it("finalizes active feeder consensus and updates the order", async function () {
+            const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller } =
+                await loadFixture(deployFeedProtocolFixture);
+
+            const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
+            await registerFeeders(feedProtocol, feeders);
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+            const requestId = Number(await feedProtocol.nextRequestId()) - 1;
+
+            const finalPrice = ethers.parseUnits("2050", 18);
+            for (const feeder of feeders) {
+                await feedProtocol.connect(feeder).submitFeed(requestId, finalPrice);
+            }
+
+            const finalized = await feedProtocol.getFeedRequest(requestId);
+            let order = await optionsCore.getOrder(orderId);
+            expect(finalized.finalized).to.equal(true);
+            expect(finalized.finalPrice).to.equal(finalPrice);
+            expect(order.status).to.equal(2);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4);
+            expect(order.lastFeedPrice).to.equal(finalPrice);
+        });
+
         it("初始喂价完成后 OptionsCore 订单状态变为 LIVE", async function () {
             const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller } =
                 await loadFixture(deployFeedProtocolFixture);
@@ -608,9 +671,12 @@ describe("FeedProtocol", function () {
             }
 
             // Verify callback effect
-            const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(4); // LIVE
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(2); // MATCHED, waiting for seller confirmation
             expect(order.strikePrice).to.equal(ethers.parseUnits("2000", 18));
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4); // LIVE
         });
     });
 

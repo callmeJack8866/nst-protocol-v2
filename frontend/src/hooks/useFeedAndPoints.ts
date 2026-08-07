@@ -1,8 +1,16 @@
 import { useState, useCallback } from 'react';
-import { Contract, parseUnits, formatUnits } from 'ethers';
+import { Contract, JsonRpcProvider, parseUnits, formatUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
-import { getContractAddresses } from '../contracts/config';
-import { FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+import { ERC20ABI, FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+import { assertSufficientTokenBalance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+
+const targetChain = getTargetChainConfig();
+const targetReadProvider = new JsonRpcProvider(
+    targetChain.rpcUrl,
+    targetChain.chainId,
+    { batchMaxCount: 1, staticNetwork: true },
+);
 
 // Types
 export interface FeedRequest {
@@ -67,13 +75,13 @@ export function useFeedProtocol() {
     }, [provider, chainId]);
 
     const getReadContract = useCallback(async () => {
-        if (!provider || !chainId) return null;
+        if (!chainId || chainId !== TARGET_CHAIN_ID) return null;
 
         const addresses = getContractAddresses(chainId);
         if (!addresses.FeedProtocol) return null;
 
-        return new Contract(addresses.FeedProtocol, FeedProtocolABI, provider);
-    }, [provider, chainId]);
+        return new Contract(addresses.FeedProtocol, FeedProtocolABI, targetReadProvider);
+    }, [chainId]);
 
     // Get feed request
     const getFeedRequest = useCallback(async (requestId: number): Promise<FeedRequest | null> => {
@@ -180,16 +188,11 @@ export function useFeedProtocol() {
             const feedFee = await feedProtocol.getFeedFee(tier);
 
             // Step 1: Check and approve USDT
-            const usdtContract = new Contract(
-                usdtAddress,
-                [
-                    'function allowance(address owner, address spender) view returns (uint256)',
-                    'function approve(address spender, uint256 amount) returns (bool)'
-                ],
-                signer
-            );
-
-            const currentAllowance = await usdtContract.allowance(await signer.getAddress(), feedProtocolAddress);
+            const usdtContract = new Contract(usdtAddress, ERC20ABI, signer);
+            const owner = await signer.getAddress();
+            const decimals = await usdtContract.decimals();
+            await assertSufficientTokenBalance(usdtContract, owner, feedFee, '发起喂价', decimals);
+            const currentAllowance = await usdtContract.allowance(owner, feedProtocolAddress);
 
             if (currentAllowance < feedFee) {
                 console.log('Approving USDT for feed fee...', feedFee.toString());
@@ -207,9 +210,9 @@ export function useFeedProtocol() {
             }
             return receipt;
         } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Transaction failed';
+            const errorMsg = getMoneyActionErrorMessage(err, '发起喂价失败，请稍后重试。');
             setError(errorMsg);
-            throw err;
+            throw new Error(errorMsg);
         } finally {
             setIsLoading(false);
         }
@@ -231,20 +234,12 @@ export function useFeedProtocol() {
         try {
             const signer = await provider.getSigner();
 
-            // Mock USDT uses 18 decimals
-            const stakeAmountWei = parseUnits(stakeAmount, 18);
-
-            // Step 1: Check and approve USDT
-            const usdtContract = new Contract(
-                usdtAddress,
-                [
-                    'function allowance(address owner, address spender) view returns (uint256)',
-                    'function approve(address spender, uint256 amount) returns (bool)'
-                ],
-                signer
-            );
-
-            const currentAllowance = await usdtContract.allowance(await signer.getAddress(), feedProtocolAddress);
+            const usdtContract = new Contract(usdtAddress, ERC20ABI, signer);
+            const owner = await signer.getAddress();
+            const decimals = await usdtContract.decimals();
+            const stakeAmountWei = parseUnits(stakeAmount, decimals);
+            await assertSufficientTokenBalance(usdtContract, owner, stakeAmountWei, '注册喂价员', decimals);
+            const currentAllowance = await usdtContract.allowance(owner, feedProtocolAddress);
 
             if (currentAllowance < stakeAmountWei) {
                 console.log('Approving USDT...');
@@ -259,9 +254,9 @@ export function useFeedProtocol() {
             const receipt = await tx.wait();
             return receipt;
         } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Transaction failed';
+            const errorMsg = getMoneyActionErrorMessage(err, '注册喂价员失败，请稍后重试。');
             setError(errorMsg);
-            throw err;
+            throw new Error(errorMsg);
         } finally {
             setIsLoading(false);
         }
@@ -336,19 +331,6 @@ export function useFeedProtocol() {
         }
     }, [getReadContract]);
 
-    const getSellerFinalFeedGraceDeadline = useCallback(async (orderId: number): Promise<number> => {
-        const contract = await getReadContract();
-        if (!contract) return 0;
-
-        try {
-            const deadline = await contract.sellerFinalFeedGraceDeadline(orderId);
-            return Number(deadline || 0);
-        } catch (err) {
-            console.error('Failed to get seller final feed grace deadline:', err);
-            return 0;
-        }
-    }, [getReadContract]);
-
     // Check if initial feed is completed for an order
     const checkInitialFeedCompleted = useCallback(async (orderId: number): Promise<{
         completed: boolean;
@@ -384,7 +366,6 @@ export function useFeedProtocol() {
         rejectFeed,
         getFeedFee,
         getOrderFeedRequests,
-        getSellerFinalFeedGraceDeadline,
         checkInitialFeedCompleted,
     };
 }
@@ -504,68 +485,10 @@ export function usePoints() {
         txHash: string;
     }
 
-    /**
-     * 获取用户积分历史记录
-     * 通过读取 PointsAccumulated 事件获取
-     * @param maxBlocks 最大查询区块数 (默认 10000)
-     */
-    const getPointsHistory = useCallback(async (maxBlocks: number = 10000): Promise<PointsHistoryItem[]> => {
-        if (!provider || !chainId || !account) return [];
-
-        const addresses = getContractAddresses(chainId);
-        if (!addresses.PointsManager) return [];
-
-        try {
-            const contract = new Contract(addresses.PointsManager, PointsManagerABI, provider);
-
-            // 获取当前区块
-            const currentBlock = await provider.getBlockNumber();
-            const fromBlock = Math.max(0, currentBlock - maxBlocks);
-
-            // 查询 PointsAccumulated 事件
-            const filter = contract.filters.PointsAccumulated(account);
-            const events = await contract.queryFilter(filter, fromBlock, currentBlock);
-
-            // 格式化事件数据
-            const history: PointsHistoryItem[] = await Promise.all(
-                events.map(async (event) => {
-                    const block = await event.getBlock();
-                    const timestamp = block.timestamp;
-                    const date = new Date(timestamp * 1000);
-                    const timeStr = date.toLocaleString('zh-CN', {
-                        year: 'numeric',
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                    });
-
-                    // 解析事件参数
-                    const args = (event as any).args;
-                    const amount = args.amount;
-                    const feeType = args.feeType;
-
-                    // 生成来源标识
-                    const sourceId = `${feeType.toUpperCase()}-${event.transactionHash.slice(0, 6)}`;
-
-                    return {
-                        type: feeType.toUpperCase(),
-                        source: sourceId,
-                        points: `+${formatUnits(amount, 0)}`,
-                        status: 'CONFIRMED' as const,
-                        time: timeStr,
-                        txHash: event.transactionHash,
-                    };
-                })
-            );
-
-            // 按时间倒序排列
-            return history.reverse();
-        } catch (err) {
-            console.error('Failed to fetch points history:', err);
-            return [];
-        }
-    }, [provider, chainId, account]);
+    const getPointsHistory = useCallback(async (_maxBlocks: number = 10000): Promise<PointsHistoryItem[]> => {
+        // Historical events are supplied by the backend/indexer; browsers must not scan chain logs.
+        return [];
+    }, []);
 
     return {
         isLoading,
@@ -649,13 +572,13 @@ export function useVolumeBasedFeed() {
     }, [provider, chainId]);
 
     const getReadContract = useCallback(async () => {
-        if (!provider || !chainId) return null;
+        if (!chainId || chainId !== TARGET_CHAIN_ID) return null;
 
         const addresses = getContractAddresses(chainId);
         if (!addresses.VolumeBasedFeed) return null;
 
-        return new Contract(addresses.VolumeBasedFeed, VolumeBasedFeedABI, provider);
-    }, [provider, chainId]);
+        return new Contract(addresses.VolumeBasedFeed, VolumeBasedFeedABI, targetReadProvider);
+    }, [chainId]);
 
     /**
      * 获取跟量成交喂价请求详情
@@ -686,19 +609,6 @@ export function useVolumeBasedFeed() {
         } catch (err) {
             console.error('Failed to fetch order volume requests:', err);
             return [];
-        }
-    }, [getReadContract]);
-
-    const getSellerFinalFeedGraceDeadline = useCallback(async (orderId: number): Promise<number> => {
-        const contract = await getReadContract();
-        if (!contract) return 0;
-
-        try {
-            const deadline = await contract.sellerFinalFeedGraceDeadline(orderId);
-            return Number(deadline || 0);
-        } catch (err) {
-            console.error('Failed to fetch VBF seller final feed grace deadline:', err);
-            return 0;
         }
     }, [getReadContract]);
 
@@ -834,7 +744,6 @@ export function useVolumeBasedFeed() {
         submitSuggestedPrice,
         getVolumeRequest,
         getOrderVolumeRequests,
-        getSellerFinalFeedGraceDeadline,
         approvePrice,
         modifyPrice,
         rejectPrice,

@@ -171,6 +171,8 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
     /** admin 直接调 processFeedCallback(Initial) 进入 LIVE */
     async function makeOrderLive(oc: any, admin: any, orderId: number) {
         await oc.connect(admin).processFeedCallback(orderId, 0, UNITS(600));
+        const order = await oc.getOrder(orderId);
+        await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
     }
 
     // ==================== 测试 ====================

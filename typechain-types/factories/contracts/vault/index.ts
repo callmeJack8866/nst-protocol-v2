@@ -2,3 +2,4 @@
 /* tslint:disable */
 /* eslint-disable */
 export * as vaultManagerSol from "./VaultManager.sol";
+export { VaultManagerV2__factory } from "./VaultManagerV2__factory";

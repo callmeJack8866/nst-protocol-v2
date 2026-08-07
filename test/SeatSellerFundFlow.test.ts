@@ -200,13 +200,14 @@ describe("SeatSellerFundFlow", function () {
 
     const sellerBeforeQuote = await fixture.usdt.balanceOf(fixture.seller.address);
     await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0);
-    expect(await fixture.usdt.balanceOf(fixture.seller.address)).to.equal(sellerBeforeQuote);
+    expect(await fixture.usdt.balanceOf(fixture.seller.address)).to.equal(sellerBeforeQuote - ethers.parseEther("1"));
     expect((await fixture.seatManager.getSeat(fixture.seller.address)).currentExposure).to.equal(0n);
 
     await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
     expect((await fixture.seatManager.getSeat(fixture.seller.address)).currentExposure).to.equal(NOTIONAL);
 
     await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("2000"));
+    await fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(orderId);
     await time.increase(86400 + 1);
     await fixture.settlement.connect(fixture.buyer).earlyExercise(orderId);
     await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 2, ethers.parseEther("2200"));

@@ -28,6 +28,16 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
     event QuoteCancelled(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 timestamp);
     event QuoteArchived(uint256 indexed orderId, uint256 indexed quoteId, address indexed seller, uint256 timestamp);
     event OrderMatched(uint256 indexed orderId, address indexed buyer, address indexed seller, uint256 timestamp);
+    event InitialFeedRequired(uint256 indexed orderId, address indexed buyer, address indexed seller, uint256 timestamp);
+    event InitialFeedPriceReady(uint256 indexed orderId, uint256 anchorPrice, uint256 timestamp);
+    event TradeRejectedAfterInitialFeed(
+        uint256 indexed orderId,
+        address indexed buyer,
+        address indexed seller,
+        uint256 buyerRefund,
+        uint256 sellerRefund,
+        uint256 timestamp
+    );
     event OrderCancelled(uint256 indexed orderId, uint256 timestamp);
     event OrderStatusChanged(uint256 indexed orderId, OrderStatus oldStatus, OrderStatus newStatus, uint256 timestamp);
 
@@ -38,6 +48,9 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
     error ActiveBuyerRFQAlreadyExists();
     error ActiveSellerOrderAlreadyExists();
     error SellerAlreadyQuotedThisRFQ();
+    error CannotQuoteOwnOrder();
+    error CannotAcceptOwnOrder();
+    error EmptyAssetCategory();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -157,6 +170,16 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         emit OrderCreated(orderId, msg.sender, true, block.timestamp);
     }
 
+    function createBuyerRFQWithAssetCategory(
+        NSTModuleTypes.BuyerRFQParams calldata p,
+        string calldata assetCategory
+    ) external returns (uint256 orderId) {
+        if (bytes(assetCategory).length == 0) revert EmptyAssetCategory();
+        orderId = buyerRFQModule.createBuyerRFQ(msg.sender, p);
+        orderBook.setOrderAssetCategory(orderId, assetCategory);
+        emit OrderCreated(orderId, msg.sender, true, block.timestamp);
+    }
+
     function cancelRFQ(uint256 orderId) external validOrder(orderId) {
         buyerRFQModule.cancelRFQ(msg.sender, orderId);
         emit OrderCancelled(orderId, block.timestamp);
@@ -260,6 +283,9 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         uint8 consecutiveDays,
         uint8 dailyLimitPercent
     ) external validOrder(orderId) returns (uint256 quoteId) {
+        Order memory order = orderBook.getOrder(orderId);
+        if (msg.sender == order.buyer) revert CannotQuoteOwnOrder();
+
         quoteId = quoteModule.submitQuote(
             msg.sender,
             orderId,
@@ -287,7 +313,7 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function acceptQuote(uint256 quoteId) external {
         (uint256 orderId, address seller) = quoteModule.acceptQuote(msg.sender, quoteId);
-        emit OrderMatched(orderId, msg.sender, seller, block.timestamp);
+        emit InitialFeedRequired(orderId, msg.sender, seller, block.timestamp);
     }
 
     function rejectQuote(uint256 quoteId) external {
@@ -307,8 +333,32 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function acceptSellerOrder(uint256 orderId) external validOrder(orderId) {
         Order memory orderBefore = orderBook.getOrder(orderId);
+        if (msg.sender == orderBefore.seller) revert CannotAcceptOwnOrder();
+
         sellerOrderModule.acceptSellerOrder(msg.sender, orderId);
-        emit OrderMatched(orderId, msg.sender, orderBefore.seller, block.timestamp);
+        emit InitialFeedRequired(orderId, msg.sender, orderBefore.seller, block.timestamp);
+    }
+
+    function confirmTradeAfterInitialFeed(uint256 orderId) external validOrder(orderId) {
+        OrderStatus oldStatus = orderBook.getOrder(orderId).status;
+        (address buyer, address seller) = quoteModule.confirmTradeAfterInitialFeed(msg.sender, orderId);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.LIVE, block.timestamp);
+        emit OrderMatched(orderId, buyer, seller, block.timestamp);
+    }
+
+    function rejectTradeAfterInitialFeed(uint256 orderId) external validOrder(orderId) {
+        OrderStatus oldStatus = orderBook.getOrder(orderId).status;
+        (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund) =
+            quoteModule.rejectTradeAfterInitialFeed(msg.sender, orderId);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, block.timestamp);
+        emit TradeRejectedAfterInitialFeed(
+            orderId,
+            buyer,
+            seller,
+            buyerRefund,
+            sellerRefund,
+            block.timestamp
+        );
     }
 
     function processFeedCallback(uint256 orderId, FeedType feedType, uint256 finalPrice) external validOrder(orderId) onlyRole(FEED_PROTOCOL_ROLE) {
@@ -317,6 +367,9 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         OrderStatus newStatus = orderBook.getOrder(orderId).status;
         if (oldStatus != newStatus) {
             emit OrderStatusChanged(orderId, oldStatus, newStatus, block.timestamp);
+        }
+        if (feedType == FeedType.Initial && newStatus == OrderStatus.MATCHED) {
+            emit InitialFeedPriceReady(orderId, finalPrice, block.timestamp);
         }
     }
 
@@ -346,9 +399,9 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         OrderStatus oldStatus = order.status;
 
         if (feedType == FeedType.Initial) {
-            if (order.status == OrderStatus.WAITING_INITIAL_FEED) {
-                order.status = OrderStatus.MATCHED;
-            }
+            // A failed initial feed has not produced an anchor price. Keep the
+            // order waiting so it cannot be mistaken for seller confirmation.
+            if (order.status != OrderStatus.WAITING_INITIAL_FEED && order.status != OrderStatus.MATCHED) revert InvalidStatus();
         } else if (feedType == FeedType.Final) {
             if (order.status == OrderStatus.WAITING_FINAL_FEED) {
                 order.status = OrderStatus.LIVE;
@@ -416,6 +469,15 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function getOrder(uint256 orderId) external view returns (Order memory) {
         return orderBook.getOrder(orderId);
+    }
+
+    function getOrderWithAssetCategory(uint256 orderId) external view returns (Order memory order, string memory assetCategory) {
+        order = orderBook.getOrder(orderId);
+        assetCategory = orderBook.getOrderAssetCategory(orderId);
+    }
+
+    function getOrderAssetCategory(uint256 orderId) external view returns (string memory) {
+        return orderBook.getOrderAssetCategory(orderId);
     }
 
     function getQuotes(uint256 orderId) external view returns (Quote[] memory) {

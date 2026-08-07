@@ -38,7 +38,9 @@ contract FeedModule is Initializable, AccessControlUpgradeable, UUPSUpgradeable 
             if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert InvalidStatus();
             order.strikePrice = finalPrice;
             order.lastFeedPrice = finalPrice;
-            order.status = OrderStatus.LIVE;
+            // Initial feed only prepares the anchor price. The seller must
+            // explicitly confirm before the order becomes a LIVE position.
+            order.status = OrderStatus.MATCHED;
         } else if (feedType == FeedType.Dynamic) {
             if (order.status != OrderStatus.LIVE) revert InvalidStatus();
             order.lastFeedPrice = finalPrice;

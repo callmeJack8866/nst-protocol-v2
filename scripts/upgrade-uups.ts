@@ -9,6 +9,15 @@ async function main() {
   }
 
   const factory = await ethers.getContractFactory(contractName);
+  await upgrades.validateUpgrade(proxyAddress, factory, {
+    kind: "uups",
+  });
+  console.log(`${contractName} storage layout validation passed.`);
+
+  if (process.env.VALIDATE_ONLY === "true") {
+    return;
+  }
+
   const upgraded = await upgrades.upgradeProxy(proxyAddress, factory, {
     kind: "uups",
   });

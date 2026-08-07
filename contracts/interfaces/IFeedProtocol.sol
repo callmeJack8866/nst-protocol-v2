@@ -66,6 +66,9 @@ interface IFeedProtocol {
     /// @notice 完成喂价聚合
     function finalizeFeed(uint256 requestId) external returns (uint256 finalPrice);
 
+    /// @notice Submit the official FeedEngine consensus result.
+    function submitExternalConsensus(uint256 requestId, uint256 finalPrice) external;
+
     /// @notice 获取喂价费用
     function getFeedFee(FeedTier tier) external view returns (uint256);
 }

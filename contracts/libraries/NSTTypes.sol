@@ -39,9 +39,9 @@ enum LiquidationRule {
 enum OrderStatus {
     RFQ_CREATED,            // 询价已创建
     QUOTING,                // 报价中
-    MATCHED,                // 已匹配，待喂价
-    WAITING_INITIAL_FEED,   // 待期初喂价
-    LIVE,                   // 持仓中
+    MATCHED,                // 初始喂价已回传，待卖方确认标的价格
+    WAITING_INITIAL_FEED,   // 报价已接受，待初始喂价
+    LIVE,                   // 卖方已确认，合约已生效/持仓中
     WAITING_FINAL_FEED,     // 待期末喂价
     PENDING_SETTLEMENT,     // 待结算
     ARBITRATION,            // 仲裁中
@@ -124,7 +124,7 @@ struct Order {
     // 费率与保证金
     uint256 premiumRate;        // 期权费率（基点）
     uint256 premiumAmount;      // 期权费金额
-    uint256 buyerPremiumReserve; // 买方预存最高期权费
+    uint256 buyerPremiumReserve; // 买方预存最高开仓费及协议费
     uint256 initialMargin;      // 初始保证金
     uint256 currentMargin;      // 当前保证金
     uint256 buyerInitialMargin; // 买方初始保证金

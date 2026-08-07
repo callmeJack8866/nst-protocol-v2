@@ -174,7 +174,15 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
     async function createRFQ(
         optionsCore: any,
         buyer: SignerWithAddress,
-        opts: { direction?: number; notional?: bigint; maxPremiumRate?: number; minMarginRate?: number } = {}
+        opts: {
+            direction?: number;
+            notional?: bigint;
+            maxPremiumRate?: number;
+            minMarginRate?: number;
+            liquidationRule?: number;
+            consecutiveDays?: number;
+            dailyLimitPercent?: number;
+        } = {}
     ) {
         const expiryTimestamp = (await time.latest()) + 86400 * 30;
         const {
@@ -182,6 +190,9 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             notional = ethers.parseUnits("10000", 18),
             maxPremiumRate = 800,
             minMarginRate = 1000,
+            liquidationRule = 0,
+            consecutiveDays = 0,
+            dailyLimitPercent = 0,
         } = opts;
 
         await optionsCore.connect(buyer).createBuyerRFQ(
@@ -198,7 +209,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             86400, 7200,
             false,
             1,
-            0, 0, 0, 0
+            liquidationRule, consecutiveDays, dailyLimitPercent, 0
         );
         return Number(await optionsCore.nextOrderId()) - 1;
     }
@@ -411,7 +422,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         opts: { direction?: number; premiumRate?: number; marginRate?: number; liquidationRule?: number } = {}
     ) {
         const { direction = 0, premiumRate = 700, marginRate = 1500, liquidationRule = 0 } = opts;
-        const orderId = await createRFQ(optionsCore, buyer, { direction });
+        const orderId = await createRFQ(optionsCore, buyer, { direction, liquidationRule });
         await submitQuoteTx(optionsCore, seller, orderId, { premiumRate, marginRate, liquidationRule });
         await optionsCore.connect(buyer).acceptQuote(1); // quoteId = 1
         return orderId;
@@ -505,7 +516,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         });
 
         it("卖方可以取消未成交的有效报价并记录取消时间", async function () {
-            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const { optionsCore, buyer, seller, admin } = await loadFixture(deployFullSystemFixture);
             const orderId = await createRFQ(optionsCore, buyer);
             await submitQuoteTx(optionsCore, seller, orderId);
 
@@ -649,18 +660,23 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             const orderId = await createMatchedOrder(optionsCore, buyer, seller);
 
             const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(2); // MATCHED
+            expect(order.status).to.equal(3); // WAITING_INITIAL_FEED
             expect(order.seller).to.equal(seller.address);
             // marginRate=1500(15%), notional=10000 → margin = 1500
             expect(order.currentMargin).to.equal(ethers.parseUnits("1500", 18));
         });
 
         it("emit OrderMatched 事件", async function () {
-            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const { optionsCore, buyer, seller, admin } = await loadFixture(deployFullSystemFixture);
             const orderId = await createRFQ(optionsCore, buyer);
             await submitQuoteTx(optionsCore, seller, orderId, { premiumRate: 700 });
 
             await expect(optionsCore.connect(buyer).acceptQuote(1))
+                .to.emit(optionsCore, "InitialFeedRequired");
+
+            await optionsCore.connect(admin).grantRole(await optionsCore.FEED_PROTOCOL_ROLE(), admin.address);
+            await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseUnits("2000", 18));
+            await expect(optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId))
                 .to.emit(optionsCore, "OrderMatched");
         });
     });
@@ -701,16 +717,43 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             }
 
             // After 5 submissions → auto-finalize → callback → LIVE
-            const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(4); // LIVE
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(2); // MATCHED, waiting for seller confirmation
             expect(order.strikePrice).to.equal(ethers.parseUnits("2000", 18)); // median
             expect(order.lastFeedPrice).to.equal(ethers.parseUnits("2000", 18));
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(4); // LIVE
         });
     });
 
     // ======================================================================
     // 4b. 动态喂价（Dynamic Feed）→ 仅更新 lastFeedPrice
     // ======================================================================
+    describe("4a. Initial feed retry", function () {
+        it("allows retrying after the previous initial feed request expires", async function () {
+            const { optionsCore, feedProtocol, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5, usdt } =
+                await loadFixture(deployFullSystemFixture);
+
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+            await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+            await usdt.connect(buyer).approve(await feedProtocol.getAddress(), ethers.parseUnits("100", 18));
+
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+            const firstRequestId = Number(await feedProtocol.nextRequestId()) - 1;
+            const firstRequest = await feedProtocol.getFeedRequest(firstRequestId);
+            await time.increaseTo(Number(firstRequest.deadline) + 1);
+
+            await expect(feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0))
+                .to.emit(feedProtocol, "FeedRequested");
+
+            const requestIds = await feedProtocol.getOrderFeedRequests(orderId);
+            expect(requestIds).to.have.length(2);
+            expect(requestIds[1]).to.not.equal(requestIds[0]);
+            expect((await optionsCore.getOrder(orderId)).status).to.equal(3);
+        });
+    });
+
     describe("4b. 动态喂价 → lastFeedPrice 更新，状态保持 LIVE", function () {
         it("LIVE 订单动态喂价后 lastFeedPrice 更新，状态仍为 LIVE", async function () {
             const fixture = await loadFixture(deployFullSystemFixture);
@@ -732,6 +775,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             for (let i = 0; i < 5; i++) {
                 await feedProtocol.connect(feeders[i]).submitFeed(reqId, ethers.parseUnits("2000", 18));
             }
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             let order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(4); // LIVE
             expect(order.lastFeedPrice).to.equal(ethers.parseUnits("2000", 18));
@@ -771,7 +815,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
             // Order state unchanged
             const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(2); // still MATCHED
+            expect(order.status).to.equal(3); // still WAITING_INITIAL_FEED
             expect(order.lastFeedPrice).to.equal(0); // not updated
         });
     });
@@ -810,6 +854,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             for (let i = 0; i < 5; i++) {
                 await feedProtocol.connect(feeders[i]).submitFeed(req1, initialPrices[i]);
             }
+
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
 
             return { orderId, feeders };
         }
@@ -985,6 +1031,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 await feedProtocol.connect(feeders[i]).submitFeed(reqId, ethers.parseUnits("2000", 18));
             }
 
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+
             // earlyExercise → WAITING_FINAL_FEED
             await time.increase(86400 + 1);
             await optionsSettlement.connect(buyer).earlyExercise(orderId);
@@ -1055,6 +1103,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 await feedProtocol.connect(feeders[i]).submitFeed(reqId, ethers.parseUnits("2000", 18));
             }
 
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             let order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(4); // LIVE
 
@@ -1098,6 +1147,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 await feedProtocol.connect(feeders[i]).submitFeed(reqId, ethers.parseUnits("2000", 18));
             }
 
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             await expect(
                 optionsSettlement.connect(admin).forceLiquidate(orderId)
             ).to.be.revertedWithCustomError(optionsSettlement, "NoLiquidationRuleSet");
@@ -1123,6 +1173,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
                 await feedProtocol.connect(feeders[i]).submitFeed(reqId, ethers.parseUnits("2000", 18));
             }
 
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             const buyerBefore = await usdt.balanceOf(buyer.address);
 
             await expect(
@@ -1217,15 +1268,17 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             ).to.be.reverted;
         });
 
-        it("createBuyerRFQ: exerciseDelay below T+1 should revert", async function () {
+        it("createBuyerRFQ: exerciseDelay T+0 should be saved", async function () {
             const { optionsCore, buyer } = await loadFixture(deployFullSystemFixture);
             const exp = (await time.latest()) + 86400 * 30;
-            await expect(
-                createBuyerRFQTx(optionsCore, buyer, {
-                    expiryTimestamp: exp,
-                    exerciseDelay: 0,
-                })
-            ).to.be.reverted;
+            const orderId = await optionsCore.nextOrderId();
+            await createBuyerRFQTx(optionsCore, buyer, {
+                expiryTimestamp: exp,
+                exerciseDelay: 0,
+            });
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.exerciseDelay).to.equal(0);
         });
 
         it("createBuyerRFQ: exerciseDelay above T+5 should revert", async function () {
@@ -1258,18 +1311,19 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
         // ---- createSellerOrder 约束 ----
 
-        it("createSellerOrder: exerciseDelay 低于 T+1 应 revert", async function () {
+        it("createSellerOrder: exerciseDelay T+0 应保存", async function () {
             const { optionsCore, seller } = await loadFixture(deployFullSystemFixture);
             const exp = (await time.latest()) + 86400 * 30;
-            // config.minExerciseDelay = 1, 传 0 应失败
-            await expect(
-                createSellerOrderTx(optionsCore, seller, {
-                    expiryTimestamp: exp,
-                    consecutiveDays: 3,
-                    dailyLimitPercent: 10,
-                    exerciseDelay: 0,
-                })
-            ).to.be.reverted;
+            const orderId = await optionsCore.nextOrderId();
+            await createSellerOrderTx(optionsCore, seller, {
+                expiryTimestamp: exp,
+                consecutiveDays: 3,
+                dailyLimitPercent: 10,
+                exerciseDelay: 0,
+            });
+
+            const order = await optionsCore.getOrder(orderId);
+            expect(order.exerciseDelay).to.equal(0);
         });
 
         it("createSellerOrder: exerciseDelay 超 T+5 应 revert", async function () {
@@ -1348,7 +1402,10 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         it("submitQuote: 超过最大报价数应 revert", async function () {
             const { optionsCore, buyer, seller, admin, feeder1, feeder2, feeder3, feeder4, feeder5, usdt, vaultManager } =
                 await loadFixture(deployFullSystemFixture);
-            const orderId = await createRFQ(optionsCore, buyer);
+            const orderId = await createRFQ(optionsCore, buyer, {
+                consecutiveDays: 3,
+                dailyLimitPercent: 10,
+            });
 
             // 为所有报价 signer 铸 USDT 并授权 VaultManager（submitQuote 需要 depositMargin）
             const MILLION = ethers.parseUnits("1000000", 18);
@@ -1370,7 +1427,10 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
 
         it("submitQuote: 合法参数应成功", async function () {
             const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
-            const orderId = await createRFQ(optionsCore, buyer);
+            const orderId = await createRFQ(optionsCore, buyer, {
+                consecutiveDays: 10,
+                dailyLimitPercent: 10,
+            });
             // marginRate=1000(10% 边界值), consecutiveDays=10(上限)
             await expect(
                 submitQuoteTx(optionsCore, seller, orderId, { marginRate: 1000, consecutiveDays: 10, dailyLimitPercent: 10 })

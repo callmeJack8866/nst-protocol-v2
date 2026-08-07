@@ -32,6 +32,7 @@ export interface QuoteModuleInterface extends Interface {
       | "archiveQuote"
       | "cancelQuote"
       | "config"
+      | "confirmTradeAfterInitialFeed"
       | "getQuoteChangedFieldsMask"
       | "getQuoteMeta"
       | "getRoleAdmin"
@@ -41,6 +42,7 @@ export interface QuoteModuleInterface extends Interface {
       | "orderBook"
       | "proxiableUUID"
       | "rejectQuote"
+      | "rejectTradeAfterInitialFeed"
       | "renounceRole"
       | "revokeRole"
       | "seatManager"
@@ -82,6 +84,10 @@ export interface QuoteModuleInterface extends Interface {
   ): string;
   encodeFunctionData(functionFragment: "config", values?: undefined): string;
   encodeFunctionData(
+    functionFragment: "confirmTradeAfterInitialFeed",
+    values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
     functionFragment: "getQuoteChangedFieldsMask",
     values: [BigNumberish]
   ): string;
@@ -119,6 +125,10 @@ export interface QuoteModuleInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "rejectQuote",
+    values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "rejectTradeAfterInitialFeed",
     values: [AddressLike, BigNumberish]
   ): string;
   encodeFunctionData(
@@ -195,6 +205,10 @@ export interface QuoteModuleInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "config", data: BytesLike): Result;
   decodeFunctionResult(
+    functionFragment: "confirmTradeAfterInitialFeed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "getQuoteChangedFieldsMask",
     data: BytesLike
   ): Result;
@@ -216,6 +230,10 @@ export interface QuoteModuleInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "rejectQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "rejectTradeAfterInitialFeed",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -421,6 +439,12 @@ export interface QuoteModule extends BaseContract {
 
   config: TypedContractMethod<[], [string], "view">;
 
+  confirmTradeAfterInitialFeed: TypedContractMethod<
+    [actor: AddressLike, orderId: BigNumberish],
+    [[string, string] & { buyer: string; seller: string }],
+    "nonpayable"
+  >;
+
   getQuoteChangedFieldsMask: TypedContractMethod<
     [quoteId: BigNumberish],
     [bigint],
@@ -476,6 +500,19 @@ export interface QuoteModule extends BaseContract {
   rejectQuote: TypedContractMethod<
     [actor: AddressLike, quoteId: BigNumberish],
     [bigint],
+    "nonpayable"
+  >;
+
+  rejectTradeAfterInitialFeed: TypedContractMethod<
+    [actor: AddressLike, orderId: BigNumberish],
+    [
+      [string, string, bigint, bigint] & {
+        buyer: string;
+        seller: string;
+        buyerRefund: bigint;
+        sellerRefund: bigint;
+      }
+    ],
     "nonpayable"
   >;
 
@@ -577,6 +614,13 @@ export interface QuoteModule extends BaseContract {
     nameOrSignature: "config"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
+    nameOrSignature: "confirmTradeAfterInitialFeed"
+  ): TypedContractMethod<
+    [actor: AddressLike, orderId: BigNumberish],
+    [[string, string] & { buyer: string; seller: string }],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "getQuoteChangedFieldsMask"
   ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
   getFunction(
@@ -637,6 +681,20 @@ export interface QuoteModule extends BaseContract {
   ): TypedContractMethod<
     [actor: AddressLike, quoteId: BigNumberish],
     [bigint],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "rejectTradeAfterInitialFeed"
+  ): TypedContractMethod<
+    [actor: AddressLike, orderId: BigNumberish],
+    [
+      [string, string, bigint, bigint] & {
+        buyer: string;
+        seller: string;
+        buyerRefund: bigint;
+        sellerRefund: bigint;
+      }
+    ],
     "nonpayable"
   >;
   getFunction(

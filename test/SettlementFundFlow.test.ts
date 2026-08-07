@@ -23,6 +23,7 @@ describe("SettlementFundFlow", function () {
   const MARGIN_RATE = 1000;
   const MIN_MARGIN_RATE = 1000;
   const CREATION_FEE = ethers.parseEther("1");
+
   const HUGE = ethers.parseEther("1000000");
 
   async function deployFixture() {
@@ -41,7 +42,7 @@ describe("SettlementFundFlow", function () {
     await config.waitForDeployment();
     await config.connect(admin).setUsdtAddress(await usdt.getAddress());
 
-    const VaultManager = await ethers.getContractFactory("VaultManager");
+    const VaultManager = await ethers.getContractFactory("VaultManagerV2");
     vaultManager = await upgrades.deployProxy(VaultManager, [await config.getAddress(), admin.address], { kind: "uups" });
     await vaultManager.waitForDeployment();
 
@@ -187,6 +188,7 @@ describe("SettlementFundFlow", function () {
 
   async function moveToLive(orderId: number, price = "2000") {
     await optionsCore.connect(admin).processFeedCallback(orderId, 0, ethers.parseEther(price));
+    await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
   }
 
   async function requestFinalSettlement(orderId: number, finalPrice: string) {
@@ -211,7 +213,7 @@ describe("SettlementFundFlow", function () {
       await createRFQ();
 
       const buyerAfterCreate = await usdt.balanceOf(buyer.address);
-      expect(buyerBefore - buyerAfterCreate).to.equal(CREATION_FEE + ethers.parseEther("200"));
+      expect(buyerBefore - buyerAfterCreate).to.equal(CREATION_FEE + ethers.parseEther("210"));
 
       await time.increase(2 * 3600 + 1);
       await optionsCore.connect(buyer).cancelRFQ(1);
@@ -220,12 +222,39 @@ describe("SettlementFundFlow", function () {
       expect(order.status).to.equal(10);
 
       const buyerAfterCancel = await usdt.balanceOf(buyer.address);
-      expect(buyerAfterCancel - buyerAfterCreate).to.equal(ethers.parseEther("200"));
+      expect(buyerAfterCancel - buyerAfterCreate).to.equal(ethers.parseEther("210"));
+    });
+  });
+
+  describe("Buyer RFQ publication reserve", function () {
+    it("locks the maximum premium and trading fee, then converts the fee without a second allowance", async function () {
+      await deployFixture();
+      const buyerBefore = await usdt.balanceOf(buyer.address);
+
+      await createRFQ();
+
+      const buyerAfterCreate = await usdt.balanceOf(buyer.address);
+      const orderAfterCreate = await optionsCore.getOrder(1);
+      expect(orderAfterCreate.buyerPremiumReserve).to.equal(ethers.parseEther("210"));
+      expect(await vaultManager.userMarginBalance(buyer.address, await usdt.getAddress())).to.equal(ethers.parseEther("210"));
+      expect(buyerBefore - buyerAfterCreate).to.equal(CREATION_FEE + ethers.parseEther("210"));
+
+      await submitQuote(1);
+      await usdt.connect(buyer).approve(await vaultManager.getAddress(), 0);
+      await optionsCore.connect(buyer).acceptQuote(1);
+
+      const buyerAfterAccept = await usdt.balanceOf(buyer.address);
+      const orderAfterAccept = await optionsCore.getOrder(1);
+      expect(buyerAfterAccept).to.equal(buyerAfterCreate);
+      expect(orderAfterAccept.buyerPremiumReserve).to.equal(0);
+      expect(orderAfterAccept.premiumEscrowAmount).to.equal(ethers.parseEther("200"));
+      expect(await vaultManager.userMarginBalance(buyer.address, await usdt.getAddress())).to.equal(ethers.parseEther("200"));
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress())).to.equal(CREATION_FEE * 2n + ethers.parseEther("10"));
     });
   });
 
   describe("Buyer RFQ cancellation", function () {
-    it("refunds active seller quote margin when buyer cancels a quoting RFQ", async function () {
+    it("refunds only active seller quote margin when buyer cancels a quoting RFQ", async function () {
       await deployFixture();
       await createRFQ();
 
@@ -234,11 +263,48 @@ describe("SettlementFundFlow", function () {
 
       const marginAmount = ethers.parseEther("1000");
       const sellerAfterQuote = await usdt.balanceOf(seller.address);
-      expect(sellerBefore - sellerAfterQuote).to.equal(marginAmount);
+      expect(sellerBefore - sellerAfterQuote).to.equal(marginAmount + CREATION_FEE);
 
       await optionsCore.connect(buyer).cancelRFQ(1);
       const sellerAfterCancel = await usdt.balanceOf(seller.address);
-      expect(sellerAfterCancel).to.equal(sellerBefore);
+      expect(sellerAfterCancel).to.equal(sellerBefore - CREATION_FEE);
+    });
+
+    it("keeps the quote service fee after buyer rejection", async function () {
+      await deployFixture();
+      await createRFQ();
+
+      const sellerBefore = await usdt.balanceOf(seller.address);
+      await submitQuote(1);
+      await optionsCore.connect(buyer).rejectQuote(1);
+
+      expect(await usdt.balanceOf(seller.address)).to.equal(sellerBefore - CREATION_FEE);
+    });
+
+    it("keeps the quote service fee and releases margin after quote expiry", async function () {
+      await deployFixture();
+      await createRFQ();
+
+      const sellerBefore = await usdt.balanceOf(seller.address);
+      await submitQuote(1);
+      await time.increase(60 * 60 + 1);
+      await optionsCore.connect(seller).archiveQuote(1);
+
+      expect(await usdt.balanceOf(seller.address)).to.equal(sellerBefore - CREATION_FEE);
+    });
+
+    it("keeps the accepted quote margin locked through the initial-feed phase", async function () {
+      await deployFixture();
+      await createRFQ();
+
+      const sellerBefore = await usdt.balanceOf(seller.address);
+      await submitQuote(1);
+      const sellerAfterQuote = await usdt.balanceOf(seller.address);
+      await optionsCore.connect(buyer).acceptQuote(1);
+
+      expect(sellerBefore - sellerAfterQuote).to.equal(ethers.parseEther("1000") + CREATION_FEE);
+      expect(await usdt.balanceOf(seller.address)).to.equal(sellerAfterQuote);
+      expect(await vaultManager.userMarginBalance(seller.address, await usdt.getAddress())).to.equal(ethers.parseEther("1000"));
     });
   });
 

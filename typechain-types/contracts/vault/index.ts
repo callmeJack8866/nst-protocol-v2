@@ -3,3 +3,4 @@
 /* eslint-disable */
 import type * as vaultManagerSol from "./VaultManager.sol";
 export type { vaultManagerSol };
+export type { VaultManagerV2 } from "./VaultManagerV2";

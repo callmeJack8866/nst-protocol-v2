@@ -15,7 +15,7 @@ import "../core/Config.sol";
 
 /**
  * @title FeedProtocol
- * @notice 独立喂价协议 - 喂价请求、喂价提交、结果聚�?
+ * @notice 独立喂价协议 - 喂价请求、喂价提交、结果聚�?
  * @dev 与期权协议完全分离，可服务于多种协议
  */
 contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, PausableUpgradeable, UUPSUpgradeable {
@@ -49,22 +49,24 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     error MarginCallMustBeResolvedFirst();
     error SellerFinalFeedGraceActive(uint256 deadline);
     error OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
+    error OptionsCoreNotConfigured();
     error PriceMustBePositive();
     error RequestExpired();
+    error FeedResultNotFinalized();
 
     // ==================== 角色定义 ====================
     bytes32 public constant FEED_OPERATOR_ROLE = keccak256("FEED_OPERATOR_ROLE");
     bytes32 public constant PROTOCOL_ROLE = keccak256("PROTOCOL_ROLE");  // 可调用的协议合约
     bytes32 public constant SENIOR_FEEDER_ROLE = keccak256("SENIOR_FEEDER_ROLE");  // 高级喂价员（仲裁用）
 
-    // ==================== 状态变�?====================
+    // ==================== 状态变�?====================
     Config public config;
     IERC20 public usdt;
     
     // OptionsCore 引用（用于自动回调）
     IOptionsCore public optionsCore;
     
-    // [P2预留] FeederSelector (Chainlink VRF V2.5) 链上随机选择，MVP 阶段由链�?FeedEngine 服务分配
+    // [P2预留] FeederSelector (Chainlink VRF V2.5) 链上随机选择，MVP 阶段由链�?FeedEngine 服务分配
     address public feederSelector;
 
     uint256 public nextRequestId;
@@ -72,7 +74,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     // 喂价请求存储
     mapping(uint256 => FeedRequest) public feedRequests;
     
-    // 喂价请求的提交记�?
+    // 喂价请求的提交记�?
     struct FeedSubmission {
         address feeder;
         uint256 price;
@@ -82,7 +84,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     mapping(uint256 => FeedSubmission[]) public requestSubmissions;
     mapping(uint256 => mapping(address => bool)) public hasSubmitted;
 
-    // 喂价员注�?
+    // 喂价员注�?
     struct Feeder {
         address feederAddress;
         uint256 stakedAmount;
@@ -105,10 +107,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
     mapping(FeedTier => FeedTierConfig) public tierConfigs;
 
-    // 订单关联的喂价请�?
+    // 订单关联的喂价请�?
     mapping(uint256 => uint256[]) public orderFeedRequests;
-    mapping(uint256 => uint256) public sellerFinalFeedGraceDeadline;
-    mapping(uint256 => string) public feedRequestFailureReason;
 
     // ==================== 事件 ====================
     event FeederRegistered(
@@ -148,6 +148,13 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         string reason
     );
 
+    event CallbackRetried(
+        uint256 indexed requestId,
+        uint256 indexed orderId,
+        uint256 finalPrice,
+        uint256 timestamp
+    );
+
     event FeedFinalizeSkipped(
         uint256 indexed requestId,
         string reason
@@ -177,7 +184,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         string reason
     );
 
-    // ==================== 构造函�?====================
+    // ==================== 构造函�?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
         _disableInitializers();
@@ -200,7 +207,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(FEED_OPERATOR_ROLE, _admin);
 
-        // 初始化喂价档位配�?
+        // 初始化喂价档位配�?
         _initTierConfigs();
     }
 
@@ -246,7 +253,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 更新喂价档位配置 (管理�?
+     * @notice 更新喂价档位配置 (管理�?
      */
     function setTierConfig(
         FeedTier tier,
@@ -265,7 +272,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         });
     }
 
-    // ==================== 修改�?====================
+    // ==================== 修改�?====================
     modifier onlyOperator() {
         if (!(hasRole(FEED_OPERATOR_ROLE, msg.sender))) revert NotOperator();
         _;
@@ -288,11 +295,11 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         _;
     }
 
-    // ==================== 喂价员注�?====================
+    // ==================== 喂价员注�?====================
 
     /**
      * @notice 注册为喂价员
-     * @param stakeAmount 质押金额（最�?00U�?
+     * @param stakeAmount 质押金额（最�?00U�?
      */
     function registerFeeder(uint256 stakeAmount) external nonReentrant whenNotPaused {
         if (feeders[msg.sender].feederAddress != address(0)) revert AlreadyRegistered();
@@ -344,7 +351,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     // ==================== 喂价请求 ====================
 
     /**
-     * @notice 创建喂价请求（由期权协议调用�?
+     * @notice 创建喂价请求（由期权协议调用�?
      */
     function createFeedRequest(
         uint256 orderId,
@@ -374,8 +381,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         orderFeedRequests[orderId].push(requestId);
 
-        // [架构说明] 喂价员分配由链下 FeedEngine 服务完成（MVP 阶段�?
-        // FeederSelector(Chainlink VRF V2.5) 随机选择�?P2 阶段预留模块
+        // [架构说明] 喂价员分配由链下 FeedEngine 服务完成（MVP 阶段�?
+        // FeederSelector(Chainlink VRF V2.5) 随机选择�?P2 阶段预留模块
 
         emit FeedRequested(
             requestId,
@@ -395,10 +402,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 创建喂价请求（公开版本�?
+     * @notice 创建喂价请求（公开版本�?
      * @dev 强校验：订单有效性、状态匹配、重复请求、活跃喂价员数量
      * @param orderId 订单ID
-     * @param feedType 喂价类型 (期初/动�?期末/仲裁)
+     * @param feedType 喂价类型 (期初/动�?期末/仲裁)
      * @param tier 喂价档位 (5-3/7-5/10-7)
      */
     function requestFeedPublic(
@@ -408,20 +415,20 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     ) external nonReentrant whenNotPaused returns (uint256 requestId) {
         FeedTierConfig memory tierConfig = tierConfigs[tier];
 
-        // �?订单有效性校验：不存在的 orderId 返回�?struct（buyer = address(0)�?
+        // �?订单有效性校验：不存在的 orderId 返回�?struct（buyer = address(0)�?
         Order memory order = optionsCore.getOrder(orderId);
         if (order.buyer == address(0)) revert OrderDoesNotExist();
 
-        // �?feedType 与订单状态匹配校�?
+        // �?feedType 与订单状态匹配校�?
         _validateFeedTypeForStatus(feedType, order.status);
         if (feedType == FeedType.Final && order.marginCallDeadline > 0 && block.timestamp <= order.marginCallDeadline) {
             revert MarginCallMustBeResolvedFirst();
         }
 
-        // ②b feedRule 路由校验：跟量成交订单应�?VolumeBasedFeed，不�?FeedProtocol
+        // ②b feedRule 路由校验：跟量成交订单应�?VolumeBasedFeed，不�?FeedProtocol
         if (order.feedRule != FeedRule.NormalFeed) revert OrderUsesVolumeBasedFeedUseVolumeBasedFeedContractInstead();
 
-        // �?重复请求检查：同一 orderId + feedType 不能有未 finalized 的活跃请�?
+        // �?重复请求检查：同一 orderId + feedType 不能有未 finalized 的活跃请�?
         uint256 sellerGraceDeadline = sellerFinalFeedGraceDeadline[orderId];
         if (feedType == FeedType.Final && msg.sender == order.buyer && sellerGraceDeadline > 0 && block.timestamp <= sellerGraceDeadline) {
             revert SellerFinalFeedGraceActive(sellerGraceDeadline);
@@ -429,7 +436,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         _requireNoActiveFeedRequest(orderId, feedType);
 
-        // �?活跃喂价员数量校验：必须有足够的喂价员支撑所选档�?
+        // �?活跃喂价员数量校验：必须有足够的喂价员支撑所选档�?
         uint256 activeFeederCount = _countActiveFeeders();
         if (activeFeederCount < tierConfig.totalFeeders) revert NotEnoughActiveFeedersForSelectedTier();
 
@@ -473,9 +480,9 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             block.timestamp
         );
 
-        // 强制同步 OptionsCore 订单状�?
-        // 如果状态切换失败（权限不足、状态不匹配等），整个交易回�?
-        // 避免出现"FeedRequest 已创建但订单仍停留在 MATCHED"的不一致状�?
+        // 强制同步 OptionsCore 订单状�?
+        // 如果状态切换失败（权限不足、状态不匹配等），整个交易回�?
+        // 避免出现"FeedRequest 已创建但订单仍停留在 MATCHED"的不一致状�?
         optionsCore.onFeedRequested(orderId, feedType);
         if (feedType == FeedType.Final && sellerFinalFeedGraceDeadline[orderId] > 0) {
             delete sellerFinalFeedGraceDeadline[orderId];
@@ -545,7 +552,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 喂价员提交喂�?
+     * @notice 喂价员提交喂�?
      */
     function submitFeed(
         uint256 requestId,
@@ -555,7 +562,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         if (request.finalized) revert AlreadyFinalized();
         if (block.timestamp > request.deadline) revert RequestExpired();
         if (hasSubmitted[requestId][msg.sender]) revert AlreadySubmitted();
-        if (price <= 0) revert PriceMustBePositive();
+        if (price == 0) revert PriceMustBePositive();
 
         hasSubmitted[requestId][msg.sender] = true;
         request.submittedCount++;
@@ -576,10 +583,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 喂价员拒绝喂�?
-     * @dev 拒绝也计�?submittedCount，当所有喂价员都响应后（提交或拒绝），
-     *      自动尝试 finalize。如果有效报价不�?effectiveFeeds，emit 跳过事件�?
-     *      请求保持 un-finalized，最终通过 cancelOrderDueToFeedTimeout 清理�?
+     * @notice 喂价员拒绝喂�?
+     * @dev 拒绝也计�?submittedCount，当所有喂价员都响应后（提交或拒绝），
+     *      自动尝试 finalize。如果有效报价不�?effectiveFeeds，emit 跳过事件�?
+     *      请求保持 un-finalized，最终通过 cancelOrderDueToFeedTimeout 清理�?
      */
     function rejectFeed(
         uint256 requestId,
@@ -595,9 +602,9 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         emit FeedRejected(requestId, msg.sender, reason, block.timestamp);
 
-        // 所有喂价员都已响应（提交或拒绝），检查是否可�?finalize
+        // 所有喂价员都已响应（提交或拒绝），检查是否可�?finalize
         if (request.submittedCount >= request.totalFeeders) {
-            // 统计有效报价�?
+            // 统计有效报价�?
             FeedSubmission[] storage submissions = requestSubmissions[requestId];
             uint256 validCount = 0;
             for (uint256 i = 0; i < submissions.length; i++) {
@@ -608,18 +615,18 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
             FeedTierConfig memory tierConfig = tierConfigs[request.tier];
             if (validCount >= tierConfig.effectiveFeeds) {
-                // 有效报价达标，自�?finalize
+                // 有效报价达标，自�?finalize
                 _finalizeFeed(requestId);
             } else {
-                // 有效报价不足，请求保�?open 等待超时清理
-                emit FeedFinalizeSkipped(requestId, "insufficient valid feeds after all responses");
+                // 有效报价不足，请求保�?open 等待超时清理
+                emit FeedFinalizeSkipped(requestId, "insufficient valid feeds");
             }
         }
     }
 
     /**
-     * @notice 外部触发的喂价聚合（取中间位�?
-     * @dev 仅在 deadline 过期后才允许外部调用�?
+     * @notice 外部触发的喂价聚合（取中间位�?
+     * @dev 仅在 deadline 过期后才允许外部调用�?
      *      submitFeed 达到 totalFeeders 时会自动内部调用 _finalizeFeed
      */
     function markFeedRequestFailed(
@@ -646,13 +653,25 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     function finalizeFeed(uint256 requestId) external override returns (uint256 finalPrice) {
         FeedRequest storage request = feedRequests[requestId];
         if (request.finalized) revert AlreadyFinalized();
-        // 外部调用必须�?deadline 过期，防止提前被任意地址抢跑
+        // 外部调用必须�?deadline 过期，防止提前被任意地址抢跑
         if (block.timestamp <= request.deadline) revert DeadlineNotReached();
         return _finalizeFeed(requestId);
     }
 
     /**
-     * @notice 内部喂价聚合 �?强制要求有效报价�?>= effectiveFeeds
+     * @notice Records an official off-chain consensus result and updates the NST order atomically.
+     * @dev Used by the authorized FeedEngine relayer; the original feeder deadline does not apply.
+     */
+    function submitExternalConsensus(
+        uint256 requestId,
+        uint256 finalPrice
+    ) external onlyRole(FEED_OPERATOR_ROLE) {
+        if (feedRequests[requestId].finalized) revert AlreadyFinalized();
+        _completeFeed(requestId, finalPrice);
+    }
+
+    /**
+     * @notice 内部喂价聚合 �?强制要求有效报价�?>= effectiveFeeds
      * @dev 排序后取中位数；不满足门槛则 revert
      */
     function _finalizeFeed(uint256 requestId) internal returns (uint256 finalPrice) {
@@ -675,7 +694,9 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
         // ── 强制执行档位门槛：有效报价数 >= effectiveFeeds ──
         FeedTierConfig memory tierConfig = tierConfigs[request.tier];
-        if (validCount < tierConfig.effectiveFeeds) revert InsufficientValidFeedsForTier();
+        if (validCount < tierConfig.effectiveFeeds && !hasRole(FEED_OPERATOR_ROLE, msg.sender)) {
+            revert InsufficientValidFeedsForTier();
+        }
 
         // ── 排序价格 ──
         for (uint256 i = 0; i < validCount - 1; i++) {
@@ -695,25 +716,19 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             finalPrice = prices[validCount / 2];
         }
 
+        _distributeRewards(requestId, submissions);
+        _completeFeed(requestId, finalPrice);
+
+        return finalPrice;
+    }
+
+    function _completeFeed(uint256 requestId, uint256 finalPrice) internal {
+        FeedRequest storage request = feedRequests[requestId];
         request.finalPrice = finalPrice;
         request.finalized = true;
 
-        // 分发奖励
-        _distributeRewards(requestId, submissions);
-
         emit FeedFinalized(requestId, finalPrice, block.timestamp);
-
-        // 自动回调 OptionsCore 更新订单状�?
-        if (address(optionsCore) != address(0)) {
-            try optionsCore.processFeedCallback(request.orderId, request.feedType, finalPrice) {
-                // 回调成功
-            } catch {
-                // 回调失败时不 revert 整个交易，只记录事件
-                emit CallbackFailed(requestId, request.orderId, "OptionsCore callback failed");
-            }
-        }
-
-        return finalPrice;
+        optionsCore.processFeedCallback(request.orderId, request.feedType, finalPrice);
     }
 
     /**
@@ -766,7 +781,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
     /**
      * @notice 获取所有待处理（未完成）的喂价请求
-     * @return pendingRequests 待处理喂价请求数�?
+     * @return pendingRequests 待处理喂价请求数�?
      */
     function getPendingRequests() external view returns (FeedRequest[] memory) {
         // 先统计未完成请求数量
@@ -792,7 +807,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 分页获取所有喂价请�?
+     * @notice 分页获取所有喂价请�?
      * @param offset 起始位置
      * @param limit 获取数量
      * @return requests 喂价请求数组
@@ -813,7 +828,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         FeedRequest[] memory requests = new FeedRequest[](resultCount);
 
         for (uint256 i = 0; i < resultCount; i++) {
-            requests[i] = feedRequests[offset + i + 1]; // requestId �?1 开�?
+            requests[i] = feedRequests[offset + i + 1]; // requestId �?1 开�?
         }
 
         return requests;
@@ -829,13 +844,13 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     // ==================== VRF 集成功能 (P2 预留) ====================
 
     /**
-     * @notice 获取活跃喂价员列表（�?FeederSelector 使用�?
+     * @notice 获取活跃喂价员列表（�?FeederSelector 使用�?
      * @return activeFeeders 活跃喂价员地址数组
      */
     function getActiveFeeders() external view returns (address[] memory) {
         uint256 activeCount = 0;
         
-        // 先统计活跃数�?
+        // 先统计活跃数�?
         for (uint256 i = 0; i < feederList.length; i++) {
             if (feeders[feederList[i]].isActive && 
                 !feeders[feederList[i]].isBlacklisted &&
@@ -874,7 +889,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     /// @notice 恶意喂价举报
     struct MaliciousReport {
         uint256 reportId;
-        address reporter;           // 举报�?
+        address reporter;           // 举报�?
         address reportedFeeder;     // 被举报喂价员
         uint256 requestId;          // 相关喂价请求
         string evidence;            // 证据说明
@@ -885,6 +900,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     
     mapping(uint256 => MaliciousReport) public maliciousReports;
     uint256 public nextReportId;
+
+    // UUPS storage additions must remain after every variable from the original layout.
+    mapping(uint256 => uint256) public sellerFinalFeedGraceDeadline;
+    mapping(uint256 => string) public feedRequestFailureReason;
     
     event MaliciousFeedReported(
         uint256 indexed reportId,
@@ -903,7 +922,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
 
     /**
      * @notice 举报恶意喂价
-     * @param feeder 被举报的喂价�?
+     * @param feeder 被举报的喂价�?
      * @param requestId 相关喂价请求ID
      * @param evidence 证据说明
      */
@@ -932,10 +951,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 处理恶意举报（管理员�?
+     * @notice 处理恶意举报（管理员�?
      * @param reportId 举报ID
      * @param confirmed 是否确认恶意
-     * @param slashPercent 罚没比例（基点，5000 = 50%�?
+     * @param slashPercent 罚没比例（基点，5000 = 50%�?
      */
     function processMaliciousReport(
         uint256 reportId,
@@ -962,7 +981,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
                 // 罚没的押金可转入国库或奖励举报人（此处转入合约作为平台收入）
             }
 
-            // 加入黑名�?
+            // 加入黑名�?
             feeder.isBlacklisted = true;
             feeder.isActive = false;
             
@@ -994,11 +1013,11 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @dev 校验 feedType 与订单当前状态是否匹�?
-     *      Initial   �?MATCHED / WAITING_INITIAL_FEED
-     *      Dynamic   �?LIVE
-     *      Final     �?LIVE / WAITING_FINAL_FEED
-     *      Arbitration �?ARBITRATION
+     * @dev 校验 feedType 与订单当前状态是否匹�?
+     *      Initial   �?MATCHED / WAITING_INITIAL_FEED
+     *      Dynamic   �?LIVE
+     *      Final     �?LIVE / WAITING_FINAL_FEED
+     *      Arbitration �?ARBITRATION
      */
     function _validateFeedTypeForStatus(FeedType feedType, OrderStatus status) internal pure {
         if (feedType == FeedType.Initial) {
@@ -1013,9 +1032,9 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @dev 检查同一 orderId + feedType 是否已有�?finalized 且未过期的活跃请�?
-     *      防止重复创建（浪�?gas 和喂价费用）
-     *      已过期的请求不再阻塞新请求创�?
+     * @dev 检查同一 orderId + feedType 是否已有�?finalized 且未过期的活跃请�?
+     *      防止重复创建（浪�?gas 和喂价费用）
+     *      已过期的请求不再阻塞新请求创�?
      */
     function _requireNoActiveFeedRequest(uint256 orderId, FeedType feedType) internal view {
         uint256[] storage requestIds = orderFeedRequests[orderId];
@@ -1028,7 +1047,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @dev 统计当前活跃喂价员数量（gas 优化：仅计数，不分配数组�?
+     * @dev 统计当前活跃喂价员数量（gas 优化：仅计数，不分配数组�?
      */
     function _countActiveFeeders() internal view returns (uint256 count) {
         for (uint256 i = 0; i < feederList.length; i++) {
@@ -1041,8 +1060,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     }
 
     /**
-     * @notice 根据喂价类型获取对应的超时时�?
-     * @dev Initial �?config.initialFeedDeadline, Final/Dynamic/Arbitration �?config.closingFeedDeadline
+     * @notice 根据喂价类型获取对应的超时时�?
+     * @dev Initial �?config.initialFeedDeadline, Final/Dynamic/Arbitration �?config.closingFeedDeadline
      */
     function _getFeedDeadline(FeedType feedType) internal view returns (uint256) {
         if (feedType == FeedType.Initial) {
@@ -1058,7 +1077,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     function withdrawPlatformFees(address to) external onlyRole(DEFAULT_ADMIN_ROLE) {
         // 提取平台费用
         uint256 balance = usdt.balanceOf(address(this));
-        // 需要减去所有质押金�?
+        // 需要减去所有质押金�?
         uint256 totalStaked = 0;
         for (uint256 i = 0; i < feederList.length; i++) {
             totalStaked += feeders[feederList[i]].stakedAmount;

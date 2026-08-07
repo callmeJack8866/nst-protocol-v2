@@ -209,7 +209,7 @@ describe("VolumeBasedFeed", function () {
             1 // feedRule=VolumeBasedFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 700, sellerMarginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sellerMaintenanceMarginRate, 0, 0, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 700, sellerMarginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sellerMaintenanceMarginRate, 0, 0, 0, 0, 0);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -304,7 +304,7 @@ describe("VolumeBasedFeed", function () {
                 0 // feedRule=NormalFeed
             );
             const orderId = Number(await optionsCore.nextOrderId()) - 1;
-            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+            await optionsCore.connect(seller).submitQuote(orderId, 700, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             const quoteId = Number(await optionsCore.nextQuoteId()) - 1;
             await optionsCore.connect(buyer).acceptQuote(quoteId);
 
@@ -330,7 +330,7 @@ describe("VolumeBasedFeed", function () {
             const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
             // 此时状态应为 MATCHED (2)
             const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(2); // MATCHED
+            expect(order.status).to.equal(3); // WAITING_INITIAL_FEED
 
             await expect(
                 vbf.connect(seller).submitSuggestedPrice(
@@ -421,6 +421,7 @@ describe("VolumeBasedFeed", function () {
 
             // Feeder approve → Initial finalized → 订单变 LIVE
             await vbf.connect(feeder).approvePrice(reqId1);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
 
             // 此时订单状态应为 LIVE（通过回调）
             const order = await optionsCore.getOrder(orderId);
@@ -448,6 +449,7 @@ describe("VolumeBasedFeed", function () {
             );
             const reqId = Number(await vbf.nextRequestId()) - 1;
             await vbf.connect(feeder).approvePrice(reqId);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
 
             await marginCallManager.connect(admin).triggerMarginCall(orderId, true);
 
@@ -471,6 +473,7 @@ describe("VolumeBasedFeed", function () {
             );
             const initialReqId = Number(await vbf.nextRequestId()) - 1;
             await vbf.connect(feeder).approvePrice(initialReqId);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
 
             await expect(
                 vbf.connect(seller).submitSuggestedPrice(
@@ -545,7 +548,10 @@ describe("VolumeBasedFeed", function () {
                 .to.emit(vbf, "PriceApproved");
 
             // 回调成功：订单应变为 LIVE
-            const order = await optionsCore.getOrder(orderId);
+            let order = await optionsCore.getOrder(orderId);
+            expect(order.status).to.equal(2); // MATCHED, waiting for seller confirmation
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(4); // LIVE
 
             // 请求状态应为 Finalized
@@ -600,6 +606,7 @@ describe("VolumeBasedFeed", function () {
             const { orderId, reqId } = await submitAndGetReqId(vbf, optionsCore, buyer, seller);
 
             await vbf.connect(feeder).approvePrice(reqId);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             let order = await optionsCore.getOrder(orderId);
             expect(order.status).to.equal(4); // LIVE
 

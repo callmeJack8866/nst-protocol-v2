@@ -12,6 +12,10 @@ import "../storage/OrderBook.sol";
 import "../vault/VaultManager.sol";
 import "../core/Config.sol";
 
+interface ILockedFeeVault {
+    function collectLockedFee(address user, address token, uint256 amount, string calldata feeType) external;
+}
+
 contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
     bytes32 public constant CORE_ROLE = keccak256("CORE_ROLE");
 
@@ -49,6 +53,10 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     error InvalidProfitShareRate();
     error SellerAlreadyQuotedThisRFQ();
     error SeatCannotTakeOrder();
+    error BuyerExecutionRulesAreImmutable();
+    error InsufficientBuyerReserve();
+    error InitialFeedPriceNotReady();
+    error OrderNotPendingSellerConfirmation();
 
     uint256 private constant MAX_PROFIT_SHARE_RATE = 10000;
     uint256 private constant CHANGED_PREMIUM_RATE = 1 << 0;
@@ -82,6 +90,17 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     }
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    function _orderExpiresAt(Order memory order) private view returns (uint256) {
+        if (order.createdAt == 0) {
+            return order.expiryTimestamp;
+        }
+        uint256 rfqExpiresAt = order.createdAt + config.rfqValidityPeriod();
+        if (order.expiryTimestamp > 0 && order.expiryTimestamp < rfqExpiresAt) {
+            return order.expiryTimestamp;
+        }
+        return rfqExpiresAt;
+    }
 
     function _refreshOrderQuoteState(uint256 orderId) private {
         Order memory order = orderBook.getOrder(orderId);
@@ -122,7 +141,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     ) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 quoteId) {
         Order memory order = orderBook.getOrder(orderId);
         if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
-        uint256 orderExpiresAt = order.createdAt + config.rfqValidityPeriod();
+        uint256 orderExpiresAt = _orderExpiresAt(order);
         uint256 quoteExpiresAt = block.timestamp + config.quoteValidityPeriod();
         if (quoteExpiresAt > orderExpiresAt) quoteExpiresAt = orderExpiresAt;
         if (block.timestamp > orderExpiresAt) revert OrderExpired();
@@ -150,6 +169,11 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (!isSeatSeller && marginRate < config.minMarginRate()) revert MarginRateBelowConfigMinimum();
         if (premiumRate > order.maxPremiumRate) revert PremiumRateTooHigh();
         if (order.buyerMaxOvernightRateBp > 0 && overnightRateBp > order.buyerMaxOvernightRateBp) revert OvernightRateTooHigh();
+        if (
+            liquidationRule != order.liquidationRule ||
+            consecutiveDays != order.consecutiveDays ||
+            dailyLimitPercent != order.dailyLimitPercent
+        ) revert BuyerExecutionRulesAreImmutable();
         if (!isSeatSeller && marginRate < order.minMarginRate) revert MarginRateTooLow();
         if (order.contractStructure != ContractStructure.WinWinStructure && profitShareRate != 0) revert InvalidProfitShareRate();
         if (profitShareRate > MAX_PROFIT_SHARE_RATE) revert InvalidProfitShareRate();
@@ -163,6 +187,12 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 effectiveSellerMaintenanceMarginRate = isSeatSeller ? 0 : (sellerMaintenanceMarginRate == 0 ? order.sellerMaintenanceMarginRate : sellerMaintenanceMarginRate);
         uint256 effectiveSellerLiquidationMarginRate = isSeatSeller ? 0 : (sellerLiquidationMarginRate == 0 ? order.sellerLiquidationMarginRate : sellerLiquidationMarginRate);
         uint256 effectiveSellerWithdrawableMarginRate = isSeatSeller ? 0 : (sellerWithdrawableMarginRate == 0 ? order.sellerWithdrawableMarginRate : sellerWithdrawableMarginRate);
+
+        // The quote service fee is paid when the quote is submitted and is
+        // intentionally not part of quote.marginAmount. Cancellation, expiry,
+        // rejection, or losing to another quote therefore releases only the
+        // performance margin while the service fee remains collected.
+        vaultManager.collectFee(actor, address(usdt), config.creationFee(), "quote_service_fee");
         if (marginAmount > 0) {
             vaultManager.depositMargin(actor, address(usdt), marginAmount);
         }
@@ -187,9 +217,9 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         quote.sellerMaintenanceMarginRate = effectiveSellerMaintenanceMarginRate;
         quote.sellerLiquidationMarginRate = effectiveSellerLiquidationMarginRate;
         quote.sellerWithdrawableMarginRate = effectiveSellerWithdrawableMarginRate;
-        quote.liquidationRule = liquidationRule;
-        quote.consecutiveDays = consecutiveDays;
-        quote.dailyLimitPercent = dailyLimitPercent;
+        quote.liquidationRule = order.liquidationRule;
+        quote.consecutiveDays = order.consecutiveDays;
+        quote.dailyLimitPercent = order.dailyLimitPercent;
         quote.createdAt = block.timestamp;
         quote.expiresAt = quoteExpiresAt;
         quote.status = QuoteStatus.Active;
@@ -232,10 +262,13 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
         Order memory order = orderBook.getOrder(quote.orderId);
         if (actor != order.buyer) revert NotBuyer();
-        if (block.timestamp > order.createdAt + config.rfqValidityPeriod()) revert OrderExpired();
+        if (block.timestamp > _orderExpiresAt(order)) revert OrderExpired();
         if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
-        order.status = OrderStatus.MATCHED;
+        // Buyer acceptance locks the selected quote and immediately enters the
+        // initial-feed phase. The order is not LIVE until the seller confirms
+        // the returned anchor price.
+        order.status = OrderStatus.WAITING_INITIAL_FEED;
         order.seller = quote.seller;
         order.premiumRate = quote.premiumRate;
         order.premiumAmount = quote.premiumAmount;
@@ -255,19 +288,42 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order.sellerMaintenanceMarginRate = quote.sellerMaintenanceMarginRate;
         order.sellerLiquidationMarginRate = quote.sellerLiquidationMarginRate;
         order.sellerWithdrawableMarginRate = quote.sellerWithdrawableMarginRate;
-        order.liquidationRule = quote.liquidationRule;
-        order.consecutiveDays = quote.consecutiveDays;
-        order.dailyLimitPercent = quote.dailyLimitPercent;
+        // Reuse matchedAt as the provisional acceptance timestamp until the
+        // seller confirms the feed price. The confirmation path overwrites it
+        // with the official trade timestamp.
         order.matchedAt = block.timestamp;
 
+        uint256 tradingFee = (order.notionalUSDT * config.tradingFeeRate()) / 10000;
         order.premiumEscrowAmount = quote.premiumAmount;
-        if (order.buyerPremiumReserve > quote.premiumAmount) {
-            vaultManager.withdrawMargin(actor, address(usdt), order.buyerPremiumReserve - quote.premiumAmount);
+
+        // New RFQs reserve both the maximum premium and the trading fee at
+        // publication. Legacy RFQs reserved only the maximum premium, so keep
+        // the transferFrom fallback for orders created before this upgrade.
+        uint256 requiredLockedFunds = quote.premiumAmount + tradingFee;
+        if (order.buyerPremiumReserve >= requiredLockedFunds) {
+            uint256 reserveRefund = order.buyerPremiumReserve - requiredLockedFunds;
+            if (tradingFee > 0) {
+                try ILockedFeeVault(address(vaultManager)).collectLockedFee(actor, address(usdt), tradingFee, "trading_fee") {
+                } catch {
+                    // Compatibility for a VaultManager implementation that has
+                    // not yet been upgraded: release and immediately collect
+                    // the same amount so the buyer's net debit stays unchanged.
+                    vaultManager.withdrawMargin(actor, address(usdt), tradingFee);
+                    vaultManager.collectFee(actor, address(usdt), tradingFee, "trading_fee");
+                }
+            }
+            if (reserveRefund > 0) {
+                vaultManager.withdrawMargin(actor, address(usdt), reserveRefund);
+            }
+        } else {
+            if (order.buyerPremiumReserve < quote.premiumAmount) revert InsufficientBuyerReserve();
+            uint256 premiumRefund = order.buyerPremiumReserve - quote.premiumAmount;
+            if (premiumRefund > 0) {
+                vaultManager.withdrawMargin(actor, address(usdt), premiumRefund);
+            }
+            vaultManager.collectFee(actor, address(usdt), tradingFee, "trading_fee");
         }
         order.buyerPremiumReserve = 0;
-
-        uint256 tradingFee = (order.notionalUSDT * config.tradingFeeRate()) / 10000;
-        vaultManager.collectFee(actor, address(usdt), tradingFee, "trading_fee");
 
         Quote[] memory allQuotes = orderBook.getQuotes(order.orderId);
         for (uint256 i = 0; i < allQuotes.length; i++) {
@@ -294,6 +350,57 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         return (order.orderId, quote.seller);
     }
 
+    function confirmTradeAfterInitialFeed(address actor, uint256 orderId)
+        external
+        onlyRole(CORE_ROLE)
+        nonReentrant
+        returns (address buyer, address seller)
+    {
+        Order memory order = orderBook.getOrder(orderId);
+        if (actor != order.seller) revert NotSeller();
+        if (order.status != OrderStatus.MATCHED) revert OrderNotPendingSellerConfirmation();
+        if (order.strikePrice == 0 || order.lastFeedPrice == 0) revert InitialFeedPriceNotReady();
+
+        order.status = OrderStatus.LIVE;
+        order.matchedAt = block.timestamp;
+        orderBook.setOrder(orderId, order);
+        return (order.buyer, order.seller);
+    }
+
+    function rejectTradeAfterInitialFeed(address actor, uint256 orderId)
+        external
+        onlyRole(CORE_ROLE)
+        nonReentrant
+        returns (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund)
+    {
+        Order memory order = orderBook.getOrder(orderId);
+        if (actor != order.seller) revert NotSeller();
+        if (order.status != OrderStatus.MATCHED) revert OrderNotPendingSellerConfirmation();
+        if (order.strikePrice == 0 || order.lastFeedPrice == 0) revert InitialFeedPriceNotReady();
+
+        buyer = order.buyer;
+        seller = order.seller;
+        buyerRefund = order.premiumEscrowAmount + order.buyerCurrentMargin;
+        sellerRefund = order.currentMargin;
+
+        order.premiumEscrowAmount = 0;
+        order.buyerCurrentMargin = 0;
+        order.currentMargin = 0;
+        order.status = OrderStatus.CANCELLED;
+        order.settledAt = block.timestamp;
+        orderBook.setOrder(orderId, order);
+
+        if (buyerRefund > 0) {
+            vaultManager.withdrawMargin(buyer, address(usdt), buyerRefund);
+        }
+        if (sellerRefund > 0) {
+            vaultManager.withdrawMargin(seller, address(usdt), sellerRefund);
+        }
+        if (order.sellerType == SellerType.SeatSeller) {
+            seatManager.updateExposure(seller, order.notionalUSDT, false);
+        }
+    }
+
     function rejectQuote(address actor, uint256 quoteId) external onlyRole(CORE_ROLE) nonReentrant returns (uint256 orderId) {
         Quote memory quote = orderBook.getQuote(quoteId);
         if (quote.status != QuoteStatus.Active) revert QuoteNotActive();
@@ -301,7 +408,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         Order memory order = orderBook.getOrder(quote.orderId);
         if (actor != order.buyer) revert NotBuyer();
         if (order.status != OrderStatus.RFQ_CREATED && order.status != OrderStatus.QUOTING) revert OrderNotAcceptingQuotes();
-        if (block.timestamp > order.createdAt + config.rfqValidityPeriod()) revert OrderExpired();
+        if (block.timestamp > _orderExpiresAt(order)) revert OrderExpired();
         if (block.timestamp > quote.expiresAt) revert QuoteExpired();
 
         quote.status = QuoteStatus.Rejected;

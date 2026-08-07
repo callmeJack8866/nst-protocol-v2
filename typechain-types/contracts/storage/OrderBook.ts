@@ -300,6 +300,7 @@ export interface OrderBookInterface extends Interface {
       | "createQuote"
       | "getBuyerOrders"
       | "getOrder"
+      | "getOrderAssetCategory"
       | "getQuote"
       | "getQuotes"
       | "getRoleAdmin"
@@ -314,6 +315,7 @@ export interface OrderBookInterface extends Interface {
       | "revokeRole"
       | "setBuyerMargin"
       | "setOrder"
+      | "setOrderAssetCategory"
       | "setOrderDividend"
       | "setOrderFinalFeedRequestedAt"
       | "setOrderMargin"
@@ -335,6 +337,7 @@ export interface OrderBookInterface extends Interface {
       | "AdminChanged"
       | "BeaconUpgraded"
       | "Initialized"
+      | "OrderAssetCategorySet"
       | "RoleAdminChanged"
       | "RoleGranted"
       | "RoleRevoked"
@@ -371,6 +374,10 @@ export interface OrderBookInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "getOrder",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getOrderAssetCategory",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -428,6 +435,10 @@ export interface OrderBookInterface extends Interface {
   encodeFunctionData(
     functionFragment: "setOrder",
     values: [BigNumberish, OrderStruct]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "setOrderAssetCategory",
+    values: [BigNumberish, string]
   ): string;
   encodeFunctionData(
     functionFragment: "setOrderDividend",
@@ -515,6 +526,10 @@ export interface OrderBookInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getOrderAssetCategory",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "getQuote", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "getQuotes", data: BytesLike): Result;
   decodeFunctionResult(
@@ -550,6 +565,10 @@ export interface OrderBookInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "setOrder", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "setOrderAssetCategory",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "setOrderDividend",
     data: BytesLike
@@ -632,6 +651,19 @@ export namespace InitializedEvent {
   export type OutputTuple = [version: bigint];
   export interface OutputObject {
     version: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace OrderAssetCategorySetEvent {
+  export type InputTuple = [orderId: BigNumberish, assetCategory: string];
+  export type OutputTuple = [orderId: bigint, assetCategory: string];
+  export interface OutputObject {
+    orderId: bigint;
+    assetCategory: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -788,6 +820,12 @@ export interface OrderBook extends BaseContract {
     "view"
   >;
 
+  getOrderAssetCategory: TypedContractMethod<
+    [orderId: BigNumberish],
+    [string],
+    "view"
+  >;
+
   getQuote: TypedContractMethod<
     [quoteId: BigNumberish],
     [QuoteStructOutput],
@@ -848,6 +886,12 @@ export interface OrderBook extends BaseContract {
 
   setOrder: TypedContractMethod<
     [orderId: BigNumberish, orderData: OrderStruct],
+    [void],
+    "nonpayable"
+  >;
+
+  setOrderAssetCategory: TypedContractMethod<
+    [orderId: BigNumberish, assetCategory: string],
     [void],
     "nonpayable"
   >;
@@ -985,6 +1029,9 @@ export interface OrderBook extends BaseContract {
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;
   getFunction(
+    nameOrSignature: "getOrderAssetCategory"
+  ): TypedContractMethod<[orderId: BigNumberish], [string], "view">;
+  getFunction(
     nameOrSignature: "getQuote"
   ): TypedContractMethod<[quoteId: BigNumberish], [QuoteStructOutput], "view">;
   getFunction(
@@ -1051,6 +1098,13 @@ export interface OrderBook extends BaseContract {
     nameOrSignature: "setOrder"
   ): TypedContractMethod<
     [orderId: BigNumberish, orderData: OrderStruct],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "setOrderAssetCategory"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, assetCategory: string],
     [void],
     "nonpayable"
   >;
@@ -1175,6 +1229,13 @@ export interface OrderBook extends BaseContract {
     InitializedEvent.OutputObject
   >;
   getEvent(
+    key: "OrderAssetCategorySet"
+  ): TypedContractEvent<
+    OrderAssetCategorySetEvent.InputTuple,
+    OrderAssetCategorySetEvent.OutputTuple,
+    OrderAssetCategorySetEvent.OutputObject
+  >;
+  getEvent(
     key: "RoleAdminChanged"
   ): TypedContractEvent<
     RoleAdminChangedEvent.InputTuple,
@@ -1235,6 +1296,17 @@ export interface OrderBook extends BaseContract {
       InitializedEvent.InputTuple,
       InitializedEvent.OutputTuple,
       InitializedEvent.OutputObject
+    >;
+
+    "OrderAssetCategorySet(uint256,string)": TypedContractEvent<
+      OrderAssetCategorySetEvent.InputTuple,
+      OrderAssetCategorySetEvent.OutputTuple,
+      OrderAssetCategorySetEvent.OutputObject
+    >;
+    OrderAssetCategorySet: TypedContractEvent<
+      OrderAssetCategorySetEvent.InputTuple,
+      OrderAssetCategorySetEvent.OutputTuple,
+      OrderAssetCategorySetEvent.OutputObject
     >;
 
     "RoleAdminChanged(bytes32,bytes32,bytes32)": TypedContractEvent<

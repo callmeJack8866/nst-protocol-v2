@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { usdtToNumber } from '../utils/transformers';
@@ -6,9 +6,9 @@ import { useOptions } from '../hooks';
 import { useSeatManager } from '../hooks/useSeatManager';
 import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
+import { useToast } from '../components/Toast';
 import OrderDetailModal from '../components/OrderDetailModal';
 import QuoteSubmissionConfirmModal from '../components/QuoteSubmissionConfirmModal';
-import NstSelect from '../components/NstSelect';
 import { getQuoteSubmissionRoute } from '../utils/quoteRouting';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
@@ -19,6 +19,7 @@ interface RFQOrder {
   seller?: string;
   underlyingName: string;
   underlyingCode: string;
+  assetCategory?: string;
   market: string;
   country: string;
   refPrice: string;
@@ -57,6 +58,22 @@ interface RFQOrder {
   status: string;
   createdAt: number;
   settlementCurrency?: string;
+  buyerPremiumReserve?: bigint;
+}
+
+interface RFQQuote {
+  quoteId: number;
+  seller: string;
+  sellerType?: number;
+  premiumRate?: number;
+  premiumAmount?: bigint;
+  marginRate?: number;
+  marginAmount?: bigint;
+  overnightRateBp?: number;
+  profitShareRate?: number;
+  createdAt?: number;
+  expiresAt?: number;
+  status?: number;
 }
 
 type SortMode = 'newest' | 'oldest' | 'notional_desc' | 'notional_asc';
@@ -67,6 +84,14 @@ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const MAX_QUOTES_PER_RFQ = MAX_QUOTES_PER_BUYER_RFQ;
 const LOAD_TIMEOUT_MS = 20000;
 const SEAT_STATUS_TIMEOUT_MS = 12000;
+
+const isSameAddress = (left?: string | null, right?: string | null) => (
+  Boolean(left && right && left.toLowerCase() === right.toLowerCase())
+);
+
+const formatShortAddress = (address?: string) => (
+  address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '--'
+);
 
 const withTimeout = <T,>(promise: Promise<T>, label: string, timeoutMs = LOAD_TIMEOUT_MS): Promise<T> => (
   new Promise((resolve, reject) => {
@@ -185,8 +210,6 @@ const feedRuleLabel = (value?: number) => {
   return '市价成交';
 };
 
-const sellerParticipationLabel = (value?: string) => (value === 'seat' ? '席位卖方' : '开放卖方');
-
 const valueChanged = (original: string, changed?: string) => {
   const next = String(changed || '').trim();
   return Boolean(next) && String(original || '').trim() !== next;
@@ -218,7 +241,7 @@ const structureFilterValue = (value?: number): StructureFilter => {
   return 'option';
 };
 
-function hasActiveQuoteFromAccount(quotes: any[], account?: string | null, nowTimestamp = Math.floor(Date.now() / 1000)) {
+function hasActiveQuoteFromAccount(quotes: RFQQuote[], account?: string | null, nowTimestamp = Math.floor(Date.now() / 1000)) {
   const seller = String(account || '').toLowerCase();
   if (!seller) return false;
   return quotes.some((quote) => {
@@ -230,6 +253,8 @@ function hasActiveQuoteFromAccount(quotes: any[], account?: string | null, nowTi
 
 function getQuoteSubmitErrorMessage(error: unknown) {
   const text = error instanceof Error ? error.message : String(error || '');
+  if (/USDT 余额不足|BNB 余额不足|钱包地址不可用/.test(text)) return text;
+  if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
   if (/SellerAlreadyQuotedThisRFQ|0x3f612302|同一卖方对同一询价单/i.test(text)) {
     return '同一卖方对同一询价单只能保留一条有效报价。你已经提交过报价，请到“我的订单 - 报价中”查看、取消或等待该报价失效后再重新报价。';
   }
@@ -242,8 +267,9 @@ function getQuoteSubmitErrorMessage(error: unknown) {
 
 export function BuyerHall() {
   const { account, connect } = useWalletContext();
-  const { getAllActiveRFQs, getQuotesForOrder, submitQuote, createSellerOrder, isConnected } = useOptions();
+  const { getAllActiveRFQs, getOrder, getQuotesForOrder, submitQuote, createSellerOrder, acceptQuote, isConnected } = useOptions();
   const { isSeatActive, getSeatCapacity } = useSeatManager();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [sortMode, setSortMode] = useState<SortMode>('newest');
@@ -254,6 +280,11 @@ export function BuyerHall() {
   const [loading, setLoading] = useState(true);
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
+  const [detailQuotes, setDetailQuotes] = useState<RFQQuote[]>([]);
+  const [detailQuotesLoading, setDetailQuotesLoading] = useState(false);
+  const [detailQuotesError, setDetailQuotesError] = useState('');
+  const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
+  const [detailQuotesRefreshKey, setDetailQuotesRefreshKey] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [quoteForm, setQuoteForm] = useState({
     premiumRate: '6.50',
@@ -268,7 +299,6 @@ export function BuyerHall() {
     sellerMaintenanceMarginRate: '',
     sellerLiquidationMarginRate: '',
     sellerWithdrawableMarginRate: '',
-    sellerParticipation: 'open',
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -280,7 +310,7 @@ export function BuyerHall() {
   const [quoteCounts, setQuoteCounts] = useState<Record<number, number>>({});
   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
 
-  const loadRFQs = async () => {
+  const loadRFQs = useCallback(async () => {
     setNowTimestamp(Math.floor(Date.now() / 1000));
     setLoading(true);
     setLoadError('');
@@ -289,7 +319,11 @@ export function BuyerHall() {
       const summaries = await withTimeout(Promise.all(
         (orders as RFQOrder[]).map(async (order) => {
           const quotes = await getQuotesForOrder(Number(order.orderId));
-          const activeCount = quotes.filter((quote: any) => Number(quote.status || 0) === 0).length;
+          const currentTimestamp = Math.floor(Date.now() / 1000);
+          const activeCount = (quotes as RFQQuote[]).filter((quote) => {
+            const expiresAt = Number(quote.expiresAt || 0);
+            return Number(quote.status || 0) === 0 && (!expiresAt || currentTimestamp < expiresAt);
+          }).length;
           return [Number(order.orderId), activeCount] as const;
         })
       ), '报价数量读取');
@@ -323,11 +357,50 @@ export function BuyerHall() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [account, getAllActiveRFQs, getQuotesForOrder, getSeatCapacity, isSeatActive]);
 
   useEffect(() => {
     loadRFQs();
-  }, [account]);
+  }, [loadRFQs]);
+
+  const detailIsOwnedByAccount = Boolean(detailRFQ && isSameAddress(detailRFQ.buyer, account));
+
+  useEffect(() => {
+    let cancelled = false;
+    setDetailQuotes([]);
+    setDetailQuotesError('');
+    setAcceptingQuoteId(null);
+
+    if (!detailRFQ || !detailIsOwnedByAccount) {
+      setDetailQuotesLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setDetailQuotesLoading(true);
+    void withTimeout(getQuotesForOrder(Number(detailRFQ.orderId)), '订单报价读取')
+      .then((quotes) => {
+        if (cancelled) return;
+        const currentTimestamp = Math.floor(Date.now() / 1000);
+        const activeQuotes = (quotes as RFQQuote[])
+          .filter((quote) => Number(quote.status || 0) === 0 && (!Number(quote.expiresAt || 0) || currentTimestamp < Number(quote.expiresAt)))
+          .sort((left, right) => Number(left.premiumRate || 0) - Number(right.premiumRate || 0));
+        setDetailQuotes(activeQuotes);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error('Failed to load buyer hall detail quotes:', error);
+        setDetailQuotesError('报价列表读取失败，询价内容不受影响，请单独重试报价列表。');
+      })
+      .finally(() => {
+        if (!cancelled) setDetailQuotesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [account, detailIsOwnedByAccount, detailQuotesRefreshKey, detailRFQ, getQuotesForOrder]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -365,15 +438,11 @@ export function BuyerHall() {
       valueChanged(formatRateFromBp(selectedRFQ.maxPremiumRate, '0.00%'), formatPercentInput(quoteForm.premiumRate)),
       selectedStructure === 2 ? valueChanged(formatRateFromBp(selectedRFQ.profitShareRate, '0.00%'), formatPercentInput(quoteForm.profitShareRate)) : false,
       selectedStructure === 1 ? valueChanged(formatDailyRateFromBp(selectedRFQ.buyerMaxOvernightRateBp, '0.00%/天'), quoteForm.overnightRateBp ? `${Number(quoteForm.overnightRateBp).toFixed(2)}%/天` : '') : false,
-      valueChanged(getSellerRequirementLabel(selectedRFQ.sellerType), sellerParticipationLabel(quoteForm.sellerParticipation)),
       valueChanged(formatRateFromBp(minAllowedMarginRateBp, '0.00%'), formatPercentInput(quoteForm.marginRate)),
       valueChanged(formatHoursFromSeconds(selectedRFQ.sellerMarginCallDeadline || selectedRFQ.marginCallDeadline), quoteForm.sellerMarginCallHours ? `${quoteForm.sellerMarginCallHours}小时` : ''),
       valueChanged(formatRateFromBp(selectedRFQ.sellerAdditionalMarginRate, '0.00%'), formatPercentInput(quoteForm.sellerAdditionalMarginRate)),
       valueChanged(formatRateFromBp(selectedRFQ.sellerMaintenanceMarginRate, '0.00%'), formatPercentInput(quoteForm.sellerMaintenanceMarginRate)),
       valueChanged(formatRateFromBp(selectedRFQ.sellerLiquidationMarginRate, '0.00%'), formatPercentInput(quoteForm.sellerLiquidationMarginRate)),
-      Number(quoteForm.liquidationRule) !== Number(selectedRFQ.liquidationRule || 0),
-      Number(quoteForm.consecutiveDays || 0) !== Number(selectedRFQ.consecutiveDays || 1),
-      Number(quoteForm.dailyLimitPercent || 0) !== Number(selectedRFQ.dailyLimitPercent || 0),
     ];
     return changes.filter(Boolean).length;
   }, [minAllowedMarginRateBp, quoteForm, selectedRFQ, selectedStructure]);
@@ -388,7 +457,23 @@ export function BuyerHall() {
     setCurrentPage(1);
   };
 
+  const closeQuoteDialog = () => {
+    setSelectedRFQ(null);
+    setQuoteConfirmOpen(false);
+    setQuoteConfirmed(false);
+    setSubmitError('');
+    setSubmitting(false);
+  };
+
+  const returnToQuoteForm = () => {
+    setQuoteConfirmOpen(false);
+    setQuoteConfirmed(false);
+    setSubmitError('');
+  };
+
   const quoteBlockedReason = (rfq: RFQOrder) => {
+    if (isMarketListingExpired(rfq, nowTimestamp)) return '订单已过期';
+    if (account && rfq.buyer?.toLowerCase() === account.toLowerCase()) return '不能给自己的询价单报价';
     if ((quoteCounts[Number(rfq.orderId)] || 0) >= MAX_QUOTES_PER_RFQ) return '报价已满';
     const sellerType = Number(rfq.sellerType || 0);
     if (sellerType === 1 && !seatActive) return '仅允许可接单的席位卖方报价。';
@@ -407,6 +492,7 @@ export function BuyerHall() {
     const maxPremiumRate = Number(rfq.maxPremiumRate || 0);
     setSelectedRFQ(rfq);
     setSubmitError('');
+    setSubmitting(false);
     setQuoteConfirmed(false);
     setQuoteConfirmOpen(false);
     setQuoteForm({
@@ -422,8 +508,70 @@ export function BuyerHall() {
       sellerMaintenanceMarginRate: Number(rfq.sellerMaintenanceMarginRate || 0) ? (Number(rfq.sellerMaintenanceMarginRate) / 100).toFixed(2) : '',
       sellerLiquidationMarginRate: Number(rfq.sellerLiquidationMarginRate || 0) ? (Number(rfq.sellerLiquidationMarginRate) / 100).toFixed(2) : '',
       sellerWithdrawableMarginRate: Number(rfq.sellerWithdrawableMarginRate || 0) ? (Number(rfq.sellerWithdrawableMarginRate) / 100).toFixed(2) : '',
-      sellerParticipation: Number(rfq.sellerType || 0) === 1 ? 'seat' : 'open',
     });
+  };
+
+  const closeDetailDialog = () => {
+    setDetailRFQ(null);
+    setDetailQuotes([]);
+    setDetailQuotesError('');
+    setDetailQuotesLoading(false);
+    setAcceptingQuoteId(null);
+  };
+
+  const quoteFromDetail = (rfq: RFQOrder) => {
+    closeDetailDialog();
+    openQuote(rfq);
+  };
+
+  const acceptQuoteFromDetail = async (quote: RFQQuote) => {
+    if (!detailRFQ || !account || !isSameAddress(detailRFQ.buyer, account)) {
+      showToast('error', '仅该询价单的买方钱包可以选择成交。');
+      return;
+    }
+    if (isMarketListingExpired(detailRFQ)) {
+      showToast('error', '该询价单已过期，报价不可成交。');
+      return;
+    }
+
+    const orderId = Number(detailRFQ.orderId);
+    const quoteId = Number(quote.quoteId);
+    try {
+      setAcceptingQuoteId(quoteId);
+      setDetailQuotesError('');
+      const [latestOrder, latestQuotes] = await Promise.all([
+        withTimeout(getOrder(orderId), '询价订单状态校验'),
+        withTimeout(getQuotesForOrder(orderId), '报价状态校验'),
+      ]);
+      const latestStatus = Number(latestOrder?.status || 0);
+      if (!isSameAddress(String(latestOrder?.buyer || ''), account) || (latestStatus !== 0 && latestStatus !== 1) || isMarketListingExpired(latestOrder)) {
+        closeDetailDialog();
+        void loadRFQs();
+        throw new Error('询价订单状态已变化，当前不能再选择报价。');
+      }
+      const latestQuote = (latestQuotes as RFQQuote[]).find((item) => Number(item.quoteId) === quoteId);
+      const quoteExpired = Number(latestQuote?.expiresAt || 0) > 0 && Math.floor(Date.now() / 1000) >= Number(latestQuote?.expiresAt);
+      if (!latestQuote || Number(latestQuote.status || 0) !== 0 || quoteExpired) {
+        setDetailQuotesRefreshKey((value) => value + 1);
+        throw new Error('该报价已处理或已过期，报价列表已刷新。');
+      }
+
+      await acceptQuote(
+        quoteId,
+        latestQuote.premiumAmount ?? 0n,
+        latestOrder.notionalUSDT,
+        latestOrder.buyerPremiumReserve ?? 0n,
+      );
+      showToast('success', '报价已接受，待初始喂价；卖方确认标的价格后合约才会生效。');
+      closeDetailDialog();
+      await loadRFQs();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '选择成交失败，请刷新报价后重试。';
+      setDetailQuotesError(message);
+      showToast('error', message);
+    } finally {
+      setAcceptingQuoteId(null);
+    }
   };
 
   const submitSelectedQuote = async (confirmedSubmission = false) => {
@@ -434,6 +582,9 @@ export function BuyerHall() {
       const premiumRateBp = Math.round(Number(quoteForm.premiumRate || 0) * 100);
       const marginRateBp = Math.round(Number(quoteForm.marginRate || 0) * 100);
       const maxPremiumRate = Number(selectedRFQ.maxPremiumRate || 0);
+      if (account && selectedRFQ.buyer?.toLowerCase() === account.toLowerCase()) {
+        throw new Error('不能给自己创建的买方询价单报价。');
+      }
       if (isMarketListingExpired(selectedRFQ, nowTimestamp)) throw new Error('该买方询价已过期，不可继续报价。');
       if (!Number.isFinite(premiumRateBp) || premiumRateBp <= 0) throw new Error('请输入有效的开仓费率。');
       if (marginRateBp < minAllowedMarginRateBp) throw new Error(`保证金率不能低于 ${(minAllowedMarginRateBp / 100).toFixed(2)}%。`);
@@ -447,8 +598,9 @@ export function BuyerHall() {
       const sellerLiquidation = Number(quoteForm.sellerLiquidationMarginRate || 0);
       if (sellerMaintenance > 0 && sellerMaintenance > Number(quoteForm.marginRate || 0)) throw new Error('卖方追保触发线不能高于本次报价保证金率。');
       if (sellerLiquidation > 0 && sellerMaintenance > 0 && sellerLiquidation >= sellerMaintenance) throw new Error('卖方强平触发线必须低于追保触发线。');
-      const consecutiveDays = Math.max(1, Math.round(Number(quoteForm.consecutiveDays || 1)));
-      const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(quoteForm.dailyLimitPercent || 0))));
+      const liquidationRule = Number(selectedRFQ.liquidationRule || 0);
+      const consecutiveDays = Math.max(1, Math.round(Number(selectedRFQ.consecutiveDays || 1)));
+      const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(selectedRFQ.dailyLimitPercent || 0))));
       const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
       if (hasActiveQuoteFromAccount(latestQuotes, account, nowTimestamp)) {
         throw new Error('同一卖方对同一询价单只能保留一条有效报价。你已经提交过报价，请到“我的订单 - 报价中”查看、取消或等待该报价失效后再重新报价。');
@@ -487,17 +639,16 @@ export function BuyerHall() {
           overnightRateBp,
           profitShareRate,
           contractStructure,
-          liquidationRule: quoteForm.liquidationRule,
+          liquidationRule,
           consecutiveDays,
           dailyLimitPercent,
-          exerciseDelay: Math.max(1, Number(selectedRFQ.exerciseDelay || 1)),
+          exerciseDelay: Math.min(5, Math.max(0, Number(selectedRFQ.exerciseDelay ?? 1))),
           feedRule: Number(selectedRFQ.feedRule || 0),
           arbitrationWindow: Number(selectedRFQ.arbitrationWindow || 24 * 3600),
           marginCallDeadline: Number(clampHoursInput(quoteForm.sellerMarginCallHours)) * 3600,
           dividendAdjustment: Boolean(selectedRFQ.dividendAdjustment),
         });
-        setQuoteConfirmOpen(false);
-        setSelectedRFQ(null);
+        closeQuoteDialog();
         navigate('/seller-hall');
         return;
       }
@@ -522,13 +673,12 @@ export function BuyerHall() {
         sellerMaintenanceMarginRate: Math.round(Number(quoteForm.sellerMaintenanceMarginRate || 0) * 100),
         sellerLiquidationMarginRate: Math.round(Number(quoteForm.sellerLiquidationMarginRate || 0) * 100),
         sellerWithdrawableMarginRate: 0,
-        liquidationRule: quoteForm.liquidationRule,
+        liquidationRule,
         consecutiveDays,
         dailyLimitPercent,
         notionalUSDT: selectedRFQ.notionalUSDT,
       });
-      setQuoteConfirmOpen(false);
-      setSelectedRFQ(null);
+      closeQuoteDialog();
       await loadRFQs();
     } catch (err) {
       setSubmitError(getQuoteSubmitErrorMessage(err));
@@ -754,7 +904,7 @@ export function BuyerHall() {
             <div className="flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/80 px-4 py-4 sm:px-6">
                 <div className="min-w-0 text-base font-semibold leading-6 text-foreground">{`提交卖方报价 - #${selectedRFQ.orderId}`}</div>
-                <button className="shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setSelectedRFQ(null)}>x</button>
+                <button className="shrink-0 text-muted-foreground hover:text-foreground" onClick={closeQuoteDialog} disabled={submitting}>x</button>
               </div>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-scroll overscroll-contain px-4 py-5 pr-3 sm:px-6">
                 <div className="flex items-start justify-between gap-3">
@@ -794,10 +944,7 @@ export function BuyerHall() {
                   <QuoteRow label="买方强平触发线" original={selectedStructure === 0 ? '无' : formatRateFromBp(selectedRFQ.buyerLiquidationMarginRate, '0.00%')} locked />
                 </QuoteTable>
 
-                <QuoteTable title="3. 卖方类型与履约要求">
-                  <QuoteRow label="卖方参与方式" original={getSellerRequirementLabel(selectedRFQ.sellerType)} changed={sellerParticipationLabel(quoteForm.sellerParticipation)}>
-                    <NstSelect className="text-xs" value={quoteForm.sellerParticipation} onChange={(value) => setQuoteForm((p) => ({ ...p, sellerParticipation: value }))} options={[{ value: 'open', label: '开放卖方' }, { value: 'seat', label: '席位卖方' }]} />
-                  </QuoteRow>
+                <QuoteTable title="3. 卖方履约要求">
                   <QuoteRow label="卖方初始保证金率" original={formatRateFromBp(minAllowedMarginRateBp)} changed={formatPercentInput(quoteForm.marginRate)}>
                     <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" value={quoteForm.marginRate} onChange={(e) => setQuoteForm((p) => ({ ...p, marginRate: sanitizePercentInput(e.target.value) }))} onBlur={() => setQuoteForm((p) => ({ ...p, marginRate: clampPercentInput(p.marginRate, minAllowedMarginRateBp) }))} />
                   </QuoteRow>
@@ -816,30 +963,37 @@ export function BuyerHall() {
                 </QuoteTable>
 
                 <QuoteTable title="4. 双方执行规则">
-                  <QuoteRow label="提前行权" original={`T+${Math.max(1, Number(selectedRFQ.exerciseDelay || 1))}`} locked />
+                  <QuoteRow label="提前行权" original={`T+${Math.min(5, Math.max(0, Number(selectedRFQ.exerciseDelay ?? 1)))}`} locked />
                   <QuoteRow label="喂价规则" original={feedRuleLabel(selectedRFQ.feedRule)} locked />
                   <QuoteRow label="仲裁窗口" original={formatHoursFromSeconds(selectedRFQ.arbitrationWindow, 24)} locked />
-                  <QuoteRow label="强平规则" original={Number(selectedRFQ.liquidationRule || 0) === 0 ? '接受强平' : '不接受强平'} changed={Number(quoteForm.liquidationRule) === 0 ? '接受强平' : '不接受强平'}>
-                    <NstSelect className="text-xs" value={quoteForm.liquidationRule} onChange={(value) => setQuoteForm((p) => ({ ...p, liquidationRule: Number(value) }))} options={[{ value: 0, label: '接受强平' }, { value: 1, label: '不接受强平' }]} />
-                  </QuoteRow>
-                  {Number(quoteForm.liquidationRule) === 0 ? (
+                  <QuoteRow label="强平规则" original={Number(selectedRFQ.liquidationRule || 0) === 0 ? '不接受强平' : '接受强平'} locked />
+                  {Number(selectedRFQ.liquidationRule || 0) !== 0 ? (
                     <>
-                      <QuoteRow label="连续触发天数" original={`${Number(selectedRFQ.consecutiveDays || 1)}天`} changed={`${quoteForm.consecutiveDays}天`}>
-                        <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" type="number" min="1" step="1" value={quoteForm.consecutiveDays} onChange={(e) => setQuoteForm((p) => ({ ...p, consecutiveDays: Number(e.target.value.replace(/[^\d]/g, '') || 1) }))} />
-                      </QuoteRow>
-                      <QuoteRow label="连续浮动比例" original={`${Number(selectedRFQ.dailyLimitPercent || 0)}%`} changed={`${quoteForm.dailyLimitPercent}%`}>
-                        <input className="nst-input h-8 rounded-md px-2 py-1 text-center text-xs" type="number" min="0" step="0.01" value={quoteForm.dailyLimitPercent} onChange={(e) => setQuoteForm((p) => ({ ...p, dailyLimitPercent: Number(sanitizePercentInput(e.target.value) || 0) }))} />
-                      </QuoteRow>
+                      <QuoteRow label="连续触发天数" original={`${Number(selectedRFQ.consecutiveDays || 1)}天`} locked />
+                      <QuoteRow label="连续浮动比例" original={`${Number(selectedRFQ.dailyLimitPercent || 0)}%`} locked />
                     </>
                   ) : null}
                 </QuoteTable>
 
-                {submitError ? <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError}</div> : null}
+                {submitError ? (
+                  <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3" role="alert">
+                    <div className="text-sm font-semibold text-destructive">报价提交失败</div>
+                    <div className="mt-1 break-words text-sm leading-5 text-destructive/90">{submitError}</div>
+                  </div>
+                ) : null}
               </div>
-              <div className="flex shrink-0 justify-end gap-3 border-t border-border/70 bg-card px-4 py-4 sm:px-6">
-                <ActionButton variant="ghost" onClick={() => setSelectedRFQ(null)}>取消</ActionButton>
-                <ActionButton onClick={() => void submitSelectedQuote()} disabled={submitting}>{submitting ? '提交中...' : '提交报价'}</ActionButton>
-              </div>
+              {submitError && !quoteConfirmOpen ? (
+                <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-border/70 bg-card px-4 py-4 sm:px-6">
+                  <ActionButton variant="ghost" onClick={closeQuoteDialog} disabled={submitting}>关闭</ActionButton>
+                  <ActionButton variant="ghost" onClick={() => setSubmitError('')} disabled={submitting}>返回修改</ActionButton>
+                  <ActionButton onClick={() => void submitSelectedQuote()} disabled={submitting}>{submitting ? '重试中...' : '重试'}</ActionButton>
+                </div>
+              ) : (
+                <div className="flex shrink-0 justify-end gap-3 border-t border-border/70 bg-card px-4 py-4 sm:px-6">
+                  <ActionButton variant="ghost" onClick={closeQuoteDialog} disabled={submitting}>取消</ActionButton>
+                  <ActionButton onClick={() => void submitSelectedQuote()} disabled={submitting}>{submitting ? '提交中...' : '提交报价'}</ActionButton>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -849,12 +1003,12 @@ export function BuyerHall() {
         <QuoteSubmissionConfirmModal
           open={quoteConfirmOpen}
           submitting={submitting}
+          error={submitError}
           confirmed={quoteConfirmed}
           onConfirmedChange={setQuoteConfirmed}
-          onClose={() => {
-            setQuoteConfirmOpen(false);
-            setQuoteConfirmed(false);
-          }}
+          onClose={returnToQuoteForm}
+          onCloseAll={closeQuoteDialog}
+          onRetry={() => void submitSelectedQuote(true)}
           onConfirm={() => void submitSelectedQuote(true)}
           structure={structureName(selectedRFQ.contractStructure)}
           underlyingName={selectedRFQ.underlyingName}
@@ -870,13 +1024,105 @@ export function BuyerHall() {
         />
       ) : null}
 
-      {detailRFQ ? <OrderDetailModal open order={detailRFQ as any} onClose={() => setDetailRFQ(null)} /> : null}
+      {detailRFQ ? (
+        <OrderDetailModal
+          open
+          order={detailRFQ}
+          onClose={closeDetailDialog}
+          actions={detailIsOwnedByAccount ? (
+            <section className="rounded-lg border border-primary/30 bg-primary/10 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">卖方报价</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {detailQuotesLoading
+                      ? '正在同步报价，询价详情可正常查看。'
+                      : detailQuotes.length > 0
+                        ? `已收到 ${detailQuotes.length} 个有效报价，可选择成交。`
+                        : '当前暂无有效报价。'}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full border border-primary/30 bg-background/40 px-2 py-1 text-xs font-semibold text-primary">
+                  {detailQuotes.length}/{MAX_QUOTES_PER_RFQ}
+                </span>
+              </div>
+
+              {detailQuotesError ? (
+                <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs leading-5 text-destructive" role="alert">
+                  {detailQuotesError}
+                </div>
+              ) : null}
+
+              {detailQuotesLoading ? (
+                <div className="mt-3 rounded-md border border-border/70 bg-background/30 px-3 py-4 text-center text-xs text-muted-foreground">报价同步中...</div>
+              ) : detailQuotes.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {detailQuotes.map((quote, index) => {
+                    const structure = Number(detailRFQ.contractStructure || 0);
+                    const busy = acceptingQuoteId !== null;
+                    return (
+                      <div key={quote.quoteId} className="rounded-md border border-border/80 bg-background/45 p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-foreground">报价 {index + 1}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">{formatShortAddress(quote.seller)} · {Number(quote.sellerType || 0) === 1 ? '席位卖方' : '开放卖方'}</div>
+                          </div>
+                          <ActionButton size="sm" onClick={() => void acceptQuoteFromDetail(quote)} disabled={busy}>
+                            {acceptingQuoteId === Number(quote.quoteId) ? '确认中...' : '选择成交'}
+                          </ActionButton>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                          <DetailQuoteField label="开仓费率" value={formatRateFromBp(quote.premiumRate, '0.00%')} highlight />
+                          <DetailQuoteField label="开仓费" value={`${usdtToNumber(quote.premiumAmount ?? 0n).toLocaleString()} ${getSettlementCurrency(detailRFQ)}`} />
+                          <DetailQuoteField label="保证金率" value={formatRateFromBp(quote.marginRate, '0.00%')} />
+                          <DetailQuoteField label="保证金" value={`${usdtToNumber(quote.marginAmount ?? 0n).toLocaleString()} ${getSettlementCurrency(detailRFQ)}`} />
+                          {structure === 1 ? <DetailQuoteField label="隔夜利率" value={formatDailyRateFromBp(quote.overnightRateBp, '0.00%/天')} /> : null}
+                          {structure === 2 ? <DetailQuoteField label="盈利分成" value={formatRateFromBp(quote.profitShareRate, '0.00%')} /> : null}
+                          <DetailQuoteField label="报价时间" value={formatFullDateTime(quote.createdAt)} />
+                          <DetailQuoteField label="有效期至" value={formatFullDateTime(quote.expiresAt)} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {!detailQuotesLoading ? (
+                <ActionButton className="mt-3 w-full" size="sm" variant="ghost" onClick={() => setDetailQuotesRefreshKey((value) => value + 1)} disabled={acceptingQuoteId !== null}>
+                  刷新报价
+                </ActionButton>
+              ) : null}
+            </section>
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-secondary/15 p-3">
+              <div className="text-sm font-semibold text-foreground">提交卖方报价</div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">其他卖方的报价仅订单买方可见。你可以根据询价条件提交自己的报价。</div>
+              {isConnected ? (
+                <ActionButton className="mt-3 w-full" onClick={() => quoteFromDetail(detailRFQ)} disabled={Boolean(quoteBlockedReason(detailRFQ))}>
+                  {quoteBlockedReason(detailRFQ) || '立即报价'}
+                </ActionButton>
+              ) : (
+                <ActionButton className="mt-3 w-full" onClick={connect}>连接钱包后报价</ActionButton>
+              )}
+            </section>
+          )}
+        />
+      ) : null}
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return <div className="rounded-xl border border-border bg-secondary/20 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-sm font-semibold text-foreground">{value}</div></div>;
+}
+
+function DetailQuoteField({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-muted-foreground">{label}</div>
+      <div className={`mt-1 break-words font-semibold ${highlight ? 'text-emerald-300' : 'text-foreground'}`}>{value}</div>
+    </div>
+  );
 }
 
 function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {

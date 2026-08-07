@@ -263,6 +263,24 @@ const _abi = [
       },
       {
         internalType: "uint256",
+        name: "finalPrice",
+        type: "uint256",
+      },
+    ],
+    name: "submitExternalConsensus",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "requestId",
+        type: "uint256",
+      },
+      {
+        internalType: "uint256",
         name: "price",
         type: "uint256",
       },

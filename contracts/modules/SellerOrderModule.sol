@@ -69,7 +69,10 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         if (p.expiryTimestamp <= block.timestamp) revert ExpiryMustBeInFuture();
         uint256 sellerMarginRate = (p.marginAmount * 10000) / p.notionalUSDT;
         if (sellerMarginRate < config.minMarginRate()) revert MarginAmountBelowConfigMinimum();
-        if (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay()) revert ExerciseDelayOutOfConfigRange();
+        if (
+            p.exerciseDelay != 0 &&
+            (p.exerciseDelay < config.minExerciseDelay() || p.exerciseDelay > config.maxExerciseDelay())
+        ) revert ExerciseDelayOutOfConfigRange();
         if (p.consecutiveDays > config.maxConsecutiveDays()) revert ConsecutiveDaysExceedsConfigMaximum();
         if (p.arbitrationWindow < config.minArbitrationWindow() || p.arbitrationWindow > config.maxArbitrationWindow()) revert ArbitrationWindowOutOfConfigRange();
         if (p.contractStructure == ContractStructure.OptionStructure) {
@@ -150,7 +153,9 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
         if (actor == order.seller) revert NotSeller();
 
         order.buyer = actor;
-        order.status = OrderStatus.MATCHED;
+        order.status = OrderStatus.WAITING_INITIAL_FEED;
+        // Needed by the initial-feed timeout/refund path. The official trade
+        // timestamp is written only after the seller confirms the feed price.
         order.matchedAt = block.timestamp;
 
         uint256 tradingFee = (order.notionalUSDT * config.tradingFeeRate()) / 10000;

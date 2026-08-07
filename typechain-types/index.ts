@@ -122,8 +122,10 @@ export type { BuyerRFQModule } from "./contracts/modules/BuyerRFQModule";
 export { BuyerRFQModule__factory } from "./factories/contracts/modules/BuyerRFQModule__factory";
 export type { FeedModule } from "./contracts/modules/FeedModule";
 export { FeedModule__factory } from "./factories/contracts/modules/FeedModule__factory";
-export type { QuoteModule } from "./contracts/modules/QuoteModule";
-export { QuoteModule__factory } from "./factories/contracts/modules/QuoteModule__factory";
+export type { ILockedFeeVault } from "./contracts/modules/QuoteModule.sol/ILockedFeeVault";
+export { ILockedFeeVault__factory } from "./factories/contracts/modules/QuoteModule.sol/ILockedFeeVault__factory";
+export type { QuoteModule } from "./contracts/modules/QuoteModule.sol/QuoteModule";
+export { QuoteModule__factory } from "./factories/contracts/modules/QuoteModule.sol/QuoteModule__factory";
 export type { SellerOrderModule } from "./contracts/modules/SellerOrderModule";
 export { SellerOrderModule__factory } from "./factories/contracts/modules/SellerOrderModule__factory";
 export type { PointsManager } from "./contracts/points/PointsManager";
@@ -146,3 +148,5 @@ export type { IPointsManager } from "./contracts/vault/VaultManager.sol/IPointsM
 export { IPointsManager__factory } from "./factories/contracts/vault/VaultManager.sol/IPointsManager__factory";
 export type { VaultManager } from "./contracts/vault/VaultManager.sol/VaultManager";
 export { VaultManager__factory } from "./factories/contracts/vault/VaultManager.sol/VaultManager__factory";
+export type { VaultManagerV2 } from "./contracts/vault/VaultManagerV2";
+export { VaultManagerV2__factory } from "./factories/contracts/vault/VaultManagerV2__factory";
