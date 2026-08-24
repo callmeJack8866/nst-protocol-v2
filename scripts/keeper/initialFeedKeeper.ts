@@ -6,7 +6,7 @@
  * - 超时处理：订单自动取消，卖方保证金扣除违约金进入国库，买方期权费退回
  */
 
-import { getOptionsCore, log, safeExecute, OrderStatus } from './utils';
+import { getOptionsCore, getOptionsSettlement, log, safeExecute, OrderStatus } from './utils';
 
 // 初始喂价超时时间：10分钟
 const INITIAL_FEED_TIMEOUT_SECONDS = 10 * 60;
@@ -30,6 +30,7 @@ export async function runInitialFeedKeeper(): Promise<void> {
 
     try {
         const optionsCore = getOptionsCore();
+        const optionsSettlement = getOptionsSettlement();
         const nextOrderId = await optionsCore.nextOrderId();
         const totalOrders = Number(nextOrderId);
 
@@ -105,7 +106,7 @@ export async function runInitialFeedKeeper(): Promise<void> {
                 moduleName,
                 candidate.orderId,
                 'cancelOrderDueToFeedTimeout',
-                optionsCore.cancelOrderDueToFeedTimeout(candidate.orderId)
+                optionsSettlement.cancelOrderDueToFeedTimeout(candidate.orderId)
             );
 
             if (success) {

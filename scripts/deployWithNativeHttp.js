@@ -10,7 +10,9 @@ const fs = require('fs');
 const path = require('path');
 
 // 配置
-const RPC_URL = "https://lb.drpc.live/bsc-testnet/Ag-nIvHP5U9dvYvuRGoZQwldtM7y0C4R8K6HOmy9-kY5";
+const RPC_URL = process.env.BSC_TESTNET_RPC_URL
+    || process.env.BSC_TESTNET_RPC
+    || "https://bsc-testnet-rpc.publicnode.com";
 const PRIVATE_KEY = process.env.PRIVATE_KEY || "";
 
 const BSC_TESTNET_CONFIG = {

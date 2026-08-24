@@ -348,9 +348,9 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function rejectTradeAfterInitialFeed(uint256 orderId) external validOrder(orderId) {
         OrderStatus oldStatus = orderBook.getOrder(orderId).status;
-        (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund) =
+        (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus) =
             quoteModule.rejectTradeAfterInitialFeed(msg.sender, orderId);
-        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, block.timestamp);
+        emit OrderStatusChanged(orderId, oldStatus, newStatus, block.timestamp);
         emit TradeRejectedAfterInitialFeed(
             orderId,
             buyer,
@@ -399,9 +399,12 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         OrderStatus oldStatus = order.status;
 
         if (feedType == FeedType.Initial) {
-            // A failed initial feed has not produced an anchor price. Keep the
-            // order waiting so it cannot be mistaken for seller confirmation.
             if (order.status != OrderStatus.WAITING_INITIAL_FEED && order.status != OrderStatus.MATCHED) revert InvalidStatus();
+            (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus) =
+                quoteModule.failTradeAfterInitialFeed(orderId);
+            emit OrderStatusChanged(orderId, oldStatus, newStatus, block.timestamp);
+            emit TradeRejectedAfterInitialFeed(orderId, buyer, seller, buyerRefund, sellerRefund, block.timestamp);
+            return;
         } else if (feedType == FeedType.Final) {
             if (order.status == OrderStatus.WAITING_FINAL_FEED) {
                 order.status = OrderStatus.LIVE;

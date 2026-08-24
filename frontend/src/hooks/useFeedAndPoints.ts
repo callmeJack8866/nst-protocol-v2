@@ -11,6 +11,11 @@ const targetReadProvider = new JsonRpcProvider(
     targetChain.chainId,
     { batchMaxCount: 1, staticNetwork: true },
 );
+const targetFallbackReadProviders = (targetChain.rpcFallbackUrls || []).map((rpcUrl) => new JsonRpcProvider(
+    rpcUrl,
+    targetChain.chainId,
+    { batchMaxCount: 1, staticNetwork: true },
+));
 
 // Types
 export interface FeedRequest {
@@ -83,25 +88,43 @@ export function useFeedProtocol() {
         return new Contract(addresses.FeedProtocol, FeedProtocolABI, targetReadProvider);
     }, [chainId]);
 
+    const readFeedWithFallback = useCallback(async <T,>(
+        reader: (contract: Contract) => Promise<T>,
+    ): Promise<T> => {
+        if (!chainId || chainId !== TARGET_CHAIN_ID) throw new Error('Feed read network is unavailable');
+        const addresses = getContractAddresses(chainId);
+        if (!addresses.FeedProtocol) throw new Error('FeedProtocol address is not configured');
+
+        let lastError: unknown;
+        for (const readProvider of [targetReadProvider, ...targetFallbackReadProviders]) {
+            try {
+                const contract = new Contract(addresses.FeedProtocol, FeedProtocolABI, readProvider);
+                return await reader(contract);
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        throw lastError instanceof Error ? lastError : new Error('Feed read failed on all RPC endpoints');
+    }, [chainId]);
+
     // Get feed request
     const getFeedRequest = useCallback(async (requestId: number): Promise<FeedRequest | null> => {
-        const contract = await getReadContract();
-        if (!contract) return null;
+        if (!Number.isSafeInteger(requestId) || requestId <= 0) return null;
 
         try {
-            const request = await contract.getFeedRequest(requestId);
+            const request = await readFeedWithFallback((contract) => contract.getFeedRequest(requestId));
             let failureReason = '';
             try {
-                failureReason = await contract.feedRequestFailureReason(requestId);
+                failureReason = await readFeedWithFallback((contract) => contract.feedRequestFailureReason(requestId));
             } catch {
                 failureReason = '';
             }
             return { ...(request as FeedRequest), failureReason } as FeedRequest;
         } catch (err) {
-            console.error('Failed to fetch feed request:', err);
+            console.warn(`Feed request #${requestId} could not be read from the configured RPC endpoints.`);
             return null;
         }
-    }, [getReadContract]);
+    }, [readFeedWithFallback]);
 
     // Get pending (unfilled) feed requests
     const getPendingRequests = useCallback(async (): Promise<FeedRequest[]> => {
@@ -319,17 +342,18 @@ export function useFeedProtocol() {
 
     // Get feed requests for a specific order
     const getOrderFeedRequests = useCallback(async (orderId: number): Promise<number[]> => {
-        const contract = await getReadContract();
-        if (!contract) return [];
+        if (!Number.isSafeInteger(orderId) || orderId <= 0) return [];
 
         try {
-            const requestIds = await contract.getOrderFeedRequests(orderId);
-            return requestIds.map((id: bigint) => Number(id));
+            const requestIds = await readFeedWithFallback((contract) => contract.getOrderFeedRequests(orderId));
+            return (requestIds as bigint[])
+                .map((id) => Number(id))
+                .filter((id) => Number.isSafeInteger(id) && id > 0);
         } catch (err) {
-            console.error('Failed to get order feed requests:', err);
+            console.warn(`Feed request ids for order #${orderId} could not be read from the configured RPC endpoints.`);
             return [];
         }
-    }, [getReadContract]);
+    }, [readFeedWithFallback]);
 
     // Check if initial feed is completed for an order
     const checkInitialFeedCompleted = useCallback(async (orderId: number): Promise<{

@@ -97,7 +97,9 @@ export enum OrderStatus {
 
 // 获取 Provider
 export function getProvider(): ethers.JsonRpcProvider {
-    const rpcUrl = process.env.BSC_TESTNET_RPC || 'https://data-seed-prebsc-1-s1.binance.org:8545/';
+    const rpcUrl = process.env.BSC_TESTNET_RPC
+        || process.env.BSC_TESTNET_RPC_URL
+        || 'https://bsc-testnet-rpc.publicnode.com';
     return new ethers.JsonRpcProvider(rpcUrl);
 }
 

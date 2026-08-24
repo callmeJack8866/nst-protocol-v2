@@ -343,7 +343,7 @@ describe("NST marketplace flow rules", function () {
     expect(order.matchedAt).to.be.gte(acceptedAt); // official trade timestamp
   });
 
-  it("keeps an accepted quote waiting when the initial feed fails", async function () {
+  it("restores the RFQ when the initial feed fails", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
 
@@ -354,14 +354,38 @@ describe("NST marketplace flow rules", function () {
     await fixture.optionsCore.connect(fixture.admin).onFeedFailed(orderId, 0, "initial feed timeout");
 
     const order = await fixture.orderBook.getOrder(orderId);
-    expect(order.status).to.equal(3); // WAITING_INITIAL_FEED
+    expect(order.status).to.equal(0); // RFQ_CREATED, ready for a new quote
     expect(order.strikePrice).to.equal(0);
     expect(order.lastFeedPrice).to.equal(0);
-    await expect(fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(orderId))
-      .to.be.revertedWithCustomError(fixture.quoteModule, "OrderNotPendingSellerConfirmation");
+    expect((await fixture.orderBook.getQuote(1)).status).to.equal(2);
+    expect(order.buyerPremiumReserve).to.equal(ethers.parseEther("400"));
   });
 
-  it("refunds both locked sides when the seller rejects the returned initial price", async function () {
+  it("keeps alternative quotes locked until the selected trade is finally confirmed", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createBuyerRFQ(fixture);
+
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(
+      orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+    );
+    await fixture.optionsCore.connect(fixture.seller2).submitQuote(
+      orderId, 450, 1600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+    );
+
+    const seller2BeforeAccept = await fixture.usdt.balanceOf(fixture.seller2.address);
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(0);
+    expect(await fixture.usdt.balanceOf(fixture.seller2.address)).to.equal(seller2BeforeAccept);
+
+    await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65000"));
+    await fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(orderId);
+
+    expect((await fixture.orderBook.getQuote(1)).status).to.equal(1);
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(2);
+    expect((await fixture.usdt.balanceOf(fixture.seller2.address)) - seller2BeforeAccept).to.equal(ethers.parseEther("1600"));
+  });
+
+  it("restores unselected quotes when the selected seller rejects the returned initial price", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture, {
       contractStructure: 1,
@@ -373,7 +397,11 @@ describe("NST marketplace flow rules", function () {
     await fixture.optionsCore.connect(fixture.seller).submitQuote(
       orderId, 400, 1500, 0, 0, 900, 700, 500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
     );
+    await fixture.optionsCore.connect(fixture.seller2).submitQuote(
+      orderId, 450, 1600, 0, 0, 900, 700, 500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+    );
     await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(0); // temporarily locked, still Active
     await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65000"));
 
     const buyerBefore = await fixture.usdt.balanceOf(fixture.buyer.address);
@@ -385,18 +413,28 @@ describe("NST marketplace flow rules", function () {
         orderId,
         fixture.buyer.address,
         fixture.seller.address,
-        ethers.parseEther("1300"),
+        0,
         ethers.parseEther("1500"),
         anyValue
       );
 
-    const order = await fixture.orderBook.getOrder(orderId);
-    expect(order.status).to.equal(10); // CANCELLED
+    let order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(1); // QUOTING
     expect(order.premiumEscrowAmount).to.equal(0);
-    expect(order.buyerCurrentMargin).to.equal(0);
+    expect(order.buyerPremiumReserve).to.equal(ethers.parseEther("400"));
+    expect(order.buyerCurrentMargin).to.equal(ethers.parseEther("900"));
     expect(order.currentMargin).to.equal(0);
-    expect((await fixture.usdt.balanceOf(fixture.buyer.address)) - buyerBefore).to.equal(ethers.parseEther("1300"));
+    expect((await fixture.orderBook.getQuote(1)).status).to.equal(2); // selected quote rejected
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(0); // alternative restored
+    expect((await fixture.usdt.balanceOf(fixture.buyer.address)) - buyerBefore).to.equal(0);
     expect((await fixture.usdt.balanceOf(fixture.seller.address)) - sellerBefore).to.equal(ethers.parseEther("1500"));
+
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(2);
+    await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65100"));
+    await fixture.optionsCore.connect(fixture.seller2).confirmTradeAfterInitialFeed(orderId);
+    order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(4); // LIVE
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(1); // accepted and completed
   });
 
   it("keeps an accepted public seller order pending until feed return and seller confirmation", async function () {
@@ -695,9 +733,13 @@ describe("NST marketplace flow rules", function () {
     const quote = await fixture.orderBook.getQuote(1);
     expect(quote.status).to.equal(2);
     expect(await fixture.usdt.balanceOf(fixture.seller.address)).to.equal(before + ethers.parseEther("1500"));
+    expect(await fixture.vaultManager.userMarginBalance(fixture.seller.address, await fixture.usdt.getAddress())).to.equal(0);
+
+    const order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(0); // RFQ_CREATED, still visible in the buyer inquiry tab
   });
 
-  it("releases a losing quote margin but keeps its service fee", async function () {
+  it("keeps a losing quote margin locked until final confirmation and keeps its service fee", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
     const losingSellerBefore = await fixture.usdt.balanceOf(fixture.seller2.address);
@@ -706,14 +748,20 @@ describe("NST marketplace flow rules", function () {
     await fixture.optionsCore.connect(fixture.seller2).submitQuote(orderId, 390, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
     await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
 
+    expect(await fixture.usdt.balanceOf(fixture.seller2.address)).to.equal(losingSellerBefore - ethers.parseEther("1501"));
+    expect(await fixture.vaultManager.userMarginBalance(fixture.seller2.address, await fixture.usdt.getAddress())).to.equal(ethers.parseEther("1500"));
+    expect(await fixture.vaultManager.userMarginBalance(fixture.seller.address, await fixture.usdt.getAddress())).to.equal(ethers.parseEther("1500"));
+
+    await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65000"));
+    await fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(orderId);
     expect(await fixture.usdt.balanceOf(fixture.seller2.address)).to.equal(losingSellerBefore - ethers.parseEther("1"));
     expect(await fixture.vaultManager.userMarginBalance(fixture.seller2.address, await fixture.usdt.getAddress())).to.equal(0);
-    expect(await fixture.vaultManager.userMarginBalance(fixture.seller.address, await fixture.usdt.getAddress())).to.equal(ethers.parseEther("1500"));
   });
 
-  it("auto cancels a buyer RFQ after five seller quotes are rejected", async function () {
+  it("keeps the buyer RFQ active after all five quotes are rejected and frees quote capacity", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
+    const reserveBefore = (await fixture.orderBook.getOrder(orderId)).buyerPremiumReserve;
 
     for (const signer of [fixture.seller, fixture.seller2, fixture.seller3, fixture.seller4, fixture.seller5]) {
       await fixture.optionsCore.connect(signer).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
@@ -723,9 +771,16 @@ describe("NST marketplace flow rules", function () {
       await fixture.optionsCore.connect(fixture.buyer).rejectQuote(quoteId);
     }
 
-    const order = await fixture.orderBook.getOrder(orderId);
-    expect(order.status).to.equal(10);
-    expect(order.buyerPremiumReserve).to.equal(0);
+    let order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(0); // RFQ_CREATED
+    expect(order.buyerPremiumReserve).to.equal(reserveBefore);
+
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(
+      orderId, 390, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10
+    );
+    order = await fixture.orderBook.getOrder(orderId);
+    expect(order.status).to.equal(1); // QUOTING
+    expect((await fixture.orderBook.getQuote(6)).status).to.equal(0); // Active
   });
 
   it("rejects accepting expired public seller orders", async function () {

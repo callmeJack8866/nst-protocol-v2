@@ -8,7 +8,7 @@ dotenv.config();
 
 const PRIVATE_KEY = process.env.PRIVATE_KEY || "0x0000000000000000000000000000000000000000000000000000000000000001";
 const BSC_MAINNET_RPC = process.env.BSC_MAINNET_RPC || "https://bsc-dataseed1.binance.org/";
-const BSC_TESTNET_RPC = process.env.BSC_TESTNET_RPC || "https://lb.drpc.live/bsc-testnet/Ag-nIvHP5U9dvYvuRGoZQwldtM7y0C4R8K6HOmy9-kY5";
+const BSC_TESTNET_RPC = process.env.BSC_TESTNET_RPC || "https://bsc-testnet-rpc.publicnode.com";
 const BSCSCAN_API_KEY = process.env.BSCSCAN_API_KEY || "";
 
 const config: HardhatUserConfig = {

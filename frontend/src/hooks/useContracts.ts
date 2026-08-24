@@ -6,6 +6,7 @@ import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationA
 import { isBuyerRfqOpenForMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
 import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
 import { assertSufficientTokenBalance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
 
 const readResultField = (value: any, key: string, index: number) => {
     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
@@ -36,6 +37,11 @@ const targetReadOptionsCore = targetOptionsCoreAddress
     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
     : null;
 const ORDER_READ_BATCH_SIZE = 12;
+const QUOTE_INDEX_READ_BATCH_SIZE = 8;
+const OrderBookQuoteIndexABI = [
+    'function nextQuoteId() view returns (uint256)',
+    'function getQuote(uint256 quoteId) view returns (tuple(uint256 quoteId, uint256 orderId, address seller, uint8 sellerType, uint256 premiumRate, uint256 premiumAmount, uint256 marginRate, uint256 marginAmount, uint256 overnightRateBp, uint256 profitShareRate, uint256 sellerAdditionalMarginRate, uint256 sellerMarginCallDeadline, uint256 sellerMaintenanceMarginRate, uint256 sellerLiquidationMarginRate, uint256 sellerWithdrawableMarginRate, uint8 liquidationRule, uint8 consecutiveDays, uint8 dailyLimitPercent, uint256 createdAt, uint256 expiresAt, uint8 status, uint256 buyerMarginRate, uint256 buyerMaintenanceMarginRate, uint256 buyerLiquidationMarginRate, uint256 buyerAdditionalMarginRate, uint256 buyerMarginCallDeadline, uint256 buyerWithdrawableMarginRate))',
+] as const;
 const ACTIVE_BUYER_RFQ_EXISTS_MESSAGE = '当前钱包已有同标的、同合约结构、同方向的有效询价单。请先到“我的订单 - 询价中”取消原询价单，或等待该询价单过期后再发布。';
 const LEGACY_RFQ_SELLER_DEFAULTS = {
     sellerAdditionalMarginRate: 300,
@@ -90,8 +96,29 @@ const withAssetCategory = (order: unknown, assetCategory: unknown): any => {
 };
 
 const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number) => {
-    const result = await readOptionsCore.getOrderWithAssetCategory(orderId);
-    return withAssetCategory(result.order ?? result[0], result.assetCategory ?? result[1]);
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            const result = await readOptionsCore.getOrderWithAssetCategory(orderId);
+            return withAssetCategory(result.order ?? result[0], result.assetCategory ?? result[1]);
+        } catch (err) {
+            if (!isTransientRpcReadError(err) || attempt === 2) break;
+            await new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
+        }
+    }
+
+    // Legacy orders may predate the asset-category extension. Preserve the
+    // base order instead of failing the entire active-order refresh.
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            const order = await readOptionsCore.getOrder(orderId);
+            return withAssetCategory(order, '');
+        } catch (err) {
+            if (!isTransientRpcReadError(err) || attempt === 2) throw err;
+            await new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
+        }
+    }
+
+    throw new Error(`Unable to read order #${orderId}`);
 };
 
 const readOrdersInBatches = async (readOptionsCore: Contract, totalOrders: number) => {
@@ -101,7 +128,7 @@ const readOrdersInBatches = async (readOptionsCore: Contract, totalOrders: numbe
         const batch = await Promise.all(
             Array.from({ length: end - start }, async (_, offset) => {
                 try {
-                    return readOrderWithAssetCategory(readOptionsCore, start + offset);
+                    return await readOrderWithAssetCategory(readOptionsCore, start + offset);
                 } catch {
                     return null;
                 }
@@ -122,6 +149,31 @@ const mapInBatches = async <T, R>(
         results.push(...await Promise.all(items.slice(start, start + batchSize).map(mapper)));
     }
     return results;
+};
+
+const readSellerQuotedOrderIds = async (readOptionsCore: Contract, sellerAddress: string) => {
+    const orderBookAddress = await readOptionsCore.orderBook();
+    const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, targetReadProvider);
+    const nextQuoteId = Number(await orderBook.nextQuoteId());
+    const quoteIds = Array.from(
+        { length: Math.max(0, nextQuoteId - 1) },
+        (_, index) => nextQuoteId - index - 1,
+    );
+    const quotes = await mapInBatches(
+        quoteIds,
+        QUOTE_INDEX_READ_BATCH_SIZE,
+        async (quoteId) => {
+            try {
+                return await orderBook.getQuote(quoteId);
+            } catch {
+                return null;
+            }
+        },
+    );
+    return selectSellerQuotedOrderIds(
+        quotes.filter((quote): quote is Record<string, unknown> => quote !== null),
+        sellerAddress,
+    );
 };
 
 const formatTokenAmount = (value: bigint, decimals: number | bigint) => {
@@ -247,10 +299,19 @@ const getReadableContractError = (err: any) => {
     if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
     if (/ActiveSellerOrderAlreadyExists|0x3f9ca604/i.test(text)) return '你已经有同标的、同结构、同方向的有效卖方挂单。请先到“卖方大厅 / 我的订单”处理原挂单，再重新提交。';
     if (/MarginAmountBelowConfigMinimum|0x746f9f38/i.test(text)) return '卖方初始保证金率不能低于当前链上最低要求 10%。请提高保证金率后重新发布。';
+    if (/OrderNotAcceptingQuotes|0x45ce87ab/i.test(text)) return '原买方询价已成交、取消或状态已变化，当前不能重新报价。请刷新订单后确认最新状态。';
+    if (/MaxActiveQuotesReachedForThisOrder|0xc117fda1/i.test(text)) return '该询价的有效报价容量已满，当前不能继续报价。';
+    if (/MarginCallDeadlineOutOfConfigRange|0x04cd0dab/i.test(text)) return '卖方追保时限超出链上允许范围，请返回修改后重试。';
+    if (/MarginRateBelowConfigMinimum|MarginRateTooLow|0x2ef5492f|0xddfc04e1/i.test(text)) return '卖方初始保证金率低于链上或买方要求的最低值，请提高后重试。';
+    if (/PremiumRateTooHigh|premium rate too high|0x778fe0d2/i.test(text)) return '卖方报价开仓费率超过买方最高接受费率，请调低后再提交。';
+    if (/OvernightRateTooHigh|0x24ff7293/i.test(text)) return '卖方报价隔夜利率超过买方最高接受值，请调低后再提交。';
     if (/SellerAlreadyQuotedThisRFQ|0x3f612302/i.test(text)) return '同一卖方对同一询价单只能保留一条有效报价。请到“我的订单 - 报价中”查看或取消原报价后再重新提交。';
+    if (/SeatCannotTakeOrder|0x9caa71be/i.test(text)) return '当前席位额度或席位状态不满足报价要求。';
+    if (/BuyerExecutionRulesAreImmutable|0x01351d73/i.test(text)) return '执行规则必须与买方询价保持一致，请刷新订单后重新报价。';
+    if (/InvalidProfitShareRate|0x54dfa9ed/i.test(text)) return '盈利分成参数不符合当前合约结构要求，请返回修改后重试。';
     if (/OrderNotAvailable|InvalidStatus|0xcd1fbe44|0xf525e320/i.test(text)) return '该挂单已成交、取消或状态已变化。请刷新卖方大厅后重新选择。';
     if (/OrderExpired|0xc56873ba/i.test(text)) return '该挂单已过期，不能继续成交。';
-    if (/NotSeller|0x5ec82351/i.test(text)) return '不能选择自己发布的卖方挂单成交。';
+    if (/NotSeller|0x5ec82351/i.test(text)) return '当前钱包没有执行该操作的卖方权限；若为指定卖方询价，请切换到指定卖方钱包。';
     return getMoneyActionErrorMessage(err, '链上交易失败，请稍后重试。');
 };
 
@@ -258,6 +319,7 @@ const getReadableContractError = (err: any) => {
 // RFQ path. A successful static preflight plus an explicit limit avoids that
 // RPC-only failure while still surfacing real contract reverts before sending.
 const BUYER_RFQ_CREATE_GAS_LIMIT = 5_000_000n;
+const QUOTE_SUBMIT_GAS_LIMIT = 1_500_000n;
 
 const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
 
@@ -732,9 +794,12 @@ export function useOptions() {
                     if (order.buyer !== '0x0000000000000000000000000000000000000000' &&
                         isBuyerRfqOpenForMarket(order)) {
                         const sellerType = Number(order.sellerType);
+                        const buyer = String(order.buyer || ZERO_ADDRESS).toLowerCase();
                         const designatedSeller = String(order.designatedSeller || ZERO_ADDRESS).toLowerCase();
                         const viewer = String(account || '').toLowerCase();
-                        if (sellerType === 2 && (!viewer || designatedSeller !== viewer)) continue;
+                        // A designated RFQ is private to the designated seller, but its
+                        // buyer must still be able to inspect the order in Buyer Hall.
+                        if (sellerType === 2 && (!viewer || (designatedSeller !== viewer && buyer !== viewer))) continue;
                         const maxPremiumRate = Number(order.maxPremiumRate);
                         const minMarginRate = Number(order.minMarginRate);
                         const notionalUSDT = BigInt(order.notionalUSDT.toString());
@@ -749,6 +814,7 @@ export function useOptions() {
                             seller: order.seller,
                             underlyingName: order.underlyingName,
                             underlyingCode: order.underlyingCode,
+                            assetCategory: order.assetCategory,
                             market: order.market,
                             country: order.country,
                             refPrice: order.refPrice,
@@ -987,6 +1053,12 @@ export function useOptions() {
             if (String(order.buyer || '').toLowerCase() === String(account || '').toLowerCase()) {
                 throw new Error('不能给自己创建的买方询价单报价。');
             }
+            const maxPremiumRate = Number(readResultField(order, 'maxPremiumRate', 25) || 0);
+            if (maxPremiumRate > 0 && params.premiumRate > maxPremiumRate) {
+                throw new Error(
+                    `卖方报价开仓费率 ${(params.premiumRate / 100).toFixed(2)}% 超过买方最高接受费率 ${(maxPremiumRate / 100).toFixed(2)}%，请调低后再提交。`
+                );
+            }
             // Calculate margin amount (notional * marginRate / 10000)
             const isSeatSeller = Number(readResultField(order, 'sellerType', 44) || 0) === 1;
             const marginAmount = isSeatSeller ? 0n : (params.notionalUSDT * BigInt(params.marginRate)) / 10000n;
@@ -1003,8 +1075,7 @@ export function useOptions() {
                 await approveTx.wait();
             }
 
-            // Submit the quote
-            const tx = await activeOptionsCore.submitQuote(
+            const quoteArgs = [
                 params.orderId,
                 params.premiumRate,
                 params.marginRate,
@@ -1024,7 +1095,15 @@ export function useOptions() {
                 params.liquidationRule,
                 params.consecutiveDays,
                 params.dailyLimitPercent
-            );
+            ] as const;
+
+            // Validate the latest order and quote state without sending funds.
+            // BSC testnet intermittently fails eth_estimateGas for this large call,
+            // so a successful preflight is followed by an explicit bounded limit.
+            await activeOptionsCore.submitQuote.staticCall(...quoteArgs);
+            const tx = await activeOptionsCore.submitQuote(...quoteArgs, {
+                gasLimit: QUOTE_SUBMIT_GAS_LIMIT,
+            });
 
             const receipt = await tx.wait();
             return receipt;
@@ -1079,34 +1158,43 @@ export function useOptions() {
             }));
         } catch (err) {
             console.error('Fetch quotes error:', err);
-            return [];
+            throw err;
         }
     }, [optionsCore]);
 
-    const getSellerQuotedOrders = useCallback(async () => {
+    const getSellerQuotedOrders = useCallback(async (candidateOrderIds?: number[]) => {
         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
         if (!readOptionsCore || !account) return [];
         try {
-            const nextId = await readOptionsCore.nextOrderId();
-            const totalOrders = Number(nextId);
             const sellerAddress = account.toLowerCase();
+            const candidateIds = candidateOrderIds?.map(Number).filter(Boolean) ?? [];
+            let indexedQuoteOrderIds: number[] = [];
+            try {
+                indexedQuoteOrderIds = await readSellerQuotedOrderIds(readOptionsCore, sellerAddress);
+            } catch (err) {
+                console.warn('Fetch seller quote index error, falling back to order scan:', err);
+            }
 
-            const orderIds = Array.from(
-                { length: Math.max(0, totalOrders - 1) },
-                (_, index) => totalOrders - index - 1,
-            );
+            let orderIds = Array.from(new Set([...candidateIds, ...indexedQuoteOrderIds])).sort((a, b) => b - a);
+            if (orderIds.length === 0) {
+                const totalOrders = Number(await readOptionsCore.nextOrderId());
+                orderIds = Array.from(
+                    { length: Math.max(0, totalOrders - 1) },
+                    (_, index) => totalOrders - index - 1,
+                );
+            }
             const quotedOrders = await mapInBatches(
                 orderIds,
-                ORDER_READ_BATCH_SIZE,
+                Math.min(4, ORDER_READ_BATCH_SIZE),
                 async (orderId) => {
                 try {
 	                    const quotes = await readQuotesSafely(readOptionsCore, orderId);
-	                    const ownQuote = quotes.find((quote: any) => readResultAddress(quote, 'seller', 2).toLowerCase() === sellerAddress);
+	                    const ownQuote = selectLatestSellerQuote(quotes, sellerAddress);
 	                    if (!ownQuote) return null;
 	                    const ownQuoteId = readResultNumber(ownQuote, 'quoteId', 0);
                         const [ownQuoteMeta, rawOrder] = await Promise.all([
                             readQuoteMeta(readOptionsCore, ownQuoteId),
-                            readOptionsCore.getOrder(orderId),
+                            readOrderWithAssetCategory(readOptionsCore, orderId),
                         ]);
 	                    const order = normalizeLegacyBuyerRfq(rawOrder);
 
@@ -1116,6 +1204,7 @@ export function useOptions() {
 	                        seller: readResultAddress(ownQuote, 'seller', 2),
 	                        underlyingName: readResultText(order, 'underlyingName', 3),
 	                        underlyingCode: readResultText(order, 'underlyingCode', 4),
+	                        assetCategory: String(order.assetCategory || ''),
 	                        market: readResultText(order, 'market', 5),
 	                        country: readResultText(order, 'country', 6),
 	                        refPrice: readResultText(order, 'refPrice', 7),
@@ -1309,6 +1398,50 @@ export function useOptions() {
             const message = err instanceof Error ? err.message : 'Reject trade failed';
             setError(message);
             throw err;
+        } finally {
+            setLoading(false);
+        }
+    }, [getRuntimeContracts]);
+
+    const cancelOrderDueToFeedTimeout = useCallback(async (orderId: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const { optionsCore: activeOptionsCore, optionsSettlement: activeOptionsSettlement } = await getRuntimeContracts();
+            if (!activeOptionsSettlement) {
+                throw new Error('超时退款合约尚未配置，请联系管理员处理。');
+            }
+
+            const before = await activeOptionsCore.getOrder(orderId);
+            const beforeStatus = readResultNumber(before, 'status', 49);
+            if (beforeStatus === 10) {
+                return { alreadyCancelled: true };
+            }
+            if (beforeStatus !== 2 && beforeStatus !== 3) {
+                throw new Error('订单状态已经变化，请刷新后查看最新结果。');
+            }
+
+            const tx = await activeOptionsSettlement.cancelOrderDueToFeedTimeout(orderId);
+            return await tx.wait();
+        } catch (err) {
+            const rawMessage = errorText(err);
+            let message = getReadableContractError(err);
+            if (/InitialFeedDeadlineNotReached/i.test(rawMessage)) {
+                message = '链上初始喂价超时窗口尚未结束，请稍后重试。';
+            } else if (/OrderNotAwaitingInitialFeed/i.test(rawMessage)) {
+                try {
+                    const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+                    const latest = await activeOptionsCore.getOrder(orderId);
+                    if (readResultNumber(latest, 'status', 49) === 10) {
+                        return { alreadyCancelled: true };
+                    }
+                } catch {
+                    // Preserve the original contract error when the latest state cannot be read.
+                }
+                message = '订单状态已经变化，请刷新后查看最新结果。';
+            }
+            setError(message);
+            throw new Error(message);
         } finally {
             setLoading(false);
         }
@@ -1777,6 +1910,7 @@ export function useOptions() {
         acceptQuote,
         confirmTradeAfterInitialFeed,
         rejectTradeAfterInitialFeed,
+        cancelOrderDueToFeedTimeout,
         rejectQuote,
         cancelQuote,
         archiveQuote,

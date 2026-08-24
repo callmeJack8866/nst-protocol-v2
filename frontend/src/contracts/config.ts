@@ -70,6 +70,7 @@ export const CHAINS = {
         chainId: 56,
         name: 'BSC Mainnet',
         rpcUrl: 'https://bsc-dataseed1.binance.org/',
+        rpcFallbackUrls: [],
         blockExplorer: 'https://bscscan.com',
         nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
     },
@@ -77,6 +78,10 @@ export const CHAINS = {
         chainId: 97,
         name: 'BSC Testnet',
         rpcUrl: 'https://data-seed-prebsc-1-s1.bnbchain.org:8545/',
+        rpcFallbackUrls: [
+            'https://bsc-testnet-rpc.publicnode.com',
+            'https://data-seed-prebsc-2-s1.bnbchain.org:8545/',
+        ],
         blockExplorer: 'https://testnet.bscscan.com',
         nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
     },

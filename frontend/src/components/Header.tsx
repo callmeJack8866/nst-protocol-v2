@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { getTargetChainConfig } from '../contracts/config';
 import { useWalletContext } from '../context/WalletContext';
@@ -84,6 +84,7 @@ const NAV_ITEMS: NavItem[] = [
 const Header = () => {
   const { isConnected, account, connect } = useWalletContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const targetChain = getTargetChainConfig();
 
@@ -110,7 +111,15 @@ const Header = () => {
       <Link
         key={item.path}
         to={item.path}
-        onClick={() => setIsMenuOpen(false)}
+        onClick={(event) => {
+          setIsMenuOpen(false);
+          if (item.path === '/orders') {
+            event.preventDefault();
+            navigate('/orders', {
+              state: { resetStatusFilter: 'all', requestedAt: Date.now() },
+            });
+          }
+        }}
         className={[
           'flex items-center transition-all duration-200',
           mobile

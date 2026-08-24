@@ -529,6 +529,22 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
             expect(meta.cancelledAt).to.be.gt(0);
         });
 
+        it("卖方取消有效报价后可以对同一询价重新报价", async function () {
+            const { optionsCore, buyer, seller } = await loadFixture(deployFullSystemFixture);
+            const orderId = await createRFQ(optionsCore, buyer);
+            await submitQuoteTx(optionsCore, seller, orderId, { premiumRate: 750 });
+            await optionsCore.connect(seller).cancelQuote(1);
+
+            await expect(submitQuoteTx(optionsCore, seller, orderId, { premiumRate: 700 }))
+                .to.emit(optionsCore, "QuoteSubmitted");
+
+            const quotes = await optionsCore.getQuotes(orderId);
+            expect(quotes).to.have.length(2);
+            expect(quotes[0].status).to.equal(4);
+            expect(quotes[1].status).to.equal(0);
+            expect(quotes[1].premiumRate).to.equal(700);
+        });
+
         it("卖方报价有效期从提交报价时间按 quoteValidityPeriod 独立计算", async function () {
             const { optionsCore, config, buyer, seller, admin } = await loadFixture(deployFullSystemFixture);
             await config.connect(admin).setRfqValidityPeriod(12 * 60 * 60);

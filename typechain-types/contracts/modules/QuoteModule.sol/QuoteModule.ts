@@ -33,6 +33,7 @@ export interface QuoteModuleInterface extends Interface {
       | "cancelQuote"
       | "config"
       | "confirmTradeAfterInitialFeed"
+      | "failTradeAfterInitialFeed"
       | "getQuoteChangedFieldsMask"
       | "getQuoteMeta"
       | "getRoleAdmin"
@@ -86,6 +87,10 @@ export interface QuoteModuleInterface extends Interface {
   encodeFunctionData(
     functionFragment: "confirmTradeAfterInitialFeed",
     values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "failTradeAfterInitialFeed",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "getQuoteChangedFieldsMask",
@@ -206,6 +211,10 @@ export interface QuoteModuleInterface extends Interface {
   decodeFunctionResult(functionFragment: "config", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "confirmTradeAfterInitialFeed",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "failTradeAfterInitialFeed",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -445,6 +454,20 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
 
+  failTradeAfterInitialFeed: TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [string, string, bigint, bigint, bigint] & {
+        buyer: string;
+        seller: string;
+        buyerRefund: bigint;
+        sellerRefund: bigint;
+        newStatus: bigint;
+      }
+    ],
+    "nonpayable"
+  >;
+
   getQuoteChangedFieldsMask: TypedContractMethod<
     [quoteId: BigNumberish],
     [bigint],
@@ -506,11 +529,12 @@ export interface QuoteModule extends BaseContract {
   rejectTradeAfterInitialFeed: TypedContractMethod<
     [actor: AddressLike, orderId: BigNumberish],
     [
-      [string, string, bigint, bigint] & {
+      [string, string, bigint, bigint, bigint] & {
         buyer: string;
         seller: string;
         buyerRefund: bigint;
         sellerRefund: bigint;
+        newStatus: bigint;
       }
     ],
     "nonpayable"
@@ -621,6 +645,21 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "failTradeAfterInitialFeed"
+  ): TypedContractMethod<
+    [orderId: BigNumberish],
+    [
+      [string, string, bigint, bigint, bigint] & {
+        buyer: string;
+        seller: string;
+        buyerRefund: bigint;
+        sellerRefund: bigint;
+        newStatus: bigint;
+      }
+    ],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "getQuoteChangedFieldsMask"
   ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
   getFunction(
@@ -688,11 +727,12 @@ export interface QuoteModule extends BaseContract {
   ): TypedContractMethod<
     [actor: AddressLike, orderId: BigNumberish],
     [
-      [string, string, bigint, bigint] & {
+      [string, string, bigint, bigint, bigint] & {
         buyer: string;
         seller: string;
         buyerRefund: bigint;
         sellerRefund: bigint;
+        newStatus: bigint;
       }
     ],
     "nonpayable"
