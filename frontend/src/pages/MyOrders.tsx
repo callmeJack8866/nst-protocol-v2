@@ -1,5 +1,7 @@
 ﻿import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useCallback, useRef } from 'react';
+import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Contract, JsonRpcProvider, decodeBytes32String, formatUnits, parseUnits } from 'ethers';
 
@@ -96,8 +98,8 @@ function formatMoney(value: any) {
   return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
-function formatFeedPrice(value: any) {
-  return toNumber(value) > 0 ? formatMoney(value) : '等待 Feed 回传';
+function formatFeedPrice(value: any, order: any) {
+  return formatUnderlyingPrice(toNumber(value), getUnderlyingCurrency(order)) || '等待 Feed 回传';
 }
 
 function getSettlementCurrencyLabel(order: any) {
@@ -116,9 +118,7 @@ function getSettlementCurrencyLabel(order: any) {
 }
 
 function formatFeedPriceWithCurrency(value: any, currency: string) {
-  const amount = toNumber(value);
-  if (amount <= 0) return '';
-  return `${amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${currency || '--'}`;
+  return formatUnderlyingPrice(toNumber(value), currency);
 }
 
 function formatPercentFromBp(value: any) {
@@ -2128,7 +2128,7 @@ function buildSettlementRows(order: any, status: number) {
   }
 
   return [
-    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
+    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
     { label: '最终行权价格', value: formatMoney(preview.finalPrice), highlight: true },
     { label: '浮动盈亏', value: `${preview.floatingPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.floatingPnl))}`, highlight: true },
     { label: '净盈亏', value: `${preview.netPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.netPnl))}` },
@@ -2327,7 +2327,7 @@ function buildHoldingSnapshot(
       { label: '合约方向', value: getDirectionLabel(order) },
       { label: '买方地址', value: formatShortAddress(order.buyer) },
       { label: '卖方地址', value: formatShortAddress(order.seller) },
-      { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
+      { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
       { label: '最新动态价格', value: formatMoney(getEffectiveFeedPrice(order)), highlight: true },
       { label: '最新喂价时间', value: formatDate(latestFeedTime) },
       { label: '最新喂价状态', value: latestFeedStatus },
@@ -2341,8 +2341,8 @@ function buildHoldingSnapshot(
       { label: '追保倒计时', value: Number(order.marginCallDeadline || 0) > 0 ? formatCountdownToTimestamp(Number(order.marginCallDeadline), Math.floor(Date.now() / 1000)) : '--' },
       { label: '按钮状态来源', value: hasViewerRiskSnapshot ? '后端/reader 返回' : '等待后端/reader' },
       { label: '按钮状态', value: buttonStatusText },
-      { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}$${Math.abs(pnl.floating).toFixed(2)}`, highlight: true },
-      { label: '净盈亏（含期权费，未含平台费）', value: `${pnl.net >= 0 ? '+' : '-'}$${Math.abs(pnl.net).toFixed(2)}`, highlight: true },
+      { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
+      { label: '净盈亏（含期权费，未含平台费）', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
     ],
     exerciseRows: [
       {
@@ -2831,7 +2831,7 @@ function PendingSettlementPanel({
             { label: '成交时间', value: formatDate(order.matchedAt || order.createdAt) },
             { label: '行权时间', value: formatDate(order.exerciseTimestamp || order.finalFeedRequestedAt || order.expiryTimestamp) },
             { label: '结算币种', value: getSettlementCurrencyLabel(order) },
-            { label: '标的成交价格', value: formatFeedPrice(order.strikePrice), highlight: true },
+            { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order), highlight: true },
           ]}
         />
         <HoldingInfoPanel
@@ -3626,10 +3626,10 @@ function ExerciseStatusPerspectives({
 
   return (
     <div className="space-y-4">
-      <div className="text-sm font-semibold text-foreground">行权状态 · 左右视角</div>
+      <div className="text-sm font-semibold text-foreground">行权状态</div>
       <div className={activeScenario === 'buyer' ? '' : 'hidden'}>
         <div className="mb-3 text-base font-semibold text-foreground">场景 A：买方发起行权 <span className="text-sm font-normal text-muted-foreground">（买方满足条件，主动申请行权）</span></div>
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div>
           <ExercisePerspectiveCard
             initiator="buyer"
             perspectiveSide="buyer"
@@ -3651,36 +3651,12 @@ function ExerciseStatusPerspectives({
             onSubmitQuote={onSellerExerciseFeed}
             onTimeoutQuote={onTimeoutFinalFeed}
             currentTime={currentTime}
-            className={viewerSide === 'buyer' ? '' : 'hidden xl:block'}
-          />
-          <ExercisePerspectiveCard
-            initiator="buyer"
-            perspectiveSide="seller"
-            viewerSide={viewerSide}
-            conditionLabel={selectedBuyerReason.label}
-            conditionMet={buyerExerciseReady}
-            conditionOptions={buyerExerciseReasons}
-            selectedCondition={selectedBuyerReason}
-            onConditionChange={onBuyerReasonChange}
-            requested={buyerRequested}
-            requestTimestamp={requestTimestamp}
-            quoteDeadline={quoteDeadline}
-            quoteSubmittedAt={quoteSubmittedAt}
-            busy={busy}
-            canRequest={false}
-            canSubmitQuote={canSubmitQuote && !exerciseLockedByMargin}
-            canTimeoutQuote={snapshot.finalFeedTimeoutExpired || snapshot.sellerFinalFeedGraceExpired}
-            onRequest={() => onExercise(counterpartyDefaultExercise)}
-            onSubmitQuote={onSellerExerciseFeed}
-            onTimeoutQuote={onTimeoutFinalFeed}
-            currentTime={currentTime}
-            className={viewerSide === 'seller' ? '' : 'hidden xl:block'}
           />
         </div>
       </div>
       <div className={activeScenario === 'seller' ? '' : 'hidden'}>
         <div className="mb-3 text-base font-semibold text-foreground">场景 B：卖方发起行权 <span className="text-sm font-normal text-muted-foreground">（卖方满足条件，主动发起行权）</span></div>
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div>
           <ExercisePerspectiveCard
             initiator="seller"
             perspectiveSide="seller"
@@ -3702,30 +3678,6 @@ function ExerciseStatusPerspectives({
             onSubmitQuote={onSellerExerciseFeed}
             onTimeoutQuote={onTimeoutFinalFeed}
             currentTime={currentTime}
-            className={viewerSide === 'seller' ? '' : 'hidden xl:block'}
-          />
-          <ExercisePerspectiveCard
-            initiator="seller"
-            perspectiveSide="buyer"
-            viewerSide={viewerSide}
-            conditionLabel={sellerCondition.label}
-            conditionMet={sellerInitiatorReady}
-            conditionOptions={sellerConditionOptions}
-            selectedCondition={sellerCondition}
-            onConditionChange={onSellerReasonChange}
-            requested={sellerRequested}
-            requestTimestamp={requestTimestamp}
-            quoteDeadline={quoteDeadline}
-            quoteSubmittedAt={quoteSubmittedAt}
-            busy={busy}
-            canRequest={false}
-            canSubmitQuote={canSubmitQuote && !exerciseLockedByMargin}
-            canTimeoutQuote={snapshot.finalFeedTimeoutExpired || snapshot.sellerFinalFeedGraceExpired}
-            onRequest={onSellerExerciseRequest}
-            onSubmitQuote={onSellerExerciseFeed}
-            onTimeoutQuote={onTimeoutFinalFeed}
-            currentTime={currentTime}
-            className={viewerSide === 'buyer' ? '' : 'hidden xl:block'}
           />
         </div>
       </div>
@@ -3957,10 +3909,10 @@ function HoldingContractSummary({ order, pnl }: { order: any; pnl: { floating: n
     { label: '结算货币', value: settlementCurrency },
   ];
   const prices = [
-    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
-    { label: '标的最新喂价', value: formatFeedPrice(order.lastFeedPrice) },
-    { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}$${Math.abs(pnl.floating).toFixed(2)}`, tone: pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300' },
-    { label: '净盈亏', value: `${pnl.net >= 0 ? '+' : '-'}$${Math.abs(pnl.net).toFixed(2)}`, tone: pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' },
+    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
+    { label: '标的最新喂价', value: formatFeedPrice(order.lastFeedPrice, order) },
+    { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300' },
+    { label: '净盈亏', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' },
   ];
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-secondary/15">
@@ -4385,6 +4337,9 @@ export function MyOrders() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [workingOrderId, setWorkingOrderId] = useState<number | null>(null);
+  const [acceptProgress, setAcceptProgress] = useState('');
+  const [acceptRetry, setAcceptRetry] = useState<{ order: any; quote: any } | null>(null);
+  const acceptInFlight = useRef(false);
   const [detailTarget, setDetailTarget] = useState<{ orderId: number; origin: 'buyer' | 'seller' } | null>(null);
   const [expandedBuyerInquiryIds, setExpandedBuyerInquiryIds] = useState<Record<number, boolean>>({});
   const [expandedQuoteChangeIds, setExpandedQuoteChangeIds] = useState<Record<string, boolean>>({});
@@ -5598,16 +5553,34 @@ export function MyOrders() {
 
   const handleAcceptQuote = async (order: any, quote: any) => {
     const orderId = Number(order.orderId);
+    if (acceptInFlight.current) return;
     if (isOpenOrderExpired(order, currentTime)) {
       showToast('error', '该询价单已过期，报价不可成交。');
       return;
     }
+    const operationId = `accept:${chainId}:${account?.toLowerCase()}`;
+    if (!lockQuoteOperation(operationId)) {
+      setAcceptProgress('已有接受报价请求尚待核实，请先检查 MetaMask 待处理请求和链上交易记录，勿重复提交。');
+      return;
+    }
+    acceptInFlight.current = true;
+    setAcceptRetry(null);
+    let retainLock = false;
+    let slowTimer: ReturnType<typeof setTimeout> | undefined;
+    const progress = (message: string) => {
+      if (slowTimer) clearTimeout(slowTimer);
+      setAcceptProgress(`#${orderId} · ${message}`);
+      if (message.startsWith('等待钱包') || message.startsWith('链上处理中')) {
+        slowTimer = setTimeout(() => setAcceptProgress(`#${orderId} · ${message}。等待较久，请检查 MetaMask 或交易记录；当前请求仍有效，暂不重复发送。`), 30000);
+      }
+    };
     try {
       setWorkingOrderId(orderId);
-      const [latestOrder, latestQuotes] = await Promise.all([
+      progress('正在准备交易：核对最新订单及报价');
+      const [latestOrder, latestQuotes] = await prepareQuoteStep(Promise.all([
         getOrder(orderId),
         getQuotesForOrder(orderId),
-      ]);
+      ]), '核对最新订单及报价');
       setBuyerOrders((previous) => previous.map((item) => (
         Number(item.orderId) === orderId ? { ...item, quotes: latestQuotes } : item
       )));
@@ -5619,13 +5592,24 @@ export function MyOrders() {
       if (!latestQuote || !isActiveQuote(latestQuote, Math.floor(Date.now() / 1000))) {
         throw new Error('该报价已被卖方取消、拒绝或已过期，不能接受；报价记录已刷新。');
       }
-      await acceptQuote(Number(latestQuote.quoteId), latestQuote.premiumAmount, latestOrder.notionalUSDT, latestOrder.buyerPremiumReserve);
+      await acceptQuote(Number(latestQuote.quoteId), latestQuote.premiumAmount, latestOrder.notionalUSDT, latestOrder.buyerPremiumReserve, progress);
+      progress('报价接受成功，待初始喂价；尚未正式成交');
       showToast('success', '已接受报价，系统正在自动发起初始喂价');
       refreshOrders();
     } catch (err: any) {
+      retainLock = Boolean(err?.outcomeUnknown);
+      progress(retainLock
+        ? `交易结果待核实：${err?.message || '连接中断'}。请检查 MetaMask 待处理请求及交易记录，暂不重复发送。`
+        : `操作未完成：${err?.message || '准备交易失败'}。可以重试，将重新校验报价状态。`);
+      if (!retainLock) setAcceptRetry({ order, quote });
       showToast('error', err?.reason || err?.shortMessage || err?.message || '选择报价失败，请刷新订单后重试');
     } finally {
-      setWorkingOrderId(null);
+      if (slowTimer) clearTimeout(slowTimer);
+      if (!retainLock) {
+        unlockQuoteOperation(operationId);
+        acceptInFlight.current = false;
+        setWorkingOrderId(null);
+      }
     }
   };
 
@@ -5868,6 +5852,10 @@ export function MyOrders() {
   };
 
   const quickRepublishBuyerRFQ = async (order: any) => {
+    if (Number(order.sellerType || 0) === 2) {
+      await republishBuyerRFQ(order);
+      return;
+    }
     const orderId = Number(order.orderId);
     try {
       setWorkingOrderId(orderId);
@@ -5993,6 +5981,10 @@ export function MyOrders() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {acceptProgress && <div role="status" aria-live="polite" className="sticky top-20 z-50 rounded-xl border border-primary/30 bg-card p-4 text-sm break-all shadow-lg">
+        <p>{acceptProgress}</p>
+        {acceptRetry && <ActionButton size="sm" onClick={() => handleAcceptQuote(acceptRetry.order, acceptRetry.quote)}>重新校验并重试</ActionButton>}
+      </div>}
       <OrderDetailModal
         open={detailTarget !== null && detailOrder !== null}
         order={detailOrder}
@@ -6059,7 +6051,8 @@ export function MyOrders() {
               onToggleCompact={() => setHoldingListCompact((current) => !current)}
             />
           ) : null}
-          {displayedOrders.map((order) => {
+          {displayedOrders.map((sourceOrder) => {
+            const order = { ...sourceOrder, quoteCurrency: getUnderlyingCurrency(sourceOrder, feedEngineProfilesByOrder[Number(sourceOrder.orderId)]?.quoteCurrency) };
             const orderId = Number(order.orderId);
             const status = getStatusValue(order);
             const orderUnread = isOrderUnread(order);
@@ -6069,7 +6062,7 @@ export function MyOrders() {
             const canCancelOrder = isSellerOrder
               ? status === ORDER_STATUS.RFQ_CREATED
               : status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING;
-            const busy = workingOrderId === orderId || feedLoading || vbfLoading;
+            const busy = acceptInFlight.current || workingOrderId === orderId || feedLoading || vbfLoading;
             const rfqDeadline = getRfqDeadline(order);
             const openOrderExpired = isOpenOrderExpired(order, currentTime);
             const hasTerminalStatus =
@@ -6104,7 +6097,7 @@ export function MyOrders() {
               isSellerOrder && (Number(order.premiumRate || 0) > 0 || Number(order.premiumAmount || 0) > 0);
             const sellerQuoteLabel = order.sellerQuotePending ? '针对买方报价' : '公开市场报价';
             const sellerQuoteExpanded = order.sellerQuotePending
-              ? (expandedSellerQuoteIds[orderId] ?? statusFilter === 'quote')
+              ? Boolean(expandedSellerQuoteIds[orderId])
               : false;
             const sellerQuoteDetailsOpen = Boolean(sellerQuoteDetailOpenIds[orderId]);
             const quoteCapacity = order.sellerQuotePending
@@ -6121,7 +6114,7 @@ export function MyOrders() {
             const initialFeedExpiredAt = feedEngineProfile?.expiresAt
               ? Math.floor(Date.parse(feedEngineProfile.expiresAt) / 1000)
               : 0;
-            const feedQuoteCurrency = String(feedEngineProfile?.quoteCurrency || '').trim() || '--';
+            const feedQuoteCurrency = order.quoteCurrency;
             const acceptedBuyerQuote = displayQuotes.find((quote: any) => Number(quote.status || 0) === 1);
             const activeSellerQuoteExpired = Number(order.quoteStatus ?? 0) === 0 && isSellerQuoteExpired(order, currentTime);
             const sellerQuoteCanRequote = order.sellerQuotePending && canRequoteSellerQuote(order, {
@@ -6164,42 +6157,52 @@ export function MyOrders() {
                 className={`overflow-hidden ${sellerQuoteExpanded || buyerInquiryExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
                 title={
                   order.sellerQuotePending ? (
-                    <div className="w-full space-y-3">
+                    <div className="relative w-full pr-0 md:pr-36">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-lg font-semibold text-foreground">
-                            {order.underlyingName} ({order.underlyingCode})
+                            {order.underlyingName}（{order.underlyingCode}）
                           </div>
                           <div className="mt-1 text-xs font-medium text-muted-foreground">
                             {getMyOrderNumberText(orderId, true)}
                           </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">
+                              {getMyOrderTypeLabel(order, true)}
+                            </span>
+                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
+                            <span className="text-muted-foreground">｜</span>
+                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
+                            <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
+                              {activeSellerQuoteExpired ? '已过期' : sellerQuoteStatusLabel}
+                            </span>
+                            <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
+                            <span className="text-rose-400">倒计时 {Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}</span>
+                          </div>
+                          <div className="mt-3 text-xs text-muted-foreground">
+                            报价时间 {formatFullDateTime(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt)}（北京时间 UTC+8）
+                          </div>
+                          <div className="mt-2 text-xs text-muted-foreground">
+                            {order.underlyingCode} · {order.market} · {order.country} · #{orderId}
+                          </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2 text-xs font-semibold">
-                          <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
-                          <span className="text-rose-400">倒计时 {Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}</span>
-                        </div>
+                        <button
+                          type="button"
+                          className="relative shrink-0 rounded-full border border-primary/50 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)] md:absolute md:right-0 md:top-0"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openOrderDetails(order, 'seller');
+                          }}
+                        >
+                          查看订单详情
+                          {orderUnread ? <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-card bg-rose-500" aria-label="未查看订单详情" /> : null}
+                        </button>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                        <span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">
-                          {getMyOrderTypeLabel(order, true)}
-                        </span>
-                        <span className="rounded-full border border-blue-400/35 bg-blue-400/10 px-2 py-1 text-blue-300">
-                          {getContractStructureLabel(order.contractStructure)}
-                        </span>
-                        <span className="rounded-full border border-emerald-400/35 bg-emerald-400/10 px-2 py-1 text-emerald-300">
-                          {getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}
-                        </span>
-                        <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
-                          {activeSellerQuoteExpired ? '已过期' : sellerQuoteStatusLabel}
-                        </span>
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {order.underlyingCode} · {order.market} · {order.country} · #{orderId}
+                      <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
+                        <span className="text-emerald-300">我的报价</span>
+                        <span className="font-semibold text-foreground">{formatPercentFromBp(order.premiumRate)}</span>
+                        <span className="text-muted-foreground">/</span>
+                        <span className="font-semibold text-emerald-200">{formatMoney(order.premiumAmount)}</span>
                       </div>
                     </div>
                   ) : isBuyerInquiryOrder ? (
@@ -6337,6 +6340,42 @@ export function MyOrders() {
                 <div className="space-y-4">
                   {order.sellerQuotePending ? (
                     <>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                          { label: '方向', value: getDirectionLabel(order) },
+                          { label: '名义本金', value: formatMoney(order.notionalUSDT) },
+                          { label: '当前阶段', value: activeSellerQuoteExpired ? '报价已过期' : sellerQuoteLifecycle.tradeStatus },
+                          { label: '报价时间', value: formatDate(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt) },
+                          { label: '到期时间', value: formatDate(order.expiryTimestamp) },
+                          { label: '报价有效期', value: order.quoteExpiresAt ? formatDate(order.quoteExpiresAt) : '--' },
+                        ].map((item) => (
+                          <div key={item.label} className="rounded-xl border border-border bg-secondary/20 p-3">
+                            <div className="text-xs text-muted-foreground">{item.label}</div>
+                            <div className="mt-2 text-sm font-semibold text-foreground">{item.value}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <ActionButton
+                          onClick={() => sellerQuoteCanRequote ? openRequote(order) : requestCancelOrder(order, true)}
+                          disabled={busy || (!sellerQuoteCanRequote && !isSellerQuotePending(order, currentTime))}
+                        >
+                          {sellerQuoteCanRequote ? '重新报价' : '取消报价'}
+                        </ActionButton>
+                        <ActionButton
+                          variant="ghost"
+                          onClick={() => setExpandedSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
+                        >
+                          {sellerQuoteExpanded ? '收起报价详情' : '展开报价详情'}
+                        </ActionButton>
+                        <ActionButton variant="ghost" onClick={() => archiveSellerQuote(order)} disabled={busy || !sellerQuoteArchiveEnabled}>
+                          归档历史
+                        </ActionButton>
+                      </div>
+
+                      {sellerQuoteExpanded ? (
+                        <>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {getSubmittedSellerQuoteSummaryItems(order).map((item) => (
                           <div key={item.label} className="rounded-xl border border-border/70 bg-background/35 px-3 py-2 text-center">
@@ -6491,6 +6530,8 @@ export function MyOrders() {
                           拒绝这个价格成交
                         </ActionButton>
                       </div>
+                        </>
+                      ) : null}
                     </>
                   ) : isBuyerInquiryOrder ? (
                     <>
@@ -6753,7 +6794,7 @@ export function MyOrders() {
                         <div className={`rounded-lg border px-4 py-3 text-right ${initialAnchorPriceReady ? 'border-emerald-400/35 bg-background/35' : 'border-border bg-background/25'}`}>
                           <div className="text-xs text-muted-foreground">初始成交价格</div>
                           <div className={`mt-1 text-xl font-semibold ${initialAnchorPriceReady ? 'text-emerald-300' : 'text-muted-foreground'}`}>
-                            {initialAnchorPriceReady ? formatMoney(order.lastFeedPrice || order.strikePrice) : '\u00A0'}
+                            {initialAnchorPriceReady ? formatFeedPrice(order.lastFeedPrice || order.strikePrice, order) : '\u00A0'}
                           </div>
                         </div>
                       </div>

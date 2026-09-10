@@ -9,6 +9,22 @@ import OrderDetailModal from '../components/OrderDetailModal';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
 
+function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+  if (value === null || value === undefined || value === '') return '--';
+
+  const raw = String(value).trim();
+  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+  if (!Number.isFinite(parsed)) return raw || '--';
+
+  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
+  const formatted = parsed.toLocaleString('en-US', {
+    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
+    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
+  });
+
+  return `${prefix}${formatted}`;
+}
+
 interface SellerOrder {
   orderId: number;
   seller: string;
@@ -118,12 +134,6 @@ const formatCountdown = (targetTimestamp: number, nowTimestamp: number) => {
   const minutes = Math.floor(displayRemaining / 60);
   const seconds = displayRemaining % 60;
   return `${String(minutes).padStart(2, '0')}分${String(seconds).padStart(2, '0')}秒`;
-};
-
-const formatPrice = (value?: string) => {
-  const parsed = Number(String(value || '').replace(/[^\d.-]/g, ''));
-  if (!Number.isFinite(parsed)) return value || '--';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(parsed);
 };
 
 const getContractDays = (order: SellerOrder) => {
@@ -378,7 +388,7 @@ export function SellerHall() {
                         <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="卖方要求分成比例" value={`${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(order)} />
-                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} borderLeft />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
                         <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
@@ -390,7 +400,7 @@ export function SellerHall() {
                         <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="卖方隔夜利率" value={`${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(order)} />
-                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} borderLeft />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
                         <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
@@ -401,7 +411,7 @@ export function SellerHall() {
                         <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
                         <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="合约期限" value={getContractDays(order)} borderLeft />
-                        <MobileField label="当前参考价格" value={formatPrice(order.refPrice)} />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} />
                         <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} borderLeft highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderBottom={false} />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderLeft borderBottom={false} />

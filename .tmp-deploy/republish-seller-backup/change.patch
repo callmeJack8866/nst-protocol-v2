@@ -1,0 +1,53 @@
+warning: in the working copy of '.tmp-deploy/republish-seller-backup/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/.tmp-deploy/republish-seller-backup/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 68639ea5..cb2e4f63 100644
+--- a/.tmp-deploy/republish-seller-backup/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -5853,6 +5853,10 @@ export function MyOrders() {
+   };
+ 
+   const quickRepublishBuyerRFQ = async (order: any) => {
++    if (Number(order.sellerType || 0) === 2) {
++      await republishBuyerRFQ(order);
++      return;
++    }
+     const orderId = Number(order.orderId);
+     try {
+       setWorkingOrderId(orderId);
+
+warning: in the working copy of '.tmp-deploy/republish-seller-backup/CreateBuyerRFQ.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/CreateBuyerRFQ.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/.tmp-deploy/republish-seller-backup/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+index 1ac53f5e..c0f4fc6d 100644
+--- a/.tmp-deploy/republish-seller-backup/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useMemo, useState } from 'react';
+ import { useLocation, useNavigate } from 'react-router-dom';
++import { getRepublishSellerSelection } from '../utils/republishSeller';
+ import { isAddress, parseUnits, ZeroAddress } from 'ethers';
+ 
+ import { ActionButton, FormField, SectionCard } from '../components/UI';
+@@ -184,8 +185,8 @@ export function CreateBuyerRFQ() {
+       buyerMaintenanceMarginRate: (Number(source.buyerMaintenanceMarginRate || 0) / 100).toFixed(2),
+       buyerLiquidationMarginRate: (Number(source.buyerLiquidationMarginRate || 0) / 100).toFixed(2),
+       direction: (String(source.direction).toUpperCase() === 'PUT' || Number(source.direction) === 1 ? 'put' : 'call') as Direction,
+-      sellerType: (Number(source.sellerType || 0) === 2 ? 'designated' : Number(source.sellerType || 0) === 1 ? 'seat' : 'openSeat') as SellerType,
+-      designatedSeller: source.designatedSeller || '',
++      sellerType: getRepublishSellerSelection(source).sellerType,
++      designatedSeller: getRepublishSellerSelection(source).designatedSeller,
+       startDate,
+       endDate,
+       exerciseDelay: String(source.exerciseDelay ?? prev.exerciseDelay),
+@@ -210,7 +211,7 @@ export function CreateBuyerRFQ() {
+       sellerStopLossLine: source.sellerLiquidationMarginRate ? (Number(source.sellerLiquidationMarginRate) / 100).toFixed(2) : '',
+       sellerWithdrawableRate: source.sellerWithdrawableMarginRate ? (Number(source.sellerWithdrawableMarginRate) / 100).toFixed(2) : '',
+     }));
+-    setRepublishNotice('当前订单开始日期已更新为最新时间。');
++    setRepublishNotice(getRepublishSellerSelection(source).notice);
+   }, [location.state]);
+ 
+   const rawExpiryDays = useMemo(() => Math.round((dateValueToMs(form.endDate) - dateValueToMs(form.startDate)) / 86400000), [form.startDate, form.endDate]);
+
+

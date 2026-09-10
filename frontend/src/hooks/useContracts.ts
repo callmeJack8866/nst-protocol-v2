@@ -1,11 +1,13 @@
 ﻿import { useState, useCallback } from 'react';
 import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
+import { prepareQuoteStep } from '../utils/quoteTransaction';
+import type { QuoteProgress } from '../utils/quoteTransaction';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
-import { isBuyerRfqOpenForMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
+import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
 import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
-import { assertSufficientTokenBalance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
 
 const readResultField = (value: any, key: string, index: number) => {
@@ -555,29 +557,7 @@ export function useOptions() {
                 const has = formatTokenAmount(balance, decimals);
                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
-            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-            try {
-                // Force an exact per-order approval so MetaMask can show the USDT amount.
-                // If a previous allowance exists, reset it first to avoid token implementations
-                // that reject non-zero -> non-zero approval changes.
-                if (currentAllowance !== totalRequired) {
-                    if (currentAllowance > 0n) {
-                        const resetTx = await activeUsdt.approve(vaultAddr, 0);
-                        await resetTx.wait();
-                    }
-                    const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
-                    await approveTx.wait();
-                }
-                const confirmedAllowance = await activeUsdt.allowance(account, vaultAddr);
-                if (confirmedAllowance !== totalRequired) {
-                    throw new Error(
-                        `钱包授权金额校验失败。应授权 ${formatTokenAmount(totalRequired, decimals)} USDT，实际授权 ${formatTokenAmount(confirmedAllowance, decimals)} USDT。`
-                    );
-                }
-            } catch (approveErr) {
-                if (/user rejected|ACTION_REJECTED|4001/i.test(errorText(approveErr))) throw approveErr;
-                throw approveErr;
-            }
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             const rfqParams = {
                 underlyingName: params.underlyingName,
@@ -722,14 +702,7 @@ export function useOptions() {
                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
 
-            // 检查并设置授权
-            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-            if (currentAllowance < totalRequired) {
-                console.log('Approving USDT to VaultManager...', { currentAllowance: currentAllowance.toString(), needed: totalRequired.toString() });
-                const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
-                await approveTx.wait();
-                console.log('USDT approved to VaultManager successfully');
-            }
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             // 调用合约创建卖方订单（已支持 exerciseDelay 和 feedRule）
             const tx = await activeOptionsCore.createSellerOrder(
@@ -792,7 +765,7 @@ export function useOptions() {
                     // Status 0 = RFQ_CREATED, 1 = QUOTING.
                     // Also check if buyer address exists (buyer orders have buyer != 0x0)
                     if (order.buyer !== '0x0000000000000000000000000000000000000000' &&
-                        isBuyerRfqOpenForMarket(order)) {
+                        isBuyerRfqVisibleInMarket(order)) {
                         const sellerType = Number(order.sellerType);
                         const buyer = String(order.buyer || ZERO_ADDRESS).toLowerCase();
                         const designatedSeller = String(order.designatedSeller || ZERO_ADDRESS).toLowerCase();
@@ -997,16 +970,7 @@ export function useOptions() {
             }
 
             // The contract separately collects premium, buyer margin, and the trading fee.
-            // Approve their combined amount so later transfers cannot fail midway.
-            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-            if (currentAllowance < totalRequired) {
-                if (currentAllowance > 0n) {
-                    const resetTx = await activeUsdt.approve(vaultAddr, 0);
-                    await resetTx.wait();
-                }
-                const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             // Accept the seller order
             // Note: Contract method name may vary (acceptSellerOrder or similar)
@@ -1069,11 +1033,7 @@ export function useOptions() {
             const vaultAddr = getVaultManagerAddress();
 
             await assertSufficientTokenBalance(activeUsdt, account as string, totalRequired, '提交报价', decimals);
-            const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-            if (currentAllowance < totalRequired) {
-                const approveTx = await activeUsdt.approve(vaultAddr, totalRequired);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             const quoteArgs = [
                 params.orderId,
@@ -1332,12 +1292,16 @@ export function useOptions() {
         premiumAmount: bigint | number | string,
         notionalUSDT: bigint | number | string,
         buyerPremiumReserve: bigint | number | string = 0n,
+        progress: QuoteProgress = () => {},
     ) => {
         setLoading(true);
         setError(null);
+        let walletRequestOutstanding = false;
         try {
-            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
-            const decimals = await activeUsdt.decimals();
+            progress('正在准备交易：连接钱包');
+            const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await prepareQuoteStep(getRuntimeContracts(), '连接钱包');
+            progress('正在准备交易：读取 USDT 精度');
+            const decimals = await prepareQuoteStep(activeUsdt.decimals(), '读取 USDT 精度') as number;
             const premiumAmountWei = toTokenUnits(premiumAmount, decimals);
             const notionalUSDTWei = toTokenUnits(notionalUSDT, decimals);
             const buyerPremiumReserveWei = toTokenUnits(buyerPremiumReserve, decimals);
@@ -1350,22 +1314,34 @@ export function useOptions() {
             // New RFQs already lock premium and trading fee at publication.
             // Legacy RFQs may still collect the trading fee from the wallet here.
             if (buyerPremiumReserveWei < totalPayment && tradingFee > 0n) {
-                await assertSufficientTokenBalance(activeUsdt, account as string, tradingFee, '接受报价', decimals);
-                const currentAllowance = await activeUsdt.allowance(account, vaultAddr);
-                if (currentAllowance < tradingFee) {
-                    const approveTx = await activeUsdt.approve(vaultAddr, tradingFee);
-                    await approveTx.wait();
+                const [balance, allowance] = await prepareQuoteStep(Promise.all([
+                    activeUsdt.balanceOf(account), activeUsdt.allowance(account, vaultAddr),
+                ]), '读取余额及授权额度');
+                if (balance < tradingFee) throw new Error('接受报价所需 USDT 余额不足。');
+                if (allowance < tradingFee) {
+                    progress('等待钱包确认：USDT 授权（不是扣费）');
+                    walletRequestOutstanding = true;
+                    const approval = await activeUsdt.approve(vaultAddr, balance);
+                    progress('链上处理中：等待 USDT 授权确认');
+                    await approval.wait();
+                    walletRequestOutstanding = false;
                 }
             }
 
             // Accept the quote
-            const tx = await activeOptionsCore.acceptQuote(quoteId);
+            progress('正在准备交易：校验接受报价并估算 Gas');
+            const gas = await prepareQuoteStep(activeOptionsCore.acceptQuote.estimateGas(quoteId), '交易预检') as bigint;
+            progress('等待钱包确认：请在 MetaMask 核对并确认接受报价');
+            walletRequestOutstanding = true;
+            const tx = await activeOptionsCore.acceptQuote(quoteId, { gasLimit: gas * 120n / 100n });
+            progress(`链上处理中：${tx.hash}`);
             const receipt = await tx.wait();
             return receipt;
-        } catch (err) {
+        } catch (err: any) {
             const message = getReadableContractError(err);
             setError(message);
-            throw new Error(message);
+            const definiteFailure = err?.code === 'ACTION_REJECTED' || err?.code === 4001 || err?.receipt?.status === 0;
+            throw Object.assign(new Error(message), { outcomeUnknown: walletRequestOutstanding && !definiteFailure });
         } finally {
             setLoading(false);
         }
@@ -1517,11 +1493,7 @@ export function useOptions() {
             const vaultAddr = getVaultManagerAddress();
 
             await assertSufficientTokenBalance(usdt, account as string, amount, '追加卖方保证金', decimals);
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
-            if (currentAllowance < amount) {
-                const approveTx = await usdt.approve(vaultAddr, amount);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(usdt, account as string, vaultAddr, amount);
 
             // Call addMargin
             const tx = await optionsSettlement.addMargin(orderId, amount);
@@ -1593,11 +1565,7 @@ export function useOptions() {
             const amount = parseUnits(amountUSDT, decimals);
             const vaultAddr = getVaultManagerAddress();
             await assertSufficientTokenBalance(usdt, account as string, amount, '追加买方保证金', decimals);
-            const currentAllowance = await usdt.allowance(account, vaultAddr);
-            if (currentAllowance < amount) {
-                const approveTx = await usdt.approve(vaultAddr, amount);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(usdt, account as string, vaultAddr, amount);
 
             const tx = await optionsSettlement.addBuyerMargin(orderId, amount);
             return await tx.wait();
@@ -1842,11 +1810,7 @@ export function useOptions() {
             const decimals = await usdt.decimals();
             const amountWei = parseUnits(amount, decimals);
             await assertSufficientTokenBalance(usdt, account, amountWei, '补足席位结算资金', decimals);
-            const currentAllowance = await usdt.allowance(account, settlementAddr);
-            if (currentAllowance < amountWei) {
-                const approveTx = await usdt.approve(settlementAddr, amountWei);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(usdt, account, settlementAddr, amountWei);
             const tx = await optionsSettlement.topUpSeatSettlement(orderId, amountWei);
             const receipt = await tx.wait();
             return receipt;
@@ -1879,11 +1843,7 @@ export function useOptions() {
             const settlementAddr = getContractAddresses(chainId || 97).OptionsSettlement?.toLowerCase() || '';
 
             await assertSufficientTokenBalance(usdt, account as string, arbitrationFee, '发起仲裁', decimals);
-            const currentAllowance = await usdt.allowance(account, settlementAddr);
-            if (currentAllowance < arbitrationFee) {
-                const approveTx = await usdt.approve(settlementAddr, arbitrationFee);
-                await approveTx.wait();
-            }
+            await ensureReusableTokenAllowance(usdt, account as string, settlementAddr, arbitrationFee);
 
             // Call initiateArbitration
             const tx = await optionsSettlement.initiateArbitration(orderId);

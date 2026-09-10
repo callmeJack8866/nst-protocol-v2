@@ -3,7 +3,7 @@ import { Contract, JsonRpcProvider, parseUnits, formatUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
-import { assertSufficientTokenBalance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 
 const targetChain = getTargetChainConfig();
 const targetReadProvider = new JsonRpcProvider(
@@ -215,14 +215,7 @@ export function useFeedProtocol() {
             const owner = await signer.getAddress();
             const decimals = await usdtContract.decimals();
             await assertSufficientTokenBalance(usdtContract, owner, feedFee, '发起喂价', decimals);
-            const currentAllowance = await usdtContract.allowance(owner, feedProtocolAddress);
-
-            if (currentAllowance < feedFee) {
-                console.log('Approving USDT for feed fee...', feedFee.toString());
-                const approveTx = await usdtContract.approve(feedProtocolAddress, feedFee);
-                await approveTx.wait();
-                console.log('USDT approved');
-            }
+            await ensureReusableTokenAllowance(usdtContract, owner, feedProtocolAddress, feedFee);
 
             // Step 2: Request feed
             const tx = await feedProtocol.requestFeedPublic(orderId, feedType, tier);
@@ -262,14 +255,7 @@ export function useFeedProtocol() {
             const decimals = await usdtContract.decimals();
             const stakeAmountWei = parseUnits(stakeAmount, decimals);
             await assertSufficientTokenBalance(usdtContract, owner, stakeAmountWei, '注册喂价员', decimals);
-            const currentAllowance = await usdtContract.allowance(owner, feedProtocolAddress);
-
-            if (currentAllowance < stakeAmountWei) {
-                console.log('Approving USDT...');
-                const approveTx = await usdtContract.approve(feedProtocolAddress, stakeAmountWei);
-                await approveTx.wait();
-                console.log('USDT approved');
-            }
+            await ensureReusableTokenAllowance(usdtContract, owner, feedProtocolAddress, stakeAmountWei);
 
             // Step 2: Register as feeder
             const feedProtocol = new Contract(feedProtocolAddress, FeedProtocolABI, signer);

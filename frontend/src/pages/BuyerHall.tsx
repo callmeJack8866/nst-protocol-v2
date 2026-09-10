@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type InputHTMLAttributes, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { usdtToNumber } from '../utils/transformers';
@@ -13,6 +13,22 @@ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quot
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
 import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
+
+function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+  if (value === null || value === undefined || value === '') return '--';
+
+  const raw = String(value).trim();
+  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+  if (!Number.isFinite(parsed)) return raw || '--';
+
+  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
+  const formatted = parsed.toLocaleString('en-US', {
+    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
+    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
+  });
+
+  return `${prefix}${formatted}`;
+}
 
 interface RFQOrder {
   orderId: number;
@@ -211,12 +227,6 @@ const valueChanged = (original: string, changed?: string) => {
   return Boolean(next) && String(original || '').trim() !== next;
 };
 
-const formatPrice = (value?: string) => {
-  const parsed = Number(String(value || '').replace(/[^\d.-]/g, ''));
-  if (!Number.isFinite(parsed)) return value || '--';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(parsed);
-};
-
 const getContractDays = (rfq: RFQOrder) => {
   const createdAt = Number(rfq.createdAt || 0);
   const expiry = Number(rfq.expiryTimestamp || 0);
@@ -279,6 +289,7 @@ export function BuyerHall() {
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [rfqs, setRfqs] = useState<RFQOrder[]>([]);
+  const rfqsRef = useRef<RFQOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
   const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
@@ -321,8 +332,23 @@ export function BuyerHall() {
     setLoadError('');
     try {
       const orders = await withTimeout(getAllActiveRFQs(), '买方询价订单读取');
+      const fetchedOrders = (orders as RFQOrder[]).filter((order) => !isMarketListingExpired(order));
+      const fetchedOrderIds = new Set(fetchedOrders.map((order) => Number(order.orderId)));
+      const missingCachedOrders = rfqsRef.current.filter((order) => (
+        !fetchedOrderIds.has(Number(order.orderId)) && !isMarketListingExpired(order)
+      ));
+      const recoveredResults = await Promise.allSettled(missingCachedOrders.map(async (cachedOrder) => {
+        const latestOrder = await getOrder(Number(cachedOrder.orderId));
+        const latestStatus = Number(latestOrder?.status);
+        if ((latestStatus !== 0 && latestStatus !== 1) || isMarketListingExpired(latestOrder)) return null;
+        return { ...cachedOrder, ...latestOrder } as RFQOrder;
+      }));
+      const recoveredOrders = recoveredResults.flatMap((result) => (
+        result.status === 'fulfilled' && result.value ? [result.value] : []
+      ));
+      const visibleOrders = [...fetchedOrders, ...recoveredOrders];
       const summaryResults = await withTimeout(Promise.allSettled(
-        (orders as RFQOrder[]).map(async (order) => {
+        visibleOrders.map(async (order) => {
           const quotes = await getQuotesForOrder(Number(order.orderId));
           const currentTimestamp = Math.floor(Date.now() / 1000);
           const activeCount = (quotes as RFQQuote[]).filter((quote) => {
@@ -347,11 +373,8 @@ export function BuyerHall() {
           .filter((summary) => summary.myActiveQuote)
           .map((summary) => [summary.orderId, summary.myActiveQuote as RFQQuote]),
       );
-      setRfqs((orders as RFQOrder[]).filter((order) => {
-        const orderId = Number(order.orderId);
-        const hasMyActiveQuote = Boolean(nextMyActiveQuotes[orderId]);
-        return ((nextQuoteCounts[orderId] || 0) < MAX_QUOTES_PER_RFQ || hasMyActiveQuote) && !isMarketListingExpired(order);
-      }));
+      rfqsRef.current = visibleOrders;
+      setRfqs(visibleOrders);
       setQuoteCounts(nextQuoteCounts);
       setMyActiveQuotes(nextMyActiveQuotes);
       if (account) {
@@ -376,13 +399,16 @@ export function BuyerHall() {
     } catch (err) {
       console.error('Failed to load buyer hall RFQs:', err);
       setLoadError('买方大厅加载失败，请检查钱包网络或稍后重新刷新订单。');
-      setRfqs([]);
-      setQuoteCounts({});
-      setMyActiveQuotes({});
+      // Keep the last verified cards visible when a public RPC refresh fails.
     } finally {
       setLoading(false);
     }
-  }, [account, getAllActiveRFQs, getQuotesForOrder, getSeatCapacity, isSeatActive]);
+  }, [account, getAllActiveRFQs, getOrder, getQuotesForOrder, getSeatCapacity, isSeatActive]);
+
+  useEffect(() => {
+    rfqsRef.current = [];
+    setRfqs([]);
+  }, [account]);
 
   useEffect(() => {
     loadRFQs();
@@ -432,7 +458,11 @@ export function BuyerHall() {
     const timer = window.setInterval(() => {
       const nextTimestamp = Math.floor(Date.now() / 1000);
       setNowTimestamp(nextTimestamp);
-      setRfqs((current) => current.filter((order) => !isMarketListingExpired(order, nextTimestamp)));
+      setRfqs((current) => {
+        const next = current.filter((order) => !isMarketListingExpired(order, nextTimestamp));
+        rfqsRef.current = next;
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -867,15 +897,16 @@ export function BuyerHall() {
         </SectionCard>
       ) : null}
 
-      {loading ? (
+      {loading && rfqs.length === 0 ? (
         <LoadingState text="正在加载买方询价单..." />
-      ) : loadError ? null : pageOrders.length === 0 ? (
+      ) : loadError && rfqs.length === 0 ? null : pageOrders.length === 0 ? (
         <EmptyState title="暂无买方询价单" message="当前没有匹配的买方询价单。" />
       ) : (
         <div className="space-y-4">
           {pageOrders.map((rfq) => {
             const blocked = quoteBlockedReason(rfq);
             const quoteCount = quoteCounts[Number(rfq.orderId)] || 0;
+            const quoteCapacityFull = quoteCount >= MAX_QUOTES_PER_RFQ;
             const myActiveQuote = myActiveQuotes[Number(rfq.orderId)];
             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
             const quoteDeadline = getMarketListingExpiresAt(rfq);
@@ -887,7 +918,9 @@ export function BuyerHall() {
                     <h3 className="text-xl font-semibold leading-none text-foreground">{rfq.underlyingName}</h3>
                     <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(rfq.contractStructure)}</span>
                     <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(rfq.direction)}</span>
-                    <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-300">等待报价</span>
+                    <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${quoteCapacityFull ? 'border-slate-400/30 bg-slate-400/10 text-slate-300' : 'border-amber-400/35 bg-amber-400/10 text-amber-300'}`}>
+                      {quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
+                    </span>
                     {myActiveQuote ? <span className="rounded-full border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">我已报价</span> : null}
                     <span className="ml-auto text-xs font-semibold text-foreground">报价容量 {quoteCount}/{MAX_QUOTES_PER_RFQ}</span>
                     <span className="text-xs font-semibold text-rose-400">倒计时 {quoteWindowText}</span>
@@ -904,7 +937,7 @@ export function BuyerHall() {
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="买方最高可接受分成比例" value={`${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(rfq)} />
-                        <MobileField label="当前参考价格" value={formatPrice(rfq.refPrice)} borderLeft />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
                         <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
@@ -916,7 +949,7 @@ export function BuyerHall() {
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="买方最高可接受隔夜利率" value={`${(Number(rfq.buyerMaxOvernightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
                         <MobileField label="合约期限" value={getContractDays(rfq)} />
-                        <MobileField label="当前参考价格" value={formatPrice(rfq.refPrice)} borderLeft />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
                         <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
@@ -927,7 +960,7 @@ export function BuyerHall() {
                         <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
                         <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
                         <MobileField label="合约期限" value={getContractDays(rfq)} borderLeft />
-                        <MobileField label="当前参考价格" value={formatPrice(rfq.refPrice)} />
+                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} />
                         <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} borderLeft highlight />
                         <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderBottom={false} />
                         <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderLeft borderBottom={false} />
@@ -984,7 +1017,7 @@ export function BuyerHall() {
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-4">
-                    <Metric label="标的当前价格" value={rfq.refPrice || '--'} />
+                    <Metric label="标的当前价格" value={formatReferencePrice(rfq.refPrice)} />
                     <Metric label="合约到期" value={formatDateTime(rfq.expiryTimestamp)} />
                     <Metric label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} />
                     <Metric label="隔夜利息" value={Number(rfq.contractStructure || 0) === 0 ? '--' : `${(Number(rfq.overnightRateBp || 0) / 100).toFixed(2)}%/天`} />

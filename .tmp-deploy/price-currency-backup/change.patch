@@ -1,0 +1,117 @@
+warning: in the working copy of '.tmp-deploy/price-currency-backup/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/.tmp-deploy/price-currency-backup/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index cb2e4f63..bf79e840 100644
+--- a/.tmp-deploy/price-currency-backup/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -1,5 +1,6 @@
+ ﻿import { type ReactNode, useEffect, useMemo, useState } from 'react';
+ import { useCallback, useRef } from 'react';
++import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+ import { Link, useLocation, useNavigate } from 'react-router-dom';
+ import { Contract, JsonRpcProvider, decodeBytes32String, formatUnits, parseUnits } from 'ethers';
+@@ -97,8 +98,8 @@ function formatMoney(value: any) {
+   return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+ }
+ 
+-function formatFeedPrice(value: any) {
+-  return toNumber(value) > 0 ? formatMoney(value) : '等待 Feed 回传';
++function formatFeedPrice(value: any, order: any) {
++  return formatUnderlyingPrice(toNumber(value), getUnderlyingCurrency(order)) || '等待 Feed 回传';
+ }
+ 
+ function getSettlementCurrencyLabel(order: any) {
+@@ -117,9 +118,7 @@ function getSettlementCurrencyLabel(order: any) {
+ }
+ 
+ function formatFeedPriceWithCurrency(value: any, currency: string) {
+-  const amount = toNumber(value);
+-  if (amount <= 0) return '';
+-  return `${amount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${currency || '--'}`;
++  return formatUnderlyingPrice(toNumber(value), currency);
+ }
+ 
+ function formatPercentFromBp(value: any) {
+@@ -2129,7 +2128,7 @@ function buildSettlementRows(order: any, status: number) {
+   }
+ 
+   return [
+-    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
++    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
+     { label: '最终行权价格', value: formatMoney(preview.finalPrice), highlight: true },
+     { label: '浮动盈亏', value: `${preview.floatingPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.floatingPnl))}`, highlight: true },
+     { label: '净盈亏', value: `${preview.netPnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(preview.netPnl))}` },
+@@ -2328,7 +2327,7 @@ function buildHoldingSnapshot(
+       { label: '合约方向', value: getDirectionLabel(order) },
+       { label: '买方地址', value: formatShortAddress(order.buyer) },
+       { label: '卖方地址', value: formatShortAddress(order.seller) },
+-      { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
++      { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
+       { label: '最新动态价格', value: formatMoney(getEffectiveFeedPrice(order)), highlight: true },
+       { label: '最新喂价时间', value: formatDate(latestFeedTime) },
+       { label: '最新喂价状态', value: latestFeedStatus },
+@@ -2342,8 +2341,8 @@ function buildHoldingSnapshot(
+       { label: '追保倒计时', value: Number(order.marginCallDeadline || 0) > 0 ? formatCountdownToTimestamp(Number(order.marginCallDeadline), Math.floor(Date.now() / 1000)) : '--' },
+       { label: '按钮状态来源', value: hasViewerRiskSnapshot ? '后端/reader 返回' : '等待后端/reader' },
+       { label: '按钮状态', value: buttonStatusText },
+-      { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}$${Math.abs(pnl.floating).toFixed(2)}`, highlight: true },
+-      { label: '净盈亏（含期权费，未含平台费）', value: `${pnl.net >= 0 ? '+' : '-'}$${Math.abs(pnl.net).toFixed(2)}`, highlight: true },
++      { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
++      { label: '净盈亏（含期权费，未含平台费）', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
+     ],
+     exerciseRows: [
+       {
+@@ -2832,7 +2831,7 @@ function PendingSettlementPanel({
+             { label: '成交时间', value: formatDate(order.matchedAt || order.createdAt) },
+             { label: '行权时间', value: formatDate(order.exerciseTimestamp || order.finalFeedRequestedAt || order.expiryTimestamp) },
+             { label: '结算币种', value: getSettlementCurrencyLabel(order) },
+-            { label: '标的成交价格', value: formatFeedPrice(order.strikePrice), highlight: true },
++            { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order), highlight: true },
+           ]}
+         />
+         <HoldingInfoPanel
+@@ -3910,10 +3909,10 @@ function HoldingContractSummary({ order, pnl }: { order: any; pnl: { floating: n
+     { label: '结算货币', value: settlementCurrency },
+   ];
+   const prices = [
+-    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice) },
+-    { label: '标的最新喂价', value: formatFeedPrice(order.lastFeedPrice) },
+-    { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}$${Math.abs(pnl.floating).toFixed(2)}`, tone: pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300' },
+-    { label: '净盈亏', value: `${pnl.net >= 0 ? '+' : '-'}$${Math.abs(pnl.net).toFixed(2)}`, tone: pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' },
++    { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
++    { label: '标的最新喂价', value: formatFeedPrice(order.lastFeedPrice, order) },
++    { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300' },
++    { label: '净盈亏', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' },
+   ];
+   return (
+     <section className="overflow-hidden rounded-lg border border-border bg-secondary/15">
+@@ -6052,7 +6051,8 @@ export function MyOrders() {
+               onToggleCompact={() => setHoldingListCompact((current) => !current)}
+             />
+           ) : null}
+-          {displayedOrders.map((order) => {
++          {displayedOrders.map((sourceOrder) => {
++            const order = { ...sourceOrder, quoteCurrency: getUnderlyingCurrency(sourceOrder, feedEngineProfilesByOrder[Number(sourceOrder.orderId)]?.quoteCurrency) };
+             const orderId = Number(order.orderId);
+             const status = getStatusValue(order);
+             const orderUnread = isOrderUnread(order);
+@@ -6114,7 +6114,7 @@ export function MyOrders() {
+             const initialFeedExpiredAt = feedEngineProfile?.expiresAt
+               ? Math.floor(Date.parse(feedEngineProfile.expiresAt) / 1000)
+               : 0;
+-            const feedQuoteCurrency = String(feedEngineProfile?.quoteCurrency || '').trim() || '--';
++            const feedQuoteCurrency = order.quoteCurrency;
+             const acceptedBuyerQuote = displayQuotes.find((quote: any) => Number(quote.status || 0) === 1);
+             const activeSellerQuoteExpired = Number(order.quoteStatus ?? 0) === 0 && isSellerQuoteExpired(order, currentTime);
+             const sellerQuoteCanRequote = order.sellerQuotePending && canRequoteSellerQuote(order, {
+@@ -6794,7 +6794,7 @@ export function MyOrders() {
+                         <div className={`rounded-lg border px-4 py-3 text-right ${initialAnchorPriceReady ? 'border-emerald-400/35 bg-background/35' : 'border-border bg-background/25'}`}>
+                           <div className="text-xs text-muted-foreground">初始成交价格</div>
+                           <div className={`mt-1 text-xl font-semibold ${initialAnchorPriceReady ? 'text-emerald-300' : 'text-muted-foreground'}`}>
+-                            {initialAnchorPriceReady ? formatMoney(order.lastFeedPrice || order.strikePrice) : '\u00A0'}
++                            {initialAnchorPriceReady ? formatFeedPrice(order.lastFeedPrice || order.strikePrice, order) : '\u00A0'}
+                           </div>
+                         </div>
+                       </div>
+
