@@ -1,0 +1,178 @@
+diff --git a/.tmp-deploy/holding-net-pnl-20260925/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 69c812f8..d075f7e9 100644
+--- a/.tmp-deploy/holding-net-pnl-20260925/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -27,6 +27,7 @@ import { countActiveQuotes, getBuyerAcceptedPhaseLabel, getBuyerQuoteLifecycle,
+ import { parseOrderTradeTransaction, saveOrderTradeTransaction } from '../utils/orderTransaction';
+ import { calculateMarginRiskMetrics, normalizeBasisPoints } from '../utils/marginRisk';
+ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
++import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl } from '../utils/holdingPnl';
+ import { getFeedEngineOrderProfiles, isInitialFeedProfileExpired, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+ 
+@@ -1112,20 +1113,31 @@ function getEffectiveFeedPrice(order: any) {
+   return toNumber(order.lastFeedPrice) || toNumber(order.strikePrice) || toNumber(order.refPrice);
+ }
+ 
+-function calculatePnL(order: any, view: 'buyer' | 'seller') {
++function getDisplayedHoldingFees(order: any, feedRecords: HoldingFeedRecord[]) {
++  return calculateHoldingFeeBreakdown({
++    notional: toNumber(order.notionalUSDT),
++    premium: toNumber(order.premiumAmount || order.premiumEscrowAmount),
++    feedFees: feedRecords
++      .filter((record) => record.source !== 'volume')
++      .map((record) => toNumber(record.feeAmount ?? getFeedTierFeeAmount(record.tier))),
++  });
++}
++
++function calculatePnL(order: any, view: 'buyer' | 'seller', feedRecords: HoldingFeedRecord[] = []) {
+   const notional = toNumber(order.notionalUSDT);
+   const strikePrice = toNumber(order.strikePrice);
+   const lastFeedPrice = getEffectiveFeedPrice(order);
+-  const premium = toNumber(order.premiumAmount);
+ 
+-  return calculatePositionPnl({
++  const { floating } = calculatePositionPnl({
+     side: view,
+     notionalAmount: notional,
+     strikePrice,
+     marketPrice: lastFeedPrice,
+     direction: Number(order.direction || 0),
+-    premiumAmount: premium,
++    premiumAmount: 0,
+   });
++  const net = calculateHoldingNetPnl(floating, getDisplayedHoldingFees(order, feedRecords).total);
++  return { floating, net, positive: net >= 0 };
+ }
+ 
+ type HoldingRiskStatus = 'normal' | 'margin_call' | 'pending_feed_confirm' | 'margin_call_timeout' | 'liquidation' | 'locked';
+@@ -2346,7 +2358,7 @@ function buildHoldingSnapshot(
+       { label: '按钮状态来源', value: hasViewerRiskSnapshot ? '后端/reader 返回' : '等待后端/reader' },
+       { label: '按钮状态', value: buttonStatusText },
+       { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
+-      { label: '净盈亏（含期权费，未含平台费）', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
++      { label: '净盈亏（浮动盈亏－费用合计）', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
+     ],
+     exerciseRows: [
+       {
+@@ -3673,17 +3685,9 @@ function HoldingFeeDetailsTable({
+   feedRecords: HoldingFeedRecord[];
+ }) {
+   const notional = toNumber(order.notionalUSDT);
+-  const premium = toNumber(order.premiumAmount || order.premiumEscrowAmount);
+-  const protocolFee = (notional * 10) / 10000;
+-  const operationFee = 1;
+-  const feedFee = feedRecords.reduce((sum, record) => (
+-    record.source === 'volume'
+-      ? sum
+-      : sum + toNumber(record.feeAmount ?? getFeedTierFeeAmount(record.tier))
+-  ), 0);
++  const { premium, protocolFee, operationFee, feedFee, total } = getDisplayedHoldingFees(order, feedRecords);
+   const overnightRateBp = toNumber(order.overnightRateBp);
+   const overnightDaily = (notional * overnightRateBp) / 10000;
+-  const total = premium + protocolFee + operationFee + feedFee;
+   const rows = [
+     {
+       item: getContractStructureLabel(order.contractStructure) === '期权结构' ? '期权费' : '持仓费',
+@@ -3816,6 +3820,7 @@ function getHoldingState(order: any) {
+ function HoldingPortfolioSummary({
+   orders,
+   account,
++  feedRecordsByOrder,
+   selectedOrderId,
+   holdingFilter,
+   compact,
+@@ -3825,6 +3830,7 @@ function HoldingPortfolioSummary({
+ }: {
+   orders: any[];
+   account?: string | null;
++  feedRecordsByOrder: Record<number, HoldingFeedRecord[]>;
+   selectedOrderId: number | null;
+   holdingFilter: HoldingFilter;
+   compact: boolean;
+@@ -3857,7 +3863,7 @@ function HoldingPortfolioSummary({
+       <div className="max-h-[280px] space-y-2 overflow-y-auto p-2 lg:max-h-[calc(100vh-300px)]">
+         {orders.map((order) => {
+           const side = getOrderSide(order, account);
+-          const pnl = calculatePnL(order, side);
++          const pnl = calculatePnL(order, side, feedRecordsByOrder[Number(order.orderId)] || []);
+           const state = getHoldingState(order);
+           return (
+             <button
+@@ -6103,6 +6109,7 @@ export function MyOrders() {
+             <HoldingPortfolioSummary
+               orders={sidebarHoldings}
+               account={account}
++              feedRecordsByOrder={feedRecordsByOrder}
+               selectedOrderId={effectiveSelectedHoldingOrderId}
+               holdingFilter={holdingFilter}
+               compact={holdingListCompact}
+@@ -6120,7 +6127,7 @@ export function MyOrders() {
+             const status = getStatusValue(order);
+             const orderUnread = isOrderUnread(order);
+             const orderSide = getOrderSide(order, account);
+-            const pnl = calculatePnL(order, orderSide);
++            const pnl = calculatePnL(order, orderSide, feedRecordsByOrder[orderId] || []);
+             const isSellerOrder = isSellerSideOrder(order, account);
+             const canCancelOrder = isSellerOrder
+               ? status === ORDER_STATUS.RFQ_CREATED
+
+diff --git a/frontend/src/utils/holdingPnl.ts b/frontend/src/utils/holdingPnl.ts
+new file mode 100644
+index 00000000..d80ab3e2
+--- /dev/null
++++ b/frontend/src/utils/holdingPnl.ts
+@@ -0,0 +1,24 @@
++export function calculateHoldingFeeBreakdown({
++  notional,
++  premium,
++  feedFees,
++}: {
++  notional: number;
++  premium: number;
++  feedFees: number[];
++}) {
++  const protocolFee = (notional * 10) / 10000;
++  const operationFee = 1;
++  const feedFee = feedFees.reduce((sum, fee) => sum + fee, 0);
++  return {
++    premium,
++    protocolFee,
++    operationFee,
++    feedFee,
++    total: premium + protocolFee + operationFee + feedFee,
++  };
++}
++
++export function calculateHoldingNetPnl(floating: number, feeTotal: number) {
++  return floating - feeTotal;
++}
+
+diff --git a/frontend/src/utils/holdingPnl.test.ts b/frontend/src/utils/holdingPnl.test.ts
+new file mode 100644
+index 00000000..cf03ad09
+--- /dev/null
++++ b/frontend/src/utils/holdingPnl.test.ts
+@@ -0,0 +1,21 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl } from './holdingPnl.ts';
++
++test('holding net PnL is floating PnL less the displayed fee total', () => {
++  assert.equal(calculateHoldingNetPnl(0, 4), -4);
++  assert.equal(calculateHoldingNetPnl(5, 4), 1);
++  assert.equal(calculateHoldingNetPnl(-2, 4), -6);
++});
++
++test('fee total uses the same components as the holding fee table', () => {
++  const fees = calculateHoldingFeeBreakdown({ notional: 1000, premium: 4.8, feedFees: [3, 5] });
++  assert.deepEqual(fees, {
++    premium: 4.8,
++    protocolFee: 1,
++    operationFee: 1,
++    feedFee: 8,
++    total: 14.8,
++  });
++  assert.ok(Math.abs(calculateHoldingNetPnl(10, fees.total) + 4.8) < 1e-9);
++});
+

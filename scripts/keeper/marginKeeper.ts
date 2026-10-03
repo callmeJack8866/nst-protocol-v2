@@ -57,6 +57,28 @@ function isCryptoMarket(market: string): boolean {
     return CRYPTO_FOREX_MARKETS.some((item) => market.toUpperCase().includes(item));
 }
 
+// Called after a finalized dynamic feed. The reader calculates risk from the
+// newly written lastFeedPrice; the manager starts the on-chain deadline only
+// when a side is below its maintenance line and has no active call.
+export async function reconcileMarginCallsForOrder(
+    contracts: Pick<KeeperContracts, 'optionsCore' | 'marginCallManager' | 'marginRiskReader'>,
+    orderId: number,
+    execute = safeExecute,
+): Promise<void> {
+    const order = await contracts.optionsCore.getOrder(orderId);
+    if (Number(order.status) !== OrderStatus.LIVE) return;
+    const isCrypto = isCryptoMarket(String(order.market || ''));
+    for (const side of ['seller', 'buyer'] as const) {
+        const risk = toRiskSnapshot(await contracts.marginRiskReader.getMarginRiskSnapshot(orderId, side === 'buyer'));
+        if (risk.riskStatus !== 1 || risk.marginCallDeadline !== 0) continue;
+        const action = side === 'buyer' ? 'triggerBuyerMarginCall' : 'triggerMarginCall';
+        const tx = side === 'buyer'
+            ? contracts.marginCallManager.triggerBuyerMarginCall(orderId, isCrypto)
+            : contracts.marginCallManager.triggerMarginCall(orderId, isCrypto);
+        await execute('MARGIN_KEEPER', orderId, action, tx);
+    }
+}
+
 async function scanMarginCandidates(contracts: KeeperContracts, now: number) {
     const nextOrderId = await contracts.optionsCore.nextOrderId();
     const totalOrders = Number(nextOrderId);

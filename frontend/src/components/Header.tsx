@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 
 import { getTargetChainConfig } from '../contracts/config';
 import { useWalletContext } from '../context/WalletContext';
@@ -82,10 +83,11 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const Header = () => {
-  const { isConnected, account, connect } = useWalletContext();
+  const { isConnected, isConnecting, account, connect, disconnect, switchAccount } = useWalletContext();
   const location = useLocation();
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
   const targetChain = getTargetChainConfig();
 
   const formattedAddress = useMemo(() => {
@@ -95,7 +97,21 @@ const Header = () => {
 
   useEffect(() => {
     setIsMenuOpen(false);
+    setWalletMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => { setWalletMenuOpen(false); }, [account, isConnected]);
+  useEffect(() => {
+    if (!walletMenuOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setWalletMenuOpen(false);
+        document.getElementById('wallet-menu-trigger')?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [walletMenuOpen]);
 
   useEffect(() => {
     document.body.style.overflow = isMenuOpen ? 'hidden' : '';
@@ -179,16 +195,22 @@ const Header = () => {
             {!isConnected ? (
               <button
                 type="button"
-                onClick={connect}
+                onClick={() => void connect()}
+                disabled={isConnecting}
                 className="glass inline-flex h-9 items-center gap-1.5 rounded-full bg-transparent px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8"
               >
                 <span className="h-2 w-2 rounded-full bg-muted-foreground" />
-                连接钱包
+                {isConnecting ? '等待钱包确认…' : '连接钱包'}
               </button>
             ) : (
               <button
                 type="button"
                 className="glass inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-transparent px-0 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8 sm:w-auto sm:px-3"
+                id="wallet-menu-trigger"
+                aria-label="管理钱包连接"
+                aria-expanded={walletMenuOpen}
+                aria-controls="wallet-connection-panel"
+                onClick={() => { setIsMenuOpen(false); setWalletMenuOpen(value => !value); }}
                 title={formattedAddress}
               >
                 <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(16,185,129,0.45)]" />
@@ -215,6 +237,25 @@ const Header = () => {
           </div>
         </div>
       </header>
+
+      {walletMenuOpen && isConnected && createPortal(
+        <div className="fixed inset-0 z-[100]" onClick={() => setWalletMenuOpen(false)}>
+          <section id="wallet-connection-panel" aria-label="钱包连接管理"
+            className="absolute right-3 top-16 w-[min(340px,calc(100vw-24px))] rounded-xl border border-border bg-card p-4 text-foreground shadow-2xl sm:right-6 lg:top-20"
+            onClick={event => event.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">钱包连接管理</h2>
+              <button type="button" autoFocus aria-label="关闭钱包菜单" onClick={() => setWalletMenuOpen(false)} className="rounded px-2 py-1 text-muted-foreground">✕</button>
+            </div>
+            <p className="mt-3 break-all rounded-lg bg-secondary/40 p-3 font-mono text-xs">{account}</p>
+            <button type="button" disabled={isConnecting} onClick={() => { setWalletMenuOpen(false); void switchAccount(); }}
+              className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">切换钱包账号</button>
+            <button type="button" onClick={() => { setWalletMenuOpen(false); disconnect(); }}
+              className="mt-2 w-full rounded-lg border border-border px-4 py-2.5 text-sm text-rose-400">断开连接</button>
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">断开仅退出本站连接，不会撤销代币授权或取消已提交交易。切换账号请在钱包弹窗中选择。</p>
+          </section>
+        </div>, document.body
+      )}
 
       {isMenuOpen ? (
         <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden" onClick={() => setIsMenuOpen(false)}>

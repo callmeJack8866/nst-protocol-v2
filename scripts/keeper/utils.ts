@@ -77,7 +77,7 @@ const MARGIN_CALL_MANAGER_ABI = [
 ];
 
 const MARGIN_RISK_READER_ABI = [
-    'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus)',
+    'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (tuple(bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus))',
 ];
 
 // 订单状态枚举

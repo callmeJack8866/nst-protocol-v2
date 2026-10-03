@@ -131,6 +131,7 @@ export interface VolumeBasedFeedInterface extends Interface {
       | "AdminChanged"
       | "BeaconUpgraded"
       | "CallbackFailed"
+      | "InitialFeedFeeCharged"
       | "Initialized"
       | "OptionsCoreUpdated"
       | "Paused"
@@ -486,6 +487,31 @@ export namespace CallbackFailedEvent {
     requestId: bigint;
     orderId: bigint;
     reason: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitialFeedFeeChargedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    buyer: AddressLike,
+    seller: AddressLike,
+    amountPerParty: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    buyer: string,
+    seller: string,
+    amountPerParty: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    buyer: string;
+    seller: string;
+    amountPerParty: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -1341,6 +1367,13 @@ export interface VolumeBasedFeed extends BaseContract {
     CallbackFailedEvent.OutputObject
   >;
   getEvent(
+    key: "InitialFeedFeeCharged"
+  ): TypedContractEvent<
+    InitialFeedFeeChargedEvent.InputTuple,
+    InitialFeedFeeChargedEvent.OutputTuple,
+    InitialFeedFeeChargedEvent.OutputObject
+  >;
+  getEvent(
     key: "Initialized"
   ): TypedContractEvent<
     InitializedEvent.InputTuple,
@@ -1478,6 +1511,17 @@ export interface VolumeBasedFeed extends BaseContract {
       CallbackFailedEvent.InputTuple,
       CallbackFailedEvent.OutputTuple,
       CallbackFailedEvent.OutputObject
+    >;
+
+    "InitialFeedFeeCharged(uint256,address,address,uint256)": TypedContractEvent<
+      InitialFeedFeeChargedEvent.InputTuple,
+      InitialFeedFeeChargedEvent.OutputTuple,
+      InitialFeedFeeChargedEvent.OutputObject
+    >;
+    InitialFeedFeeCharged: TypedContractEvent<
+      InitialFeedFeeChargedEvent.InputTuple,
+      InitialFeedFeeChargedEvent.OutputTuple,
+      InitialFeedFeeChargedEvent.OutputObject
     >;
 
     "Initialized(uint8)": TypedContractEvent<

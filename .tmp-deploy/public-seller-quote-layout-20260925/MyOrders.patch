@@ -1,0 +1,115 @@
+diff --git "a/.tmp-deploy\\public-seller-quote-layout-20260925\\original\\frontend\\src\\pages\\MyOrders.tsx" b/frontend/src/pages/MyOrders.tsx
+index c4f76b61..1f7af886 100644
+--- "a/.tmp-deploy\\public-seller-quote-layout-20260925\\original\\frontend\\src\\pages\\MyOrders.tsx"
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -4338,6 +4338,7 @@ export function MyOrders() {
+   const acceptInFlight = useRef(false);
+   const [detailTarget, setDetailTarget] = useState<{ orderId: number; origin: 'buyer' | 'seller' } | null>(null);
+   const [expandedBuyerInquiryIds, setExpandedBuyerInquiryIds] = useState<Record<number, boolean>>({});
++  const [expandedPublicSellerQuoteIds, setExpandedPublicSellerQuoteIds] = useState<Record<number, boolean>>({});
+   const [expandedQuoteChangeIds, setExpandedQuoteChangeIds] = useState<Record<string, boolean>>({});
+   const [expandedSellerQuoteIds, setExpandedSellerQuoteIds] = useState<Record<number, boolean>>({});
+   const [sellerQuoteDetailOpenIds, setSellerQuoteDetailOpenIds] = useState<Record<number, boolean>>({});
+@@ -6174,6 +6175,8 @@ export function MyOrders() {
+             const quotesLoading = !isSellerOrder && Boolean(quotesLoadingByOrder[orderId]);
+             const isBuyerInquiryOrder = !isSellerOrder && getPreTradeOrderTab(order, account) === 'inquiry';
+             const buyerInquiryExpanded = isBuyerInquiryOrder ? Boolean(expandedBuyerInquiryIds[orderId]) : false;
++            const isPublicSellerQuoteCard = isSellerOrder && !order.sellerQuotePending && statusFilter === 'quote';
++            const publicSellerQuoteExpanded = isPublicSellerQuoteCard && Boolean(expandedPublicSellerQuoteIds[orderId]);
+             const initialFeedReady = hasInitialFeed(status);
+             const awaitingInitialFeed = status === ORDER_STATUS.WAITING_INITIAL_FEED;
+             const awaitingSellerConfirmation = status === ORDER_STATUS.MATCHED;
+@@ -6241,7 +6244,7 @@ export function MyOrders() {
+             return (
+               <SectionCard
+                 key={orderId}
+-                className={`overflow-hidden ${sellerQuoteExpanded || buyerInquiryExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
++                className={`overflow-hidden ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
+                 title={
+                   order.sellerQuotePending ? (
+                     <div className="relative w-full pr-0 md:pr-[370px]">
+@@ -6391,6 +6394,41 @@ export function MyOrders() {
+                         </div>
+                       </div>
+                     </div>
++                  ) : isPublicSellerQuoteCard ? (
++                    <div className="relative w-full pr-0 md:pr-72">
++                      <div className="flex flex-wrap items-start justify-between gap-3">
++                        <div className="min-w-0">
++                          <div className="text-lg font-semibold text-foreground">{order.underlyingName}（{order.underlyingCode}）</div>
++                          <div className="mt-1 text-xs font-medium text-muted-foreground">{getMyOrderNumberText(orderId, true)}</div>
++                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
++                            <span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">{getMyOrderTypeLabel(order, true)}</span>
++                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
++                            <span className="text-muted-foreground">｜</span>
++                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
++                            <StatusBadge status={statusBadgeValue} customLabel={statusBadgeLabel} />
++                            {rfqDeadline ? <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '')}</span> : null}
++                          </div>
++                          <div className="mt-3 text-xs text-muted-foreground">创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</div>
++                          <div className="mt-2 text-xs text-muted-foreground">{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</div>
++                        </div>
++                        <div className="flex shrink-0 flex-wrap gap-2 md:absolute md:right-0 md:top-0">
++                          <button type="button" className="relative rounded-full border border-primary/50 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)]" onClick={(event) => { event.stopPropagation(); openOrderDetails(order, 'seller'); }}>
++                            查看订单详情
++                            {orderUnread ? <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-card bg-rose-500" aria-label="未查看订单详情" /> : null}
++                          </button>
++                          <button type="button" className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${canCancelOrder && !openOrderExpired ? 'border-border bg-secondary/40 text-foreground hover:border-rose-400/45 hover:bg-rose-400/10 hover:text-rose-200' : 'cursor-not-allowed border-border bg-secondary/40 text-muted-foreground opacity-60'}`} disabled={!canCancelOrder || openOrderExpired || busy} onClick={(event) => { event.stopPropagation(); requestCancelOrder(order, true); }}>取消报价</button>
++                          <button type="button" className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${openOrderExpired && canCancelOrder ? 'border-primary/50 bg-primary text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)]' : 'cursor-not-allowed border-border bg-secondary/40 text-muted-foreground opacity-60'}`} disabled={!openOrderExpired || !canCancelOrder || busy} onClick={(event) => { event.stopPropagation(); requestCancelOrder(order, true); }}>归档历史</button>
++                        </div>
++                      </div>
++                      {showSellerQuoteSummary ? (
++                        <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
++                          <span className="text-emerald-300">{sellerQuoteLabel}</span>
++                          <span className="font-semibold text-foreground">{formatPercentFromBp(order.premiumRate)}</span>
++                          <span className="text-muted-foreground">/</span>
++                          <span className="font-semibold text-emerald-200">{formatMoney(order.premiumAmount)}</span>
++                        </div>
++                      ) : null}
++                    </div>
+                   ) : (
+                     <div className="relative w-full pr-0 md:pr-36">
+                       <div className="flex flex-wrap items-start justify-between gap-3">
+@@ -6755,6 +6793,42 @@ export function MyOrders() {
+                         </div>
+                       ) : null}
+                     </>
++                  ) : isPublicSellerQuoteCard ? (
++                    <>
++                      <button
++                        type="button"
++                        className="flex w-full items-center justify-between rounded-2xl border border-primary/45 bg-primary/12 px-4 py-3 text-left text-sm font-semibold text-primary shadow-[0_0_18px_rgba(16,185,129,0.12)] transition hover:border-primary/70 hover:bg-primary/15"
++                        aria-expanded={publicSellerQuoteExpanded}
++                        onClick={() => setExpandedPublicSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
++                      >
++                        <span>我的公开报价 · {publicSellerQuoteExpanded ? '收起报价详情' : '展开查看报价详情'}</span>
++                        <span className="text-lg text-primary">{publicSellerQuoteExpanded ? '⌃' : '⌄'}</span>
++                      </button>
++                      {publicSellerQuoteExpanded ? (
++                        <div className="rounded-xl border border-border/80 bg-secondary/15 p-4">
++                          <div className="grid gap-3 sm:grid-cols-4">
++                            <SellerQuotePair label="方向" value={getDirectionLabel(order)} />
++                            <SellerQuotePair label="名义本金" value={formatMoney(order.notionalUSDT)} />
++                            <SellerQuotePair label="当前阶段" value={phaseLabel} />
++                            <SellerQuotePair label="结算币种" value={getSettlementCurrencyLabel(order)} />
++                            <SellerQuotePair label="到期时间" value={formatDate(order.expiryTimestamp)} />
++                            <SellerQuotePair label="报价有效期" value={rfqDeadline ? formatDate(rfqDeadline) : '--'} />
++                          </div>
++                        </div>
++                      ) : null}
++                      {(status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.CANCELLED || openOrderExpired) ? (
++                        <div className="grid gap-2 sm:grid-cols-2">
++                          {openOrderExpired ? (
++                            <>
++                              <ActionButton onClick={() => quickRepublishSellerOrder(order)} disabled={busy}>快捷发布</ActionButton>
++                              <ActionButton variant="ghost" onClick={() => republishSellerOrder(order)} disabled={busy}>复制并编辑</ActionButton>
++                            </>
++                          ) : (
++                            <ActionButton onClick={() => republishSellerOrder(order)} disabled={busy}>重新发布报价</ActionButton>
++                          )}
++                        </div>
++                      ) : null}
++                    </>
+                   ) : (
+                     <>
+                   {!holdingSnapshot && !isSellerOrder && acceptedBuyerQuote && status >= ORDER_STATUS.LIVE && status < ORDER_STATUS.CANCELLED ? (

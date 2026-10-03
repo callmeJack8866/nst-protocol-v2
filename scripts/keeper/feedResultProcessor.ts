@@ -7,7 +7,8 @@
  */
 
 import { ethers, Log } from 'ethers';
-import { getProvider, getAdminWallet, sleep, getContracts, FeedProtocolAddress, OptionsCoreAddress, USDT_ADDRESS } from './utils';
+import { getProvider, getAdminWallet, getMarginCallManager, getMarginRiskReader, sleep, FeedProtocolAddress, OptionsCoreAddress } from './utils';
+import { reconcileMarginCallsForOrder } from './marginKeeper';
 
 // 最小 ABI
 const FEED_PROTOCOL_ABI = [
@@ -120,9 +121,14 @@ async function processEvent(
             await tx.wait();
             console.log(`[FeedResultProcessor] ✅ Order ${orderId} updated to PENDING_SETTLEMENT. TX: ${tx.hash}`);
         } else if (feedType === FEED_TYPE.Dynamic && currentStatus === ORDER_STATUS.LIVE) {
-            // Dynamic 喂价只能通过 processFeedCallback（需要 FEED_PROTOCOL_ROLE）
-            // keeper 使用 admin wallet 没有此权限，记录 warning
-            console.log(`[FeedResultProcessor] ⚠️ Dynamic feed for order ${orderId} — should be handled by auto-callback. If not processed, check FEED_PROTOCOL_ROLE.`);
+            // The same finalized transaction already updated lastFeedPrice via
+            // OptionsCore.processFeedCallback. Recompute both sides from chain
+            // and start a margin-call deadline only for an underfunded side.
+            await reconcileMarginCallsForOrder({
+                optionsCore,
+                marginCallManager: getMarginCallManager(),
+                marginRiskReader: getMarginRiskReader(),
+            }, Number(orderId));
         } else if (feedType === FEED_TYPE.Arbitration) {
             console.log(`[FeedResultProcessor] ⚠️ Arbitration feed for order ${orderId} — should be handled by auto-callback.`);
         } else {

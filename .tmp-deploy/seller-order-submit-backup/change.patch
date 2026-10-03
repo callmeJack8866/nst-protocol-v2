@@ -1,0 +1,99 @@
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index e5ed6e7e..4b0813e9 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -7,6 +7,7 @@ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../
+ import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
+ import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
+ import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
++import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+ 
+@@ -321,6 +322,7 @@ const getReadableContractError = (err: any) => {
+ // RFQ path. A successful static preflight plus an explicit limit avoids that
+ // RPC-only failure while still surfacing real contract reverts before sending.
+ const BUYER_RFQ_CREATE_GAS_LIMIT = 5_000_000n;
++const SELLER_ORDER_CREATE_GAS_LIMIT = 5_000_000n;
+ const QUOTE_SUBMIT_GAS_LIMIT = 1_500_000n;
+ 
+ const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
+@@ -704,12 +706,10 @@ export function useOptions() {
+ 
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+-            // 调用合约创建卖方订单（已支持 exerciseDelay 和 feedRule）
+-            const tx = await activeOptionsCore.createSellerOrder(
+-                ...buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT)
+-            );
+-
+-            return await tx.wait();
++            // 先让合约校验参数，再跳过部分节点不稳定的 eth_estimateGas。
++            // 静态调用失败时不发送交易；真实交易仍由链上最终确认。
++            const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
++            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT);
+         } catch (err) {
+             const message = getReadableContractError(err);
+             setError(message);
+diff --git a/frontend/src/utils/sellerOrderTransaction.ts b/frontend/src/utils/sellerOrderTransaction.ts
+new file mode 100644
+index 00000000..dfa95600
+--- /dev/null
++++ b/frontend/src/utils/sellerOrderTransaction.ts
+@@ -0,0 +1,14 @@
++type SellerOrderMethod = {
++  (...args: unknown[]): Promise<{ wait: () => Promise<unknown> }>;
++  staticCall: (...args: unknown[]) => Promise<unknown>;
++};
++
++export async function submitSellerOrderTransaction(
++  createSellerOrder: SellerOrderMethod,
++  args: readonly unknown[],
++  gasLimit: bigint,
++) {
++  await createSellerOrder.staticCall(...args);
++  const tx = await createSellerOrder(...args, { gasLimit });
++  return tx.wait();
++}
+diff --git a/frontend/src/utils/sellerOrderTransaction.test.ts b/frontend/src/utils/sellerOrderTransaction.test.ts
+new file mode 100644
+index 00000000..1cb2f78c
+--- /dev/null
++++ b/frontend/src/utils/sellerOrderTransaction.test.ts
+@@ -0,0 +1,32 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { submitSellerOrderTransaction } from './sellerOrderTransaction.ts';
++
++test('seller order preflight precedes send; send skips estimation and waits for receipt', async () => {
++  const calls: unknown[][] = [];
++  const method = Object.assign(
++    async (...args: unknown[]) => {
++      calls.push(['send', ...args]);
++      return { wait: async () => { calls.push(['wait']); return { status: 1 }; } };
++    },
++    { staticCall: async (...args: unknown[]) => { calls.push(['preflight', ...args]); } },
++  );
++  const result = await submitSellerOrderTransaction(method, ['ETH', 50n], 5_000_000n);
++  assert.deepEqual(calls, [
++    ['preflight', 'ETH', 50n],
++    ['send', 'ETH', 50n, { gasLimit: 5_000_000n }],
++    ['wait'],
++  ]);
++  assert.deepEqual(result, { status: 1 });
++});
++
++test('contract preflight failure does not open the wallet or send a transaction', async () => {
++  let sends = 0;
++  const revert = new Error('ActiveSellerOrderAlreadyExists');
++  const method = Object.assign(
++    async () => { sends += 1; return { wait: async () => undefined }; },
++    { staticCall: async () => { throw revert; } },
++  );
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), revert);
++  assert.equal(sends, 0);
++});
+
+---------       ----                                                                   ----
+
+

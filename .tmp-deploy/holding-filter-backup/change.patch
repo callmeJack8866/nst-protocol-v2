@@ -1,0 +1,27 @@
+warning: in the working copy of '.tmp-deploy/holding-filter-backup/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/MyOrders.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/.tmp-deploy/holding-filter-backup/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index bf79e840..d131a927 100644
+--- a/.tmp-deploy/holding-filter-backup/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -1,5 +1,6 @@
+ ﻿import { type ReactNode, useEffect, useMemo, useState } from 'react';
+ import { useCallback, useRef } from 'react';
++import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+ import { Link, useLocation, useNavigate } from 'react-router-dom';
+@@ -4190,7 +4191,11 @@ function isSellerSideOrder(order: any, account?: string | null) {
+ }
+ 
+ function isExpiredMarketWindowOrder(order: any, nowTimestamp: number) {
+-  return isOpenOrderExpired(order, nowTimestamp) || isSellerQuoteExpired(order, nowTimestamp);
++  return isExpiredUnmatchedMarketOrder(
++    getStatusValue(order),
++    isOpenOrderExpired(order, nowTimestamp),
++    isSellerQuoteExpired(order, nowTimestamp),
++  );
+ }
+ 
+ function isBuyerInquiryRecord(order: any, status = getStatusValue(order)) {
+

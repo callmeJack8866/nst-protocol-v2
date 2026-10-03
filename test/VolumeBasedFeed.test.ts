@@ -140,6 +140,8 @@ describe("VolumeBasedFeed", function () {
         await usdt.connect(buyer).approve(vmAddr, AMOUNT);
         await usdt.connect(seller).approve(ocAddr, AMOUNT);
         await usdt.connect(seller).approve(vmAddr, AMOUNT);
+        await usdt.connect(buyer).approve(await vbf.getAddress(), AMOUNT);
+        await usdt.connect(seller).approve(await vbf.getAddress(), AMOUNT);
 
         return {
             vbf, optionsCore, vaultManager, config, usdt, marginCallManager, marginRiskReader,
@@ -219,6 +221,29 @@ describe("VolumeBasedFeed", function () {
     // 1. 买方冒充卖方提交 → revert
     // ======================================================================
     describe("安全校验 — 买方冒充卖方", function () {
+        it("initial feed charges buyer and seller 1.5 USDT each on suggestion submission", async function () {
+            const { vbf, optionsCore, usdt, buyer, seller } = await loadFixture(deployVBFFixture);
+            const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
+            const beforeBuyer = await usdt.balanceOf(buyer.address);
+            const beforeSeller = await usdt.balanceOf(seller.address);
+            await expect(vbf.connect(seller).submitSuggestedPrice(orderId, ethers.parseEther("600"), "market print", 0, true))
+                .to.emit(vbf, "InitialFeedFeeCharged")
+                .withArgs(orderId, buyer.address, seller.address, ethers.parseEther("1.5"));
+            expect(beforeBuyer - await usdt.balanceOf(buyer.address)).to.equal(ethers.parseEther("1.5"));
+            expect(beforeSeller - await usdt.balanceOf(seller.address)).to.equal(ethers.parseEther("1.5"));
+            await expect(vbf.connect(seller).submitSuggestedPrice(orderId, ethers.parseEther("600"), "duplicate", 0, true)).to.be.reverted;
+        });
+        it("reverts atomically when the buyer has not authorized the initial feed fee", async function () {
+            const { vbf, optionsCore, usdt, buyer, seller } = await loadFixture(deployVBFFixture);
+            const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
+            await usdt.connect(buyer).approve(await vbf.getAddress(), 0);
+            const buyerBalance = await usdt.balanceOf(buyer.address);
+            const sellerBalance = await usdt.balanceOf(seller.address);
+            await expect(vbf.connect(seller).submitSuggestedPrice(orderId, ethers.parseEther("600"), "market print", 0, true)).to.be.reverted;
+            expect(await usdt.balanceOf(buyer.address)).to.equal(buyerBalance);
+            expect(await usdt.balanceOf(seller.address)).to.equal(sellerBalance);
+            expect(await vbf.nextRequestId()).to.equal(1);
+        });
         it("买方调用 submitSuggestedPrice → revert: caller is not order seller", async function () {
             const { vbf, optionsCore, buyer, seller } = await loadFixture(deployVBFFixture);
 
@@ -598,7 +623,7 @@ describe("VolumeBasedFeed", function () {
             expect(req.verifiedBy).to.equal(admin.address);
 
             const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(2); // MATCHED
+            expect(order.status).to.equal(0); // RFQ reopens after failed initial feed
         });
 
         it("markRequestFailed rolls WAITING_FINAL_FEED VBF order back to LIVE", async function () {

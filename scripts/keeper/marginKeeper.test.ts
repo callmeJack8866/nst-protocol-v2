@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { runMarginKeeperWithContracts } from './marginKeeper';
+import { reconcileMarginCallsForOrder, runMarginKeeperWithContracts } from './marginKeeper';
 import { OrderStatus } from './utils';
 
 const now = 1_800_000_000;
@@ -68,6 +68,36 @@ async function main() {
         { orderId: 2, action: 'triggerBuyerMarginCall' },
         { orderId: 3, action: 'forceLiquidateMarginCall' },
     ]);
+
+    actions.length = 0;
+    await reconcileMarginCallsForOrder(contracts, 1, async (_module, orderId, action, txPromise) => {
+        await txPromise;
+        actions.push({ orderId, action });
+        return true;
+    });
+    await reconcileMarginCallsForOrder(contracts, 2, async (_module, orderId, action, txPromise) => {
+        await txPromise;
+        actions.push({ orderId, action });
+        return true;
+    });
+    await reconcileMarginCallsForOrder(contracts, 5, async (_module, orderId, action) => {
+        actions.push({ orderId, action });
+        return true;
+    });
+    assert.deepEqual(actions, [
+        { orderId: 1, action: 'triggerMarginCall' },
+        { orderId: 2, action: 'triggerBuyerMarginCall' },
+    ]);
+
+    // Once the chain reports an active deadline, a duplicate finalized event
+    // must not send another margin-call transaction.
+    snapshots['1:false'] = risk(1, 900n, now + 3600, 100n);
+    actions.length = 0;
+    await reconcileMarginCallsForOrder(contracts, 1, async (_module, orderId, action) => {
+        actions.push({ orderId, action });
+        return true;
+    });
+    assert.deepEqual(actions, []);
 }
 
 main().catch((error) => {

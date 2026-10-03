@@ -665,6 +665,8 @@ export function BuyerHall() {
         latestQuote.premiumAmount ?? 0n,
         latestOrder.notionalUSDT,
         latestOrder.buyerPremiumReserve ?? 0n,
+        undefined,
+        Number(latestOrder.orderId),
       );
       showToast('success', '报价已接受，系统正在自动发起初始喂价；卖方确认标的价格后合约才会生效。');
       closeDetailDialog();

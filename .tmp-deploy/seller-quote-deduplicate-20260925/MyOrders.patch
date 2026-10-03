@@ -1,0 +1,58 @@
+diff --git "a/.tmp-deploy\\seller-quote-deduplicate-20260925\\original\\frontend\\src\\pages\\MyOrders.tsx" b/frontend/src/pages/MyOrders.tsx
+index 1f7af886..0b078bcc 100644
+--- "a/.tmp-deploy\\seller-quote-deduplicate-20260925\\original\\frontend\\src\\pages\\MyOrders.tsx"
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -6526,38 +6526,26 @@ export function MyOrders() {
+                         ))}
+                       </div>
+ 
+-                      <div className="grid grid-cols-2 gap-2">
+-                        <ActionButton className="px-2 text-[11px] sm:text-xs" onClick={() => openOrderDetails(order, isSellerOrder ? 'seller' : 'buyer')}>
+-                          <span className="relative">订单详情{orderUnread ? <span className="absolute -right-2 -top-2 h-2.5 w-2.5 rounded-full border border-card bg-rose-500" aria-label="未查看订单详情" /> : null}</span>
+-                        </ActionButton>
+-                        <ActionButton className="px-2 text-[11px] sm:text-xs" onClick={() => setSellerQuoteDetailOpenIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
+-                          参数详情
++                      <div>
++                        <ActionButton className="w-full px-2 text-[11px] sm:text-xs" onClick={() => setSellerQuoteDetailOpenIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
++                          {sellerQuoteDetailsOpen ? '收起参数详情' : '展开参数详情'}
+                         </ActionButton>
+                       </div>
+ 
+                       <div className="rounded-xl border border-border/80 bg-secondary/15">
+-                        <button
+-                          type="button"
+-                          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold text-foreground"
+-                          onClick={() => setExpandedSellerQuoteIds((prev) => ({ ...prev, [orderId]: !(prev[orderId] ?? statusFilter === 'quote') }))}
+-                        >
+-                          参数对比
+-                          <span className="text-lg text-muted-foreground">{sellerQuoteExpanded ? '⌃' : '⌄'}</span>
+-                        </button>
+-                        {sellerQuoteExpanded ? (
+-                          <div className="border-t border-border/70">
+-                            <div className="grid grid-cols-[1fr_0.8fr_0.9fr_0.55fr] border-b border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground sm:text-xs">
+-                              <span>参数</span><span>买方原始要求</span><span>卖方报价修改值</span><span>状态</span>
+-                            </div>
+-                            {sellerQuoteChangeRows.length > 0 ? (
+-                              sellerQuoteChangeRows.map((row) => (
+-                                <SubmittedQuoteChangeRow key={row.label} label={row.label} original={row.original} changed={row.changed} modified={row.modified} />
+-                              ))
+-                            ) : (
+-                              <div className="px-3 py-3 text-xs text-muted-foreground">暂无修改参数。</div>
+-                            )}
++                        <div className="border-b border-border/70 px-4 py-2.5 text-sm font-semibold text-foreground">参数对比</div>
++                        <div>
++                          <div className="grid grid-cols-[1fr_0.8fr_0.9fr_0.55fr] border-b border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground sm:text-xs">
++                            <span>参数</span><span>买方原始要求</span><span>卖方报价修改值</span><span>状态</span>
+                           </div>
+-                        ) : null}
++                          {sellerQuoteChangeRows.length > 0 ? (
++                            sellerQuoteChangeRows.map((row) => (
++                              <SubmittedQuoteChangeRow key={row.label} label={row.label} original={row.original} changed={row.changed} modified={row.modified} />
++                            ))
++                          ) : (
++                            <div className="px-3 py-3 text-xs text-muted-foreground">暂无修改参数。</div>
++                          )}
++                        </div>
+                       </div>
+ 
+                       {sellerQuoteDetailsOpen ? (

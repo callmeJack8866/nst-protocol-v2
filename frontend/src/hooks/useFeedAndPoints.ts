@@ -2,8 +2,9 @@ import { useState, useCallback } from 'react';
 import { Contract, JsonRpcProvider, parseUnits, formatUnits } from 'ethers';
 import { useWalletContext } from '../context/WalletContext';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
-import { ERC20ABI, FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+import { ERC20ABI, FeedProtocolABI, OptionsCoreABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+import { decodeFeedRequest } from '../utils/feedRequest';
 
 const targetChain = getTargetChainConfig();
 const targetReadProvider = new JsonRpcProvider(
@@ -119,7 +120,10 @@ export function useFeedProtocol() {
             } catch {
                 failureReason = '';
             }
-            return { ...(request as FeedRequest), failureReason } as FeedRequest;
+            return {
+                ...decodeFeedRequest(request),
+                failureReason,
+            };
         } catch (err) {
             console.warn(`Feed request #${requestId} could not be read from the configured RPC endpoints.`);
             return null;
@@ -210,12 +214,26 @@ export function useFeedProtocol() {
 
             const feedFee = await feedProtocol.getFeedFee(tier);
 
-            // Step 1: Check and approve USDT
+            // Step 1: Initial feed is collected from both parties atomically.
             const usdtContract = new Contract(usdtAddress, ERC20ABI, signer);
             const owner = await signer.getAddress();
             const decimals = await usdtContract.decimals();
-            await assertSufficientTokenBalance(usdtContract, owner, feedFee, '发起喂价', decimals);
-            await ensureReusableTokenAllowance(usdtContract, owner, feedProtocolAddress, feedFee);
+            if (feedType === 0) {
+                const order = await new Contract(optionsCoreAddress, OptionsCoreABI, signer).getOrder(orderId);
+                const perPartyFee = parseUnits('1.5', decimals);
+                if (feedFee !== perPartyFee * 2n) throw new Error('初始喂价仅支持总费用 3 USDT 的 5/3 档位。');
+                for (const party of [String(order.buyer), String(order.seller)]) {
+                    await assertSufficientTokenBalance(usdtContract, party, perPartyFee, '初始喂价', decimals);
+                    if (party.toLowerCase() === owner.toLowerCase()) {
+                        await ensureReusableTokenAllowance(usdtContract, owner, feedProtocolAddress, perPartyFee);
+                    } else if (await usdtContract.allowance(party, feedProtocolAddress) < perPartyFee) {
+                        throw new Error('对手方尚未授权 1.5 USDT 初始喂价费，请对方在订单中完成授权后重试。');
+                    }
+                }
+            } else {
+                await assertSufficientTokenBalance(usdtContract, owner, feedFee, '发起喂价', decimals);
+                await ensureReusableTokenAllowance(usdtContract, owner, feedProtocolAddress, feedFee);
+            }
 
             // Step 2: Request feed
             const tx = await feedProtocol.requestFeedPublic(orderId, feedType, tier);
@@ -232,6 +250,19 @@ export function useFeedProtocol() {
         } finally {
             setIsLoading(false);
         }
+    }, [provider, chainId]);
+
+    const authorizeInitialFeedFee = useCallback(async (feedRule: number) => {
+        if (!provider || !chainId) throw new Error('请先连接钱包。');
+        const addresses = getContractAddresses(chainId);
+        const spender = feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol;
+        const signer = await provider.getSigner();
+        const owner = await signer.getAddress();
+        const usdt = new Contract(addresses.USDT, ERC20ABI, signer);
+        const decimals = await usdt.decimals();
+        const fee = parseUnits('1.5', decimals);
+        await assertSufficientTokenBalance(usdt, owner, fee, '初始喂价授权', decimals);
+        return ensureReusableTokenAllowance(usdt, owner, spender, fee);
     }, [provider, chainId]);
 
     // Register as feeder (with USDT approval)
@@ -371,6 +402,7 @@ export function useFeedProtocol() {
         getTotalRequestCount,
         getFeederInfo,
         requestFeed,
+        authorizeInitialFeedFee,
         registerFeeder,
         submitFeed,
         rejectFeed,
@@ -644,6 +676,22 @@ export function useVolumeBasedFeed() {
         setError(null);
 
         try {
+            if (feedType === 0) {
+                const addresses = getContractAddresses(chainId!);
+                const signer = await provider!.getSigner();
+                const owner = await signer.getAddress();
+                const usdt = new Contract(addresses.USDT, ERC20ABI, signer);
+                const order = await new Contract(addresses.OptionsCore, OptionsCoreABI, signer).getOrder(orderId);
+                const perPartyFee = parseUnits('1.5', await usdt.decimals());
+                for (const party of [String(order.buyer), String(order.seller)]) {
+                    await assertSufficientTokenBalance(usdt, party, perPartyFee, '初始喂价', await usdt.decimals());
+                    if (party.toLowerCase() === owner.toLowerCase()) {
+                        await ensureReusableTokenAllowance(usdt, owner, addresses.VolumeBasedFeed, perPartyFee);
+                    } else if (await usdt.allowance(party, addresses.VolumeBasedFeed) < perPartyFee) {
+                        throw new Error('对手方尚未授权 1.5 USDT 初始喂价费，请对方在订单中完成授权后重试。');
+                    }
+                }
+            }
             const tx = await contract.submitSuggestedPrice(
                 orderId,
                 parseUnits(suggestedPrice, 18),

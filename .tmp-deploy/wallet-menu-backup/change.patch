@@ -1,0 +1,308 @@
+diff --git a/.tmp-deploy/wallet-menu-backup/Header.tsx b/frontend/src/components/Header.tsx
+index 1715dcab..79889ccd 100644
+--- a/.tmp-deploy/wallet-menu-backup/Header.tsx
++++ b/frontend/src/components/Header.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useMemo, useState } from 'react';
+ import { Link, useLocation, useNavigate } from 'react-router-dom';
++import { createPortal } from 'react-dom';
+ 
+ import { getTargetChainConfig } from '../contracts/config';
+ import { useWalletContext } from '../context/WalletContext';
+@@ -82,10 +83,11 @@ const NAV_ITEMS: NavItem[] = [
+ ];
+ 
+ const Header = () => {
+-  const { isConnected, account, connect } = useWalletContext();
++  const { isConnected, isConnecting, account, connect, disconnect, switchAccount } = useWalletContext();
+   const location = useLocation();
+   const navigate = useNavigate();
+   const [isMenuOpen, setIsMenuOpen] = useState(false);
++  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+   const targetChain = getTargetChainConfig();
+ 
+   const formattedAddress = useMemo(() => {
+@@ -95,8 +97,22 @@ const Header = () => {
+ 
+   useEffect(() => {
+     setIsMenuOpen(false);
++    setWalletMenuOpen(false);
+   }, [location.pathname]);
+ 
++  useEffect(() => { setWalletMenuOpen(false); }, [account, isConnected]);
++  useEffect(() => {
++    if (!walletMenuOpen) return;
++    const handleKey = (event: KeyboardEvent) => {
++      if (event.key === 'Escape') {
++        setWalletMenuOpen(false);
++        document.getElementById('wallet-menu-trigger')?.focus();
++      }
++    };
++    document.addEventListener('keydown', handleKey);
++    return () => document.removeEventListener('keydown', handleKey);
++  }, [walletMenuOpen]);
++
+   useEffect(() => {
+     document.body.style.overflow = isMenuOpen ? 'hidden' : '';
+     return () => {
+@@ -179,16 +195,22 @@ const Header = () => {
+             {!isConnected ? (
+               <button
+                 type="button"
+-                onClick={connect}
++                onClick={() => void connect()}
++                disabled={isConnecting}
+                 className="glass inline-flex h-9 items-center gap-1.5 rounded-full bg-transparent px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8"
+               >
+                 <span className="h-2 w-2 rounded-full bg-muted-foreground" />
+-                连接钱包
++                {isConnecting ? '等待钱包确认…' : '连接钱包'}
+               </button>
+             ) : (
+               <button
+                 type="button"
+                 className="glass inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-transparent px-0 text-[12px] font-medium text-foreground transition-colors hover:bg-white/8 sm:w-auto sm:px-3"
++                id="wallet-menu-trigger"
++                aria-label="管理钱包连接"
++                aria-expanded={walletMenuOpen}
++                aria-controls="wallet-connection-panel"
++                onClick={() => { setIsMenuOpen(false); setWalletMenuOpen(value => !value); }}
+                 title={formattedAddress}
+               >
+                 <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_10px_rgba(16,185,129,0.45)]" />
+@@ -216,6 +238,25 @@ const Header = () => {
+         </div>
+       </header>
+ 
++      {walletMenuOpen && isConnected && createPortal(
++        <div className="fixed inset-0 z-[100]" onClick={() => setWalletMenuOpen(false)}>
++          <section id="wallet-connection-panel" aria-label="钱包连接管理"
++            className="absolute right-3 top-16 w-[min(340px,calc(100vw-24px))] rounded-xl border border-border bg-card p-4 text-foreground shadow-2xl sm:right-6 lg:top-20"
++            onClick={event => event.stopPropagation()}>
++            <div className="flex items-center justify-between gap-3">
++              <h2 className="text-sm font-semibold">钱包连接管理</h2>
++              <button type="button" autoFocus aria-label="关闭钱包菜单" onClick={() => setWalletMenuOpen(false)} className="rounded px-2 py-1 text-muted-foreground">✕</button>
++            </div>
++            <p className="mt-3 break-all rounded-lg bg-secondary/40 p-3 font-mono text-xs">{account}</p>
++            <button type="button" disabled={isConnecting} onClick={() => { setWalletMenuOpen(false); void switchAccount(); }}
++              className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">切换钱包账号</button>
++            <button type="button" onClick={() => { setWalletMenuOpen(false); disconnect(); }}
++              className="mt-2 w-full rounded-lg border border-border px-4 py-2.5 text-sm text-rose-400">断开连接</button>
++            <p className="mt-3 text-xs leading-5 text-muted-foreground">断开仅退出本站连接，不会撤销代币授权或取消已提交交易。切换账号请在钱包弹窗中选择。</p>
++          </section>
++        </div>, document.body
++      )}
++
+       {isMenuOpen ? (
+         <div className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden" onClick={() => setIsMenuOpen(false)}>
+           <div
+diff --git a/.tmp-deploy/wallet-menu-backup/WalletContext.tsx b/frontend/src/context/WalletContext.tsx
+index 535eca72..357b4ac2 100644
+--- a/.tmp-deploy/wallet-menu-backup/WalletContext.tsx
++++ b/frontend/src/context/WalletContext.tsx
+@@ -1,5 +1,6 @@
+ ﻿import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+ import { BrowserProvider, Contract } from 'ethers';
++import { readDisconnected, saveDisconnected, requestWalletAccountSelection } from './walletConnectionIntent';
+ import { Fragment, useRef } from 'react';
+ import { getContractAddresses, CHAINS, TARGET_CHAIN_ID, getTargetChainConfig } from '../contracts/config';
+ import { OptionsCoreABI, OptionsSettlementABI, ERC20ABI } from '../contracts/abis';
+@@ -20,6 +21,7 @@ interface WalletContextType {
+     optionsSettlement: Contract | null;
+     usdt: Contract | null;
+     connect: () => Promise<void>;
++    switchAccount: () => Promise<void>;
+     disconnect: () => void;
+     switchToBSC: (testnet?: boolean) => Promise<void>;
+ }
+@@ -73,6 +75,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+     const chainIdRef = useRef<number | null>(null);
+     const providerRef = useRef<BrowserProvider | null>(null);
+     const isConnectedRef = useRef(false);
++    const manuallyDisconnectedRef = useRef(readDisconnected(window.sessionStorage));
++    const connectAttemptRef = useRef(0);
++    const connectingRef = useRef(false);
+ 
+     const clearContracts = useCallback(() => {
+         setOptionsCore(null);
+@@ -93,6 +98,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+     }, [clearContracts]);
+ 
+     const disconnect = useCallback(() => {
++        manuallyDisconnectedRef.current = true;
++        saveDisconnected(true, window.sessionStorage);
++        connectAttemptRef.current += 1;
++        connectingRef.current = false;
++        setIsConnecting(false);
+         sessionRevisionRef.current += 1;
+         resetWalletState();
+     }, [resetWalletState]);
+@@ -101,6 +111,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+         injectedProvider: InjectedEip1193Provider,
+         suppliedAccounts?: string[],
+     ) => {
++        if (manuallyDisconnectedRef.current) return;
+         const revision = ++sessionRevisionRef.current;
+         const accounts = suppliedAccounts
+             ?? await injectedProvider.request({ method: 'eth_accounts' }) as string[];
+@@ -113,7 +124,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+ 
+         const browserProvider = new BrowserProvider(injectedProvider);
+         const network = await browserProvider.getNetwork();
+-        if (revision !== sessionRevisionRef.current) return;
++        if (revision !== sessionRevisionRef.current || manuallyDisconnectedRef.current) return;
+ 
+         const nextChainId = Number(network.chainId);
+         clearContracts();
+@@ -127,16 +138,24 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+         setIsConnected(true);
+     }, [clearContracts, resetWalletState]);
+ 
+-    const connect = useCallback(async () => {
++    const connect = useCallback(async (selectAccount = false) => {
++        if (connectingRef.current) return;
+         const injectedProvider = getInjectedEvmProvider();
+         if (!injectedProvider) {
+             alert('请安装并启用 MetaMask、OKX Wallet 或 Binance Wallet。请不要只安装 TronLink 等非 EVM 钱包。');
+             return;
+         }
+ 
++        const attempt = ++connectAttemptRef.current;
++        connectingRef.current = true;
++        sessionRevisionRef.current += 1;
++        if (selectAccount) resetWalletState();
+         try {
+             setIsConnecting(true);
++            if (selectAccount || manuallyDisconnectedRef.current) await requestWalletAccountSelection(injectedProvider);
++            if (attempt !== connectAttemptRef.current) return;
+             const accounts = await requestEvmAccounts(injectedProvider);
++            if (attempt !== connectAttemptRef.current) return;
+             if (!accounts?.length) {
+                 throw new Error('wallet must has at least one account');
+             }
+@@ -144,6 +163,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+             const currentChainId = parseChainId(
+                 await injectedProvider.request({ method: 'eth_chainId' }),
+             );
++            if (attempt !== connectAttemptRef.current) return;
+ 
+             if (currentChainId !== TARGET_CHAIN_ID) {
+                 const targetChain = getTargetChainConfig();
+@@ -171,15 +191,22 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+                 }
+             }
+ 
++            if (attempt !== connectAttemptRef.current) return;
++            manuallyDisconnectedRef.current = false;
++            saveDisconnected(false, window.sessionStorage);
+             await synchronizeWalletSession(injectedProvider, accounts);
+         } catch (err) {
++            if (attempt !== connectAttemptRef.current) return;
+             console.error('Connect error:', err);
+             disconnect();
+             alert(getWalletErrorMessage(err));
+         } finally {
+-            setIsConnecting(false);
++            if (attempt === connectAttemptRef.current) {
++                connectingRef.current = false;
++                setIsConnecting(false);
++            }
+         }
+-    }, [disconnect, synchronizeWalletSession]);
++    }, [disconnect, resetWalletState, synchronizeWalletSession]);
+ 
+     const switchToBSC = useCallback(async (testnet = true) => {
+         const injectedProvider = getInjectedEvmProvider();
+@@ -215,6 +242,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+         if (!injectedProvider) return;
+ 
+         const handleAccountsChanged = (...args: unknown[]) => {
++            if (manuallyDisconnectedRef.current || connectingRef.current) return;
+             const accounts = args[0] as string[];
+             const nextAccount = normalizeAccount(accounts?.[0]);
+             if (!nextAccount) {
+@@ -236,6 +264,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+             });
+         };
+         const handleChainChanged = () => {
++            if (manuallyDisconnectedRef.current || connectingRef.current) return;
+             clearContracts();
+             providerRef.current = null;
+             isConnectedRef.current = false;
+@@ -247,12 +276,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+             });
+         };
+         const reconcileWalletSession = async () => {
++            if (manuallyDisconnectedRef.current || connectingRef.current) return;
++            const revision = sessionRevisionRef.current;
+             try {
+                 const [accountsValue, chainIdValue] = await Promise.all([
+                     injectedProvider.request({ method: 'eth_accounts' }),
+                     injectedProvider.request({ method: 'eth_chainId' }),
+                 ]);
+                 const accounts = accountsValue as string[];
++                if (revision !== sessionRevisionRef.current || manuallyDisconnectedRef.current || connectingRef.current) return;
+                 const nextAccount = normalizeAccount(accounts?.[0]);
+                 const nextChainId = parseChainId(chainIdValue);
+ 
+@@ -340,6 +372,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
+             optionsSettlement,
+             usdt,
+             connect,
++            switchAccount: () => connect(true),
+             disconnect,
+             switchToBSC,
+         }}>
+diff --git a/frontend/src/context/walletConnectionIntent.ts b/frontend/src/context/walletConnectionIntent.ts
+new file mode 100644
+index 00000000..b1c3db78
+--- /dev/null
++++ b/frontend/src/context/walletConnectionIntent.ts
+@@ -0,0 +1,17 @@
++const KEY = 'nst.wallet.manuallyDisconnected';
++export function readDisconnected(storage?: Pick<Storage, 'getItem'>) {
++  try { return storage?.getItem(KEY) === '1'; } catch { return false; }
++}
++export function saveDisconnected(value: boolean, storage?: Pick<Storage, 'setItem' | 'removeItem'>) {
++  try { if (value) storage?.setItem(KEY, '1'); else storage?.removeItem(KEY); } catch { /* Memory ref still protects this session. */ }
++}
++export async function requestWalletAccountSelection(provider: { request: (args: {method: string; params?: unknown[]}) => Promise<unknown> }) {
++  try {
++    await provider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
++  } catch (error: any) {
++    if (error?.code === 4200 || error?.code === -32601) {
++      throw new Error('当前钱包不支持网页选择账号，请在钱包插件中切换账户后重新连接。');
++    }
++    throw error;
++  }
++}
+diff --git a/frontend/src/context/walletConnectionIntent.test.ts b/frontend/src/context/walletConnectionIntent.test.ts
+new file mode 100644
+index 00000000..b6aae301
+--- /dev/null
++++ b/frontend/src/context/walletConnectionIntent.test.ts
+@@ -0,0 +1,23 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readDisconnected, saveDisconnected, requestWalletAccountSelection } from './walletConnectionIntent.ts';
++
++test('explicit disconnect persists across reload and explicit connect clears it', () => {
++  const data = new Map<string,string>();
++  const storage = { getItem: (k:string)=>data.get(k) ?? null, setItem:(k:string,v:string)=>{data.set(k,v);}, removeItem:(k:string)=>{data.delete(k);} };
++  assert.equal(readDisconnected(storage),false);
++  saveDisconnected(true,storage);
++  assert.equal(readDisconnected(storage),true);
++  saveDisconnected(false,storage);
++  assert.equal(readDisconnected(storage),false);
++});
++test('account switch explicitly requests account selection permission', async () => {
++  const calls: unknown[]=[];
++  await requestWalletAccountSelection({request:async args=>{calls.push(args);return [];}});
++  assert.deepEqual(calls,[{method:'wallet_requestPermissions',params:[{eth_accounts:{}}]}]);
++});
++test('unsupported selector and user cancellation never silently reconnect old account', async () => {
++  await assert.rejects(requestWalletAccountSelection({request:async()=>{throw {code:4200};}}),/不支持网页选择账号/);
++  const cancel={code:4001};
++  await assert.rejects(requestWalletAccountSelection({request:async()=>{throw cancel;}}),error=>error===cancel);
++});
+

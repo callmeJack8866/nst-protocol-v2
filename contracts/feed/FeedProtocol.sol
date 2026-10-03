@@ -53,6 +53,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     error PriceMustBePositive();
     error RequestExpired();
     error FeedResultNotFinalized();
+    error ActiveFeedRequestExists();
 
     // ==================== 角色定义 ====================
     bytes32 public constant FEED_OPERATOR_ROLE = keccak256("FEED_OPERATOR_ROLE");
@@ -183,6 +184,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256 indexed orderId,
         string reason
     );
+
 
     // ==================== 构造函�?====================
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -360,7 +362,6 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     ) external payable override onlyProtocol nonReentrant returns (uint256 requestId) {
         FeedTierConfig memory tierConfig = tierConfigs[tier];
         
-        // 收取喂价费用
         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
 
         requestId = nextRequestId++;
@@ -440,8 +441,14 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256 activeFeederCount = _countActiveFeeders();
         if (activeFeederCount < tierConfig.totalFeeders) revert NotEnoughActiveFeedersForSelectedTier();
 
-        // 收取喂价费用
-        usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
+        if (feedType == FeedType.Initial) {
+            if (tier != FeedTier.Tier_5_3) revert InvalidRequest();
+            uint256 perPartyFee = tierConfig.totalFee / 2;
+            usdt.safeTransferFrom(order.buyer, address(this), perPartyFee);
+            usdt.safeTransferFrom(order.seller, address(this), perPartyFee);
+        } else {
+            usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
+        }
 
         uint256 requiredSellerMargin = _sellerFinalFeedRequiredMargin(order);
         if (feedType == FeedType.Final && msg.sender == order.seller && order.currentMargin < requiredSellerMargin) {
@@ -1041,7 +1048,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         for (uint256 i = 0; i < requestIds.length; i++) {
             FeedRequest storage req = feedRequests[requestIds[i]];
             if (req.feedType == feedType && !req.finalized && block.timestamp <= req.deadline) {
-                revert("FeedProtocol: active feed request already exists for this order and type");
+                revert ActiveFeedRequestExists();
             }
         }
     }

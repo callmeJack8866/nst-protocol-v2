@@ -2188,8 +2188,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\feed\\VolumeBasedFeed.sol": {
-      "lastModificationDate": 1784104044102,
-      "contentHash": "37ca7073aec706bb69656b0a68a9c1a5",
+      "lastModificationDate": 1790320616457,
+      "contentHash": "d9f2cd9c6844ab94fde1d9824e873cdf",
       "sourceName": "contracts/feed/VolumeBasedFeed.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2330,8 +2330,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\feed\\FeedProtocol.sol": {
-      "lastModificationDate": 1785410898772,
-      "contentHash": "864a832d98c0b1787a82493751463a53",
+      "lastModificationDate": 1790320292419,
+      "contentHash": "34380b5aa88a29be1dd8f872a7fa86cd",
       "sourceName": "contracts/feed/FeedProtocol.sol",
       "solcConfig": {
         "version": "0.8.20",

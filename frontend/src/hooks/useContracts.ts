@@ -7,6 +7,7 @@ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
 import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
 import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
+import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
 
@@ -35,6 +36,16 @@ const targetReadProvider = new JsonRpcProvider(
     { batchMaxCount: 1, staticNetwork: true },
 );
 const targetOptionsCoreAddress = getContractAddresses(TARGET_CHAIN_ID).OptionsCore;
+
+async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feedRule: number) {
+    const addresses = getContractAddresses(TARGET_CHAIN_ID);
+    const spender = feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol;
+    if (!spender) throw new Error('初始喂价合约地址未配置。');
+    const decimals = await usdt.decimals();
+    const perPartyFee = parseUnits('1.5', decimals);
+    await assertSufficientTokenBalance(usdt, owner, perPartyFee, '初始喂价授权', decimals);
+    return ensureReusableTokenAllowance(usdt, owner, spender, perPartyFee);
+}
 const targetReadOptionsCore = targetOptionsCoreAddress
     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
     : null;
@@ -321,6 +332,7 @@ const getReadableContractError = (err: any) => {
 // RFQ path. A successful static preflight plus an explicit limit avoids that
 // RPC-only failure while still surfacing real contract reverts before sending.
 const BUYER_RFQ_CREATE_GAS_LIMIT = 5_000_000n;
+const SELLER_ORDER_CREATE_GAS_LIMIT = 5_000_000n;
 const QUOTE_SUBMIT_GAS_LIMIT = 1_500_000n;
 
 const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
@@ -696,20 +708,20 @@ export function useOptions() {
 
             // 检查用户 USDT 余额
             const balance = await activeUsdt.balanceOf(account);
-            if (balance < totalRequired) {
-                const needed = formatTokenAmount(totalRequired, decimals);
+            if (balance < totalRequired + parseUnits('1.5', decimals)) {
+                const needed = formatTokenAmount(totalRequired + parseUnits('1.5', decimals), decimals);
                 const has = formatTokenAmount(balance, decimals);
                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
 
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
-            // 调用合约创建卖方订单（已支持 exerciseDelay 和 feedRule）
-            const tx = await activeOptionsCore.createSellerOrder(
-                ...buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT)
-            );
+            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
 
-            return await tx.wait();
+            // 先让合约校验参数，再跳过部分节点不稳定的 eth_estimateGas。
+            // 静态调用失败时不发送交易；真实交易仍由链上最终确认。
+            const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT);
         } catch (err) {
             const message = getReadableContractError(err);
             setError(message);
@@ -965,12 +977,15 @@ export function useOptions() {
             const totalRequired = params.premiumAmount + buyerMarginAmount + tradingFee;
             const decimals = await activeUsdt.decimals();
             const balance = await activeUsdt.balanceOf(account);
-            if (balance < totalRequired) {
-                throw new Error(`USDT 余额不足。接单需要 ${formatTokenAmount(totalRequired, decimals)} USDT，当前余额 ${formatTokenAmount(balance, decimals)} USDT。`);
+            const initialFeedFee = parseUnits('1.5', decimals);
+            if (balance < totalRequired + initialFeedFee) {
+                throw new Error(`USDT 余额不足。接单及预留初始喂价费需要 ${formatTokenAmount(totalRequired + initialFeedFee, decimals)} USDT，当前余额 ${formatTokenAmount(balance, decimals)} USDT。`);
             }
 
             // The contract separately collects premium, buyer margin, and the trading fee.
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+
+            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, Number(order.feedRule || 0));
 
             // Accept the seller order
             // Note: Contract method name may vary (acceptSellerOrder or similar)
@@ -1032,8 +1047,9 @@ export function useOptions() {
             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
-            await assertSufficientTokenBalance(activeUsdt, account as string, totalRequired, '提交报价', decimals);
+            await assertSufficientTokenBalance(activeUsdt, account as string, totalRequired + parseUnits('1.5', decimals), '提交报价及预留初始喂价费', decimals);
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, Number(order.feedRule || 0));
 
             const quoteArgs = [
                 params.orderId,
@@ -1293,6 +1309,7 @@ export function useOptions() {
         notionalUSDT: bigint | number | string,
         buyerPremiumReserve: bigint | number | string = 0n,
         progress: QuoteProgress = () => {},
+        orderId?: number,
     ) => {
         setLoading(true);
         setError(null);
@@ -1310,6 +1327,12 @@ export function useOptions() {
             const totalPayment = premiumAmountWei + tradingFee;
             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
+
+            if (orderId) {
+                progress('正在准备交易：授权初始喂价费 1.5 USDT（此时不扣费）');
+                const order = await prepareQuoteStep(activeOptionsCore.getOrder(orderId), '读取订单喂价规则');
+                await ensureInitialFeedFeeAllowance(activeUsdt, account as string, Number(order.feedRule || 0));
+            }
 
             // New RFQs already lock premium and trading fee at publication.
             // Legacy RFQs may still collect the trading fee from the wallet here.

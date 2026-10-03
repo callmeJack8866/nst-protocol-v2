@@ -1,0 +1,155 @@
+diff --git a/.tmp-deploy/feed-records-20260925/useFeedAndPoints.ts b/frontend/src/hooks/useFeedAndPoints.ts
+index 6debbabc..6352f32e 100644
+--- a/.tmp-deploy/feed-records-20260925/useFeedAndPoints.ts
++++ b/frontend/src/hooks/useFeedAndPoints.ts
+@@ -4,6 +4,7 @@ import { useWalletContext } from '../context/WalletContext';
+ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+ import { ERC20ABI, FeedProtocolABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
++import { decodeFeedRequest } from '../utils/feedRequest';
+ 
+ const targetChain = getTargetChainConfig();
+ const targetReadProvider = new JsonRpcProvider(
+@@ -119,7 +120,10 @@ export function useFeedProtocol() {
+             } catch {
+                 failureReason = '';
+             }
+-            return { ...(request as FeedRequest), failureReason } as FeedRequest;
++            return {
++                ...decodeFeedRequest(request),
++                failureReason,
++            };
+         } catch (err) {
+             console.warn(`Feed request #${requestId} could not be read from the configured RPC endpoints.`);
+             return null;
+
+diff --git a/.tmp-deploy/feed-records-20260925/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 522c0022..69c812f8 100644
+--- a/.tmp-deploy/feed-records-20260925/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -3747,10 +3747,12 @@ function HoldingFeeDetailsTable({
+ }
+ 
+ function HoldingValuationTable({
++  order,
+   feedRecords,
+   showAll,
+   onToggle,
+ }: {
++  order: any;
+   feedRecords: HoldingFeedRecord[];
+   showAll: boolean;
+   onToggle: () => void;
+@@ -3761,7 +3763,7 @@ function HoldingValuationTable({
+   return (
+     <section className="overflow-hidden rounded-lg border border-border bg-secondary/20">
+       <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+-        <div className="text-base font-semibold text-foreground">估价记录（最新一条）</div>
++        <div className="text-base font-semibold text-foreground">喂价记录（最新一条）</div>
+         {sortedRecords.length > 1 ? (
+           <ActionButton size="sm" variant="ghost" onClick={onToggle}>{showAll ? '收起' : '查看更多'}</ActionButton>
+         ) : null}
+@@ -3771,10 +3773,10 @@ function HoldingValuationTable({
+           <div className="min-w-[680px]">
+             <div className="grid grid-cols-[1fr_0.8fr_1.3fr_0.8fr_1fr_0.7fr_0.7fr] border-b border-border/60 bg-background/25 px-4 py-2 text-xs text-muted-foreground">
+               <span>时间（UTC+8）</span>
+-              <span>估价类型</span>
++              <span>喂价类型</span>
+               <span>用途</span>
+               <span>发起方</span>
+-              <span className="text-right">估价价格</span>
++              <span className="text-right">标的喂价</span>
+               <span className="text-right">共识率</span>
+               <span className="text-right">节点数</span>
+             </div>
+@@ -3785,7 +3787,7 @@ function HoldingValuationTable({
+                 <span className="text-muted-foreground">{getFeedPurposeText(record)}</span>
+                 <span className="text-foreground">{getFeedRequesterText(record)}</span>
+                 <span className="text-right font-medium text-foreground">
+-                  {record.finalized && toNumber(record.finalPrice) > 0 ? formatMoney(record.finalPrice) : '--'}
++                  {record.finalized && toNumber(record.finalPrice) > 0 ? formatFeedPrice(record.finalPrice, order) : '--'}
+                 </span>
+                 <span className="text-right text-primary">
+                   {record.totalFeeders > 0 ? `${Math.round((record.submittedCount / record.totalFeeders) * 100)}%` : '--'}
+@@ -3796,7 +3798,7 @@ function HoldingValuationTable({
+           </div>
+         </div>
+       ) : (
+-        <div className="px-4 py-5 text-center text-sm text-muted-foreground">暂无估价记录</div>
++        <div className="px-4 py-5 text-center text-sm text-muted-foreground">暂无喂价记录</div>
+       )}
+     </section>
+   );
+@@ -4144,6 +4146,7 @@ function HoldingOrderPanels({
+       <div id={`holding-records-${Number(order.orderId)}`} className="space-y-3">
+         <HoldingFeeDetailsTable order={order} feedRecords={feedRecords} />
+         <HoldingValuationTable
++          order={order}
+           feedRecords={feedRecords}
+           showAll={showAllFeedRecords}
+           onToggle={() => setShowAllFeedRecords((current) => !current)}
+
+diff --git a/frontend/src/utils/feedRequest.ts b/frontend/src/utils/feedRequest.ts
+new file mode 100644
+index 00000000..4f82456b
+--- /dev/null
++++ b/frontend/src/utils/feedRequest.ts
+@@ -0,0 +1,31 @@
++export type FeedRequestTuple = {
++  requestId: bigint;
++  orderId: bigint;
++  feedType: bigint | number;
++  tier: bigint | number;
++  deadline: bigint;
++  createdAt: bigint;
++  totalFeeders: bigint;
++  submittedCount: bigint;
++  finalPrice: bigint;
++  finalized: boolean;
++  requester: string;
++};
++
++// ethers Result tuple names are accessible but not enumerable. Copy each field
++// explicitly so consumers can safely spread and filter the returned record.
++export function decodeFeedRequest(request: FeedRequestTuple) {
++  return {
++    requestId: request.requestId,
++    orderId: request.orderId,
++    feedType: Number(request.feedType),
++    tier: Number(request.tier),
++    deadline: request.deadline,
++    createdAt: request.createdAt,
++    totalFeeders: request.totalFeeders,
++    submittedCount: request.submittedCount,
++    finalPrice: request.finalPrice,
++    finalized: request.finalized,
++    requester: request.requester,
++  };
++}
+
+diff --git a/frontend/src/utils/feedRequest.test.ts b/frontend/src/utils/feedRequest.test.ts
+new file mode 100644
+index 00000000..7641e35f
+--- /dev/null
++++ b/frontend/src/utils/feedRequest.test.ts
+@@ -0,0 +1,19 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { Result } from 'ethers';
++import { decodeFeedRequest, type FeedRequestTuple } from './feedRequest.ts';
++
++test('ethers tuple named fields remain available for the order feed table', () => {
++  const request = Result.fromItems(
++    [1802n, 199n, 0n, 1n, 1789200000n, 1789118597n, 1n, 0n, 7000000000000000000n, true, '0x0000000000000000000000000000000000000001'],
++    ['requestId', 'orderId', 'feedType', 'tier', 'deadline', 'createdAt', 'totalFeeders', 'submittedCount', 'finalPrice', 'finalized', 'requester'],
++  );
++  assert.equal(({ ...request } as { requestId?: bigint }).requestId, undefined);
++
++  const decoded = decodeFeedRequest(request as unknown as FeedRequestTuple);
++  assert.equal(decoded.requestId, 1802n);
++  assert.equal(decoded.orderId, 199n);
++  assert.equal(decoded.finalPrice, 7000000000000000000n);
++  assert.equal(decoded.finalized, true);
++  assert.equal(Number(decoded.requestId) > 0, true);
++});
+

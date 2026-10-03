@@ -200,6 +200,30 @@ describe("FeedProtocol", function () {
     // 部署
     // ======================================================================
     describe("部署", function () {
+        it("charges buyer and seller 1.5 USDT each exactly once when initial feed is requested", async function () {
+            const { feedProtocol, optionsCore, usdt, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5 } = await loadFixture(deployFeedProtocolFixture);
+            await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+            const beforeBuyer = await usdt.balanceOf(buyer.address);
+            const beforeSeller = await usdt.balanceOf(seller.address);
+            await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
+            expect(beforeBuyer - await usdt.balanceOf(buyer.address)).to.equal(ethers.parseEther("1.5"));
+            expect(beforeSeller - await usdt.balanceOf(seller.address)).to.equal(ethers.parseEther("1.5"));
+            await expect(feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0)).to.be.reverted;
+            expect(beforeBuyer - await usdt.balanceOf(buyer.address)).to.equal(ethers.parseEther("1.5"));
+        });
+        it("does not charge either party when the seller has not authorized the initial feed fee", async function () {
+            const { feedProtocol, optionsCore, usdt, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5 } = await loadFixture(deployFeedProtocolFixture);
+            await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+            const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+            await usdt.connect(seller).approve(await feedProtocol.getAddress(), 0);
+            const buyerBalance = await usdt.balanceOf(buyer.address);
+            const sellerBalance = await usdt.balanceOf(seller.address);
+            await expect(feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0)).to.be.reverted;
+            expect(await usdt.balanceOf(buyer.address)).to.equal(buyerBalance);
+            expect(await usdt.balanceOf(seller.address)).to.equal(sellerBalance);
+            expect(await feedProtocol.nextRequestId()).to.equal(1);
+        });
         it("Config 地址正确", async function () {
             const { feedProtocol, config } = await loadFixture(deployFeedProtocolFixture);
             expect(await feedProtocol.config()).to.equal(await config.getAddress());
@@ -823,7 +847,7 @@ describe("FeedProtocol", function () {
             expect(await feedProtocol.feedRequestFailureReason(requestId)).to.equal("non_trading_session");
 
             order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(2);
+            expect(order.status).to.equal(0); // RFQ reopens after failed initial feed
         });
     });
 });
