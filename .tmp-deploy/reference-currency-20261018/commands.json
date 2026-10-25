@@ -1,0 +1,146 @@
+[
+  {
+    "name": "baseline-and-modified-tests",
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/order-detail-currency.test.cjs",
+      "test/cancellation-result.test.cjs",
+      "test/order-cancellation.test.mjs"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "BASELINE_CONFIRMED: confirmed cancellation receipt discarded; no immediate refund/retained-fee/tx result\n✔ example displays verified 10 USDT refunded, original 1 USDT retained, and both exact transaction links (9.3085ms)\n✔ amounts are not hardcoded and token decimals/precision are retained (1.4246ms)\n✔ seller-order cancellation uses actual current margin, not notional or original margin (2.2356ms)\n✔ buyer premium reserve is a separate refund, never all called margin (3.2161ms)\n✔ other wallets, unrelated tokens and forged emitters do not inflate refunds (2.9276ms)\n✔ does not claim money for failed transaction (0.4073ms)\n✔ does not claim money for wrong contract (0.1882ms)\n✔ does not claim money for wrong order (0.3693ms)\n✔ does not claim money for wrong quote (0.5851ms)\n✔ does not claim money for wrong wallet (0.7619ms)\n✔ does not claim money for missing refund logs (0.5562ms)\n✔ does not claim money for missing decision (0.1534ms)\n✔ does not claim money for ambiguous batch (0.7398ms)\n✔ does not claim money for unknown pre-cancel amount (0.1306ms)\n✔ does not claim money for unexpected fee on cancellation (1.5358ms)\n✔ explicit zero-margin buyer cancellation can prove zero, missing data is not zero (0.59ms)\n✔ fee comes from the original matching quote, not another re-quote or current fee config (1.9155ms)\n✔ creation fee supports seller and buyer identity and ignores other fee types (4.2859ms)\n✔ unread amounts stay pending; no zero or success amount inferred from cancellation status (0.8242ms)\n✔ retry/terms actions are readonly callbacks; no wallet or cancellation method in result component (0.7154ms)\n✔ mainnet links use current result network, invalid hashes are never clickable (1.2462ms)\n✔ bounded original-tx lookup verifies creation receipt, rejects wrong network, and reuses indexed evidence (3.7779ms)\n✔ real cancellation handler captures all three receipts, holds original terms, guards double submits/session, and retry never cancels again (3.1207ms)\n✔ baseline reproduced: receipt discarded and only generic cancellation toast (7.523ms)\n✔ cancelled terms use an opt-in readonly snapshot and do not recalculate the current fee (0.6557ms)\n✔ fee read completes independently; account change discards old responses (12.41ms)\n✔ later read supersedes earlier read without sending another wallet transaction (8.7923ms)\n✔ successful readonly verification fills actual fee and finishes loading (7.6932ms)\n✔ receipt amounts: buyer 4.8, seller 9.5, penalty 0.5; unrelated token ignored (13.1197ms)\n✔ no amount claim for mismatched order, failed receipt, different contract or missing event (3.0587ms)\n✔ on-demand block lookup is bounded and includes cancellation exactly at chain head (3.9023ms)\nBASELINE reference=6.80 USDT; MODIFIED reference=6.80 CNY; settlement=USDT\n✔ buyer, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (24.3914ms)\n✔ buyer, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (6.1337ms)\n✔ seller, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (7.485ms)\n✔ seller, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (7.3561ms)\n✔ 上交所 infers CNY even without stored asset category (9.3894ms)\n✔ 深交所 infers CNY even without stored asset category (7.3953ms)\n✔ 北交所 infers CNY even without stored asset category (6.9387ms)\n✔ explicit quote currency is distinct from USDT settlement for other markets (7.0625ms)\n✔ unknown underlying currency does not fall back to settlement currency (8.1509ms)\n✔ settlement token address mapping is preserved while reference uses CNY (9.421ms)\n✔ price precision is unchanged and absent prices are not invented (15.9181ms)\n✔ baseline reproduces the incorrect settlement unit in the actual detail component (54.9297ms)\nℹ tests 43\nℹ suites 0\nℹ pass 43\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1433.0707\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "frontend-build",
+    "command": "cmd.exe",
+    "args": [
+      "/d",
+      "/c",
+      "npm.cmd",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 313 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-Ca0o_Vrz.css           101.43 kB │ gzip:  16.45 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-BsDOezey.js          1,248.91 kB │ gzip: 372.00 kB\n✓ built in 5.01s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "name": "package",
+    "command": "tar",
+    "args": [
+      "-czf",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\modified.tgz",
+      "-C",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\modified",
+      "."
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "patch-replay",
+    "command": "git",
+    "args": [
+      "-c",
+      "core.autocrlf=false",
+      "apply",
+      "--no-index",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\change.patch"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\rehearsal-1792301745032",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "rollback-rehearsal",
+    "command": "powershell.exe",
+    "args": [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\rollback.ps1",
+      "-Workspace",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\rehearsal-1792301745032",
+      "-Apply"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "LOCAL_ROLLBACK_VERIFIED: exact previous dirty source state restored\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "archive-reopen",
+    "command": "tar",
+    "args": [
+      "-xzf",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\modified.tgz",
+      "-C",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\artifact-reopen-1792301746091"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "reopened-component-tests",
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/order-detail-currency.test.cjs"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": "F:/Unstandardized_Products/NST/.tmp-deploy/reference-currency-20261018/artifact-reopen-1792301746091/"
+    },
+    "stdout": "BASELINE reference=6.80 USDT; MODIFIED reference=6.80 CNY; settlement=USDT\n✔ buyer, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (14.957ms)\n✔ buyer, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (4.0073ms)\n✔ seller, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (4.5269ms)\n✔ seller, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (4.3589ms)\n✔ 上交所 infers CNY even without stored asset category (5.8619ms)\n✔ 深交所 infers CNY even without stored asset category (5.4202ms)\n✔ 北交所 infers CNY even without stored asset category (5.444ms)\n✔ explicit quote currency is distinct from USDT settlement for other markets (5.7464ms)\n✔ unknown underlying currency does not fall back to settlement currency (5.8526ms)\n✔ settlement token address mapping is preserved while reference uses CNY (6.1456ms)\n✔ price precision is unchanged and absent prices are not invented (12.2236ms)\n✔ baseline reproduces the incorrect settlement unit in the actual detail component (34.3613ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 815.4634\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "name": "rollback-preflight",
+    "command": "powershell.exe",
+    "args": [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-currency-20261018\\rollback.ps1"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "CURRENCY_SOURCE_PREFIX": ""
+    },
+    "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

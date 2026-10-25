@@ -1,0 +1,12 @@
+{
+  "label": "publication",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/quote-template-20261010/release.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "QUOTE_TEMPLATE_WEB_PUBLISHED_AND_VERIFIED /nst/assets/index-BSekCspd.js assets=7 servicesUnchanged=true contractUpgrade=false userOrderBroadcast=false\n",
+  "stderr": "",
+  "exit": 0
+}

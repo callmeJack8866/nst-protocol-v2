@@ -1,0 +1,37 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+      "--upload",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\backend-files.json",
+      "/tmp/nst-dynamic-rollback-backend.json"
+    ],
+    "stdout": "UPLOAD_OK\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+      "--upload",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\remote-rollback.sh",
+      "/tmp/nst-dynamic-rollback-20261013.sh"
+    ],
+    "stdout": "UPLOAD_OK\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+      "--sudo",
+      "bash /tmp/nst-dynamic-rollback-20261013.sh /opt/nst/app/frontend.backup-20261013-232111 /opt/feedengine/backups/nst-dynamic-20261013-1791904038 --verify"
+    ],
+    "stdout": "BACKEND_ROLLBACK_HASHES_VERIFIED files=6\nREMOTE_WEB_BACKEND_ROLLBACK_PREFLIGHT_OK\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

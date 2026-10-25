@@ -1,0 +1,196 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/dynamic-risk-20261003/baseline.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_CONFIRMED: old flattened ABI fails to decode captured on-chain #216 tuple; error=BAD_DATA; broadcast=false\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {},
+    "stdout": "✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (3.6098ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (0.9461ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.3454ms)\n✔ risk reads time out and can be retried; late completion does not become current data (3.4426ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (39.672ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (3.7304ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (2.2824ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (7.0155ms)\n✔ latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button (1.0233ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (0.4648ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 876.5842\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {
+      "RISK_PAGE_PATH": ".tmp-deploy/dynamic-risk-20261003/stage/frontend/src/pages/MyOrders.tsx"
+    },
+    "stdout": "✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (2.9949ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (1.1083ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.3102ms)\n✔ risk reads time out and can be retried; late completion does not become current data (3.4593ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (25.591ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (3.9265ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (2.4696ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (6.8226ms)\n✔ latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button (1.1048ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (0.6052ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 824.1196\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "env": {},
+    "stdout": "{\n  \"sourcePath\": \"frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/marginActions.test.ts",
+      "frontend/src/utils/holdingPnl.test.ts",
+      "test/margin-risk-calculation.test.mjs",
+      "test/seller-order-sync.test.mjs",
+      "test/quote-selection-lifecycle.test.mjs",
+      "test/order-progress.test.mjs"
+    ],
+    "env": {},
+    "stdout": "✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.3567ms)\n✔ seller pending premium is income; buyer fees are not charged to seller (0.2552ms)\n✔ release proves buyer payment, but not seller wallet arrival (0.1525ms)\n✔ confirmed premium receipt, not order status, proves seller collected it (0.1531ms)\n✔ partial release and collection expose actual components without double counting (0.9761ms)\n✔ feed and margin records are separate and never enter order PnL (0.2222ms)\n✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.1748ms)\n✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.1699ms)\n✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1494ms)\n✔ impossible premium accounting stays unverified (0.2261ms)\n✔ cancelled refund clears premium obligation while fees and penalty remain distinct (0.2362ms)\n✔ settled net uses actual wallet flows, not collateral-inclusive payout as profit (0.2084ms)\n✔ normal and margin-call sellers can add without waiting for the reader (1.0433ms)\n✔ option buyers have no margin account, including stale reader allowances (0.1993ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.2065ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1744ms)\n▶ holding margin risk calculation\n  ✔ keeps reader basis points as raw integers instead of 18-decimal token amounts (0.8199ms)\n  ✔ calculates all thresholds from the same fixed 1,000/100/5%/1% case (0.3034ms)\n✔ holding margin risk calculation (2.1244ms)\n▶ order progress and wallet-specific next action\n  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (1.1278ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.1989ms)\n  ✔ has no separate seller-confirmation deadline after a successful initial feed (0.2885ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.1474ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1161ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.1716ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (0.17ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (0.9631ms)\n  ✔ covers every actual chain status for both wallets (0.3096ms)\n✔ order progress and wallet-specific next action (4.7175ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (0.891ms)\n  ✔ keeps all active quotes actionable before selection (0.2048ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.1612ms)\n  ✔ restores an active alternative when the order returns to quoting (0.1289ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.144ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.144ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.152ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.1053ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.113ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.156ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.0753ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.0588ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.1092ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0612ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.0851ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.1005ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.0646ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.1269ms)\n  ✔ does not describe an active but expired alternative as waiting (0.1088ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.0919ms)\n✔ buyer quote selection lifecycle (5.1548ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (1.2373ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.1843ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2237ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.1485ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.1488ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.1625ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (0.1786ms)\n✔ seller holding order synchronization (3.2089ms)\nℹ tests 54\nℹ suites 4\nℹ pass 54\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 362.2299\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "test",
+      "--no-compile",
+      "test/MarginRiskChain.test.ts"
+    ],
+    "env": {},
+    "stdout": "\n\n  MarginRiskChain — 动态喂价→追保→强平\n    Initial feed timeout phase separation\n      √ protects #213-style callback at +572 and permits confirmation after +600 (2044ms)\n      √ protects a successful price callback at deadline offset 599 (49ms)\n      √ protects a successful price callback at deadline offset 600 (42ms)\n      √ refunds a genuinely missing feed once, rejects repeats and late callbacks (57ms)\n      √ does not allow cancellation exactly at accepted + deadline\n      √ ignores a stale initial failure after a valid price callback (40ms)\n    Proactive seller margin\nREPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline\n      √ #216 replay: 6.80 to 7.21, minimum deposit credited, original timer retained, dynamic feed restores risk (99ms)\n      √ adds margin during a normal LIVE position and updates vault and risk (44ms)\n      √ enforces the negotiated minimum before any transfer (38ms)\n      √ keeps the original deadline after partial top-ups and insufficient Dynamic feed (97ms)\n      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE (49ms)\n    minRequired 公式 — notionalUSDT * minMarginRate / 10000\n      √ triggerMarginCall 使用正确公式阻止充足保证金的订单 (42ms)\n      √ 旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）\n    链路A — 动态喂价后触发追保\n      √ reader uses latest valid feed PnL when calculating seller margin rate (55ms)\n      √ triggerMarginCall uses latest valid feed PnL instead of raw seller margin (40ms)\n      √ 动态喂价后保证金不足 → emit DynamicFeedMarginAlert (42ms)\n      √ 动态喂价后可链上触发追保 → emit MarginCallTriggered (51ms)\n      √ 保证金充足时动态喂价 → 不 emit DynamicFeedMarginAlert (42ms)\n    链路B — 补保证金后恢复\n      √ 追保触发后，卖方补足保证金 → 等待动态喂价确认后清零 (94ms)\n      √ 补保证金不足 → marginCallDeadline 仍有效 (40ms)\n    链路D — 买方追保运行时状态\n      √ buyer margin call opens below maintenance line and clears only after dynamic feed confirmation (67ms)\n      √ does not open buyer margin-call countdown at or below liquidation line (65ms)\n    链路C — 超时强平\n      √ 追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED\n      √ deadline 未到 → forceLiquidateMarginCall revert\n      √ buyer-side margin-call timeout lets only the order seller start final-feed exercise (49ms)\n      √ 保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored (38ms)\n\n\n  26 passing (3s)\n\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 291 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.30 kB\ndist/assets/index-DQ0na2Bl.css     90.26 kB │ gzip:  14.45 kB\ndist/assets/index-BCIYK30C.js   1,214.41 kB │ gzip: 358.42 kB\n✓ built in 3.51s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      ".tmp-deploy/dynamic-risk-20261003/stage/frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 288 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DaF1RFtp.css     88.11 kB │ gzip:  14.13 kB\ndist/assets/index-BtLcuTsL.js   1,208.52 kB │ gzip: 356.25 kB\n✓ built in 3.03s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {
+      "RISK_PAGE_PATH": ".tmp-deploy/dynamic-risk-20261003/stage/frontend/src/pages/MyOrders.tsx",
+      "RISK_PREVIEW_DIR": ".tmp-deploy/dynamic-risk-20261003"
+    },
+    "stdout": "✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (5.5787ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (0.8351ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.2418ms)\n✔ risk reads time out and can be retried; late completion does not become current data (3.5574ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (4.2404ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (3.9894ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (2.9ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (7.8857ms)\n✔ latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button (0.9606ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (0.4997ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 884.5765\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/dynamic-risk-20261003/patch-rehearsal",
+      ".tmp-deploy/dynamic-risk-20261003/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/dynamic-risk-20261003/patch-rehearsal",
+      ".tmp-deploy/dynamic-risk-20261003/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/dynamic-risk-20261003/frontend.tgz",
+      "-C",
+      ".tmp-deploy/dynamic-risk-20261003/stage/frontend/dist",
+      "."
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/dynamic-risk-20261003/frontend.tgz"
+    ],
+    "env": {},
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-BtLcuTsL.js\r\n./assets/index-DaF1RFtp.css\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/dynamic-risk-20261003/modified.tgz",
+      "frontend/src/pages/MyOrders.tsx",
+      "frontend/src/contracts/abis.ts",
+      "test/MarginRiskChain.test.ts",
+      "test/option-buyer-margin.test.cjs",
+      "frontend/src/utils/holdingRiskSnapshot.ts",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/dynamic-risk-20261003/modified.tgz"
+    ],
+    "env": {},
+    "stdout": "frontend/src/pages/MyOrders.tsx\r\nfrontend/src/contracts/abis.ts\r\ntest/MarginRiskChain.test.ts\r\ntest/option-buyer-margin.test.cjs\r\nfrontend/src/utils/holdingRiskSnapshot.ts\r\ntest/dynamic-risk-ui.test.cjs\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "2d2a2467a10f90a3dfac05edcef0333a24007cc3763e0e1a01c68d8aca9773d0",
+      "after": "309ed90f0950eeca24b26223863505441c71c5cd40b4ba698ec592346966b20a"
+    },
+    {
+      "file": "frontend/src/components/QuoteConditionRow.tsx",
+      "before": "43ea5146cb5dca0882870aa7d5a63397ea60b5e6d5854e2492d26829a41ee637",
+      "after": "f26f7c76d3806d5250d48b116451bfa3755892ca3bc0b1cc1ab230cc633b2c67"
+    },
+    {
+      "file": "frontend/src/components/quoteConditions.css",
+      "before": "70949e214e44be010ffbf04f947c62b3784b6b2b56ccb0c90c100e57107b1f64",
+      "after": "84d0baeb40a4cf0dc7a099461a1736f037442371cfa624136a41fd1f59d9590c"
+    },
+    {
+      "file": "frontend/src/components/QuoteOrderHeading.tsx",
+      "before": null,
+      "after": "9980f58877b2613b578f6d34480de991cb87d252ce22f8353f8dcb52542f263e"
+    },
+    {
+      "file": "test/quote-condition-design.test.cjs",
+      "before": "c5cfddb9a00034c19916dea31edc6805490243f43723c824e876d90434f5baaa",
+      "after": "3c3031c13548c1a779e38a15f1b4898c78bb4776464aa0bb1429b0d938a9d49a"
+    },
+    {
+      "file": "test/quote-collapse.test.cjs",
+      "before": "cdea45dd894725365cf42b617bc105d8913cabcdf32d9eceeec71d7840d43afe",
+      "after": "ddb19a9c1d149a5a3a3a94d06e8d1633951c752cc3714251351486e2998b7b8c"
+    },
+    {
+      "file": "test/quote-template.test.cjs",
+      "before": null,
+      "after": "7d79409a16b4b53eaacc876a8e61a2a62bf477f1314b5c3d4c1c4a6200c5958e"
+    },
+    {
+      "file": "design-qa.md",
+      "before": "feef40c717b8a8eeddaaf4d70df1ff1fc4ff5a6b86e754d06f57abf086422755",
+      "after": "93a12f3613dcfe06a34326a12c88764688a1bbba779a82437ca0e52cea65fe57"
+    }
+  ],
+  "entry": "/nst/assets/index-BSekCspd.js",
+  "packageHash": "42d4260349ab36cd6a25f27e33287e56ba92b2ddde33c23ad1526554e0ec86e1",
+  "sourcePackageHash": "b08ba4cf610bc355e457a9f6898a3ebe4f4645ba98f52c14d7d7512bac63acaf"
+}

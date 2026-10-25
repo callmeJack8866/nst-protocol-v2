@@ -1,0 +1,228 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs",
+      ".tmp-deploy/option-buyer-margin-20261003/original/MyOrders.root.tsx",
+      "--baseline"
+    ],
+    "stdout": "{\n  \"sourcePath\": \".tmp-deploy/option-buyer-margin-20261003/original/MyOrders.root.tsx\",\n  \"mode\": \"baseline\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nBASELINE_RENDER_RECORDED\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "stdout": "{\n  \"sourcePath\": \"frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs",
+      ".tmp-deploy/option-buyer-margin-20261003/stage/frontend/src/pages/MyOrders.tsx"
+    ],
+    "stdout": "{\n  \"sourcePath\": \".tmp-deploy/option-buyer-margin-20261003/stage/frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/marginActions.test.ts"
+    ],
+    "stdout": "✔ normal and margin-call sellers can add without waiting for the reader (0.792ms)\n✔ option buyers have no margin account, including stale reader allowances (0.1395ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.1791ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1232ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 171.1174\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 290 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DQ0na2Bl.css     90.26 kB │ gzip:  14.45 kB\ndist/assets/index-vZxuBe7y.js   1,211.13 kB │ gzip: 357.35 kB\n✓ built in 4.20s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      ".tmp-deploy/option-buyer-margin-20261003/stage/frontend",
+      "run",
+      "build"
+    ],
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 287 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.30 kB\ndist/assets/index-CL8IU-Oi.css     87.50 kB │ gzip:  14.09 kB\ndist/assets/index-DEUjMO3O.js   1,205.23 kB │ gzip: 355.07 kB\n✓ built in 3.22s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/option-buyer-margin-20261003/frontend.tgz",
+      "-C",
+      ".tmp-deploy/option-buyer-margin-20261003/stage/frontend/dist",
+      "."
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/option-buyer-margin-20261003/frontend.tgz"
+    ],
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-CL8IU-Oi.css\r\n./assets/index-DEUjMO3O.js\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/option-buyer-margin-20261003/modified.tgz",
+      "frontend/src/pages/MyOrders.tsx",
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/option-buyer-margin-20261003/modified.tgz"
+    ],
+    "stdout": "frontend/src/pages/MyOrders.tsx\r\ntest/option-buyer-margin.test.cjs\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/option-buyer-margin-20261003/rehearsal",
+      ".tmp-deploy/option-buyer-margin-20261003/change.patch"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/option-buyer-margin-20261003/frontend.tgz",
+      "-C",
+      ".tmp-deploy/option-buyer-margin-20261003/stage/frontend/dist",
+      "."
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/option-buyer-margin-20261003/frontend.tgz"
+    ],
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-CL8IU-Oi.css\r\n./assets/index-DEUjMO3O.js\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/option-buyer-margin-20261003/modified.tgz",
+      "frontend/src/pages/MyOrders.tsx",
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/option-buyer-margin-20261003/modified.tgz"
+    ],
+    "stdout": "frontend/src/pages/MyOrders.tsx\r\ntest/option-buyer-margin.test.cjs\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

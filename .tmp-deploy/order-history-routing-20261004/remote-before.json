@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/funding-ledger-20261003/remote.cjs",
+    "pm2 list; sha256sum /opt/nst/app/frontend/assets/index-DPld5Xib.js"
+  ],
+  "stdout": "┌────┬────────────────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐\n│ id │ name                       │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │\n├────┼────────────────────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤\n│ 0  │ feedengine-backend         │ default     │ 1.0.0   │ fork    │ 612257   │ 20h    │ 1    │ online    │ 0%       │ 118.6mb  │ ubuntu   │ disabled │\n│ 1  │ nst-initial-feed-keeper    │ default     │ N/A     │ fork    │ 920      │ 25D    │ 0    │ online    │ 0%       │ 81.2mb   │ ubuntu   │ disabled │\n│ 2  │ nst-margin-keeper          │ default     │ N/A     │ fork    │ 388644   │ 9D     │ 2    │ online    │ 0%       │ 78.7mb   │ ubuntu   │ disabled │\n└────┴────────────────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘\n2c67906ee6af1fb1e2ce9aacb325ea8e9aaf1a1689051ff4163efa42477002ad  /opt/nst/app/frontend/assets/index-DPld5Xib.js\n",
+  "stderr": "",
+  "exit": 0
+}

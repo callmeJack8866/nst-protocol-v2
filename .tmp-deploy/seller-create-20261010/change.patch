@@ -1,0 +1,254 @@
+diff --git a/frontend/src/utils/sellerOrderTransaction.ts b/frontend/src/utils/sellerOrderTransaction.ts
+index 93003123..6da1dd61 100644
+--- a/frontend/src/utils/sellerOrderTransaction.ts
++++ b/frontend/src/utils/sellerOrderTransaction.ts
+@@ -1,18 +1,38 @@
+ type SellerOrderMethod = {
+   (...args: unknown[]): Promise<{ hash?: string; wait: () => Promise<unknown> }>;
+   staticCall: (...args: unknown[]) => Promise<unknown>;
++  estimateGas?: (...args: unknown[]) => Promise<bigint>;
+ };
+ 
++export const SELLER_ORDER_MAX_GAS_LIMIT = 15_000_000n;
++
++export function getSellerOrderGasLimit(estimate: bigint, minimum: bigint) {
++  if (estimate <= 0n || minimum <= 0n || minimum > SELLER_ORDER_MAX_GAS_LIMIT) throw new Error('建单 Gas 估算或最低额度异常');
++  // Round up a 25% buffer. Historical order growth must not hit a fixed 5m cap.
++  const buffered = (estimate * 125n + 99n) / 100n;
++  const selected = buffered > minimum ? buffered : minimum;
++  if (selected > SELLER_ORDER_MAX_GAS_LIMIT) {
++    throw new Error(`建单所需 Gas 上限 ${selected} 超过 ${SELLER_ORDER_MAX_GAS_LIMIT}，未发送交易，请保留订单参数排查`);
++  }
++  return selected;
++}
++
+ export async function submitSellerOrderTransaction(
+   createSellerOrder: SellerOrderMethod,
+   args: readonly unknown[],
+-  gasLimit: bigint,
++  minimumGasLimit: bigint,
+   onProgress?: (message: string) => void,
+ ) {
+-  let stage = 'preflight';
++  let stage = 'estimate';
++  let gasLimit = minimumGasLimit;
+   let txHash: string | undefined;
+   try {
+-    onProgress?.('正在校验建单参数和 Gas 上限');
++    onProgress?.('正在估算建单 Gas（不扣费）');
++    if (typeof createSellerOrder.estimateGas !== 'function') throw new Error('钱包交易接口缺少 Gas 估算方法，请重新连接后重试');
++    const estimate = await createSellerOrder.estimateGas(...args, { gasLimit: SELLER_ORDER_MAX_GAS_LIMIT });
++    gasLimit = getSellerOrderGasLimit(BigInt(estimate), minimumGasLimit);
++    stage = 'preflight';
++    onProgress?.(`正在校验建单参数和 Gas 上限：估算 ${estimate}，上限 ${gasLimit}；网络 Gas 按实际消耗收取`);
+     // Preflight must use the same budget as the transaction. An unlimited call
+     // can succeed while the bounded real send runs out of gas.
+     await createSellerOrder.staticCall(...args, { gasLimit });
+@@ -31,7 +51,8 @@ export async function submitSellerOrderTransaction(
+     const hash = error.receipt?.hash || txHash;
+     const detail = error.shortMessage || error.message || '未返回具体原因';
+     const exhausted = error.receipt?.gasUsed !== undefined && BigInt(error.receipt.gasUsed) >= gasLimit;
+-    const message = stage === 'preflight' ? '发布前合约校验失败，尚未发送建单交易：' + detail
++    const message = stage === 'estimate' ? '发布前 Gas 估算失败，尚未发送建单交易：' + detail
++      : stage === 'preflight' ? '发布前合约校验失败，尚未发送建单交易：' + detail
+       : stage === 'wallet' ? '钱包确认或发送失败：' + detail
+       : exhausted ? '卖方建单交易回滚，本次 Gas 已耗尽。请保留交易记录，勿按相同参数重复提交。'
+       : error.receipt?.status === 0 ? '卖方建单交易已回滚，请查看交易记录核对原因：' + detail
+diff --git a/frontend/src/utils/sellerOrderTransaction.test.ts b/frontend/src/utils/sellerOrderTransaction.test.ts
+index f238dff1..e8f5d661 100644
+--- a/frontend/src/utils/sellerOrderTransaction.test.ts
++++ b/frontend/src/utils/sellerOrderTransaction.test.ts
+@@ -1,18 +1,21 @@
+ import assert from 'node:assert/strict';
+ import test from 'node:test';
+-import { submitSellerOrderTransaction } from './sellerOrderTransaction.ts';
++import { getSellerOrderGasLimit, SELLER_ORDER_MAX_GAS_LIMIT, submitSellerOrderTransaction } from './sellerOrderTransaction.ts';
++const estimateGas = async () => 4_000_000n;
+ 
+-test('seller order preflight precedes send; send skips estimation and waits for receipt', async () => {
++test('seller order estimates before same-budget preflight and sends only once', async () => {
+   const calls: unknown[][] = [];
+   const method = Object.assign(
+     async (...args: unknown[]) => {
+       calls.push(['send', ...args]);
+       return { wait: async () => { calls.push(['wait']); return { status: 1 }; } };
+     },
+-    { staticCall: async (...args: unknown[]) => { calls.push(['preflight', ...args]); } },
++    { staticCall: async (...args: unknown[]) => { calls.push(['preflight', ...args]); },
++      estimateGas: async (...args: unknown[]) => { calls.push(['estimate', ...args]); return 4_000_000n; } },
+   );
+   const result = await submitSellerOrderTransaction(method, ['ETH', 50n], 5_000_000n);
+   assert.deepEqual(calls, [
++    ['estimate', 'ETH', 50n, { gasLimit: SELLER_ORDER_MAX_GAS_LIMIT }],
+     ['preflight', 'ETH', 50n, { gasLimit: 5_000_000n }],
+     ['send', 'ETH', 50n, { gasLimit: 5_000_000n }],
+     ['wait'],
+@@ -25,7 +28,7 @@ test('contract preflight failure does not open the wallet or send a transaction'
+   const revert = new Error('ActiveSellerOrderAlreadyExists');
+   const method = Object.assign(
+     async () => { sends += 1; return { wait: async () => undefined }; },
+-    { staticCall: async () => { throw revert; } },
++    { staticCall: async () => { throw revert; }, estimateGas },
+   );
+   await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /发布前合约校验失败.*ActiveSellerOrderAlreadyExists/);
+   assert.equal(sends, 0);
+@@ -34,6 +37,7 @@ test('contract preflight failure does not open the wallet or send a transaction'
+ test('same-budget preflight prevents unlimited-success / bounded-send OOG mismatch', async () => {
+   let sends = 0;
+   const method = Object.assign(async () => { sends++; return { wait: async () => ({ status: 1 }) }; }, {
++    estimateGas,
+     staticCall: async (...args: unknown[]) => {
+       const options = args.at(-1) as { gasLimit: bigint };
+       if (options.gasLimit < 25_000_000n) throw new Error('out of gas');
+@@ -47,7 +51,7 @@ test('receipt failure preserves hash and labels exhausted gas rather than claimi
+   const method = Object.assign(async () => ({
+     hash: '0xHASH',
+     wait: async () => { throw Object.assign(new Error('transaction execution reverted'), { receipt: { hash: '0xHASH', status: 0, gasUsed: 5_000_000n } }); },
+-  }), { staticCall: async () => {} });
++  }), { staticCall: async () => {}, estimateGas });
+   await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), (e: any) => {
+     assert.equal(e.txHash, '0xHASH'); assert.equal(e.stage, 'receipt'); assert.match(e.message, /Gas 已耗尽/); return true;
+   });
+@@ -55,19 +59,72 @@ test('receipt failure preserves hash and labels exhausted gas rather than claimi
+ 
+ test('wallet rejection has no broadcast hash; progress uses actual stages', async () => {
+   const steps: string[] = [];
+-  const method = Object.assign(async () => { throw new Error('user rejected'); }, { staticCall: async () => {} });
++  const method = Object.assign(async () => { throw new Error('user rejected'); }, { staticCall: async () => {}, estimateGas });
+   await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n, s => steps.push(s)), (e: any) => {
+     assert.equal(e.txHash, undefined); assert.equal(e.stage, 'wallet'); return true;
+   });
+-  assert.deepEqual(steps, ['正在校验建单参数和 Gas 上限', '等待钱包确认发布报价']);
++  assert.deepEqual(steps, ['正在估算建单 Gas（不扣费）', '正在校验建单参数和 Gas 上限：估算 4000000，上限 5000000；网络 Gas 按实际消耗收取', '等待钱包确认发布报价']);
+ });
+ 
+ test('status-zero receipt is never accepted as a successful order', async () => {
+-  const method = Object.assign(async () => ({ hash: '0xHASH', wait: async () => ({ status: 0, hash: '0xHASH', gasUsed: 1n }) }), { staticCall: async () => {} });
++  const method = Object.assign(async () => ({ hash: '0xHASH', wait: async () => ({ status: 0, hash: '0xHASH', gasUsed: 1n }) }), { staticCall: async () => {}, estimateGas });
+   await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /交易已回滚/);
+ });
+ 
+ test('known contract error selector survives the stage wrapper for readable business errors', async () => {
+-  const method = Object.assign(async () => ({ wait: async () => ({ status: 1 }) }), { staticCall: async () => { throw Object.assign(new Error('unknown custom error'), { data: '0x3f9ca604' }); } });
++  const method = Object.assign(async () => ({ wait: async () => ({ status: 1 }) }), { staticCall: async () => { throw Object.assign(new Error('unknown custom error'), { data: '0x3f9ca604' }); }, estimateGas });
+   await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), (e: any) => { assert.equal(e.data, '0x3f9ca604'); return true; });
+ });
++
++test('wallet with 32 related orders: estimate 5049757 uses 6312197 for both preflight and send', async () => {
++  const limits: bigint[] = []; let sends = 0;
++  const method = Object.assign(async (...args: unknown[]) => {
++    sends++; limits.push((args.at(-1) as { gasLimit: bigint }).gasLimit);
++    return { hash: '0xHASH', wait: async () => ({ status: 1 }) };
++  }, {
++    estimateGas: async (...args: unknown[]) => { assert.equal((args.at(-1) as { gasLimit: bigint }).gasLimit, SELLER_ORDER_MAX_GAS_LIMIT); return 5_049_757n; },
++    staticCall: async (...args: unknown[]) => {
++      const gas = (args.at(-1) as { gasLimit: bigint }).gasLimit;
++      assert.ok(gas > 5_049_757n); limits.push(gas);
++    },
++  });
++  await submitSellerOrderTransaction(method, [], 5_000_000n);
++  assert.deepEqual(limits, [6_312_197n, 6_312_197n]); assert.equal(sends, 1);
++});
++
++test('gas ceiling and rounding are explicit; no unbounded gas workaround', () => {
++  assert.equal(getSellerOrderGasLimit(1n, 5_000_000n), 5_000_000n);
++  assert.equal(getSellerOrderGasLimit(12_000_000n, 5_000_000n), SELLER_ORDER_MAX_GAS_LIMIT);
++  assert.throws(() => getSellerOrderGasLimit(12_000_001n, 5_000_000n), /超过/);
++  assert.throws(() => getSellerOrderGasLimit(0n, 5_000_000n), /异常/);
++  assert.throws(() => getSellerOrderGasLimit(-1n, 5_000_000n), /异常/);
++});
++
++test('estimate RPC failure never falls back to a blind paid transaction', async () => {
++  let calls = 0;
++  const method = Object.assign(async () => { calls++; return { wait: async () => ({ status: 1 }) }; }, {
++    staticCall: async () => { calls++; },
++    estimateGas: async () => { throw Object.assign(new Error('RPC estimate failed'), { data: '0x3f9ca604' }); },
++  });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), (error: any) => {
++    assert.equal(error.stage, 'estimate'); assert.equal(error.data, '0x3f9ca604');
++    assert.match(error.message, /Gas 估算失败.*尚未发送/); return true;
++  });
++  assert.equal(calls, 0);
++});
++
++test('estimate above cap prevents static call and wallet request', async () => {
++  let calls = 0;
++  const method = Object.assign(async () => { calls++; return { wait: async () => ({ status: 1 }) }; }, {
++    staticCall: async () => { calls++; }, estimateGas: async () => 20_000_000n,
++  });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /超过 15000000/);
++  assert.equal(calls, 0);
++});
++
++test('missing estimate capability is explicit and cannot send an unchecked order', async () => {
++  let sends = 0;
++  const method = Object.assign(async () => { sends++; return { wait: async () => ({ status: 1 }) }; }, { staticCall: async () => {} });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /缺少 Gas 估算/);
++  assert.equal(sends, 0);
++});
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index b9dc1000..193b5849 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -335,7 +335,7 @@ const getReadableContractError = (err: any) => {
+ // RFQ path. A successful static preflight plus an explicit limit avoids that
+ // RPC-only failure while still surfacing real contract reverts before sending.
+ const BUYER_RFQ_CREATE_GAS_LIMIT = 5_000_000n;
+-const SELLER_ORDER_CREATE_GAS_LIMIT = 5_000_000n;
++const SELLER_ORDER_CREATE_GAS_FLOOR = 5_000_000n;
+ const QUOTE_SUBMIT_GAS_LIMIT = 1_500_000n;
+ 
+ const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
+@@ -724,10 +724,10 @@ export function useOptions() {
+             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
+             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
+ 
+-            // 先让合约校验参数，再跳过部分节点不稳定的 eth_estimateGas。
+-            // 静态调用失败时不发送交易；真实交易仍由链上最终确认。
++            // Estimate with a bounded ceiling, add headroom, then use exactly
++            // the same selected budget for static preflight and the real send.
+             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+-            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT, onProgress);
++            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
+         } catch (err) {
+             const message = getReadableContractError(err);
+             setError(message);
+diff --git a/test/SellerOrderCreateGas.test.ts b/test/SellerOrderCreateGas.test.ts
+index a05464e9..ded831ef 100644
+--- a/test/SellerOrderCreateGas.test.ts
++++ b/test/SellerOrderCreateGas.test.ts
+@@ -44,6 +44,34 @@ describe("Seller order creation gas and index parity", function () {
+     return { admin, seller, other, buyer, usdt, config, vault, book, module, params, seed };
+   }
+ 
++  it("growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee", async function () {
++    const f = await fixture();
++    for (let i = 0; i < 40; i++) await f.seed(f.seller.address, { status: 10, currentMargin: 0, underlyingCode: 'PAST' + i });
++    const source = require('path').resolve('frontend/src/utils/sellerOrderTransaction.ts');
++    const bundled = require('../frontend/node_modules/esbuild').buildSync({ entryPoints: [source], bundle: true, platform: 'node', format: 'cjs', write: false });
++    const Module = require('module'); const loaded = new Module(source, module); loaded._compile(bundled.outputFiles[0].text, source);
++    await expect(f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: 5_000_000n })).to.be.reverted;
++    // EDR's estimator overflows its 2^24 cap on this historical-order fixture.
++    // Use a bounded read-only gas search locally; the actual estimateGas path
++    // and production 15m ceiling are tested separately on live BSC Testnet.
++    let low = 5_000_000n, high = loaded.exports.SELLER_ORDER_MAX_GAS_LIMIT as bigint;
++    await f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: high });
++    while (high - low > 1000n) {
++      const middle = (low + high) / 2n;
++      try { await f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: middle }); high = middle; }
++      catch { low = middle + 1n; }
++    }
++    const estimate = high;
++    const limit = loaded.exports.getSellerOrderGasLimit(estimate, 5_000_000n);
++    const balance = await f.usdt.balanceOf(f.seller.address);
++    await f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: limit });
++    const receipt = await (await f.module.createSellerOrder(f.seller.address, f.params, { gasLimit: limit })).wait();
++    expect(receipt.status).to.equal(1); expect(receipt.gasUsed).to.be.lessThan(limit);
++    expect(balance - await f.usdt.balanceOf(f.seller.address)).to.equal(ethers.parseEther('51'));
++    expect((await f.book.getOrder(42)).currentMargin).to.equal(ethers.parseEther('50'));
++    console.log('OWN_HISTORY_GAS_VERIFIED count=40 fixed5m=reverted estimate=' + estimate + ' limit=' + limit + ' gasUsed=' + receipt.gasUsed + ' serviceFee=1 collateral=50');
++  });
++
+   it("baseline global scan exceeds 5m after unrelated order growth", async function () {
+     const f = await fixture(true);
+     for (let i = 0; i < 50; i++) await f.seed(f.other.address, { underlyingCode: "UNRELATED" + i });

@@ -1,0 +1,33 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/dynamic-risk-20261003/live-minimum.cjs"
+    ],
+    "stdout": "{\n  \"orderId\": 216,\n  \"minimumUsdt\": \"3.0\",\n  \"testedAmount\": \"2999999999999999999\",\n  \"errorName\": \"AdditionalMarginBelowMinimum\",\n  \"broadcast\": false,\n  \"marginUnchanged\": true,\n  \"deadlineUnchanged\": true\n}\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/dynamic-risk-20261003/rollback.ps1"
+    ],
+    "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/dynamic-risk-20261003/rollback-web.ps1"
+    ],
+    "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261003-202310 4e8c6634cacfd95ed501ea836ae1b6b9bed1cbfedd02bf2277bb1a0517bcb434\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

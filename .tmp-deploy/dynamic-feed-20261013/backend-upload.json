@@ -1,0 +1,12 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+    "--upload",
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\backend.tgz",
+    "/tmp/nst-dynamic-backend-20261013.tgz"
+  ],
+  "stdout": "UPLOAD_OK\n",
+  "stderr": "",
+  "exit": 0
+}

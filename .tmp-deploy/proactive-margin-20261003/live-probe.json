@@ -1,0 +1,10 @@
+{
+  "orderId": 216,
+  "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+  "min": "3000000000000000000",
+  "testedAmount": "2999999999999999999",
+  "errorName": "AdditionalMarginBelowMinimum",
+  "marginUnchanged": true,
+  "deadlineUnchanged": true,
+  "broadcast": false
+}

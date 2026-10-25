@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "chainId": 97,
+  "orderId": 216,
+  "fromBlock": 133541926,
+  "toBlock": 134615812,
+  "blockHash": "0x2023044a53970fbca25c557b471b9abb53131da08ca568dee6c3b36e15850989",
+  "complete": true,
+  "createdSeen": true,
+  "records": [
+    {
+      "orderId": 216,
+      "category": "cash",
+      "feeName": "wallet_transfer",
+      "feeType": "cash",
+      "amount": "1000000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "Transfer",
+      "txHash": "0xad88ed0f1c6dff9056f8be102e720ccda419a8e347a8e51911f88d575af0893f",
+      "logIndex": 85,
+      "derived": false,
+      "blockNumber": 133541928,
+      "timestamp": 1790540806
+    },
+    {
+      "orderId": 216,
+      "category": "fee",
+      "feeName": "creation_fee",
+      "feeType": "creation_fee",
+      "amount": "1000000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "FeeCollected",
+      "txHash": "0xad88ed0f1c6dff9056f8be102e720ccda419a8e347a8e51911f88d575af0893f",
+      "logIndex": 86,
+      "derived": false,
+      "blockNumber": 133541928,
+      "timestamp": 1790540806
+    },
+    {
+      "orderId": 216,
+      "category": "cash",
+      "feeName": "wallet_transfer",
+      "feeType": "cash",
+      "amount": "5100000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "Transfer",
+      "txHash": "0xad88ed0f1c6dff9056f8be102e720ccda419a8e347a8e51911f88d575af0893f",
+      "logIndex": 87,
+      "derived": false,
+      "blockNumber": 133541928,
+      "timestamp": 1790540806
+    },
+    {
+      "orderId": 216,
+      "category": "cash",
+      "feeName": "wallet_transfer",
+      "feeType": "cash",
+      "amount": "1000000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "Transfer",
+      "txHash": "0x8b12f51b0e5ea05019973943e6e6d4654484d195d3e6f8e74145b830f9e0a7f9",
+      "logIndex": 0,
+      "derived": false,
+      "blockNumber": 133542391,
+      "timestamp": 1790541015
+    },
+    {
+      "orderId": 216,
+      "category": "fee",
+      "feeName": "quote_service_fee",
+      "feeType": "quote_service_fee",
+      "amount": "1000000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "FeeCollected",
+      "txHash": "0x8b12f51b0e5ea05019973943e6e6d4654484d195d3e6f8e74145b830f9e0a7f9",
+      "logIndex": 1,
+      "derived": false,
+      "blockNumber": 133542391,
+      "timestamp": 1790541015
+    },
+    {
+      "orderId": 216,
+      "category": "cash",
+      "feeName": "wallet_transfer",
+      "feeType": "cash",
+      "amount": "10000000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "Transfer",
+      "txHash": "0x8b12f51b0e5ea05019973943e6e6d4654484d195d3e6f8e74145b830f9e0a7f9",
+      "logIndex": 2,
+      "derived": false,
+      "blockNumber": 133542391,
+      "timestamp": 1790541015
+    },
+    {
+      "orderId": 216,
+      "category": "fee",
+      "feeName": "trading_fee",
+      "feeType": "trading_fee",
+      "amount": "100000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "relatedAction": "FeeCollected",
+      "txHash": "0x8c578dd395ce130825a6902e441888e8ac3754ff9d13b2ab1b08dacab44bdeb4",
+      "logIndex": 82,
+      "derived": false,
+      "blockNumber": 133542864,
+      "timestamp": 1790541228
+    },
+    {
+      "orderId": 216,
+      "category": "cash",
+      "feeName": "wallet_transfer",
+      "feeType": "cash",
+      "amount": "200000000000000000",
+      "payer": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "receiver": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "relatedAction": "Transfer",
+      "txHash": "0x8c578dd395ce130825a6902e441888e8ac3754ff9d13b2ab1b08dacab44bdeb4",
+      "logIndex": 83,
+      "derived": false,
+      "blockNumber": 133542864,
+      "timestamp": 1790541228
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "1500000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0xfc7449560dd917b48d09c7003632cbbdcfc937721814f777855383787cb5fa81",
+      "logIndex": 20,
+      "derived": false,
+      "blockNumber": 133542886,
+      "timestamp": 1790541237
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "1500000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0xfc7449560dd917b48d09c7003632cbbdcfc937721814f777855383787cb5fa81",
+      "logIndex": 21,
+      "derived": false,
+      "blockNumber": 133542886,
+      "timestamp": 1790541237
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "3000000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0x996833206eb4a7fe19832da38673916876a0a135078a389f0153306bba289062",
+      "logIndex": 91,
+      "derived": false,
+      "blockNumber": 133544664,
+      "timestamp": 1790542038
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "3000000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0x5f4e584cf7407f1c47095d1eb9bae384bcea5a144a2044c9fba79f3fe640eaba",
+      "logIndex": 0,
+      "derived": false,
+      "blockNumber": 133547578,
+      "timestamp": 1790543349
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "3000000000000000000",
+      "payer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0xba52a5cbe9f56a0939ea07a6e3fe373d06b91382bc054ecf415f83d0eabca529",
+      "logIndex": 12,
+      "derived": false,
+      "blockNumber": 133548060,
+      "timestamp": 1790543566
+    },
+    {
+      "orderId": 216,
+      "category": "feed",
+      "feeName": "feed_service_fee",
+      "feeType": "feed",
+      "amount": "3000000000000000000",
+      "payer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "receiver": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "relatedAction": "Transfer",
+      "txHash": "0x46ca631b77314673285e5b3ce156aa79bb4b7af0521a6419a7557037a3db4f11",
+      "logIndex": 1,
+      "derived": false,
+      "blockNumber": 133548862,
+      "timestamp": 1790543927
+    }
+  ],
+  "events": [
+    {
+      "name": "OrderCreated",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "creator": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "isBuyerOrder": true,
+        "timestamp": "1790540806"
+      },
+      "transactionHash": "0xad88ed0f1c6dff9056f8be102e720ccda419a8e347a8e51911f88d575af0893f",
+      "blockNumber": 133541928,
+      "index": 90
+    },
+    {
+      "name": "QuoteSubmitted",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "quoteId": "124",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "premiumRate": "480",
+        "timestamp": "1790541015"
+      },
+      "transactionHash": "0x8b12f51b0e5ea05019973943e6e6d4654484d195d3e6f8e74145b830f9e0a7f9",
+      "blockNumber": 133542391,
+      "index": 4
+    },
+    {
+      "name": "InitialFeedRequired",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "timestamp": "1790541228"
+      },
+      "transactionHash": "0x8c578dd395ce130825a6902e441888e8ac3754ff9d13b2ab1b08dacab44bdeb4",
+      "blockNumber": 133542864,
+      "index": 85
+    },
+    {
+      "name": "OrderStatusChanged",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "oldStatus": "3",
+        "newStatus": "2",
+        "timestamp": "1790541487"
+      },
+      "transactionHash": "0x408af546dbfcab701803cf3cea8f4dd98fbe19f79d9626e80df63a1b1c82cd30",
+      "blockNumber": 133543441,
+      "index": 61
+    },
+    {
+      "name": "InitialFeedPriceReady",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "anchorPrice": "6800000000000000000",
+        "timestamp": "1790541487"
+      },
+      "transactionHash": "0x408af546dbfcab701803cf3cea8f4dd98fbe19f79d9626e80df63a1b1c82cd30",
+      "blockNumber": 133543441,
+      "index": 62
+    },
+    {
+      "name": "OrderStatusChanged",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "oldStatus": "2",
+        "newStatus": "4",
+        "timestamp": "1790541621"
+      },
+      "transactionHash": "0xcf3785982e2191b157db842f21562f238683edeb99071590e12a5707acbcfb87",
+      "blockNumber": 133543738,
+      "index": 0
+    },
+    {
+      "name": "OrderMatched",
+      "source": "core",
+      "args": {
+        "orderId": "216",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "timestamp": "1790541621"
+      },
+      "transactionHash": "0xcf3785982e2191b157db842f21562f238683edeb99071590e12a5707acbcfb87",
+      "blockNumber": 133543738,
+      "index": 1
+    }
+  ],
+  "unresolved": [],
+  "updatedAt": 1791024079998,
+  "snapshot": {
+    "orderId": "216",
+    "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+    "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+    "sellerType": "0",
+    "settlementToken": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+    "status": "4",
+    "premiumAmount": "4800000000000000000",
+    "premiumEscrowAmount": "4800000000000000000",
+    "premiumReleasedAmount": "0",
+    "buyerPremiumReserve": "0",
+    "buyerCurrentMargin": "0",
+    "currentMargin": "10000000000000000000",
+    "createdAt": "1790540806",
+    "matchedAt": "1790541621",
+    "settledAt": "0"
+  },
+  "synchronizing": false,
+  "addresses": {
+    "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "settlement": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+    "vault": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+    "token": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+    "feed": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+    "volume": "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6"
+  }
+}

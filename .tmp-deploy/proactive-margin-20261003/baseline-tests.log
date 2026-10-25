@@ -1,0 +1,27 @@
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Proactive seller margin
+      √ adds margin during a normal LIVE position and updates vault and risk (2065ms)
+      1) enforces the negotiated minimum before any transfer
+      2) keeps the original deadline after partial top-ups and insufficient Dynamic feed
+      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE (61ms)
+
+
+  2 passing (2s)
+  2 failing
+
+  1) MarginRiskChain — 动态喂价→追保→强平
+       Proactive seller margin
+         enforces the negotiated minimum before any transfer:
+     AssertionError: Expected transaction to be reverted with custom error 'AdditionalMarginBelowMinimum', but it didn't revert
+      at async Context.<anonymous> (.tmp-deploy\proactive-margin-20261003\baseline-fixture.test.ts:311:13)
+
+  2) MarginRiskChain — 动态喂价→追保→强平
+       Proactive seller margin
+         keeps the original deadline after partial top-ups and insufficient Dynamic feed:
+     AssertionError: Expected transaction to be reverted with custom error 'AdditionalMarginBelowMinimum', but it didn't revert
+      at async Context.<anonymous> (.tmp-deploy\proactive-margin-20261003\baseline-fixture.test.ts:330:13)
+
+
+

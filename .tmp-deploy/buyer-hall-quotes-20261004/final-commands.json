@@ -1,0 +1,22 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/buyer-hall-quotes-20261004/live-quotes.cjs"
+    ],
+    "stdout": "{\"chainId\":97,\"blockNumber\":134787098,\"timestamp\":1791101154,\"orderId\":219,\"buyer\":\"0x27ACB338cdA60B3C164365239b2eBc01001340D8\",\"status\":1,\"quotes\":[{\"quoteId\":127,\"seller\":\"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\",\"status\":0,\"premiumRate\":599,\"expiresAt\":1790697336,\"createdAt\":1790693839}],\"broadcast\":false}\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/buyer-hall-quotes-20261004/rollback-web.ps1"
+    ],
+    "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261004-160418 909a12f4f88262d5be26c4e78ec562ccc7c68c8f2f68a7bed61dc10d4d217762\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

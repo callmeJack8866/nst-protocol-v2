@@ -1,0 +1,11 @@
+{
+  "label": "live-check",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/seller-create-20261010/live-preflight.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "{\n  \"actor\": \"0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4\",\n  \"args\": [\n    \"Ethereum\",\n    \"ETH\",\n    \"Binance / Coinbase / OKX / Bybit / Kraken\",\n    \"全球\",\n    \"\",\n    0,\n    \"50000000000000000000\",\n    1791849600,\n    350,\n    \"5000000000000000000\",\n    100,\n    500,\n    100,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    \"0x6ae0833E637D1d99F3FCB6204860386f6a6713C0\",\n    0,\n    0,\n    3,\n    10,\n    3600,\n    43200,\n    false,\n    1,\n    0\n  ],\n  \"broadcast\": false,\n  \"estimatedGas\": \"5061583\",\n  \"preflightOrderId\": \"222\",\n  \"preflightGasLimit\": \"6326979\",\n  \"preparedGasLimit\": \"6326979\",\n  \"balanceBefore\": \"21365492493845267403489\",\n  \"balanceAfter\": \"21365492493845267403489\",\n  \"steps\": [\n    \"正在估算建单 Gas（不扣费）\",\n    \"正在校验建单参数和 Gas 上限：估算 5061583，上限 6326979；网络 Gas 按实际消耗收取\",\n    \"等待钱包确认发布报价\"\n  ],\n  \"successfulChainPreflight\": true,\n  \"transactionSendIntercepted\": true\n}\n",
+  "stderr": "",
+  "exit": 0
+}

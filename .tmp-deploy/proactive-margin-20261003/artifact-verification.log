@@ -1,0 +1,13 @@
+F:/Unstandardized_Products/NST/.tmp-deploy/proactive-margin-20261003/change.patch:397: trailing whitespace.
+import { minimumAdditionalMargin } from '../utils/marginActions';
+F:/Unstandardized_Products/NST/.tmp-deploy/proactive-margin-20261003/change.patch:406: trailing whitespace.
+const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number, blockTag?: number) => {
+F:/Unstandardized_Products/NST/.tmp-deploy/proactive-margin-20261003/change.patch:407: trailing whitespace.
+    const overrides = blockTag === undefined ? {} : { blockTag };
+F:/Unstandardized_Products/NST/.tmp-deploy/proactive-margin-20261003/change.patch:411: trailing whitespace.
+            const result = await readOptionsCore.getOrderWithAssetCategory(orderId, overrides);
+F:/Unstandardized_Products/NST/.tmp-deploy/proactive-margin-20261003/change.patch:420: trailing whitespace.
+            const order = await readOptionsCore.getOrder(orderId, overrides);
+warning: squelched 1 whitespace error
+warning: 6 lines add whitespace errors.
+PATCH_REPLAY_OK: 9 source files; 23 total files hashed; unrelated .specstory preserved.

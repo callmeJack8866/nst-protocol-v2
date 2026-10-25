@@ -1,0 +1,207 @@
+{
+  "chainId": 97,
+  "transactions": [
+    {
+      "hash": "0xaba12fdc3754d6d692d37f96cb540a93b42ade4b88b856090e755541dfcb023c",
+      "status": 1,
+      "from": "0xFF486124612662E74F3055a71f45EAD3451d1CD9",
+      "to": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "block": 133357946,
+      "timestamp": 1790458011,
+      "utc": "2026-09-26T21:26:51.000Z",
+      "input": "0x53d5294d00000000000000000000000000000000000000000000000000000000000007120000000000000000000000000000000000000000000000005e5e73f8d8a80000",
+      "events": [
+        {
+          "address": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+          "index": 0,
+          "contract": "FeedProtocol",
+          "name": "FeedFinalized",
+          "args": [
+            "1810",
+            "6800000000000000000",
+            "1790458011"
+          ]
+        },
+        {
+          "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+          "index": 1,
+          "contract": "OptionsCore",
+          "name": "OrderStatusChanged",
+          "args": [
+            "213",
+            "3",
+            "2",
+            "1790458011"
+          ]
+        },
+        {
+          "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+          "index": 2,
+          "contract": "OptionsCore",
+          "name": "InitialFeedPriceReady",
+          "args": [
+            "213",
+            "6800000000000000000",
+            "1790458011"
+          ]
+        }
+      ],
+      "method": {
+        "contract": "FeedProtocol",
+        "name": "submitExternalConsensus",
+        "args": [
+          "1810",
+          "6800000000000000000"
+        ]
+      },
+      "order": {
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "status": "2",
+        "matchedAt": "1790457439",
+        "strikePrice": "6800000000000000000",
+        "lastFeedPrice": "6800000000000000000",
+        "premiumAmount": "4800000000000000000",
+        "premiumEscrowAmount": "4800000000000000000",
+        "currentMargin": "10000000000000000000",
+        "settledAt": "0"
+      },
+      "deadlineSeconds": "600",
+      "penaltyRateBp": "500"
+    },
+    {
+      "hash": "0xb53a8906cb208235a13d38c60486abfda7fe0d31c83634cdae2551af4d015fe6",
+      "status": 1,
+      "from": "0xFF486124612662E74F3055a71f45EAD3451d1CD9",
+      "to": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+      "block": 133358155,
+      "timestamp": 1790458105,
+      "utc": "2026-09-26T21:28:25.000Z",
+      "input": "0xd70daf2200000000000000000000000000000000000000000000000000000000000000d5",
+      "events": [
+        {
+          "address": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+          "index": 7,
+          "contract": "MockERC20",
+          "name": "Transfer",
+          "args": [
+            "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+            "0x556330070784C7c963d0c8B1889e072f7980B036",
+            "4800000000000000000"
+          ]
+        },
+        {
+          "address": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+          "index": 8,
+          "contract": "VaultManagerV2",
+          "name": "MarginWithdrawn",
+          "args": [
+            "0x556330070784C7c963d0c8B1889e072f7980B036",
+            "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+            "4800000000000000000",
+            "1790458105"
+          ]
+        },
+        {
+          "address": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+          "index": 9,
+          "contract": "VaultManagerV2",
+          "name": "FeeCollected",
+          "args": [
+            "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+            "500000000000000000",
+            "penalty",
+            "1790458105"
+          ]
+        },
+        {
+          "address": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+          "index": 10,
+          "contract": "MockERC20",
+          "name": "Transfer",
+          "args": [
+            "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+            "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+            "9500000000000000000"
+          ]
+        },
+        {
+          "address": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+          "index": 11,
+          "contract": "VaultManagerV2",
+          "name": "MarginWithdrawn",
+          "args": [
+            "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+            "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+            "9500000000000000000",
+            "1790458105"
+          ]
+        },
+        {
+          "address": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+          "index": 12,
+          "contract": "OptionsSettlementExerciseV2",
+          "name": "OrderCancelled",
+          "args": [
+            "213",
+            "ift",
+            "1790458105"
+          ]
+        },
+        {
+          "address": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+          "index": 13,
+          "contract": "OptionsSettlementExerciseV2",
+          "name": "OrderStatusChanged",
+          "args": [
+            "213",
+            "2",
+            "10",
+            "ift",
+            "1790458105"
+          ]
+        },
+        {
+          "address": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+          "index": 14,
+          "contract": "OptionsSettlementExerciseV2",
+          "name": "MarginChanged",
+          "args": [
+            "213",
+            "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+            "10000000000000000000",
+            "0",
+            "pen",
+            "1790458105"
+          ]
+        }
+      ],
+      "method": {
+        "contract": "OptionsSettlementExerciseV2",
+        "name": "cancelOrderDueToFeedTimeout",
+        "args": [
+          "213"
+        ]
+      },
+      "order": {
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "status": "10",
+        "matchedAt": "1790457439",
+        "strikePrice": "6800000000000000000",
+        "lastFeedPrice": "6800000000000000000",
+        "premiumAmount": "4800000000000000000",
+        "premiumEscrowAmount": "0",
+        "currentMargin": "0",
+        "settledAt": "1790458105"
+      },
+      "deadlineSeconds": "600",
+      "penaltyRateBp": "500"
+    }
+  ],
+  "current": {
+    "implementation": "0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662",
+    "initialFeedDeadline": "600",
+    "penaltyRateBp": "500"
+  }
+}

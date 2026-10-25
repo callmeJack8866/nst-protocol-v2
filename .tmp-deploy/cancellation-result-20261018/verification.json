@@ -1,0 +1,240 @@
+{
+  "verified": true,
+  "scope": "Local cancellation result UI only; no contract/backend/economic rules changed",
+  "changes": [
+    "Confirmed cancellation receipt retained for quote, seller order and buyer RFQ",
+    "MarginWithdrawn and matching USDT Transfer prove current-wallet refund",
+    "Original matching quote/creation transaction proves non-refundable service fee; never read current fee to describe old payments",
+    "Separate buyer premium reserve refund from margin",
+    "Readonly original terms snapshot does not recalculate current fee",
+    "Read failures remain pending with readonly retry; double submits and stale wallet responses guarded"
+  ],
+  "artifacts": {
+    "modified": "modified.tgz",
+    "patch": "change.patch",
+    "verification": "verification.json",
+    "rollback": "rollback.ps1"
+  },
+  "files": {
+    "manifest": [
+      {
+        "file": "frontend/src/pages/MyOrders.tsx",
+        "before": "7a6ba552e075505644eda85c59406f47979a5b650d21e2d894b8dbe8c76e2225",
+        "after": "44c15b692f0221e1113dea73dee0a2ca204cba9e647483adeac74a7f3750af95"
+      },
+      {
+        "file": "frontend/src/services/cancellationResult.ts",
+        "before": null,
+        "after": "c824897531014b3c6c5df000c5382aefde331e222e3ce8e5b028c45450d73afd"
+      },
+      {
+        "file": "frontend/src/components/CancellationResultCard.tsx",
+        "before": null,
+        "after": "9571e9c79c962a69f0d476e9f9fc0e29b0832e1d7dc64aa44b4727af372d3429"
+      },
+      {
+        "file": "test/cancellation-result.test.cjs",
+        "before": null,
+        "after": "3748642a97aeecbe570f2a41fc5f7dc3fd35b78450d13b9d1c291fd014159ae1"
+      },
+      {
+        "file": "frontend/src/components/OrderDetailModal.tsx",
+        "before": "f7c6e1578d58f13b266a29fdb3e73c219509e492664748cccbe560ecca087a0b",
+        "after": "6574bf463d959c51d5c30b5d5402c081a7b7d2f26c7db063b9c4514edab79970"
+      }
+    ],
+    "packageHash": "57401e05d74816bd3c22f9f04bd4aa4550ba4262aec7c4c343cb1e6bf70598e8",
+    "scope": "Five task files only; no deployment package; existing dirty baseline preserved"
+  },
+  "commands": [
+    {
+      "name": "baseline-probe",
+      "command": "E:/nodejs/node.exe",
+      "args": [
+        ".tmp-deploy/cancellation-result-20261018/baseline-probe.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "{\"baseline\":true,\"input\":{\"orderId\":216,\"quoteId\":12,\"receipt\":{\"status\":1,\"hash\":\"0x1111111111111111111111111111111111111111111111111111111111111111\",\"logs\":[\"refund 10 USDT\"]}},\"literalOutput\":[\"cancelQuote receipt status=1 refund=10 USDT\",\"success:报价已取消\"],\"refundAndFeeResultVisible\":false}\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "name": "focused-tests",
+      "command": "E:/nodejs/node.exe",
+      "args": [
+        "--test",
+        "test/cancellation-result.test.cjs",
+        "test/order-cancellation.test.mjs",
+        "test/quote-template.test.cjs",
+        "test/quote-condition-design.test.cjs",
+        "test/quote-collapse.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "BASELINE_CONFIRMED: confirmed cancellation receipt discarded; no immediate refund/retained-fee/tx result\n✔ example displays verified 10 USDT refunded, original 1 USDT retained, and both exact transaction links (9.7861ms)\n✔ amounts are not hardcoded and token decimals/precision are retained (1.3479ms)\n✔ seller-order cancellation uses actual current margin, not notional or original margin (2.8758ms)\n✔ buyer premium reserve is a separate refund, never all called margin (2.9075ms)\n✔ other wallets, unrelated tokens and forged emitters do not inflate refunds (2.7851ms)\n✔ does not claim money for failed transaction (0.5295ms)\n✔ does not claim money for wrong contract (0.1343ms)\n✔ does not claim money for wrong order (0.3395ms)\n✔ does not claim money for wrong quote (0.4783ms)\n✔ does not claim money for wrong wallet (0.5564ms)\n✔ does not claim money for missing refund logs (0.3479ms)\n✔ does not claim money for missing decision (0.1239ms)\n✔ does not claim money for ambiguous batch (0.6021ms)\n✔ does not claim money for unknown pre-cancel amount (0.1755ms)\n✔ does not claim money for unexpected fee on cancellation (1.6168ms)\n✔ explicit zero-margin buyer cancellation can prove zero, missing data is not zero (0.6099ms)\n✔ fee comes from the original matching quote, not another re-quote or current fee config (1.7456ms)\n✔ creation fee supports seller and buyer identity and ignores other fee types (3.5884ms)\n✔ unread amounts stay pending; no zero or success amount inferred from cancellation status (0.6905ms)\n✔ retry/terms actions are readonly callbacks; no wallet or cancellation method in result component (0.6956ms)\n✔ mainnet links use current result network, invalid hashes are never clickable (0.9756ms)\n✔ bounded original-tx lookup verifies creation receipt, rejects wrong network, and reuses indexed evidence (3.4484ms)\n✔ real cancellation handler captures all three receipts, holds original terms, guards double submits/session, and retry never cancels again (2.4823ms)\n✔ baseline reproduced: receipt discarded and only generic cancellation toast (2.6624ms)\n✔ cancelled terms use an opt-in readonly snapshot and do not recalculate the current fee (0.498ms)\n✔ fee read completes independently; account change discards old responses (11.2383ms)\n✔ later read supersedes earlier read without sending another wallet transaction (11.3271ms)\n✔ successful readonly verification fills actual fee and finishes loading (8.5424ms)\n✔ receipt amounts: buyer 4.8, seller 9.5, penalty 0.5; unrelated token ignored (8.1673ms)\n✔ no amount claim for mismatched order, failed receipt, different contract or missing event (3.7552ms)\n✔ on-demand block lookup is bounded and includes cancellation exactly at chain head (2.6585ms)\nBASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (10.5631ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (0.8018ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.3646ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.1581ms)\n✔ seller trade information owns its collapse button and price-decision controls (22.1326ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (0.9249ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (3.2003ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (3.5855ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (11.6049ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.5564ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.4817ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.4544ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.51ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.4353ms)\n✔ confirmed status 1: exact result and library icon (1.1229ms)\n✔ confirmed status 2: exact result and library icon (0.5219ms)\n✔ both buyer and seller share identical row frame, metrics and status (1.6973ms)\n✔ selected quote border and single four-column trade panel (3.0029ms)\n✔ page integration preserves gating, details, and conditional trade information (3.7417ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (4.1193ms)\n✔ one shared three-line heading: actions at right, number only once, metadata together (7.9675ms)\n✔ seller terms: four real metrics, one details control, no duplicate title/status (1.0678ms)\n✔ price 6.8 CNY: numerical precision and separate currency (18.7963ms)\n✔ price 0.0001 CNY: numerical precision and separate currency (1.0804ms)\n✔ price 65000 CNY: numerical precision and separate currency (0.9519ms)\n✔ missing initial price has placeholder, no invented provenance (0.7652ms)\n✔ parameter comparison really sits inside the explicit details gate (10.8228ms)\n✔ no extra progress panels inside inquiry and quoting templates; retry banner remains while active (10.1972ms)\n✔ default-expanded modules collapse on their very first click (4.4795ms)\n✔ quote decision controls preserve permissions and rejection is left of acceptance (0.8286ms)\n✔ visible count = valid pending plus selected, rejected/cancelled/expired excluded (14.6784ms)\n✔ quote ordinal remains chronological after selection, does not reorder accepted quote first (11.5838ms)\n✔ Feed source/time come from verified returned event, not request initiation time (0.4716ms)\n✔ geometry uses same row frames, spacing and responsive wrap without redesigning colors (0.5177ms)\nℹ tests 65\nℹ suites 0\nℹ pass 65\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1450.3108\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "name": "build-corrected",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "npm.cmd",
+        "--prefix",
+        "frontend",
+        "run",
+        "build"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 313 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-Ca0o_Vrz.css           101.43 kB │ gzip:  16.45 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-DNh-gb6x.js          1,248.82 kB │ gzip: 371.99 kB\n✓ built in 5.53s\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exit": 0
+    },
+    {
+      "name": "pack",
+      "command": "E:/nodejs/node.exe",
+      "args": [
+        ".tmp-deploy/cancellation-result-20261018/pack.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "CANCELLATION_PATCH_PACKAGE_VERIFIED files=5\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "name": "rehearsal",
+      "command": "E:/nodejs/node.exe",
+      "args": [
+        ".tmp-deploy/cancellation-result-20261018/rehearse.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "FOUR_ROLES_REPLAY_ROLLBACK_REOPEN_VERIFIED files=5 reopenedTests=28\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "name": "rollback-preflight",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".tmp-deploy/cancellation-result-20261018/rollback.ps1"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "rehearsal": [
+    {
+      "command": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--no-index",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\rehearsal-1792301528073",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\rollback.ps1",
+        "-Workspace",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\rehearsal-1792301528073",
+        "-Apply"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "LOCAL_ROLLBACK_VERIFIED: exact previous dirty source state restored\r\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": "tar",
+      "args": [
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\modified.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\artifact-reopen-1792301529197"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": ""
+      },
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-result-20261018\\artifact-reopen-1792301529197\\test\\cancellation-result.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "CANCELLATION_SOURCE_PREFIX": "F:/Unstandardized_Products/NST/.tmp-deploy/cancellation-result-20261018/artifact-reopen-1792301529197/"
+      },
+      "stdout": "BASELINE_CONFIRMED: confirmed cancellation receipt discarded; no immediate refund/retained-fee/tx result\n✔ example displays verified 10 USDT refunded, original 1 USDT retained, and both exact transaction links (8.37ms)\n✔ amounts are not hardcoded and token decimals/precision are retained (0.8787ms)\n✔ seller-order cancellation uses actual current margin, not notional or original margin (2.1892ms)\n✔ buyer premium reserve is a separate refund, never all called margin (2.2459ms)\n✔ other wallets, unrelated tokens and forged emitters do not inflate refunds (2.3385ms)\n✔ does not claim money for failed transaction (0.3053ms)\n✔ does not claim money for wrong contract (0.1179ms)\n✔ does not claim money for wrong order (0.2707ms)\n✔ does not claim money for wrong quote (0.3237ms)\n✔ does not claim money for wrong wallet (0.523ms)\n✔ does not claim money for missing refund logs (0.3145ms)\n✔ does not claim money for missing decision (0.1151ms)\n✔ does not claim money for ambiguous batch (0.6371ms)\n✔ does not claim money for unknown pre-cancel amount (0.1097ms)\n✔ does not claim money for unexpected fee on cancellation (1.4946ms)\n✔ explicit zero-margin buyer cancellation can prove zero, missing data is not zero (0.4835ms)\n✔ fee comes from the original matching quote, not another re-quote or current fee config (1.6559ms)\n✔ creation fee supports seller and buyer identity and ignores other fee types (3.4353ms)\n✔ unread amounts stay pending; no zero or success amount inferred from cancellation status (0.6923ms)\n✔ retry/terms actions are readonly callbacks; no wallet or cancellation method in result component (0.8039ms)\n✔ mainnet links use current result network, invalid hashes are never clickable (0.9059ms)\n✔ bounded original-tx lookup verifies creation receipt, rejects wrong network, and reuses indexed evidence (3.1796ms)\n✔ real cancellation handler captures all three receipts, holds original terms, guards double submits/session, and retry never cancels again (2.665ms)\n✔ baseline reproduced: receipt discarded and only generic cancellation toast (2.5308ms)\n✔ cancelled terms use an opt-in readonly snapshot and do not recalculate the current fee (0.4248ms)\n✔ fee read completes independently; account change discards old responses (8.9054ms)\n✔ later read supersedes earlier read without sending another wallet transaction (7.8065ms)\n✔ successful readonly verification fills actual fee and finishes loading (6.8743ms)\nℹ tests 28\nℹ suites 0\nℹ pass 28\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1152.6083\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "browser": {
+    "verified": false,
+    "result": "In-app browser could not reach localhost preview; local network fetch also failed. No screenshot or browser acceptance claimed."
+  },
+  "deployment": {
+    "published": false,
+    "contractTransactions": false,
+    "walletCancellationPerformed": false,
+    "reason": "Current request implemented and built locally; no website release or real-wallet cancellation performed"
+  },
+  "rollback": {
+    "preflight": true,
+    "rehearsedOnIsolatedCopy": true,
+    "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .tmp-deploy/cancellation-result-20261018/rollback.ps1",
+    "apply": "Add -Apply only to restore the preserved pre-task source after passing hash guards"
+  },
+  "warnings": [
+    "Browserslist dataset age and existing bundle chunk size warnings",
+    "First build-record command could not spawn npm.cmd directly; cmd.exe /d /c invocation passed"
+  ],
+  "testCount": 65
+}

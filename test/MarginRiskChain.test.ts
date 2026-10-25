@@ -10,6 +10,7 @@
  * （不是旧错误公式 initialMargin * minMarginRate / 10000）
  */
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
@@ -71,7 +72,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         ], { kind: "uups" });
         await sellerOrderModule.waitForDeployment();
 
-        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
         const quoteModule = await upgrades.deployProxy(QuoteModule, [
             await config.getAddress(),
             await orderBook.getAddress(),
@@ -191,7 +192,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
      */
     async function createMatchedOrder(
         oc: any, buyer: any, seller: any,
-        notional = 10_000, marginRate = 3000, minMarginRate = 1000
+        notional = 10_000, marginRate = 3000, minMarginRate = 1000, additionalRate = 0, maintenanceRate = 0
     ) {
         const exp = (await time.latest()) + 86400 * 30;
         await oc.connect(buyer).createBuyerRFQ(
@@ -205,7 +206,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             0,
             0, 0, 0, 0,
             minMarginRate,      // minMarginRate
-            0, 7200, 0, 0, 0,
+            0, 7200, maintenanceRate, maintenanceRate > 0 ? 100 : 0, 0,
             currentUsdtAddress,
             0,
             0, ethers.ZeroAddress, // sellerType, designatedSeller
@@ -214,7 +215,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             0                   // feedRule = NormalFeed
         );
         const orderId = Number(await oc.nextOrderId()) - 1;
-        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, additionalRate, 0, 0, 0, 0, 0, 3, 10);
         const quoteId = Number(await oc.nextQuoteId()) - 1;
         await oc.connect(buyer).acceptQuote(quoteId);
         return orderId;
@@ -278,6 +279,200 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
         const order = await oc.getOrder(orderId);
         await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
     }
+
+    describe("Initial feed timeout phase separation", function () {
+        it("separates the existing initial Feed service fee from the 1.5% seller rejection charge", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000);
+            const buyerBefore = await f.usdt.balanceOf(f.buyer.address);
+            const sellerBefore = await f.usdt.balanceOf(f.seller.address);
+            const poolBefore = await f.vaultManager.profitPoolBalance(await f.usdt.getAddress());
+            const feedBalanceBefore = await f.usdt.balanceOf(await f.feedProtocol.getAddress());
+            const requestId = await f.feedProtocol.nextRequestId();
+            await f.feedProtocol.connect(f.seller).requestFeedPublic(id, 0, 0);
+            expect(buyerBefore - await f.usdt.balanceOf(f.buyer.address)).to.equal(UNITS('1.5'));
+            expect(sellerBefore - await f.usdt.balanceOf(f.seller.address)).to.equal(UNITS('1.5'));
+            await f.feedProtocol.connect(f.admin).submitExternalConsensus(requestId, UNITS('6.8'));
+            await f.optionsCore.connect(f.seller).rejectTradeAfterInitialFeed(id);
+            expect(await f.usdt.balanceOf(f.seller.address) - sellerBefore).to.equal(UNITS('8.35')); // 9.85 refund minus prior 1.5 service fee
+            expect(buyerBefore - await f.usdt.balanceOf(f.buyer.address)).to.equal(UNITS('1.5'));
+            expect(await f.vaultManager.profitPoolBalance(await f.usdt.getAddress()) - poolBefore).to.equal(UNITS('0.15'));
+            expect(await f.usdt.balanceOf(await f.feedProtocol.getAddress()) - feedBalanceBefore).to.equal(UNITS('3'));
+            await expect(f.optionsCore.connect(f.seller).rejectTradeAfterInitialFeed(id)).to.be.reverted;
+            expect(await f.vaultManager.profitPoolBalance(await f.usdt.getAddress()) - poolBefore).to.equal(UNITS('0.15'));
+            console.log('INITIAL_REFUSAL_FUNDS_OK margin=10 rejectionFee=0.15 refund=9.85 initialServiceBuyer=1.5 initialServiceSeller=1.5 duplicateCharge=0');
+        });
+
+        it("protects #213-style callback at +572 and permits confirmation after +600", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000);
+            const before = await f.optionsCore.getOrder(id);
+            await time.setNextBlockTimestamp(Number(before.matchedAt) + 572);
+            await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'));
+            await time.increaseTo(Number(before.matchedAt) + 666);
+            const b = await f.usdt.balanceOf(f.buyer.address);
+            const s = await f.usdt.balanceOf(f.seller.address);
+            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
+            expect(await f.usdt.balanceOf(f.buyer.address)).to.equal(b);
+            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(s);
+            expect((await f.optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(10));
+            await f.optionsCore.connect(f.seller).confirmTradeAfterInitialFeed(id);
+            expect((await f.optionsCore.getOrder(id)).status).to.equal(4);
+        });
+        for (const offset of [599, 600]) {
+            it(`protects a successful price callback at deadline offset ${offset}`, async function () {
+                const f = await loadFixture(deployFixture);
+                const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
+                const before = await f.optionsCore.getOrder(id);
+                await time.setNextBlockTimestamp(Number(before.matchedAt) + offset);
+                await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS(600));
+                await time.increase(1000);
+                await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
+                await f.optionsCore.connect(f.seller).confirmTradeAfterInitialFeed(id);
+                await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
+            });
+        }
+        it("refunds a genuinely missing feed once, rejects repeats and late callbacks", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000);
+            const order = await f.optionsCore.getOrder(id);
+            await time.increaseTo(Number(order.matchedAt) + 601);
+            const b = await f.usdt.balanceOf(f.buyer.address);
+            const s = await f.usdt.balanceOf(f.seller.address);
+            await f.optionsSettlement.cancelOrderDueToFeedTimeout(id);
+            expect(await f.usdt.balanceOf(f.buyer.address) - b).to.equal(order.premiumEscrowAmount);
+            expect(await f.usdt.balanceOf(f.seller.address) - s).to.equal(UNITS('10'));
+            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
+            await expect(f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'))).to.be.reverted;
+            expect(await f.usdt.balanceOf(f.buyer.address) - b).to.equal(order.premiumEscrowAmount);
+            expect(await f.usdt.balanceOf(f.seller.address) - s).to.equal(UNITS('10'));
+            expect((await f.optionsCore.getOrder(id)).status).to.equal(10);
+        });
+        it("does not allow cancellation exactly at accepted + deadline", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
+            const order = await f.optionsCore.getOrder(id);
+            await time.setNextBlockTimestamp(Number(order.matchedAt) + 600);
+            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'InitialFeedDeadlineNotReached');
+        });
+        it("ignores a stale initial failure after a valid price callback", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
+            await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'));
+            const order = await f.optionsCore.getOrder(id);
+            const b = await f.usdt.balanceOf(f.buyer.address);
+            const s = await f.usdt.balanceOf(f.seller.address);
+            await expect(f.optionsCore.connect(f.admin).onFeedFailed(id, 0, 'expired_old_request')).to.be.revertedWithCustomError(f.optionsCore, 'InvalidStatus');
+            const after = await f.optionsCore.getOrder(id);
+            expect(after.status).to.equal(2);
+            expect(after.strikePrice).to.equal(order.strikePrice);
+            expect(after.premiumEscrowAmount).to.equal(order.premiumEscrowAmount);
+            expect(after.currentMargin).to.equal(order.currentMargin);
+            expect(await f.usdt.balanceOf(f.buyer.address)).to.equal(b);
+            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(s);
+        });
+    });
+
+    describe("Proactive seller margin", function () {
+        it("#216 replay: 6.80 to 7.21, minimum deposit credited, original timer retained, dynamic feed restores risk", async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000, 1000, 300, 500);
+            await makeOrderLive(f.optionsCore, f.admin, id, 6.8);
+            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
+            await f.marginCallManager.triggerMarginCall(id, false);
+            const original = await f.optionsCore.getOrder(id);
+            const risk = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+            expect(original.currentMargin).to.equal(UNITS(10));
+            expect(risk.currentMarginRateBp).to.equal(397);
+            expect(risk.riskStatus).to.equal(1);
+            expect(risk.addedMargin).to.equal(0);
+            expect(risk.needDynamicFeedConfirm).to.equal(false);
+            expect(risk.canAddMargin).to.equal(true);
+            const deficit = UNITS(5) - (UNITS(10) - (UNITS('7.21') - UNITS('6.8')) * UNITS(100) / UNITS('6.8'));
+            expect(risk.requiredToMarginCallLine).to.equal(deficit);
+            const balance = await f.usdt.balanceOf(f.seller.address);
+            const vaultBalance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, deficit)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.emit(f.optionsSettlement, 'MarginChanged');
+            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - UNITS(3));
+            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + UNITS(3));
+            let order = await f.optionsCore.getOrder(id);
+            expect(order.currentMargin).to.equal(UNITS(13));
+            expect(order.marginCallDeadline).to.equal(original.marginCallDeadline);
+            let updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+            expect(updated.riskStatus).to.equal(2);
+            expect(updated.currentMarginRateBp).to.equal(697);
+            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
+            order = await f.optionsCore.getOrder(id);
+            updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+            expect(order.marginCallDeadline).to.equal(0);
+            expect(updated.riskStatus).to.equal(0);
+            expect(updated.currentMarginRateBp).to.equal(697);
+            expect(updated.canAddMargin).to.equal(true);
+            expect(updated.needDynamicFeedConfirm).to.equal(false);
+            console.log('REPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline');
+        });
+        it("adds margin during a normal LIVE position and updates vault and risk", async function () {
+            const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 300);
+            await makeOrderLive(optionsCore, admin, id);
+            const balance = await usdt.balanceOf(seller.address);
+            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).canAddMargin).to.equal(true);
+            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(300))).to.emit(optionsSettlement, "MarginChanged");
+            const order = await optionsCore.getOrder(id);
+            expect(order.currentMargin).to.equal(UNITS(1500));
+            expect(order.marginCallDeadline).to.equal(0);
+            expect(await usdt.balanceOf(seller.address)).to.equal(balance - UNITS(300));
+            const risk = await marginRiskReader.getMarginRiskSnapshot(id, false);
+            expect(risk.currentMargin).to.equal(UNITS(1500));
+            expect(risk.currentMarginRateBp).to.equal(1500);
+            expect(risk.riskStatus).to.equal(0);
+        });
+
+        it("enforces the negotiated minimum before any transfer", async function () {
+            const { optionsCore, optionsSettlement, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 300);
+            await makeOrderLive(optionsCore, admin, id);
+            const balance = await usdt.balanceOf(seller.address);
+            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(299)))
+                .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
+            expect(await usdt.balanceOf(seller.address)).to.equal(balance);
+            expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(1200));
+        });
+
+        it("keeps the original deadline after partial top-ups and insufficient Dynamic feed", async function () {
+            const { optionsCore, optionsSettlement, marginCallManager, marginRiskReader, admin, buyer, seller } = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 100);
+            await makeOrderLive(optionsCore, admin, id);
+            await optionsCore.connect(admin).updateOrderMargin(id, UNITS(950));
+            await marginCallManager.triggerMarginCall(id, false);
+            const deadline = (await optionsCore.getOrder(id)).marginCallDeadline;
+            await time.increase(60);
+            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
+            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(UNITS(150));
+            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(50)))
+                .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
+            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).riskStatus).to.equal(2);
+            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
+            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(0);
+        });
+
+        it("allows positive deposits for zero-rate orders, but only from the seller in LIVE", async function () {
+            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(optionsCore, buyer, seller);
+            await expect(optionsSettlement.connect(seller).addMargin(id, 1n)).to.be.revertedWithCustomError(optionsSettlement, "OrderNotLive");
+            await makeOrderLive(optionsCore, admin, id);
+            await expect(optionsSettlement.connect(buyer).addMargin(id, 1n)).to.be.revertedWithCustomError(optionsSettlement, "NotSeller");
+            await expect(optionsSettlement.connect(seller).addMargin(id, 0n)).to.be.revertedWithCustomError(optionsSettlement, "AmountMustBePositive");
+            await optionsSettlement.connect(seller).addMargin(id, 1n);
+        });
+    });
 
     // ==================== 公式验证 ====================
     describe("minRequired 公式 — notionalUSDT * minMarginRate / 10000", function () {

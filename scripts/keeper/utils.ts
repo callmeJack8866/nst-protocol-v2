@@ -50,6 +50,8 @@ const CONTRACT_ADDRESSES = {
 
 // OptionsCore ABI (仅 Keeper 需要的函数 - 创建/查询)
 const OPTIONS_CORE_ABI = [
+    'function getInitialWindowDeadlines(uint256 orderId) view returns (uint256 feedDeadline, uint256 confirmationDeadline)',
+    'function cancelInitialWindowTimeout(uint256 orderId) external',
     'function nextOrderId() view returns (uint256)',
     'function getOrder(uint256 orderId) view returns (tuple(uint256 orderId, address buyer, address seller, string underlyingName, string underlyingCode, string market, string country, string refPrice, address settlementToken, uint8 contractStructure, uint8 direction, uint256 notionalUSDT, uint256 strikePrice, uint256 expiryTimestamp, uint256 premiumRate, uint256 premiumAmount, uint256 buyerPremiumReserve, uint256 initialMargin, uint256 currentMargin, uint256 buyerInitialMargin, uint256 buyerCurrentMargin, uint256 buyerMarginRate, uint256 buyerMaintenanceMarginRate, uint256 buyerLiquidationMarginRate, uint256 minMarginRate, uint256 maxPremiumRate, uint256 premiumEscrowAmount, uint256 premiumReleasedAmount, uint256 overnightRateBp, uint256 profitShareRate, uint256 buyerAdditionalMarginRate, uint256 buyerMarginCallDeadline, uint256 buyerWithdrawableMarginRate, uint256 buyerMaxOvernightRateBp, uint256 sellerAdditionalMarginRate, uint256 sellerMarginCallDeadline, uint256 sellerMaintenanceMarginRate, uint256 sellerLiquidationMarginRate, uint256 sellerWithdrawableMarginRate, uint8 liquidationRule, uint8 consecutiveDays, uint8 dailyLimitPercent, uint8 exerciseDelay, uint8 sellerType, address designatedSeller, uint256 arbitrationWindow, uint256 marginCallDeadline, bool dividendAdjustment, uint8 feedRule, uint8 status, uint256 createdAt, uint256 matchedAt, uint256 settledAt, uint256 finalFeedRequestedAt, uint256 lastFeedPrice, uint256 dividendAmount, uint8 marginCallSide))',
     'function cancelRFQ(uint256 orderId) external',
@@ -62,6 +64,7 @@ const OPTIONS_SETTLEMENT_ABI = [
     'function forceLiquidate(uint256 orderId) external',
     'function forceLiquidateMarginCall(uint256 orderId) external',
     'function cancelOrderDueToFeedTimeout(uint256 orderId) external',
+    'function initialFeedTimeoutPenaltyRateBp() view returns (uint256)',
     'function cancelOrderDueFinalFeedTimeout(uint256 orderId) external',
     'function finalizeStaleExerciseToPendingSettlement(uint256 orderId) external',
 ];
@@ -120,6 +123,14 @@ export function getOptionsCore(): ethers.Contract {
 // 获取 OptionsSettlement 合约实例
 export function getOptionsSettlement(): ethers.Contract {
     return new ethers.Contract(CONTRACT_ADDRESSES.OptionsSettlement, OPTIONS_SETTLEMENT_ABI, getSigner());
+}
+
+export function getConfig(): ethers.Contract {
+    if (!CONTRACT_ADDRESSES.Config) throw new Error('Config address missing');
+    return new ethers.Contract(CONTRACT_ADDRESSES.Config, [
+        'function initialFeedDeadline() view returns (uint256)',
+        'function initialFeedPenaltyRate() view returns (uint256)',
+    ], getProvider());
 }
 
 export function getSettlementConfirmation(): ethers.Contract | null {

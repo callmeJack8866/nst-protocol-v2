@@ -1,0 +1,28 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.ts",
+      "before": "df311edc438d227c444534d931f31bb94c9eeda1a54009541e4093efbca71488",
+      "after": "0234685f0134fa12803ee8553a7d0e70831ba0ad777bfa49894e47c750d06103"
+    },
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.test.ts",
+      "before": "e3f6bbcacd22fcb7a26eef91c2f7234994b57eb45cd6812095aff7eace3898ad",
+      "after": "c831ddd22758fb45ab587ffd7ba800e9916d1d009b9bd06e91e872b768deefa4"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "0829647e4885fd17643be47979bfd85f7e327787d2bf2cc9bc3e74cf21ed3ee6",
+      "after": "645f8d8ea4d5a076279b672b03406f9aacd0c28ce9a6207531f7447545166905"
+    },
+    {
+      "file": "test/SellerOrderCreateGas.test.ts",
+      "original": "original/SellerOrderCreateGas.test.ts",
+      "before": "d238c27593e3a532460ce2a6a4a7be5c7ae10d0d7e2bf3103b75022cfcf6ea85",
+      "after": "aedebfde9f1f70727a519a0953d3f005e26be73a6250b73bf053bef7b0d251d3"
+    }
+  ],
+  "entry": "/nst/assets/index-D9Iu1ow6.js",
+  "packageHash": "211080bdfdec8199e38aa930a99e79361278e291279033d8e55cab9b8e0596e9",
+  "rootPackageHash": "2992214807898bdf5ca85c7165d7c1157e34cd25b5c3783e85ff2992fd2ccdfe"
+}

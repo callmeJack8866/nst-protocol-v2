@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./funding-dist", "noEmitOnError": true },
+  "include": ["src/services/nst-funding.service.ts", "src/services/nst-funding-parser.ts", "src/config/database.ts"]
+}

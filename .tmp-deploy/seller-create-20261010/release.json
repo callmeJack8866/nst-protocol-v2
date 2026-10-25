@@ -1,0 +1,61 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261010-143034",
+  "verified": true,
+  "entry": "/nst/assets/index-D9Iu1ow6.js",
+  "assets": [
+    {
+      "name": "index-D9Iu1ow6.js",
+      "status": 200,
+      "sha256": "a9dfe1a3670c5c2d0ef6ff051ef0582b172b3b3bde282081d11a1112d56ccb0c"
+    },
+    {
+      "name": "index-DYrYdeDp.css",
+      "status": 200,
+      "sha256": "07835f20af56c32d29f20ff5f6e536f783579612e4ed61079358613276384bb6"
+    },
+    {
+      "name": "PhCaretDown-ddSjwcwm.js",
+      "status": 200,
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "name": "PhCheckCircle-C_i-3asS.js",
+      "status": 200,
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "name": "PhXCircle-DhIu27cf.js",
+      "status": 200,
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "name": "property-CnFDNXw5.js",
+      "status": 200,
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    }
+  ],
+  "pageStatus": 200,
+  "servicesUnchanged": true,
+  "services": [
+    {
+      "name": "feedengine-backend",
+      "pid": 906,
+      "restarts": 0,
+      "status": "online"
+    },
+    {
+      "name": "nst-initial-feed-keeper",
+      "pid": 912,
+      "restarts": 0,
+      "status": "online"
+    },
+    {
+      "name": "nst-margin-keeper",
+      "pid": 918,
+      "restarts": 0,
+      "status": "online"
+    }
+  ],
+  "contractUpgrade": false,
+  "userOrderBroadcast": false
+}

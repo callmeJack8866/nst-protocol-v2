@@ -1,0 +1,15 @@
+{
+  "label": "backend-typecheck",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "-p",
+    ".tmp-deploy/dynamic-feed-20261013/backend-stage/tsconfig.json",
+    "--noEmit"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": ".tmp-deploy/dynamic-feed-20261013/backend-stage/src/controllers/order.controller.ts(5,10): error TS2305: Module '\"../services/consensus.service\"' has no exported member 'ExternalSettlementPendingError'.\r\n.tmp-deploy/dynamic-feed-20261013/backend-stage/src/controllers/order.controller.ts(17,8): error TS2307: Cannot find module '../services/qualification.service' or its corresponding type declarations.\r\n.tmp-deploy/dynamic-feed-20261013/backend-stage/src/controllers/order.controller.ts(22,8): error TS2307: Cannot find module '../services/order-expiry.service' or its corresponding type declarations.\r\n.tmp-deploy/dynamic-feed-20261013/backend-stage/src/controllers/order.controller.ts(447,59): error TS7006: Parameter 's' implicitly has an 'any' type.\r\n.tmp-deploy/dynamic-feed-20261013/backend-stage/src/controllers/order.controller.ts(756,35): error TS18046: 'error' is of type 'unknown'.\r\n.tmp-deploy/dynamic-feed-20261013/backend-stage/src/services/source-participant.service.ts(1,10): error TS2305: Module '\"./blockchain.service\"' has no exported member 'getNstFeedProtocolContract'.\r\n",
+  "stderr": "",
+  "exit": 2
+}

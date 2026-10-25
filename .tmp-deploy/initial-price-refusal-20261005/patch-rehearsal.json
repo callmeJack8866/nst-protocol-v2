@@ -1,0 +1,7 @@
+{
+  "command": "git apply --no-index change.patch",
+  "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\rehearsal-1791189117482",
+  "stdout": "",
+  "stderr": "F:/Unstandardized_Products/NST/.tmp-deploy/initial-price-refusal-20261005/change.patch:204: trailing whitespace.\n    'function initialFeedTimeoutPenaltyRateBp() view returns (uint256)',\r\nwarning: 1 line adds whitespace errors.\n",
+  "exitStatus": 0
+}

@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { time } from "@nomicfoundation/hardhat-network-helpers";
 
@@ -70,7 +71,7 @@ describe("SettlementFundFlow", function () {
     ], { kind: "uups" });
     await sellerOrderModule.waitForDeployment();
 
-    const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
     quoteModule = await upgrades.deployProxy(QuoteModule, [
       await config.getAddress(),
       await orderBook.getAddress(),
@@ -309,7 +310,18 @@ describe("SettlementFundFlow", function () {
   });
 
   describe("Initial feed timeout cancellation", function () {
-    it("refunds buyer premium and seller margin minus penalty", async function () {
+    it("does not cancel after timely price, even before seller confirmation", async function () {
+      const id = await createMatchedOrder();
+      const order = await optionsCore.getOrder(id);
+      await time.setNextBlockTimestamp(Number(order.matchedAt) + 599);
+      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
+      await time.increase(600);
+      await expect(settlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(settlement, 'OrderNotAwaitingInitialFeed');
+      await optionsCore.connect(seller).confirmTradeAfterInitialFeed(id);
+      expect((await optionsCore.getOrder(id)).status).to.equal(4);
+    });
+
+    it("refunds buyer premium and full seller margin without any timeout penalty", async function () {
       const orderId = await createMatchedOrder();
 
       const order = await optionsCore.getOrder(orderId);
@@ -328,8 +340,80 @@ describe("SettlementFundFlow", function () {
 
       expect(buyerAfter - buyerBefore).to.equal(premiumAmount);
 
-      const penaltyAmount = (currentMargin * 500n) / 10000n;
-      expect(sellerAfter - sellerBefore).to.equal(currentMargin - penaltyAmount);
+      expect(sellerAfter - sellerBefore).to.equal(currentMargin);
+      expect(await settlement.initialFeedTimeoutPenaltyRateBp()).to.equal(0);
+      // The obsolete configuration must not cause a deduction.
+      expect(await config.initialFeedPenaltyRate()).to.equal(500);
+    });
+  });
+
+  describe("Initial price seller rejection charge", function () {
+    it("charges 1.5% of current margin only on explicit seller rejection and preserves buyer RFQ funds", async function () {
+      const id = await createMatchedOrder();
+      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
+      const before = await optionsCore.getOrder(id);
+      const sellerBalance = await usdt.balanceOf(seller.address);
+      const buyerBalance = await usdt.balanceOf(buyer.address);
+      const pool = await vaultManager.profitPoolBalance(await usdt.getAddress());
+      const charge = before.currentMargin * 150n / 10000n;
+      await expect(optionsCore.connect(seller).rejectTradeAfterInitialFeed(id))
+        .to.emit(quoteModule, 'InitialPriceRejectionFeeCollected')
+        .withArgs(id, seller.address, before.currentMargin, 150, charge, (value: bigint) => value > 0n);
+      expect(await usdt.balanceOf(seller.address) - sellerBalance).to.equal(before.currentMargin - charge);
+      expect(await usdt.balanceOf(buyer.address)).to.equal(buyerBalance);
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress()) - pool).to.equal(charge);
+      const restored = await optionsCore.getOrder(id);
+      expect(restored.currentMargin).to.equal(0);
+      expect(restored.buyerPremiumReserve).to.equal(before.premiumEscrowAmount);
+      expect(restored.status).to.equal(0);
+      await expect(optionsCore.connect(seller).rejectTradeAfterInitialFeed(id)).to.be.reverted;
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress()) - pool).to.equal(charge);
+      expect(await usdt.balanceOf(seller.address) - sellerBalance).to.equal(before.currentMargin - charge);
+    });
+
+    it("rejects buyer or pre-price rejection without charging funds", async function () {
+      const id = await createMatchedOrder();
+      const pool = await vaultManager.profitPoolBalance(await usdt.getAddress());
+      await expect(optionsCore.connect(seller).rejectTradeAfterInitialFeed(id)).to.be.reverted;
+      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
+      await expect(optionsCore.connect(buyer).rejectTradeAfterInitialFeed(id)).to.be.reverted;
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress())).to.equal(pool);
+    });
+
+    it("returns full seller margin on failed initial feed and charges no refusal fee", async function () {
+      const id = await createMatchedOrder();
+      const before = await optionsCore.getOrder(id);
+      const balance = await usdt.balanceOf(seller.address);
+      const pool = await vaultManager.profitPoolBalance(await usdt.getAddress());
+      await optionsCore.connect(admin).onFeedFailed(id, 0, 'no_feeders');
+      expect(await usdt.balanceOf(seller.address) - balance).to.equal(before.currentMargin);
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress())).to.equal(pool);
+      await expect(optionsCore.connect(admin).onFeedFailed(id, 0, 'duplicate')).to.be.reverted;
+      expect(await usdt.balanceOf(seller.address) - balance).to.equal(before.currentMargin);
+    });
+
+    it("does not charge on confirmation, even long after a timely price return", async function () {
+      const id = await createMatchedOrder();
+      const before = await optionsCore.getOrder(id);
+      await time.setNextBlockTimestamp(Number(before.matchedAt) + 599);
+      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
+      await time.increase(86400);
+      const pool = await vaultManager.profitPoolBalance(await usdt.getAddress());
+      await optionsCore.connect(seller).confirmTradeAfterInitialFeed(id);
+      expect(await vaultManager.profitPoolBalance(await usdt.getAddress())).to.equal(pool);
+      expect((await optionsCore.getOrder(id)).currentMargin).to.equal(before.currentMargin);
+    });
+
+    it("rejects stale feed failures at the quote module boundary, including an older core caller", async function () {
+      const id = await createMatchedOrder();
+      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
+      await quoteModule.connect(admin).grantRole(await quoteModule.CORE_ROLE(), admin.address);
+      const before = await optionsCore.getOrder(id);
+      const sellerBalance = await usdt.balanceOf(seller.address);
+      await expect(quoteModule.connect(admin).failTradeAfterInitialFeed(id))
+        .to.be.revertedWithCustomError(quoteModule, 'InitialFeedAlreadyCompleted');
+      expect((await optionsCore.getOrder(id)).currentMargin).to.equal(before.currentMargin);
+      expect(await usdt.balanceOf(seller.address)).to.equal(sellerBalance);
     });
   });
 

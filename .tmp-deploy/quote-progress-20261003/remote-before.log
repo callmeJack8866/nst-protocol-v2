@@ -1,0 +1,8 @@
+┌────┬────────────────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐
+│ id │ name                       │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │
+├────┼────────────────────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤
+│ 0  │ feedengine-backend         │ default     │ 1.0.0   │ fork    │ 612257   │ 62m    │ 1    │ online    │ 0%       │ 114.9mb  │ ubuntu   │ disabled │
+│ 1  │ nst-initial-feed-keeper    │ default     │ N/A     │ fork    │ 920      │ 25D    │ 0    │ online    │ 0%       │ 79.7mb   │ ubuntu   │ disabled │
+│ 2  │ nst-margin-keeper          │ default     │ N/A     │ fork    │ 388644   │ 8D     │ 2    │ online    │ 0%       │ 78.5mb   │ ubuntu   │ disabled │
+└────┴────────────────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘
+abfdb48fd272897f0d96f991a98657219a43c99e24fe292db2e5f0c00ae6e568  /opt/nst/app/frontend/assets/index-BD7B2xCa.js

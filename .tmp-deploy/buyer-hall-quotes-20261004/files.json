@@ -1,0 +1,25 @@
+{
+  "changedStageFiles": [
+    "frontend/src/pages/BuyerHall.tsx",
+    "frontend/src/utils/buyerHallQuotes.ts"
+  ],
+  "changed": [
+    {
+      "file": "frontend/src/pages/BuyerHall.tsx",
+      "backup": "BuyerHall.tsx",
+      "originalHash": "0078a380a95dd2dd6c7d8d8e05476b8240f4bceed2f89c7b254f9e9a6b65c9ce",
+      "modifiedHash": "f2db51fbc3bdb7578eae7ebb045a0021e2b8daa9f9334feeb9dcb760a853fce7"
+    }
+  ],
+  "additions": [
+    {
+      "file": "frontend/src/utils/buyerHallQuotes.ts",
+      "modifiedHash": "7e18ee3592bf99842d14ad472baf83b96fee982687f929c9c7e22057114bf99e"
+    },
+    {
+      "file": "test/buyer-hall-quotes.test.cjs",
+      "modifiedHash": "95831840434429864a8f8decd7ac760699d265be9b6ca4d6ce23b7f3252c39cb"
+    }
+  ],
+  "packageHash": "2334cfb7f4e115796347f0d18302d3ae0243bc3c1e86573bb8296ec5f1809a1a"
+}

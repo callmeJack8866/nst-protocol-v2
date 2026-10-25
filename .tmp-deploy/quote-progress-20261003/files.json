@@ -1,0 +1,32 @@
+[
+  {
+    "path": "shared/quoteSelectionLifecycle.mts",
+    "original": "8d8eef897c00c4687d0dbab99d78150bf6c00fa86d5ec41f78c8d3e262a3f5e0",
+    "modified": "d1f612cb51f0cdab9dd05d1b3bc326c0b2cdff3af7e116f6f91289e58f45923d"
+  },
+  {
+    "path": "frontend/src/pages/MyOrders.tsx",
+    "original": "1041279dfba0c2d537aeafb94cc23c06082957c391476b152c31f8652deab696",
+    "modified": "3bcc316d368f09b938ed94994194c0ff23ddc80bcf11821a09d9ae969db81a8b"
+  },
+  {
+    "path": "frontend/src/components/OrderProgressPanel.tsx",
+    "original": null,
+    "modified": "588a1690a7a1ca1f8968ddd541b23254bce5b7d0d4b5c111c114da12e1cf49d4"
+  },
+  {
+    "path": "frontend/src/utils/orderProgress.ts",
+    "original": null,
+    "modified": "40a889083f162804c7c8268007efee4600d0372c65f4f823f1908965fcbc3a30"
+  },
+  {
+    "path": "test/quote-selection-lifecycle.test.mjs",
+    "original": "49687a1e59a3fdcc2b45302e855ebba4162a928491d37809a2061c6f91c3b948",
+    "modified": "f152f778cfc4b1af8f800d453b858cacec13a25ddae6916a4385d48f0b6fb911"
+  },
+  {
+    "path": "test/order-progress.test.mjs",
+    "original": null,
+    "modified": "fdca4c080ef766348e03ea4d7f6ce6ef3fddeaecc1820cbe9dd3632caef37950"
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "label": "rollback-preflight",
+  "command": "powershell.exe",
+  "args": [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    ".tmp-deploy/initial-price-refusal-20261005/rollback.ps1"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "",
+  "stderr": "Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr\r\nogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\nAt F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\rollback.ps1:9 char:10\r\n+     if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.To ...\r\n+          ~~~~~~~~~~~~\r\n    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : CommandNotFoundException\r\n \r\n",
+  "exitStatus": 1
+}

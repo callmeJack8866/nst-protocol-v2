@@ -1,0 +1,13 @@
+{
+  "label": "node-tests-final",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "--test",
+    "test/initial-feed-keeper.test.cjs",
+    "test/initial-feed-financial-rules.test.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (1.9593ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (11.0221ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (5.4449ms)\n✔ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (7.9223ms)\n✔ receipt alone does not invent seller liability for a different sender (4.1414ms)\n[2026-10-05T08:18:12.581Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:18:12.581Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-10-05T08:18:12.582Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:18:12.582Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (5.8746ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2261.4166\n",
+  "stderr": "",
+  "exitStatus": 0
+}

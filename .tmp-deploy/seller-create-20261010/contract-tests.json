@@ -1,0 +1,14 @@
+{
+  "label": "contract-tests",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "test/SellerOrderCreateGas.test.ts",
+    "--no-compile"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (477ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840414 after=840414 used=799799\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (954ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (229ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (220ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (209ms)\n    √ keeps authorization and option buyer margin rules (252ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (289ms)\n\n\n  7 passing (5s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     ProviderError: transaction gas limit (19298659) is greater than the cap (16777216)\n      at EdrProviderWrapper.request (F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\src\\internal\\hardhat-network\\provider\\provider.ts:464:19)\n      at async HardhatEthersProvider.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\@nomicfoundation\\hardhat-ethers\\src\\internal\\hardhat-ethers-provider.ts:246:27)\n      at async createSellerOrder.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\contract\\contract.ts:325:16)\n      at async Context.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\SellerOrderCreateGas.test.ts:54:22)\n\n\n\n",
+  "stderr": "",
+  "exit": 1
+}

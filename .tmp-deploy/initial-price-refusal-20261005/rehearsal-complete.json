@@ -1,0 +1,12 @@
+{
+  "label": "rehearsal-complete",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/initial-price-refusal-20261005/evidence.cjs",
+    "rehearse"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "PATCH_REPLAY_VERIFIED 14\nROLLBACK_VERIFIED: task baseline restored; earlier dirty changes preserved; no chain changes\r\nARCHIVE_REOPEN_AND_EXECUTION_VERIFIED fee=0.15 refund=9.85\n",
+  "stderr": "",
+  "exitStatus": 0
+}

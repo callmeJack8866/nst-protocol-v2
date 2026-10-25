@@ -410,6 +410,7 @@ export interface OptionsCoreInterface extends Interface {
       | "acceptSellerOrder"
       | "archiveQuote"
       | "buyerRFQModule"
+      | "cancelInitialWindowTimeout"
       | "cancelQuote"
       | "cancelRFQ"
       | "cancelSellerOrder"
@@ -419,6 +420,7 @@ export interface OptionsCoreInterface extends Interface {
       | "createSellerOrder"
       | "feedModule"
       | "getBuyerOrders"
+      | "getInitialWindowDeadlines"
       | "getOrder"
       | "getOrderAssetCategory"
       | "getOrderWithAssetCategory"
@@ -510,6 +512,10 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "buyerRFQModule",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelInitialWindowTimeout",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "cancelQuote",
@@ -614,6 +620,10 @@ export interface OptionsCoreInterface extends Interface {
   encodeFunctionData(
     functionFragment: "getBuyerOrders",
     values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getInitialWindowDeadlines",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "getOrder",
@@ -829,6 +839,10 @@ export interface OptionsCoreInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "cancelInitialWindowTimeout",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "cancelQuote",
     data: BytesLike
   ): Result;
@@ -856,6 +870,10 @@ export interface OptionsCoreInterface extends Interface {
   decodeFunctionResult(functionFragment: "feedModule", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "getBuyerOrders",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getInitialWindowDeadlines",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
@@ -1438,6 +1456,12 @@ export interface OptionsCore extends BaseContract {
 
   buyerRFQModule: TypedContractMethod<[], [string], "view">;
 
+  cancelInitialWindowTimeout: TypedContractMethod<
+    [orderId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   cancelQuote: TypedContractMethod<
     [quoteId: BigNumberish],
     [void],
@@ -1547,6 +1571,12 @@ export interface OptionsCore extends BaseContract {
   feedModule: TypedContractMethod<[], [string], "view">;
 
   getBuyerOrders: TypedContractMethod<[buyer: AddressLike], [bigint[]], "view">;
+
+  getInitialWindowDeadlines: TypedContractMethod<
+    [orderId: BigNumberish],
+    [[bigint, bigint] & { feedDeadline: bigint; confirmationDeadline: bigint }],
+    "view"
+  >;
 
   getOrder: TypedContractMethod<
     [orderId: BigNumberish],
@@ -1836,6 +1866,9 @@ export interface OptionsCore extends BaseContract {
     nameOrSignature: "buyerRFQModule"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
+    nameOrSignature: "cancelInitialWindowTimeout"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "cancelQuote"
   ): TypedContractMethod<[quoteId: BigNumberish], [void], "nonpayable">;
   getFunction(
@@ -1942,6 +1975,13 @@ export interface OptionsCore extends BaseContract {
   getFunction(
     nameOrSignature: "getBuyerOrders"
   ): TypedContractMethod<[buyer: AddressLike], [bigint[]], "view">;
+  getFunction(
+    nameOrSignature: "getInitialWindowDeadlines"
+  ): TypedContractMethod<
+    [orderId: BigNumberish],
+    [[bigint, bigint] & { feedDeadline: bigint; confirmationDeadline: bigint }],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;

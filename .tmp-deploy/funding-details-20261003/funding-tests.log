@@ -1,0 +1,24 @@
+✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.0763ms)
+✔ seller pending premium is income; buyer fees are not charged to seller (0.2306ms)
+✔ release proves buyer payment, but not seller wallet arrival (0.1469ms)
+✔ confirmed premium receipt, not order status, proves seller collected it (0.141ms)
+✔ partial release and collection expose actual components without double counting (0.1439ms)
+✔ feed and margin records are separate and never enter order PnL (0.1498ms)
+✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.1664ms)
+✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.9957ms)
+✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1489ms)
+✔ impossible premium accounting stays unverified (0.1609ms)
+✔ normal and margin-call sellers can add without waiting for the reader (0.6814ms)
+✔ option buyers have no margin account, including stale reader allowances (0.1178ms)
+✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.1535ms)
+✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1489ms)
+✔ countdown ticks from a timestamp and clamps at zero (1.1877ms)
+✔ normal, missing deadline and pending-feed states stay distinct (0.1386ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 218.1233

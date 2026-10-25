@@ -1,0 +1,20 @@
+Use --update-env to update environment variables
+[PM2] Applying action restartProcessId on app [feedengine-backend](ids: [ 0 ])
+[PM2] [feedengine-backend](0) ✓
+┌────┬────────────────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐
+│ id │ name                       │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │
+├────┼────────────────────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤
+│ 0  │ feedengine-backend         │ default     │ 1.0.0   │ fork    │ 612257   │ 0s     │ 1    │ online    │ 0%       │ 19.0mb   │ ubuntu   │ disabled │
+│ 1  │ nst-initial-feed-keeper    │ default     │ N/A     │ fork    │ 920      │ 24D    │ 0    │ online    │ 0%       │ 80.2mb   │ ubuntu   │ disabled │
+│ 2  │ nst-margin-keeper          │ default     │ N/A     │ fork    │ 388644   │ 8D     │ 2    │ online    │ 0%       │ 78.2mb   │ ubuntu   │ disabled │
+└────┴────────────────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘
+KEEPERS_UNCHANGED: initial-feed keeper and margin keeper retain pid/status/restart count
+90c109f1c89285217b8540d93e6ed3c9f2b481f7e8752ffbf1f7a2dc8911d240  /opt/feedengine/app/feed-engine-backend/src/controllers/nst.controller.ts
+043e0226e098c49d83262023c9215844785783c5547e2cf9740499ce6d23d5cb  /opt/feedengine/app/feed-engine-backend/src/services/nst-funding.service.ts
+849546850f3300d060e9a44c23f6af3d78ab11c6be609a7e5cb246f467e7e070  /opt/feedengine/app/feed-engine-backend/src/services/nst-funding-parser.ts
+07dbf44310eb93c9a4967f9ddf868405a8874bbc489072a26a024b31b6242e09  /opt/feedengine/app/feed-engine-backend/src/services/nst-funding-abi.json
+9152afb996eff6f30f141c31b81c4d3669abdca49c8d9cb0b9fbec2d2b16b79b  /opt/feedengine/app/feed-engine-backend/dist/controllers/nst.controller.js
+9cb1f15217ecf92772bbc41c15e179f3b8020a62ad663db3d3a01b3914c8f247  /opt/feedengine/app/feed-engine-backend/dist/services/nst-funding.service.js
+3c5f39bbdd42306d37a6d87f9a1f2cd1b5952e82543da78ab6bd48ff51242533  /opt/feedengine/app/feed-engine-backend/dist/services/nst-funding-parser.js
+fd0cc555d8b038077437bcfa3124a713c1c1cbdcba443c1283f7e5727691a345  /opt/feedengine/app/feed-engine-backend/dist/services/nst-funding-abi.json
+BACKEND_BACKUP=/opt/feedengine/app/feed-engine-backend/.funding-backup-20261003-184058

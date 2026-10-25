@@ -1,0 +1,10 @@
+{
+  "changedFiles": [
+    "frontend/src/components/OrderProgressPanel.tsx",
+    "frontend/src/pages/MyOrders.tsx",
+    "frontend/src/utils/orderProgress.ts",
+    "shared/quoteSelectionLifecycle.mts"
+  ],
+  "pendingTimeoutContractChangesIncluded": false,
+  "fundingAndWalletSourcesUnchanged": true
+}

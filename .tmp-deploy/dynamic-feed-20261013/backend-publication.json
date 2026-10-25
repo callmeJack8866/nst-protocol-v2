@@ -1,0 +1,12 @@
+{
+  "label": "backend-publication",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/dynamic-feed-20261013/backend-release.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "DYNAMIC_BACKEND_PUBLISHED /opt/feedengine/backups/nst-dynamic-20261013-1791904038 files=6 keepersUnchanged=true\n",
+  "stderr": "",
+  "exit": 0
+}

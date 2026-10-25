@@ -1,0 +1,9 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261003-195842",
+  "verified": true,
+  "entry": "/nst/assets/index-DEUjMO3O.js",
+  "sha256": "4e8c6634cacfd95ed501ea836ae1b6b9bed1cbfedd02bf2277bb1a0517bcb434",
+  "pageStatus": 200,
+  "entryStatus": 200,
+  "backendAndKeeperPidsUnchanged": true
+}

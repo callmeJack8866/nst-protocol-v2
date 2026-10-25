@@ -6,6 +6,8 @@
 
 // OptionsCore ABI
 export const OptionsCoreABI = [
+    'function getInitialWindowDeadlines(uint256 orderId) view returns (uint256 feedDeadline, uint256 confirmationDeadline)',
+    'function cancelInitialWindowTimeout(uint256 orderId)',
     // Errors
     'error CannotQuoteOwnOrder()',
     'error CannotAcceptOwnOrder()',
@@ -93,6 +95,8 @@ export const OptionsCoreABI = [
 
 // OptionsSettlement ABI
 export const OptionsSettlementABI = [
+    'function initialFeedTimeoutPenaltyRateBp() view returns (uint256)',
+    'error AdditionalMarginBelowMinimum()',
     // Functions
     'function DEFAULT_ADMIN_ROLE() view returns (bytes32)',
     'function addBuyerMargin(uint256 orderId, uint256 amount)',
@@ -158,7 +162,7 @@ export const SettlementConfirmationABI = [
 ] as const;
 
 export const MarginRiskReaderABI = [
-  'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus)',
+  'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (tuple(bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus))',
 ] as const;
 
 export const MarginCallManagerABI = [
@@ -169,6 +173,8 @@ export const MarginCallManagerABI = [
 
 export const ConfigABI = [
     'function closingFeedDeadline() view returns (uint256)',
+    'function initialFeedDeadline() view returns (uint256)',
+    'function initialFeedPenaltyRate() view returns (uint256)',
 ] as const;
 
 // FeedProtocol ABI

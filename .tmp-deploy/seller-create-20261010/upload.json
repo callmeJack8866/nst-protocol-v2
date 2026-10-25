@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\upload-frontend-from-server-doc.js",
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\frontend.tgz"
+  ],
+  "stdout": "Uploading F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\frontend.tgz -> /tmp/frontend.tgz\nBACKUP=/opt/nst/app/frontend.backup-20261010-143034\n/opt/nst/app/frontend/assets/PhCaretDown-ddSjwcwm.js\n/opt/nst/app/frontend/assets/PhCheckCircle-C_i-3asS.js\n/opt/nst/app/frontend/assets/PhXCircle-DhIu27cf.js\n/opt/nst/app/frontend/assets/index-D9Iu1ow6.js\n/opt/nst/app/frontend/assets/index-DYrYdeDp.css\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js\n/opt/nst/app/frontend/index.html\n/opt/nst/app/frontend/vite.svg\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "exit": 0
+}

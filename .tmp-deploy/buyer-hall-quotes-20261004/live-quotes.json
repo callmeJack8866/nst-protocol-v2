@@ -1,0 +1,19 @@
+{
+  "chainId": 97,
+  "blockNumber": 134787098,
+  "timestamp": 1791101154,
+  "orderId": 219,
+  "buyer": "0x27ACB338cdA60B3C164365239b2eBc01001340D8",
+  "status": 1,
+  "quotes": [
+    {
+      "quoteId": 127,
+      "seller": "0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC",
+      "status": 0,
+      "premiumRate": 599,
+      "expiresAt": 1790697336,
+      "createdAt": 1790693839
+    }
+  ],
+  "broadcast": false
+}

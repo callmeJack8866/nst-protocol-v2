@@ -1,0 +1,9 @@
+{
+  "orderId": 216,
+  "minimumUsdt": "3.0",
+  "testedAmount": "2999999999999999999",
+  "errorName": "AdditionalMarginBelowMinimum",
+  "broadcast": false,
+  "marginUnchanged": true,
+  "deadlineUnchanged": true
+}

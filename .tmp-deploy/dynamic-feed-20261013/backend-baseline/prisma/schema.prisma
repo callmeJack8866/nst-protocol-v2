@@ -1,0 +1,756 @@
+// Feed Engine 鈥?Prisma Schema
+// 鏈湴寮€鍙? SQLite | 鐢熶骇鐜: 鍒囨崲 provider 涓?postgresql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model KeyValue {
+  key       String @id
+  value     String
+  updatedAt String
+}
+
+// ========================================
+// 鍠備环鍛樹綋绯?(Feeder System)
+// ========================================
+
+// 鍠備环鍛?
+model Feeder {
+  id            String  @id @default(uuid())
+  address       String  @unique // 閽卞寘鍦板潃
+  nickname      String?
+  rank          String  @default("F") // F/E/D/C/B/A/S
+  xp            Int     @default(0)
+  totalFeeds    Int     @default(0)
+  accuracyRate  Float   @default(0)
+  avgDeviation  Float   @default(0)
+  totalEarnings Float   @default(0) // 鎬绘敹鐩?(FEED)
+  stakedAmount  Float   @default(0)
+  stakeType     String  @default("USDT") // FEED/USDT/NFT
+  nftLicenseId  String? // NFT 鎵х収 ID
+
+  // 鍋忓ソ璁剧疆 (JSON瀛楃涓?
+  countries  String @default("[]") // ["US", "CN", "HK"]
+  exchanges  String @default("[]") // ["NYSE", "SSE", "BINANCE"]
+  assetTypes String @default("[]") // ["CRYPTO", "US_STOCK", "CN_STOCK"]
+
+  // 鐘舵€?
+  isBanned Boolean   @default(false)
+  banUntil DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions     PriceSubmission[]
+  history         FeedHistory[]
+  dailyTasks      DailyTask[]
+  stakeRecords    StakeRecord[]
+  trainingRecords FeederTrainingRecord[]
+  achievements    FeederAchievement[]
+  penalties       FeederPenaltyRecord[]
+
+  @@index([rank])
+  @@index([address])
+  @@index([isBanned])
+}
+
+// 璐ㄦ娂璁板綍
+model StakeRecord {
+  id       String @id @default(uuid())
+  feederId String
+
+  // 璐ㄦ娂淇℃伅
+  stakeType  String // FEED / USDT / NFT
+  amount     Float // 璐ㄦ娂閲戦 (FEED/USDT 鏁伴噺)
+  nftTokenId String? // NFT Token ID (濡傛灉鏄?NFT 璐ㄦ娂)
+
+  // 浜ゆ槗淇℃伅
+  txHash      String // 閾句笂浜ゆ槗鍝堝笇
+  blockNumber Int?
+
+  // 鐘舵€?
+  status String @default("ACTIVE") // ACTIVE / UNLOCKING / WITHDRAWN / SLASHED
+
+  // 瑙ｉ攣鐩稿叧 (30澶╁喎鍗存湡)
+  unlockRequestedAt DateTime? // 鐢宠瑙ｉ攣鏃堕棿
+  unlockAvailableAt DateTime? // 鍙彁鍙栨椂闂?(鐢宠鍚?30 澶?
+  withdrawnAt       DateTime? // 瀹為檯鎻愬彇鏃堕棿
+  withdrawTxHash    String? // 鎻愬彇浜ゆ槗鍝堝笇
+
+  // 鎯╃綒鐩稿叧
+  slashedAmount Float   @default(0) // 琚綒娌￠噾棰?
+  slashReason   String? // 缃氭病鍘熷洜
+  slashTxHash   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  feeder Feeder @relation(fields: [feederId], references: [id])
+
+  @@index([feederId])
+  @@index([status])
+}
+
+// NFT 鎵х収
+model FeederLicense {
+  id      String @id @default(uuid())
+  tokenId String @unique // 閾句笂 Token ID
+
+  // NFT 鍏冩暟鎹?
+  name    String // 濡?"Gold Feeder License #123"
+  tier    String // BRONZE / SILVER / GOLD / PLATINUM / DIAMOND
+  maxRank String // 璇ユ墽鐓у厑璁哥殑鏈€楂樼瓑绾?
+
+  // 鏉冪泭
+  dailyLimit  Int // 姣忔棩鎶㈠崟涓婇檺
+  feeDiscount Float @default(0) // 璐圭敤鎶樻墸鐧惧垎姣?
+
+  // 褰撳墠鎸佹湁浜?
+  ownerId      String? // 褰撳墠鎸佹湁鐨勫杺浠峰憳 ID
+  ownerAddress String? // 褰撳墠鎸佹湁浜洪挶鍖呭湴鍧€
+
+  // 鏄惁鐢ㄤ簬璐ㄦ娂
+  isStaked Boolean @default(false)
+  stakedBy String? // 璐ㄦ娂鑰?ID
+
+  // 鍘嗗彶
+  mintedAt       DateTime  @default(now())
+  lastTransferAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerAddress])
+}
+
+// ========================================
+// 璁㈠崟绯荤粺 (Order System)
+// ========================================
+
+// 鍠備环璁㈠崟
+model Order {
+  id             String  @id @default(uuid())
+  symbol         String // 鏍囩殑浠ｇ爜 (AAPL, BTC-USDT, 600519.SH)
+  underlyingName String? // Full display name supplied by the source protocol
+  underlyingCode String? // Canonical ticker/code supplied by the source protocol
+  quoteCurrency  String? @default("USDT")
+  market         String // CRYPTO/US_STOCK/CN_STOCK/HK_STOCK/FOREX/COMMODITY
+  country        String // US/CN/HK/JP/KR/GLOBAL
+  exchange       String // NYSE/NASDAQ/SSE/BINANCE
+  feedType       String // INITIAL/DYNAMIC/SETTLEMENT/ARBITRATION
+
+  // 閲戦涓庡叡璇嗛厤缃?
+  notionalAmount     Float // 鍚嶄箟鏈噾棰濆害 (USDT)
+  requiredFeeders    Int // 闇€瑕佺殑鍠備环鍛樻暟閲?
+  consensusThreshold String // 鍏辫瘑闂ㄦ (2/3, 3/5, 5/7)
+
+  // 鐗规畩鏉′欢 (JSON瀛楃涓?
+  specialConditions String @default("[]")
+
+  // 濂栧姳
+  rewardAmount Float // 濂栧姳閲戦 (FEED)
+  feeAmount    Float @default(5) // 鍥哄畾璐圭敤 (USDT): Initial=5/Dynamic=5/Settlement=10/Arbitration=20
+
+  // 鏃堕棿鎺у埗
+  grabTimeout Int      @default(300) // 鎶㈠崟瓒呮椂锛堢锛?
+  feedTimeout Int      @default(600) // 鍠備环瓒呮椂锛堢锛?
+  expiresAt   DateTime // 璁㈠崟杩囨湡鏃堕棿
+
+  // 鐘舵€?
+  status String @default("OPEN") // OPEN/GRABBED/FEEDING/CONSENSUS/SETTLED/DISPUTED/EXPIRED
+
+  // 瀛樺偍
+  ipfsHash String? // IPFS 璁㈠崟璇︽儏鍝堝笇
+
+  // Result and price reference fields
+  finalPrice         Float?
+  referencePrice     Float?
+  suggestedPrice     Float?
+  referenceSource    String?
+  referenceTimestamp DateTime?
+  priceBasis         String?
+  verificationSource String?
+  verificationUrl    String?
+  settledAt          DateTime?
+  txHash             String? // 閾句笂浜ゆ槗鍝堝笇
+
+  // External protocol source fields
+  protocolClientId  String?
+  sourceProtocol    String?
+  externalOrderId   String?
+  externalRequestId String?
+  callbackUrl       String? // 鍥炶皟鍦板潃
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  protocolClient      ProtocolClient?      @relation(fields: [protocolClientId], references: [id])
+  submissions         PriceSubmission[]
+  observers           OrderObserver[]
+  rewardDistributions RewardDistribution[]
+  webhookDeliveries   WebhookDelivery[]
+
+  @@index([status, createdAt])
+  @@index([market, country])
+  @@index([feedType])
+  @@index([protocolClientId])
+  @@index([sourceProtocol])
+}
+
+// ========================================
+// 瀹樻柟鍗忚 API 骞冲彴 (Protocol Platform)
+// ========================================
+
+model ProtocolClient {
+  id                   String   @id @default(uuid())
+  name                 String
+  slug                 String   @unique
+  status               String   @default("ACTIVE") // ACTIVE / SUSPENDED / DISABLED
+  contactEmail         String?
+  allowedCallbackHosts String   @default("[]")
+  webhookSecret        String?
+  dailyQuota           Int      @default(1000)
+  minuteQuota          Int      @default(60)
+  allowOverrides       Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  apiKeys           ProtocolApiKey[]
+  orders            Order[]
+  webhookDeliveries WebhookDelivery[]
+  usageLogs         ApiUsageLog[]
+
+  @@index([status])
+}
+
+model ProtocolApiKey {
+  id         String    @id @default(uuid())
+  clientId   String
+  name       String
+  keyHash    String    @unique
+  keyPrefix  String
+  status     String    @default("ACTIVE") // ACTIVE / REVOKED
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  client    ProtocolClient @relation(fields: [clientId], references: [id])
+  usageLogs ApiUsageLog[]
+
+  @@index([clientId])
+  @@index([status])
+  @@index([keyPrefix])
+}
+
+model ApiUsageLog {
+  id             String   @id @default(uuid())
+  clientId       String
+  apiKeyId       String?
+  requestId      String
+  method         String
+  path           String
+  statusCode     Int
+  errorCode      String?
+  ip             String?
+  userAgent      String?
+  requestHash    String?
+  responseTimeMs Int?
+  createdAt      DateTime @default(now())
+
+  client ProtocolClient  @relation(fields: [clientId], references: [id])
+  apiKey ProtocolApiKey? @relation(fields: [apiKeyId], references: [id])
+
+  @@unique([clientId, requestId])
+  @@index([clientId, createdAt])
+  @@index([apiKeyId])
+  @@index([statusCode])
+}
+
+model WebhookDelivery {
+  id             String    @id @default(uuid())
+  clientId       String?
+  orderId        String?
+  event          String
+  callbackUrl    String
+  payloadHash    String
+  status         String    @default("PENDING") // PENDING / SENT / FAILED
+  attempts       Int       @default(0)
+  lastStatusCode Int?
+  lastError      String?
+  nextRetryAt    DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  client ProtocolClient? @relation(fields: [clientId], references: [id])
+  order  Order?          @relation(fields: [orderId], references: [id])
+
+  @@index([clientId])
+  @@index([orderId])
+  @@index([status, nextRetryAt])
+}
+
+// 浠锋牸鎻愪氦
+model PriceSubmission {
+  id       String @id @default(uuid())
+  orderId  String
+  feederId String
+
+  // Commit 闃舵
+  priceHash    String? // keccak256(price + salt)
+  commitTxHash String?
+  committedAt  DateTime?
+
+  // Reveal 闃舵
+  revealedPrice Float?
+  salt          String?
+  revealTxHash  String?
+  revealedAt    DateTime?
+
+  // 楠岃瘉
+  screenshot String? // IPFS 鎴浘鍝堝笇
+  deviation  Float? // 涓庡叡璇嗕环鏍肩殑鍋忓樊
+  isValid    Boolean @default(true)
+
+  // 濂栨儵
+  rewardEarned  Float?
+  penaltyAmount Float?
+  xpEarned      Int?
+
+  createdAt DateTime @default(now())
+
+  order  Order  @relation(fields: [orderId], references: [id])
+  feeder Feeder @relation(fields: [feederId], references: [id])
+
+  @@unique([orderId, feederId])
+  @@index([orderId])
+  @@index([feederId])
+}
+
+// 璁㈠崟瑙傚療鑰咃紙鏈姠涓絾鍙锛?
+model OrderObserver {
+  id        String   @id @default(uuid())
+  orderId   String
+  feederId  String
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, feederId])
+}
+
+// ========================================
+// 濂栧姳鍒嗛厤 (Reward Distribution)
+// ========================================
+
+// 濂栧姳鍒嗛厤璁板綍 鈥?鏂规 搂9.1 (70/10/10/10)
+model RewardDistribution {
+  id      String @id @default(uuid())
+  orderId String
+
+  // 鍒嗛厤閲戦
+  totalReward Float // 鎬诲鍔?
+  feederTotal Float // 鍠備环鍛樻€婚 (70%)
+  platformFee Float // 骞冲彴杩愯惀 (10%)
+  daoFee      Float // DAO 閲戝簱 (10%)
+  burnAmount  Float // 浠ｅ竵閿€姣?(10%)
+
+  // 鍠備环鍛樻槑缁?(JSON瀛楃涓? { feederId: amount })
+  feederShares String // 鍚勫杺浠峰憳鍒嗗緱閲戦
+
+  // 鐩爣閽卞寘
+  platformWallet String // 骞冲彴杩愯惀閽卞寘
+  daoWallet      String // DAO 閲戝簱閽卞寘
+  burnAddress    String // 閿€姣佸湴鍧€
+
+  // 鐘舵€?
+  status String @default("PENDING") // PENDING / DISTRIBUTED / FAILED
+
+  // 閾句笂浜ゆ槗
+  txHash        String? // 鍒嗛厤浜ゆ槗鍝堝笇
+  distributedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([status])
+}
+
+// ========================================
+// 鎯╃綒璁板綍 (Penalty Records)
+// ========================================
+
+// 鍠備环鍛樻儵缃氳褰?鈥?鏂规 搂9.2
+model FeederPenaltyRecord {
+  id       String  @id @default(uuid())
+  feederId String
+  orderId  String? // 鍏宠仈璁㈠崟锛堝鏈夛級
+
+  // 鎯╃綒璇︽儏
+  level       String // MINOR / MODERATE / SEVERE / EXTREME
+  reason      String // 瑙﹀彂鍘熷洜
+  description String? // 璇︾粏鎻忚堪
+
+  // 鎯╃綒鍐呭
+  rewardForfeited Float @default(0) // 鎵ｉ櫎鏈崟濂栧姳
+  stakeSlashed    Float @default(0) // 鎵ｉ櫎璐ㄦ娂姣斾緥閲戦
+  xpDeducted      Int   @default(0) // 鎵ｉ櫎缁忛獙鍊?
+  rankDemoted     Int   @default(0) // 绛夌骇闄嶇骇鏁?
+  banDays         Int   @default(0) // 绂佹鎶㈠崟澶╂暟
+
+  // 閾句笂璁板綍
+  txHash String?
+
+  createdAt DateTime @default(now())
+
+  feeder Feeder @relation(fields: [feederId], references: [id])
+
+  @@index([feederId])
+  @@index([level])
+}
+
+// ========================================
+// 鍠備环鍘嗗彶涓庝换鍔?(History & Tasks)
+// ========================================
+
+// 鍠備环鍘嗗彶
+model FeedHistory {
+  id        String   @id @default(uuid())
+  feederId  String
+  orderId   String
+  symbol    String
+  market    String
+  price     Float
+  deviation Float
+  reward    Float
+  xpEarned  Int
+  createdAt DateTime @default(now())
+
+  feeder Feeder @relation(fields: [feederId], references: [id])
+
+  @@index([feederId, createdAt])
+  @@index([orderId])
+}
+
+// 姣忔棩浠诲姟
+model DailyTask {
+  id        String   @id @default(uuid())
+  feederId  String
+  date      DateTime @default(now())
+  feedCount Int      @default(0)
+  target1   Boolean  @default(false) // 瀹屾垚1鍗?
+  target3   Boolean  @default(false) // 瀹屾垚3鍗?
+  target5   Boolean  @default(false) // 瀹屾垚5鍗?
+  xpClaimed Int      @default(0)
+
+  feeder Feeder @relation(fields: [feederId], references: [id])
+
+  @@unique([feederId, date])
+}
+
+// ========================================
+// 璧涘绠＄悊绯荤粺 (Season Management)
+// ========================================
+
+// 璧涘鎺掕姒滃揩鐓?
+model SeasonSnapshot {
+  id        String   @id @default(uuid())
+  season    String // 2026-01
+  seasonId  String? // 鍏宠仈璧涘 ID
+  feederId  String
+  rank      Int
+  rankType  String   @default("OVERALL") // OVERALL / FEEDS / ACCURACY / SPEED / STAKING
+  totalXp   Int
+  feeds     Int
+  accuracy  Float
+  avgSpeed  Float? // 骞冲潎鍝嶅簲閫熷害锛堢锛?
+  reward    Float?
+  createdAt DateTime @default(now())
+
+  seasonRef Season? @relation(fields: [seasonId], references: [id])
+
+  @@unique([season, feederId, rankType])
+  @@index([season])
+}
+
+// 璧涘
+model Season {
+  id        String   @id @default(uuid())
+  name      String // "2026骞?鏈堣禌瀛?
+  code      String   @unique // "2026-01"
+  startDate DateTime
+  endDate   DateTime
+  status    String   @default("UPCOMING") // UPCOMING / ACTIVE / ENDED / SETTLED
+
+  // 濂栧姳閰嶇疆 (JSON瀛楃涓?
+  rewardConfig String // 鍚勫悕娆″鍔遍厤缃?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  snapshots SeasonSnapshot[]
+
+  @@index([status])
+}
+
+// ========================================
+// 浠茶绯荤粺 (Arbitration System)
+// ========================================
+
+// 浠茶妗堜欢
+model ArbitrationCase {
+  id            String @id @default(uuid())
+  orderId       String // 鍏宠仈鐨勮鍗?
+  initiatorId   String // 鍙戣捣浜?(鍠備环鍛樻垨鐢ㄦ埛)
+  initiatorType String // FEEDER / USER / SYSTEM
+
+  // 浜夎淇℃伅
+  disputeReason String // 浜夎鍘熷洜
+  description   String // 璇︾粏鎻忚堪
+  evidenceUrls  String @default("[]") // IPFS 璇佹嵁閾炬帴
+
+  // 娑夊強鐨勫杺浠峰憳
+  disputedFeederId String? // 琚簤璁殑鍠備环鍛?
+
+  // 浠茶绫诲瀷
+  caseType String @default("NORMAL") // NORMAL / ADVANCED
+
+  // 鎶奸噾 (搂10.3: 50 USDT)
+  depositAmount Float   @default(50) // 鎶奸噾閲戦 (USDT)
+  depositPaid   Boolean @default(false)
+  depositTxHash String?
+
+  // 浠茶鍛?(JSON瀛楃涓? 鍠備环鍛業D鏁扮粍)
+  arbitrators   String @default("[]")
+  requiredVotes Int    @default(3) // 鎵€闇€鎶曠エ鏁?
+
+  // 鐘舵€?
+  status String @default("PENDING") // PENDING / VOTING / RESOLVED / CANCELLED
+
+  // 缁撴灉
+  verdict       String? // INITIATOR_WIN / INITIATOR_LOSE / INCONCLUSIVE
+  verdictReason String?
+
+  // 鎶奸噾澶勭悊
+  depositReturned Boolean @default(false)
+
+  // 鏃堕棿
+  votingDeadline DateTime?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  votes   ArbitrationVote[]
+  appeals Appeal[]
+
+  @@index([orderId])
+  @@index([status])
+}
+
+// 浠茶鎶曠エ
+model ArbitrationVote {
+  id           String @id @default(uuid())
+  caseId       String
+  arbitratorId String // 浠茶鍛?(鍠備环鍛業D)
+
+  // 鎶曠エ鍐呭
+  vote   String // SUPPORT_INITIATOR / REJECT_INITIATOR / ABSTAIN
+  reason String? // 鎶曠エ鐞嗙敱
+
+  // 琛ュ厖璇佹嵁
+  evidenceUrls String @default("[]")
+
+  createdAt DateTime @default(now())
+
+  case ArbitrationCase @relation(fields: [caseId], references: [id])
+
+  @@unique([caseId, arbitratorId])
+}
+
+// DAO 鐢宠瘔
+model Appeal {
+  id          String @id @default(uuid())
+  caseId      String // 鍏宠仈鐨勪徊瑁佹浠?
+  appellantId String // 鐢宠瘔浜?(鍠備环鍛業D)
+
+  // 鐢宠瘔鍐呭
+  reason       String // 鐢宠瘔鐞嗙敱
+  evidenceUrls String @default("[]") // 琛ュ厖璇佹嵁
+
+  // 鎶奸噾
+  depositAmount Float   @default(100) // 鐢宠瘔鎶奸噾 (USDT)
+  depositPaid   Boolean @default(false)
+  depositTxHash String?
+
+  // DAO 鎶曠エ (搂9.3: 7澶╂姇绁ㄦ湡)
+  votingDeadline DateTime // 7澶╂姇绁ㄦ湡
+  supportVotes   Int      @default(0) // 鏀寔绁ㄦ暟 (鎸?FEED 鎸佹湁閲忓姞鏉?
+  rejectVotes    Int      @default(0) // 鍙嶅绁ㄦ暟
+  totalVoters    Int      @default(0) // 鍙備笌鎶曠エ浜烘暟
+
+  // 鐘舵€?
+  status String @default("VOTING") // VOTING / APPROVED / REJECTED / EXPIRED
+
+  // 缁撴灉
+  originalVerdictOverturned Boolean @default(false)
+
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  case     ArbitrationCase @relation(fields: [caseId], references: [id])
+  daoVotes DAOVote[]
+
+  @@index([caseId])
+  @@index([status])
+}
+
+// DAO 鎶曠エ璁板綍
+model DAOVote {
+  id       String @id @default(uuid())
+  appealId String
+  voterId  String // 鎶曠エ浜洪挶鍖呭湴鍧€
+
+  // 鎶曠エ
+  vote       String // SUPPORT / REJECT
+  feedAmount Float // 鎶曠エ鏃舵寔鏈夌殑 FEED 鏁伴噺 (鏉冮噸)
+
+  createdAt DateTime @default(now())
+
+  appeal Appeal @relation(fields: [appealId], references: [id])
+
+  @@unique([appealId, voterId])
+}
+
+// ========================================
+// 鍩硅绯荤粺 (Training System)
+// ========================================
+
+// 鍩硅璇剧▼
+model TrainingCourse {
+  id          String  @id @default(uuid())
+  title       String // 璇剧▼鏍囬
+  description String // 璇剧▼鎻忚堪
+  category    String // ONBOARDING / MONTHLY / MARKET_SPECIFIC / ADVANCED
+  market      String? // 鍏宠仈甯傚満绫诲瀷锛堝彲閫夛級
+  content     String // 璇剧▼鍐呭 (Markdown/JSON)
+  duration    Int // 棰勮鏃堕暱锛堝垎閽燂級
+  xpReward    Int     @default(100) // 瀹屾垚濂栧姳 XP
+  isRequired  Boolean @default(false) // 鏄惁蹇呬慨
+  orderIndex  Int     @default(0) // 鎺掑簭
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exams   TrainingExam[]
+  records FeederTrainingRecord[]
+}
+
+// 鍩硅鑰冭瘯
+model TrainingExam {
+  id           String @id @default(uuid())
+  courseId     String
+  title        String
+  questions    String // 棰樼洰鏁扮粍 (JSON瀛楃涓?
+  passingScore Int    @default(80) // 鍙婃牸鍒嗘暟
+  timeLimit    Int    @default(30) // 鏃堕棿闄愬埗锛堝垎閽燂級
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course   TrainingCourse @relation(fields: [courseId], references: [id])
+  attempts ExamAttempt[]
+}
+
+// 鑰冭瘯灏濊瘯璁板綍
+model ExamAttempt {
+  id          String   @id @default(uuid())
+  examId      String
+  feederId    String
+  answers     String // 绛旀鏁扮粍 (JSON瀛楃涓?
+  score       Int
+  passed      Boolean
+  startedAt   DateTime
+  submittedAt DateTime @default(now())
+
+  exam TrainingExam @relation(fields: [examId], references: [id])
+
+  @@index([examId])
+  @@index([feederId])
+}
+
+// 鍠備环鍛樺煿璁褰?
+model FeederTrainingRecord {
+  id          String    @id @default(uuid())
+  feederId    String
+  courseId    String
+  status      String    @default("NOT_STARTED") // NOT_STARTED / IN_PROGRESS / COMPLETED
+  progress    Int       @default(0) // 杩涘害鐧惧垎姣?
+  completedAt DateTime?
+  examPassed  Boolean   @default(false)
+  examScore   Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  feeder Feeder         @relation(fields: [feederId], references: [id])
+  course TrainingCourse @relation(fields: [courseId], references: [id])
+
+  @@unique([feederId, courseId])
+}
+
+// ========================================
+// 鎴愬氨绯荤粺 (Achievement System)
+// ========================================
+
+// 鎴愬氨瀹氫箟
+model Achievement {
+  id          String @id @default(uuid())
+  code        String @unique // "FIRST_FEED", "100_FEEDS"
+  name        String // "鍒濆嚭鑼呭簮"
+  description String // "瀹屾垚棣栨鍠備环"
+  category    String // MILESTONE / PRECISION / SPEED / SPECIAL
+  icon        String // 鍥炬爣 emoji 鎴?URL
+
+  // 瑙ｉ攣鏉′欢 (JSON)
+  conditions String // { "totalFeeds": 1 } (JSON瀛楃涓?
+
+  // 濂栧姳
+  xpReward    Int     @default(0)
+  feedReward  Float   @default(0)
+  nftMetadata String? // NFT 鍏冩暟鎹?(JSON瀛楃涓?
+
+  // 绋€鏈夊害
+  rarity String @default("COMMON") // COMMON / RARE / EPIC / LEGENDARY
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  unlocks FeederAchievement[]
+}
+
+// 鍠備环鍛樻垚灏辫В閿佽褰?
+model FeederAchievement {
+  id            String   @id @default(uuid())
+  feederId      String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  nftTokenId    String? // 閾搁€犵殑 NFT Token ID
+
+  feeder      Feeder      @relation(fields: [feederId], references: [id])
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([feederId, achievementId])
+}

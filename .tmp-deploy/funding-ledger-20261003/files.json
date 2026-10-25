@@ -1,0 +1,67 @@
+[
+  {
+    "path": "frontend/src/pages/MyOrders.tsx",
+    "before": "86c5a791fba0861158d58034d7125467097df4c6353915cdad198f241be0befc",
+    "after": "1041279dfba0c2d537aeafb94cc23c06082957c391476b152c31f8652deab696"
+  },
+  {
+    "path": "frontend/src/utils/holdingPnl.ts",
+    "before": "f3f3dd31b42b5b65dcca0c6c1aae34a1ea661d7da2359f971a405bfd375da421",
+    "after": "125f834e6262774f40df6afbed29f4396b33f870aebf6ad029ea11a6c545fd67"
+  },
+  {
+    "path": "frontend/src/utils/holdingPnl.test.ts",
+    "before": "682c2d1f5ff93c36780ffbb0f5d692b82edd248a0ec8bc649d2aea080d7cdd01",
+    "after": "36c98915572cb52c3fa13f04020ac9fc5e133f534586e4a5f932583aa6069dfd"
+  },
+  {
+    "path": "frontend/src/components/HoldingFundingDetails.tsx",
+    "before": "d4f87ea38bddeb64bbb148be93fc6e5523b796aa96c6bada12afa70926064ae5",
+    "after": "6317b8dc6fb7ebb2426d622c663f6d8ed3fa9d7efc2b67677ee45f615f71dfb9"
+  },
+  {
+    "path": "frontend/src/services/orderFunding.ts",
+    "before": null,
+    "after": "12e089e9c1ddd8c05bc425ba774d41c9fd5c6e0c1b3405ff6af69d4c39979629"
+  },
+  {
+    "path": "backend/src/controllers/nst.controller.ts",
+    "before": "aa28c419a4712a06ea1814157a29dce5916cfb8104553ecb0d29dab9497547c5",
+    "after": "90c109f1c89285217b8540d93e6ed3c9f2b481f7e8752ffbf1f7a2dc8911d240"
+  },
+  {
+    "path": "backend/src/services/nst-funding.service.ts",
+    "before": null,
+    "after": "043e0226e098c49d83262023c9215844785783c5547e2cf9740499ce6d23d5cb"
+  },
+  {
+    "path": "backend/src/services/nst-funding-parser.ts",
+    "before": null,
+    "after": "849546850f3300d060e9a44c23f6af3d78ab11c6be609a7e5cb246f467e7e070"
+  },
+  {
+    "path": "backend/src/services/nst-funding-abi.json",
+    "before": null,
+    "after": "07dbf44310eb93c9a4967f9ddf868405a8874bbc489072a26a024b31b6242e09"
+  },
+  {
+    "path": "backend/dist/controllers/nst.controller.js",
+    "before": "f034569c9c421d7f88a58d57ca733df3829fe7c7dcca4b09c4d55c04b3f4d6f7",
+    "after": "9152afb996eff6f30f141c31b81c4d3669abdca49c8d9cb0b9fbec2d2b16b79b"
+  },
+  {
+    "path": "backend/dist/services/nst-funding.service.js",
+    "before": null,
+    "after": "9cb1f15217ecf92772bbc41c15e179f3b8020a62ad663db3d3a01b3914c8f247"
+  },
+  {
+    "path": "backend/dist/services/nst-funding-parser.js",
+    "before": null,
+    "after": "3c5f39bbdd42306d37a6d87f9a1f2cd1b5952e82543da78ab6bd48ff51242533"
+  },
+  {
+    "path": "backend/dist/services/nst-funding-abi.json",
+    "before": null,
+    "after": "fd0cc555d8b038077437bcfa3124a713c1c1cbdcba443c1283f7e5727691a345"
+  }
+]

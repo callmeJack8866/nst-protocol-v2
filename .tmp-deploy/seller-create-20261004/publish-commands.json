@@ -1,0 +1,109 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "run",
+      "--no-compile",
+      ".tmp-deploy/seller-create-20261004/chain-release.ts",
+      "--network",
+      "bscTestnet"
+    ],
+    "env": {
+      "SELLER_RELEASE_MODE": "validate"
+    },
+    "stdout": "SELLER_STORAGE_LAYOUT_VALIDATED proxy=0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b baseline=0xb1a3DFa6a96Ba06F017195A6eDC61A0868953c8A candidateBytes=13664\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/seller-create-20261004/snapshot.cjs",
+      "before"
+    ],
+    "env": {},
+    "stdout": "CHAIN_STATE_BEFORE_VERIFIED block=134792771 sampled orders/balances; unrelated implementations captured\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "run",
+      "--no-compile",
+      ".tmp-deploy/seller-create-20261004/chain-release.ts",
+      "--network",
+      "bscTestnet"
+    ],
+    "env": {
+      "SELLER_RELEASE_MODE": "deploy"
+    },
+    "stdout": "SELLER_STORAGE_LAYOUT_VALIDATED proxy=0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b baseline=0xb1a3DFa6a96Ba06F017195A6eDC61A0868953c8A candidateBytes=13664\nSELLER_CHAIN_UPGRADE_VERIFIED {\"implementation\":\"0xE1b6093626ae46c51B494c7C6EAde383c46FBac0\",\"txHash\":\"0x3d79c8638d3196f129ccf5761c1c944225e02479e6a0414e7b49844c21c58d00\",\"blockNumber\":134792858,\"codeHash\":\"0xc7f279fa5972ae6e949ffa5b9df8b3df1a424ee52a7fdc078d4f0c3b73b92672\",\"status\":1}\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/seller-create-20261004/snapshot.cjs",
+      "after"
+    ],
+    "env": {},
+    "stdout": "CHAIN_STATE_AFTER_VERIFIED block=134792869 sampled orders/balances; unrelated implementations unchanged\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/seller-create-20261004/probe.cjs"
+    ],
+    "env": {
+      "COMPARE_CANDIDATE": "0"
+    },
+    "stdout": "{\n  \"chainId\": 97,\n  \"blockNumber\": 134792901,\n  \"timestamp\": 1791103765,\n  \"blockGasLimit\": \"100587362\",\n  \"broadcast\": false,\n  \"orderCount\": 219,\n  \"config\": {\n    \"creationFee\": \"1000000000000000000\",\n    \"minMarginRate\": \"1000\",\n    \"minExerciseDelay\": \"1\",\n    \"maxExerciseDelay\": \"5\",\n    \"maxConsecutiveDays\": \"10\",\n    \"minArbitrationWindow\": \"3600\",\n    \"maxArbitrationWindow\": \"172800\"\n  },\n  \"actors\": [\n    {\n      \"actor\": \"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\",\n      \"balance\": \"9668200000000000000000\",\n      \"allowance\": \"471600000000000000000\",\n      \"sellerOrders\": [\n        199,\n        204,\n        211\n      ],\n      \"calls\": [\n        {\n          \"gas\": 5000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        },\n        {\n          \"gas\": 25000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        },\n        {\n          \"gas\": 90000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        }\n      ],\n      \"estimate\": \"1238148\"\n    },\n    {\n      \"actor\": \"0x27ACB338cdA60B3C164365239b2eBc01001340D8\",\n      \"balance\": \"459231930000000000000000\",\n      \"allowance\": \"468867030000000000000000\",\n      \"sellerOrders\": [\n        33,\n        65,\n        67,\n        70,\n        71,\n        73,\n        76,\n        78,\n        79,\n        82,\n        83,\n        84,\n        86,\n        119,\n        147,\n        149,\n        160,\n        161,\n        162,\n        168,\n        210\n      ],\n      \"calls\": [\n        {\n          \"gas\": 5000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        },\n        {\n          \"gas\": 25000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        },\n        {\n          \"gas\": 90000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        }\n      ],\n      \"estimate\": \"3584481\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "run",
+      "--no-compile",
+      ".tmp-deploy/seller-create-20261004/chain-release.ts",
+      "--network",
+      "bscTestnet"
+    ],
+    "env": {
+      "SELLER_RELEASE_MODE": "rollback-check"
+    },
+    "stdout": "CHAIN_ROLLBACK_PREFLIGHT_OK no transaction sent\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/seller-create-20261004/release.cjs"
+    ],
+    "env": {},
+    "stdout": "SELLER_CREATE_WEB_VERIFIED /nst/assets/index-BziHX4HL.js SHA256=beefc0e6f02750d4ecf2b147d49a831be9717ec137ab7ae8019d972fa7434d10 BACKUP=/opt/nst/app/frontend.backup-20261004-164953 HTTP=200 services unchanged\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/seller-create-20261004/rollback-web.ps1"
+    ],
+    "env": {},
+    "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261004-164953 95dfbb4515ac9bf0a1c56c8227a4fddb2651cb694a76cc087c41c30c4ddea12e\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

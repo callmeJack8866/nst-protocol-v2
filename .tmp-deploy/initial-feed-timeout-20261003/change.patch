@@ -1,0 +1,730 @@
+diff --git a/contracts/core/OptionsCore.sol b/contracts/core/OptionsCore.sol
+index 5612b7df..cb6af362 100644
+--- a/contracts/core/OptionsCore.sol
++++ b/contracts/core/OptionsCore.sol
+@@ -400,6 +400,8 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
+ 
+         if (feedType == FeedType.Initial) {
+             if (order.status != OrderStatus.WAITING_INITIAL_FEED && order.status != OrderStatus.MATCHED) revert InvalidStatus();
++            // A delayed failure from another request must not undo a ready price.
++            if (order.strikePrice != 0) revert InvalidStatus();
+             (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus) =
+                 quoteModule.failTradeAfterInitialFeed(orderId);
+             emit OrderStatusChanged(orderId, oldStatus, newStatus, block.timestamp);
+diff --git a/contracts/core/OptionsSettlement.sol b/contracts/core/OptionsSettlement.sol
+index 6e6ba6df..a2cbe0d0 100644
+--- a/contracts/core/OptionsSettlement.sol
++++ b/contracts/core/OptionsSettlement.sol
+@@ -749,6 +749,8 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
+     function cancelOrderDueToFeedTimeout(uint256 orderId) external override nonReentrant whenNotPaused {
+         Order memory order = optionsCore.getOrder(orderId);
+         if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotAwaitingInitialFeed();
++        // A returned initial price starts seller confirmation, not feed timeout.
++        if (order.strikePrice != 0) revert OrderNotAwaitingInitialFeed();
+         if (order.matchedAt <= 0) revert OrderNotMatchedYet();
+         if (!(block.timestamp > order.matchedAt + config.initialFeedDeadline())) revert InitialFeedDeadlineNotReached();
+ 
+diff --git a/contracts/core/OptionsSettlementExerciseV2.sol b/contracts/core/OptionsSettlementExerciseV2.sol
+index 1bb6c51d..f11de6c0 100644
+--- a/contracts/core/OptionsSettlementExerciseV2.sol
++++ b/contracts/core/OptionsSettlementExerciseV2.sol
+@@ -642,6 +642,8 @@ contract OptionsSettlementExerciseV2 is IOptionsSettlementExerciseV2, Initializa
+     function cancelOrderDueToFeedTimeout(uint256 orderId) external override nonReentrant whenNotPaused {
+         Order memory order = optionsCore.getOrder(orderId);
+         if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotAwaitingInitialFeed();
++        // A returned initial price starts seller confirmation, not feed timeout.
++        if (order.strikePrice != 0) revert OrderNotAwaitingInitialFeed();
+         if (order.matchedAt == 0) revert OrderNotMatchedYet();
+         if (!(block.timestamp > order.matchedAt + config.initialFeedDeadline())) revert InitialFeedDeadlineNotReached();
+ 
+diff --git a/scripts/keeper/initialFeedKeeper.ts b/scripts/keeper/initialFeedKeeper.ts
+index c4fb879f..42149871 100644
+--- a/scripts/keeper/initialFeedKeeper.ts
++++ b/scripts/keeper/initialFeedKeeper.ts
+@@ -2,17 +2,16 @@
+  * Initial Feed Keeper - 成交后初始喂价超时监控
+  * 
+  * 规范要求 (§8.2):
+- * - 订单成交后，卖方必须在 10分钟 内发起初始喂价
+- * - 超时处理：订单自动取消，卖方保证金扣除违约金进入国库，买方期权费退回
++ * - 接受报价后，初始价格应在 Config.initialFeedDeadline 内链上回传
++ * - 已回传价格的 MATCHED 订单等待卖方确认，不适用初始喂价超时
++ * - 仅未回传价格的超时订单按 Config.initialFeedPenaltyRate 扣罚退款
+  */
+ 
+-import { getOptionsCore, getOptionsSettlement, log, safeExecute, OrderStatus } from './utils';
++import { getOptionsCore, getOptionsSettlement, getConfig, getProvider, log, safeExecute, OrderStatus } from './utils';
++import { isInitialFeedTimeoutEligible } from '../../shared/initialFeedTimeout';
+ 
+-// 初始喂价超时时间：10分钟
+-const INITIAL_FEED_TIMEOUT_SECONDS = 10 * 60;
+-
+-// 违约金比例（用于日志记录，实际扣除在合约中处理）
+-const PENALTY_RATE = 0.05; // 5%
++// Same-process overlap lock; contract checks also cover multiple keeper workers.
++let scanning = false;
+ 
+ interface TimeoutCandidate {
+     orderId: number;
+@@ -26,26 +25,40 @@ interface TimeoutCandidate {
+ 
+ export async function runInitialFeedKeeper(): Promise<void> {
+     const moduleName = 'INITIAL_FEED_KEEPER';
++    if (scanning) { log(moduleName, 'Scan already in progress; skipping overlapping tick.'); return; }
++    scanning = true;
+     log(moduleName, '🔍 Starting initial feed timeout scan...');
+ 
+     try {
+         const optionsCore = getOptionsCore();
+         const optionsSettlement = getOptionsSettlement();
+-        const nextOrderId = await optionsCore.nextOrderId();
++        const provider = getProvider();
++        if ((await provider.getNetwork()).chainId !== 97n) throw new Error('Expected BSC Testnet 97');
++        const config = getConfig();
++        const block = await provider.getBlock('latest');
++        if (!block) throw new Error('Latest chain block missing');
++        const overrides = { blockTag: block.number };
++        const [nextOrderId, deadline, penalty] = await Promise.all([
++            optionsCore.nextOrderId(overrides), config.initialFeedDeadline(overrides), config.initialFeedPenaltyRate(overrides),
++        ]);
++        const deadlineSeconds = Number(deadline);
++        const dryRun = process.env.KEEPER_DRY_RUN === 'true';
+         const totalOrders = Number(nextOrderId);
+ 
+         log(moduleName, `Scanning ${totalOrders - 1} orders for MATCHED status without initial feed...`);
+ 
+-        const now = Math.floor(Date.now() / 1000);
++        const now = block.timestamp;
++        log(moduleName, 'Chain configuration', { block: block.number, deadlineSeconds, penaltyRateBp: String(penalty), dryRun });
+         const candidates: TimeoutCandidate[] = [];
+ 
+         for (let orderId = 1; orderId < totalOrders; orderId++) {
+             try {
+-                const order = await optionsCore.getOrder(orderId);
++                const order = await optionsCore.getOrder(orderId, overrides);
+                 const status = Number(order.status);
+ 
+                 // 检测状态：MATCHED 或 WAITING_INITIAL_FEED
+-                // 这些状态表示订单已成交但尚未完成初始喂价
++                // MATCHED may also mean price-ready; the shared price guard below
++                // separates seller confirmation from waiting for initial feed.
+                 if (status !== OrderStatus.MATCHED && status !== OrderStatus.WAITING_INITIAL_FEED) {
+                     continue;
+                 }
+@@ -57,9 +70,9 @@ export async function runInitialFeedKeeper(): Promise<void> {
+                     continue;
+                 }
+ 
+-                const timeoutAt = matchedAt + INITIAL_FEED_TIMEOUT_SECONDS;
++                const timeoutAt = matchedAt + deadlineSeconds;
+ 
+-                if (now > timeoutAt) {
++                if (isInitialFeedTimeoutEligible(order, now, deadlineSeconds)) {
+                     const secondsOverdue = now - timeoutAt;
+                     candidates.push({
+                         orderId,
+@@ -102,18 +115,32 @@ export async function runInitialFeedKeeper(): Promise<void> {
+             });
+ 
+             // 调用合约超时取消函数（含违约金扣除逻辑）
+-            const success = await safeExecute(
+-                moduleName,
+-                candidate.orderId,
+-                'cancelOrderDueToFeedTimeout',
+-                optionsSettlement.cancelOrderDueToFeedTimeout(candidate.orderId)
+-            );
++            let success = false;
++            try {
++                // Callback/confirmation/cancellation may arrive during scanning.
++                const latest = await provider.getBlock('latest');
++                if (!latest) throw new Error('Latest chain block missing');
++                const currentOverrides = { blockTag: latest.number };
++                const [current, currentDeadline] = await Promise.all([
++                    optionsCore.getOrder(candidate.orderId, currentOverrides), config.initialFeedDeadline(currentOverrides),
++                ]);
++                if (!isInitialFeedTimeoutEligible(current, latest.timestamp, Number(currentDeadline))) {
++                    log(moduleName, 'Candidate changed; cancellation skipped', { orderId: candidate.orderId });
++                    continue;
++                }
++                await optionsSettlement.cancelOrderDueToFeedTimeout.staticCall(candidate.orderId, currentOverrides);
++                if (dryRun) { log(moduleName, 'DRY_RUN: simulated, no transaction sent', { orderId: candidate.orderId }); continue; }
++                success = await safeExecute(moduleName, candidate.orderId, 'cancelOrderDueToFeedTimeout',
++                    optionsSettlement.cancelOrderDueToFeedTimeout(candidate.orderId));
++            } catch (error) {
++                log(moduleName, 'Preflight failed; no cancellation sent', { orderId: candidate.orderId, error: (error as Error).message });
++            }
+ 
+             if (success) {
+                 cancelledCount++;
+                 log(moduleName, `💰 Order #${candidate.orderId} cancelled successfully`, {
+                     buyerRefund: 'Premium returned',
+-                    sellerPenalty: `${PENALTY_RATE * 100}% of margin deducted`,
++                    sellerPenalty: `${Number(penalty) / 100}% of margin deducted`,
+                 });
+             }
+         }
+@@ -121,5 +148,5 @@ export async function runInitialFeedKeeper(): Promise<void> {
+         log(moduleName, `📊 Scan complete. Cancelled ${cancelledCount}/${candidates.length} timed-out orders.`);
+     } catch (error) {
+         log(moduleName, '❌ Scan failed', { error: (error as Error).message });
+-    }
++    } finally { scanning = false; }
+ }
+diff --git a/scripts/keeper/utils.ts b/scripts/keeper/utils.ts
+index a0461d47..92cc6453 100644
+--- a/scripts/keeper/utils.ts
++++ b/scripts/keeper/utils.ts
+@@ -121,6 +121,14 @@ export function getOptionsCore(): ethers.Contract {
+ export function getOptionsSettlement(): ethers.Contract {
+     return new ethers.Contract(CONTRACT_ADDRESSES.OptionsSettlement, OPTIONS_SETTLEMENT_ABI, getSigner());
+ }
++
++export function getConfig(): ethers.Contract {
++    if (!CONTRACT_ADDRESSES.Config) throw new Error('Config address missing');
++    return new ethers.Contract(CONTRACT_ADDRESSES.Config, [
++        'function initialFeedDeadline() view returns (uint256)',
++        'function initialFeedPenaltyRate() view returns (uint256)',
++    ], getProvider());
++}
+ 
+ export function getSettlementConfirmation(): ethers.Contract | null {
+     if (!CONTRACT_ADDRESSES.SettlementConfirmation) {
+diff --git a/shared/initialFeedTimeout.ts b/shared/initialFeedTimeout.ts
+new file mode 100644
+index e69de29b..ceb5da6f 100644
+--- /dev/null
++++ b/shared/initialFeedTimeout.ts
+@@ -0,0 +1,17 @@
++export type InitialFeedOrder = {
++  status: number | bigint;
++  matchedAt: number | bigint;
++  strikePrice: number | bigint;
++};
++
++// MATCHED is also used AFTER initial feed. Price, not status alone, separates
++// feed waiting from seller confirmation. Exactly at the deadline is not overdue.
++export function isInitialFeedTimeoutEligible(order: InitialFeedOrder, chainTimestamp: number, deadlineSeconds: number) {
++  const status = Number(order.status);
++  const acceptedAt = Number(order.matchedAt);
++  return (status === 2 || status === 3)
++    && BigInt(order.strikePrice) === 0n
++    && acceptedAt > 0
++    && Number.isSafeInteger(deadlineSeconds) && deadlineSeconds > 0
++    && chainTimestamp > acceptedAt + deadlineSeconds;
++}
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index c9d52502..600a76f7 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -30,7 +30,9 @@ import { calculateMarginRiskMetrics, normalizeBasisPoints } from '../utils/margi
+ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
+ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecord } from '../utils/holdingPnl';
+ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+-import { getFeedEngineOrderProfiles, isInitialFeedProfileExpired, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
++import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
++import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
++import { getFeedEngineOrderProfiles, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+ 
+ type StatusFilter = 'all' | 'inquiry' | 'quote' | 'live' | 'settlement' | 'arbitration' | 'settled' | 'history';
+@@ -3848,24 +3850,28 @@ function HoldingOrderPanels({
+   const waitingButtonStatus = snapshot.buttonStatusSource === 'missing';
+   const viewerHasMarginAccount = hasMarginAccount(Number(order.contractStructure || 0), viewerSide);
+   const orderStatus = getStatusValue(order);
+-  const awaitingSellerConfirmation = orderStatus === ORDER_STATUS.MATCHED;
+-  const waitingInitialFeed = orderStatus === ORDER_STATUS.WAITING_INITIAL_FEED;
++  const initialPriceReady = BigInt(order.strikePrice || 0) > 0n;
++  const awaitingSellerConfirmation = orderStatus === ORDER_STATUS.MATCHED && initialPriceReady;
++  const waitingInitialFeed = (orderStatus === ORDER_STATUS.WAITING_INITIAL_FEED || orderStatus === ORDER_STATUS.MATCHED) && !initialPriceReady;
+   const needsInitialFeed = waitingInitialFeed;
+   const initialFeedLifecycle = getInitialFeedLifecycle(feedRecords, currentTime);
+-  const initialFeedNeedsRetry =
++  const initialFeedNeedsRetry = !initialPriceReady && (
+     initialFeedLifecycle.state === 'expired' ||
+-    initialFeedLifecycle.state === 'failed';
++    initialFeedLifecycle.state === 'failed');
+   const initialFeedRecord = initialFeedLifecycle.record;
+   const initialFeedTitle =
+-    initialFeedLifecycle.state === 'expired'
+-      ? '初始喂价已超时'
++    initialPriceReady ? '待卖方确认标的价格'
++      : initialFeedLifecycle.state === 'expired'
++      ? '本次初始喂价请求已超时'
+       : initialFeedLifecycle.state === 'failed'
+         ? '初始喂价失败'
+         : waitingInitialFeed && initialFeedLifecycle.state === 'completed'
+           ? 'Feed 已回传'
+         : '初始喂价';
+   const initialFeedDescription =
+-    initialFeedLifecycle.state === 'expired'
++    initialPriceReady
++      ? '初始价格已链上回传，喂价阶段完成。不设卖方确认超时，等待卖方确认或拒绝；不因未确认而自动取消或扣罚。'
++      : initialFeedLifecycle.state === 'expired'
+       ? `本次请求已于 ${formatFullDateTime(initialFeedRecord?.deadline)} 超时，未收到有效价格。请重新发起补喂价。`
+       : initialFeedLifecycle.state === 'failed'
+         ? `本次请求未产生有效价格${initialFeedRecord?.failureReason ? `：${initialFeedRecord.failureReason}` : ''}。请重新发起喂价。`
+@@ -3941,7 +3947,8 @@ function HoldingOrderPanels({
+             </ActionButton>
+           ) : (
+             <span className="shrink-0 rounded-md border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
+-              {initialFeedLifecycle.state === 'completed'
++              {initialPriceReady ? '待卖方确认'
++                : initialFeedLifecycle.state === 'completed'
+                 ? '正在同步订单状态'
+                 : initialFeedRecord?.deadline
+                 ? `等待 Feed 回传 · ${formatCountdownToTimestamp(initialFeedRecord.deadline, currentTime)}`
+@@ -4218,6 +4225,7 @@ export function MyOrders() {
+   const [feedRecordsByOrder, setFeedRecordsByOrder] = useState<Record<number, HoldingFeedRecord[]>>({});
+   const [feedEngineProfilesByOrder, setFeedEngineProfilesByOrder] = useState<Record<number, FeedEngineOrderProfile>>({});
+   const [closingFeedDeadlineSeconds, setClosingFeedDeadlineSeconds] = useState(DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
++  const [initialFeedRules, setInitialFeedRules] = useState<{ deadlineSeconds: number; penaltyRateBp: number } | null>(null);
+   const [marginRecordsByOrder, setMarginRecordsByOrder] = useState<Record<number, HoldingMarginRecord[]>>({});
+   const [feeRecordsByOrder, setFeeRecordsByOrder] = useState<Record<number, HoldingFeeRecord[]>>({});
+   const [settlementResultsByOrder, setSettlementResultsByOrder] = useState<Record<number, SettlementResultRecord>>({});
+@@ -4311,6 +4319,7 @@ export function MyOrders() {
+     let cancelled = false;
+ 
+     const loadClosingFeedDeadline = async () => {
++      setInitialFeedRules(null);
+       if (!chainId) {
+         setClosingFeedDeadlineSeconds(DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
+         return;
+@@ -4325,6 +4334,8 @@ export function MyOrders() {
+         const config = new Contract(addresses.Config, ConfigABI, readProvider);
+         const deadline = Number(await config.closingFeedDeadline());
+         if (!cancelled) setClosingFeedDeadlineSeconds(deadline > 0 ? deadline : DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
++        const [initialDeadline, initialPenalty] = await Promise.all([config.initialFeedDeadline(), config.initialFeedPenaltyRate()]);
++        if (!cancelled) setInitialFeedRules({ deadlineSeconds: Number(initialDeadline), penaltyRateBp: Number(initialPenalty) });
+       } catch (err) {
+         console.error('Failed to load closing feed deadline:', err);
+         if (!cancelled) setClosingFeedDeadlineSeconds(DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
+@@ -5597,12 +5608,12 @@ export function MyOrders() {
+ 
+   const handleRejectTradeAfterInitialFeed = async (order: any) => {
+     const orderId = Number(order.orderId);
+-    const confirmed = window.confirm('确认拒绝本次成交？订单将立即结束，买卖双方锁定的保证金将原路退回。');
++    const confirmed = window.confirm('确认拒绝本次成交？卖方锁定保证金退回；买方询价按合约恢复或结束，买方锁定资金按订单类型和有效期处理。已收取服务费不退。');
+     if (!confirmed) return;
+     try {
+       setWorkingOrderId(orderId);
+       await rejectTradeAfterInitialFeed(orderId);
+-      showToast('success', '已拒绝成交，订单已结束，双方锁定保证金已退回');
++      showToast('success', '已拒绝本次成交，资金和询价状态已按合约更新');
+       refreshOrders();
+     } catch (err: any) {
+       showToast('error', err?.reason || err?.shortMessage || err?.message || '拒绝成交失败，请刷新订单后重试');
+@@ -5620,6 +5631,12 @@ export function MyOrders() {
+ 
+     try {
+       setWorkingOrderId(orderId);
++      const addresses = getContractAddresses(chainId || TARGET_CHAIN_ID);
++      const config = new Contract(addresses.Config, ConfigABI, readProvider);
++      const [fresh, block, deadline] = await Promise.all([getOrder(orderId), readProvider.getBlock('latest'), config.initialFeedDeadline()]);
++      if (!block || !isInitialFeedTimeoutEligible(fresh, block.timestamp, Number(deadline))) {
++        throw new Error('订单已有初始价格、已变更状态或尚未超过链上喂价期限，请刷新订单');
++      }
+       await cancelOrderDueToFeedTimeout(orderId);
+       showToast('success', '超时订单已取消，退款已按合约规则执行');
+       refreshOrders();
+@@ -6118,12 +6135,9 @@ export function MyOrders() {
+             const sellerQuoteLifecycle = getSellerQuoteLifecycle(order);
+             const feedEngineProfile = feedEngineProfilesByOrder[orderId];
+             const initialFeedExpired =
+-              (awaitingInitialFeed || awaitingSellerConfirmation) &&
+-              !initialAnchorPriceReady &&
+-              isInitialFeedProfileExpired(feedEngineProfile, currentTime * 1000);
+-            const initialFeedExpiredAt = feedEngineProfile?.expiresAt
+-              ? Math.floor(Date.parse(feedEngineProfile.expiresAt) / 1000)
+-              : 0;
++              initialFeedRules !== null && isInitialFeedTimeoutEligible(order, currentTime, initialFeedRules.deadlineSeconds);
++            const initialFeedExpiredAt = initialFeedRules && Number(order.matchedAt) > 0
++              ? Number(order.matchedAt) + initialFeedRules.deadlineSeconds : 0;
+             const feedQuoteCurrency = order.quoteCurrency;
+             const acceptedBuyerQuote = displayQuotes.find((quote: any) => Number(quote.status || 0) === 1);
+             const activeSellerQuoteExpired = Number(order.quoteStatus ?? 0) === 0 && isSellerQuoteExpired(order, currentTime);
+@@ -6792,6 +6806,7 @@ export function MyOrders() {
+                     ) : null}
+                   </div>}
+ 
++                  {status === ORDER_STATUS.CANCELLED && !order.sellerQuotePending ? <OrderCancellationDetails key={`${chainId}-${orderId}`} order={order} chainId={chainId || TARGET_CHAIN_ID} provider={readProvider} /> : null}
+                   {[ORDER_STATUS.SETTLED, ORDER_STATUS.PENDING_SETTLEMENT, ORDER_STATUS.ARBITRATION].some(value => value === status) ? (
+                     <>
+                       <HoldingFeeDetailsTable order={order} side={orderSide} feedRecords={feedRecordsByOrder[orderId] || []} feeRecords={feeRecordsByOrder[orderId] || []} />
+@@ -6869,10 +6884,17 @@ export function MyOrders() {
+                               ? 'Feed 任务未在时限内产生有效价格，交易尚未生效。为避免重复收取喂价费，请取消交易并按合约规则退款。'
+                               : initialAnchorPriceReady
+                               ? isSellerOrder
+-                                ? '请核对 Feed 返回的锚定标的价格。确认后订单才会正式成交；拒绝后订单结束并退回双方锁定保证金。'
++                                ? '请核对 Feed 返回的锚定标的价格。确认后正式成交；拒绝后按合约退回可退资金，询价是否恢复由订单类型和有效期决定。'
+                                 : 'Feed 已返回锚定标的价格，正在等待卖方确认。卖方确认后合约才会生效并进入持仓。'
+                               : '买方已接受报价，系统正在自动发起初始喂价。买卖双方共同等待 Feed 返回锚定标的价格。'}
+                           </div>
++                          <div className="mt-2 text-xs leading-5 text-muted-foreground">
++                            {initialAnchorPriceReady
++                              ? '初始喂价阶段已完成。不设卖方确认超时，等待卖方确认或拒绝；不因未确认而自动取消或扣罚。卖方确认后进入持仓。'
++                              : initialFeedRules
++                                ? `初始价格链上回传期限：从接受报价起 ${initialFeedRules.deadlineSeconds} 秒${initialFeedExpiredAt ? `，截止 ${formatFullDateTime(initialFeedExpiredAt)}` : ''}。仅价格未回传且超过期限时可取消：买方锁定期权费退回，卖方保证金扣 ${initialFeedRules.penaltyRateBp / 100}% 后退回；已收取服务费单独结算。`
++                                : '正在读取链上初始喂价期限和扣罚配置；配置未确认时暂停超时取消入口。'}
++                          </div>
+                           {awaitingInitialFeed && !initialFeedExpired ? (
+                             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                               <span>初始喂价发起时买卖双方各扣 1.5 USDT；单独结算，不计入净盈亏。</span>
+diff --git a/frontend/src/contracts/abis.ts b/frontend/src/contracts/abis.ts
+index 86dfd8aa..3021efbf 100644
+--- a/frontend/src/contracts/abis.ts
++++ b/frontend/src/contracts/abis.ts
+@@ -170,6 +170,8 @@ export const MarginCallManagerABI = [
+ 
+ export const ConfigABI = [
+     'function closingFeedDeadline() view returns (uint256)',
++    'function initialFeedDeadline() view returns (uint256)',
++    'function initialFeedPenaltyRate() view returns (uint256)',
+ ] as const;
+ 
+ // FeedProtocol ABI
+diff --git a/frontend/src/components/OrderCancellationDetails.tsx b/frontend/src/components/OrderCancellationDetails.tsx
+new file mode 100644
+index e69de29b..87005be5 100644
+--- /dev/null
++++ b/frontend/src/components/OrderCancellationDetails.tsx
+@@ -0,0 +1,43 @@
++import { useRef, useState } from 'react';
++import { formatUnits, type Provider } from 'ethers';
++import { getContractAddresses } from '../contracts/config';
++import { readCancellationFunds, type CancellationFunds } from '../services/orderCancellation';
++import { ActionButton } from './UI';
++
++export function OrderCancellationDetails({ order, chainId, provider }: { order: any; chainId: number; provider: Provider }) {
++  const [record, setRecord] = useState<CancellationFunds | null>(null);
++  const [loading, setLoading] = useState(false);
++  const [error, setError] = useState('');
++  const inFlight = useRef(false);
++  const load = async () => {
++    if (inFlight.current) return;
++    inFlight.current = true; setLoading(true); setError('');
++    try {
++      if (Number((await provider.getNetwork()).chainId) !== chainId) throw new Error('钱包网络已变化，请刷新订单');
++      const addresses = getContractAddresses(chainId);
++      setRecord(await readCancellationFunds(provider, Number(order.settledAt), {
++        orderId: Number(order.orderId), buyer: String(order.buyer), seller: String(order.seller),
++        settlement: addresses.OptionsSettlement, vault: addresses.VaultManager, token: addresses.USDT,
++      }));
++    } catch (e: any) { setError(e.shortMessage || e.message || '资金记录读取失败，请重试'); }
++    finally { inFlight.current = false; setLoading(false); }
++  };
++  return <section className="rounded-xl border border-border bg-secondary/20 p-4">
++    <div className="flex flex-wrap items-center justify-between gap-2">
++      <h3 className="text-sm font-semibold">取消原因与扣退款</h3>
++      {!record && <ActionButton size="sm" variant="ghost" disabled={loading} onClick={load}>{loading ? '正在核验取消交易...' : '读取链上取消及资金记录'}</ActionButton>}
++    </div>
++    {record ? <div className="mt-3 space-y-2 text-xs text-muted-foreground">
++      <div>链上记录的原因：{record.reason === 'ift' ? '初始喂价超时' : record.reason === 'fft' ? '最终喂价超时' : record.reason}</div>
++      <div className="grid gap-2 sm:grid-cols-3">
++        <div>买方实际退款：{formatUnits(record.buyerRefund, 18)} USDT</div>
++        <div>卖方实际退款：{formatUnits(record.sellerRefund, 18)} USDT</div>
++        <div>卖方实际罚金：{formatUnits(record.sellerPenalty, 18)} USDT</div>
++      </div>
++      {record.reason === 'ift' && BigInt(order.strikePrice || 0) > 0n && <p className="text-amber-300">初始价格已回传，但这笔历史交易仍按初始喂价超时取消，属于待处理异常。代码修复不会自动恢复订单或返还历史罚金。</p>}
++      <a className="break-all text-primary underline" href={`https://${chainId === 97 ? 'testnet.' : ''}bscscan.com/tx/${record.txHash}`} target="_blank" rel="noreferrer">取消交易：{record.txHash}</a>
++      <p>以上金额来自该笔交易的 USDT 转账及罚金事件；此前收取的服务费不包含在退款中。</p>
++    </div> : <p className="mt-2 text-xs text-muted-foreground">原因和扣退款金额待链上记录核验，不以“已取消”状态推算。</p>}
++    {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
++  </section>;
++}
+diff --git a/frontend/src/services/orderCancellation.ts b/frontend/src/services/orderCancellation.ts
+new file mode 100644
+index e69de29b..c924ce56 100644
+--- /dev/null
++++ b/frontend/src/services/orderCancellation.ts
+@@ -0,0 +1,62 @@
++import { Interface, zeroPadValue, toBeHex, type Provider, type TransactionReceipt } from 'ethers';
++
++const settlementInterface = new Interface([
++  'event OrderCancelled(uint256 indexed orderId, string reason, uint256 timestamp)',
++  'function cancelOrderDueToFeedTimeout(uint256 orderId)',
++  'function cancelOrderDueFinalFeedTimeout(uint256 orderId)',
++]);
++const vaultInterface = new Interface(['event FeeCollected(address indexed token, uint256 amount, string feeType, uint256 timestamp)']);
++const tokenInterface = new Interface(['event Transfer(address indexed from, address indexed to, uint256 value)']);
++
++export type CancellationFunds = { txHash: string; reason: string; buyerRefund: bigint; sellerRefund: bigint; sellerPenalty: bigint };
++type Parties = { orderId: number; buyer: string; seller: string; settlement: string; vault: string; token: string };
++const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
++
++export function parseCancellationFunds(receipt: Pick<TransactionReceipt, 'status' | 'hash' | 'to' | 'logs'>, transactionData: string, parties: Parties): CancellationFunds {
++  const call = settlementInterface.parseTransaction({ data: transactionData });
++  if (receipt.status !== 1 || !receipt.to || !same(receipt.to, parties.settlement) || !call || Number(call.args[0]) !== parties.orderId) {
++    throw new Error('取消交易与订单不匹配');
++  }
++  let reason = '';
++  let buyerRefund = 0n, sellerRefund = 0n, sellerPenalty = 0n;
++  for (const log of receipt.logs) {
++    if (same(log.address, parties.settlement)) {
++      const event = settlementInterface.parseLog(log);
++      if (event?.name === 'OrderCancelled' && Number(event.args.orderId) === parties.orderId) reason = String(event.args.reason);
++    } else if (same(log.address, parties.token)) {
++      const event = tokenInterface.parseLog(log);
++      if (event?.name === 'Transfer' && same(event.args.from, parties.vault)) {
++        if (same(event.args.to, parties.buyer)) buyerRefund += event.args.value;
++        if (same(event.args.to, parties.seller)) sellerRefund += event.args.value;
++      }
++    } else if (same(log.address, parties.vault)) {
++      const event = vaultInterface.parseLog(log);
++      if (event?.name === 'FeeCollected' && same(event.args.token, parties.token) && event.args.feeType === 'penalty') sellerPenalty += event.args.amount;
++    }
++  }
++  if (!reason) throw new Error('交易缺少订单取消事件');
++  return { txHash: receipt.hash, reason, buyerRefund, sellerRefund, sellerPenalty };
++}
++
++// On-demand only. Locate settledAt by block timestamps, then query at most 33
++// blocks instead of scanning chain history on every orders refresh.
++export async function readCancellationFunds(provider: Provider, settledAt: number, parties: Parties): Promise<CancellationFunds> {
++  if (!Number.isSafeInteger(settledAt) || settledAt <= 0) throw new Error('取消时间待链上同步');
++  const latest = await provider.getBlockNumber();
++  let low = 0, high = latest;
++  let reads = 0;
++  while (low < high) {
++    if (++reads > 32) throw new Error('取消区块定位超出读取限额，请重试');
++    const mid = Math.floor((low + high) / 2);
++    const block = await provider.getBlock(mid);
++    if (!block) throw new Error('取消区块读取失败，请重试');
++    if (block.timestamp < settledAt) low = mid + 1; else high = mid;
++  }
++  const logs = await provider.getLogs({ address: parties.settlement, fromBlock: low, toBlock: Math.min(latest, low + 32),
++    topics: [settlementInterface.getEvent('OrderCancelled')!.topicHash, zeroPadValue(toBeHex(parties.orderId), 32)] });
++  const event = logs.find(log => Number(settlementInterface.parseLog(log)?.args.timestamp) === settledAt);
++  if (!event) throw new Error('未读取到结算合约取消记录；其他取消路径需资金索引核验');
++  const [receipt, tx] = await Promise.all([provider.getTransactionReceipt(event.transactionHash), provider.getTransaction(event.transactionHash)]);
++  if (!receipt || !tx) throw new Error('取消交易回执读取失败，请重试');
++  return parseCancellationFunds(receipt, tx.data, parties);
++}
+diff --git a/test/MarginRiskChain.test.ts b/test/MarginRiskChain.test.ts
+index 97935092..6e31ab0b 100644
+--- a/test/MarginRiskChain.test.ts
++++ b/test/MarginRiskChain.test.ts
+@@ -279,6 +279,77 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+         await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
+     }
+ 
++    describe("Initial feed timeout phase separation", function () {
++        it("protects #213-style callback at +572 and permits confirmation after +600", async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000);
++            const before = await f.optionsCore.getOrder(id);
++            await time.setNextBlockTimestamp(Number(before.matchedAt) + 572);
++            await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'));
++            await time.increaseTo(Number(before.matchedAt) + 666);
++            const b = await f.usdt.balanceOf(f.buyer.address);
++            const s = await f.usdt.balanceOf(f.seller.address);
++            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
++            expect(await f.usdt.balanceOf(f.buyer.address)).to.equal(b);
++            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(s);
++            expect((await f.optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(10));
++            await f.optionsCore.connect(f.seller).confirmTradeAfterInitialFeed(id);
++            expect((await f.optionsCore.getOrder(id)).status).to.equal(4);
++        });
++        for (const offset of [599, 600]) {
++            it(`protects a successful price callback at deadline offset ${offset}`, async function () {
++                const f = await loadFixture(deployFixture);
++                const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
++                const before = await f.optionsCore.getOrder(id);
++                await time.setNextBlockTimestamp(Number(before.matchedAt) + offset);
++                await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS(600));
++                await time.increase(1000);
++                await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
++                await f.optionsCore.connect(f.seller).confirmTradeAfterInitialFeed(id);
++                await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
++            });
++        }
++        it("refunds a genuinely missing feed once, rejects repeats and late callbacks", async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000);
++            const order = await f.optionsCore.getOrder(id);
++            await time.increaseTo(Number(order.matchedAt) + 601);
++            const b = await f.usdt.balanceOf(f.buyer.address);
++            const s = await f.usdt.balanceOf(f.seller.address);
++            await f.optionsSettlement.cancelOrderDueToFeedTimeout(id);
++            expect(await f.usdt.balanceOf(f.buyer.address) - b).to.equal(order.premiumEscrowAmount);
++            expect(await f.usdt.balanceOf(f.seller.address) - s).to.equal(UNITS('9.5'));
++            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'OrderNotAwaitingInitialFeed');
++            await expect(f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'))).to.be.reverted;
++            expect(await f.usdt.balanceOf(f.buyer.address) - b).to.equal(order.premiumEscrowAmount);
++            expect(await f.usdt.balanceOf(f.seller.address) - s).to.equal(UNITS('9.5'));
++            expect((await f.optionsCore.getOrder(id)).status).to.equal(10);
++        });
++        it("does not allow cancellation exactly at accepted + deadline", async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
++            const order = await f.optionsCore.getOrder(id);
++            await time.setNextBlockTimestamp(Number(order.matchedAt) + 600);
++            await expect(f.optionsSettlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(f.optionsSettlement, 'InitialFeedDeadlineNotReached');
++        });
++        it("ignores a stale initial failure after a valid price callback", async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
++            await f.optionsCore.connect(f.admin).processFeedCallback(id, 0, UNITS('6.8'));
++            const order = await f.optionsCore.getOrder(id);
++            const b = await f.usdt.balanceOf(f.buyer.address);
++            const s = await f.usdt.balanceOf(f.seller.address);
++            await expect(f.optionsCore.connect(f.admin).onFeedFailed(id, 0, 'expired_old_request')).to.be.revertedWithCustomError(f.optionsCore, 'InvalidStatus');
++            const after = await f.optionsCore.getOrder(id);
++            expect(after.status).to.equal(2);
++            expect(after.strikePrice).to.equal(order.strikePrice);
++            expect(after.premiumEscrowAmount).to.equal(order.premiumEscrowAmount);
++            expect(after.currentMargin).to.equal(order.currentMargin);
++            expect(await f.usdt.balanceOf(f.buyer.address)).to.equal(b);
++            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(s);
++        });
++    });
++
+     describe("Proactive seller margin", function () {
+         it("adds margin during a normal LIVE position and updates vault and risk", async function () {
+             const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
+diff --git a/test/SettlementFundFlow.test.ts b/test/SettlementFundFlow.test.ts
+index efecd408..b15f7bef 100644
+--- a/test/SettlementFundFlow.test.ts
++++ b/test/SettlementFundFlow.test.ts
+@@ -309,6 +309,17 @@ describe("SettlementFundFlow", function () {
+   });
+ 
+   describe("Initial feed timeout cancellation", function () {
++    it("does not cancel after timely price, even before seller confirmation", async function () {
++      const id = await createMatchedOrder();
++      const order = await optionsCore.getOrder(id);
++      await time.setNextBlockTimestamp(Number(order.matchedAt) + 599);
++      await optionsCore.connect(admin).processFeedCallback(id, 0, ethers.parseEther('6.8'));
++      await time.increase(600);
++      await expect(settlement.cancelOrderDueToFeedTimeout(id)).to.be.revertedWithCustomError(settlement, 'OrderNotAwaitingInitialFeed');
++      await optionsCore.connect(seller).confirmTradeAfterInitialFeed(id);
++      expect((await optionsCore.getOrder(id)).status).to.equal(4);
++    });
++
+     it("refunds buyer premium and seller margin minus penalty", async function () {
+       const orderId = await createMatchedOrder();
+ 
+diff --git a/test/initial-feed-timeout.test.mjs b/test/initial-feed-timeout.test.mjs
+new file mode 100644
+index e69de29b..d6c12f2d 100644
+--- /dev/null
++++ b/test/initial-feed-timeout.test.mjs
+@@ -0,0 +1,25 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { isInitialFeedTimeoutEligible } from '../shared/initialFeedTimeout.ts';
++
++test('chain deadline boundary and configured duration', () => {
++  const order = { status: 3, matchedAt: 1000, strikePrice: 0n };
++  assert.equal(isInitialFeedTimeoutEligible(order, 1599, 600), false);
++  assert.equal(isInitialFeedTimeoutEligible(order, 1600, 600), false);
++  assert.equal(isInitialFeedTimeoutEligible(order, 1601, 600), true);
++  assert.equal(isInitialFeedTimeoutEligible(order, 1601, 900), false);
++});
++test('#213: price at +572 protects MATCHED at +666 and later', () => {
++  const order = { status: 2n, matchedAt: 1790457439n, strikePrice: 6800000000000000000n };
++  assert.equal(isInitialFeedTimeoutEligible(order, 1790458105, 600), false);
++  assert.equal(isInitialFeedTimeoutEligible(order, 1791458105, 600), false);
++});
++test('recheck drops callback, seller-confirmed and already-cancelled candidates', () => {
++  const order = { status: 2, matchedAt: 1000, strikePrice: 0n };
++  assert.equal(isInitialFeedTimeoutEligible(order, 1601, 600), true);
++  for (const changed of [{ ...order, strikePrice: 1n }, { ...order, status: 4 }, { ...order, status: 10 }]) {
++    assert.equal(isInitialFeedTimeoutEligible(changed, 1602, 600), false);
++  }
++  assert.equal(isInitialFeedTimeoutEligible({ ...order, matchedAt: 0 }, 1602, 600), false);
++  assert.equal(isInitialFeedTimeoutEligible(order, 1602, Number.NaN), false);
++});
+diff --git a/test/initial-feed-keeper.test.cjs b/test/initial-feed-keeper.test.cjs
+new file mode 100644
+index e69de29b..b22466c8 100644
+--- /dev/null
++++ b/test/initial-feed-keeper.test.cjs
+@@ -0,0 +1,39 @@
++require('ts-node/register');
++const { test } = require('node:test');
++const assert = require('node:assert/strict');
++const utils = require('../scripts/keeper/utils.ts');
++const { runInitialFeedKeeper } = require('../scripts/keeper/initialFeedKeeper.ts');
++
++test('actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap', async () => {
++  const original = { ...utils };
++  const oldDryRun = process.env.KEEPER_DRY_RUN;
++  const logs = [];
++  let order, reads, sends, simulations, deadline, callbackOnRecheck, chainId;
++  const reset = () => { order = { status: 3n, matchedAt: 1000n, strikePrice: 0n, seller: 'SELLER', buyer: 'BUYER', notionalUSDT: 100n }; reads = 0; sends = 0; simulations = 0; deadline = 600n; callbackOnRecheck = false; chainId = 97n; delete process.env.KEEPER_DRY_RUN; };
++  const cancel = async () => { sends++; order = { ...order, status: 10n }; return { wait: async () => ({ status: 1, hash: 'fixture-cancellation' }) }; };
++  cancel.staticCall = async () => { simulations++; };
++  try {
++    utils.getProvider = () => ({ getNetwork: async () => ({ chainId }), getBlock: async () => ({ number: 10, timestamp: 1700 }) });
++    utils.getConfig = () => ({ initialFeedDeadline: async () => deadline, initialFeedPenaltyRate: async () => 500n });
++    utils.getOptionsCore = () => ({ nextOrderId: async () => 2n, getOrder: async () => { reads++; if (callbackOnRecheck && reads > 1) order = { ...order, status: 2n, strikePrice: 680n }; return order; } });
++    utils.getOptionsSettlement = () => ({ cancelOrderDueToFeedTimeout: cancel });
++    utils.log = (...args) => logs.push(args);
++    reset(); order = { ...order, status: 2n, strikePrice: 680n };
++    await runInitialFeedKeeper(); assert.equal(sends, 0); assert.equal(simulations, 0);
++    reset(); callbackOnRecheck = true;
++    await runInitialFeedKeeper(); assert.equal(reads, 2); assert.equal(sends, 0); assert.equal(simulations, 0);
++    reset(); await runInitialFeedKeeper(); await runInitialFeedKeeper();
++    assert.equal(sends, 1); assert.equal(simulations, 1);
++    reset(); deadline = 900n;
++    await runInitialFeedKeeper(); assert.equal(sends, 0);
++    reset(); process.env.KEEPER_DRY_RUN = 'true';
++    await runInitialFeedKeeper(); assert.equal(sends, 0); assert.equal(simulations, 1);
++    reset(); chainId = 56n;
++    await runInitialFeedKeeper(); assert.equal(sends, 0); assert.equal(reads, 0);
++    reset(); await Promise.all([runInitialFeedKeeper(), runInitialFeedKeeper()]);
++    assert.equal(sends, 1); assert.ok(logs.some(args => String(args[1]).includes('already in progress')));
++  } finally {
++    Object.assign(utils, original);
++    if (oldDryRun === undefined) delete process.env.KEEPER_DRY_RUN; else process.env.KEEPER_DRY_RUN = oldDryRun;
++  }
++});
+diff --git a/test/order-cancellation.test.mjs b/test/order-cancellation.test.mjs
+new file mode 100644
+index e69de29b..c915306a 100644
+--- /dev/null
++++ b/test/order-cancellation.test.mjs
+@@ -0,0 +1,43 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { Interface } from 'ethers';
++import { parseCancellationFunds, readCancellationFunds } from '../frontend/src/services/orderCancellation.ts';
++
++const parties = { orderId: 213, buyer: '0x556330070784C7c963d0c8B1889e072f7980B036', seller: '0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4', settlement: '0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60', vault: '0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223', token: '0x6ae0833E637D1d99F3FCB6204860386f6a6713C0' };
++const iface = new Interface(['event OrderCancelled(uint256 indexed orderId, string reason, uint256 timestamp)', 'function cancelOrderDueToFeedTimeout(uint256 orderId)', 'event Transfer(address indexed from, address indexed to, uint256 value)', 'event FeeCollected(address indexed token, uint256 amount, string feeType, uint256 timestamp)']);
++const log = (address, name, args) => ({ address, ...iface.encodeEventLog(iface.getEvent(name), args) });
++const receipt = { status: 1, hash: '0xb53a8906cb208235a13d38c60486abfda7fe0d31c83634cdae2551af4d015fe6', to: parties.settlement, logs: [
++  log(parties.token, 'Transfer', [parties.vault, parties.buyer, 4800000000000000000n]),
++  log(parties.token, 'Transfer', [parties.vault, parties.seller, 9500000000000000000n]),
++  log(parties.vault, 'FeeCollected', [parties.token, 500000000000000000n, 'penalty', 1790458105]),
++  log(parties.settlement, 'OrderCancelled', [213, 'ift', 1790458105]),
++] };
++const data = iface.encodeFunctionData('cancelOrderDueToFeedTimeout', [213]);
++
++test('receipt amounts: buyer 4.8, seller 9.5, penalty 0.5; unrelated token ignored', () => {
++  const unrelated = log('0x0000000000000000000000000000000000000001', 'Transfer', [parties.vault, parties.buyer, 999n]);
++  const result = parseCancellationFunds({ ...receipt, logs: [...receipt.logs, unrelated] }, data, parties);
++  assert.equal(result.buyerRefund, 4800000000000000000n);
++  assert.equal(result.sellerRefund, 9500000000000000000n);
++  assert.equal(result.sellerPenalty, 500000000000000000n);
++  assert.equal(result.reason, 'ift');
++});
++test('no amount claim for mismatched order, failed receipt, different contract or missing event', () => {
++  assert.throws(() => parseCancellationFunds(receipt, data, { ...parties, orderId: 214 }));
++  assert.throws(() => parseCancellationFunds({ ...receipt, status: 0 }, data, parties));
++  assert.throws(() => parseCancellationFunds({ ...receipt, to: parties.vault }, data, parties));
++  assert.throws(() => parseCancellationFunds({ ...receipt, logs: receipt.logs.slice(0, 3) }, data, parties));
++});
++test('on-demand block lookup is bounded and includes cancellation exactly at chain head', async () => {
++  let blockReads = 0, queried;
++  const provider = {
++    getBlockNumber: async () => 134000000,
++    getBlock: async n => { blockReads++; return { timestamp: 1656458105 + n }; },
++    getLogs: async filter => { queried = filter; return [{ ...receipt.logs[3], transactionHash: receipt.hash }]; },
++    getTransactionReceipt: async () => receipt,
++    getTransaction: async () => ({ data }),
++  };
++  const result = await readCancellationFunds(provider, 1790458105, parties);
++  assert.ok(blockReads <= 32); assert.equal(queried.fromBlock, 134000000); assert.equal(queried.toBlock, 134000000);
++  assert.equal(result.sellerPenalty, 500000000000000000n);
++});

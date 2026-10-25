@@ -1,0 +1,67 @@
+▶ MyOrders pre-trade role routing
+  ✔ keeps every buyer RFQ phase in the buyer-only inquiry tab (1.3234ms)
+  ✔ routes public seller orders and seller quotes to the seller-only quote tab (0.3786ms)
+  ✔ stops using pre-trade tabs after the order enters holding (0.2327ms)
+  ✔ does not expose another wallet role in either pre-trade tab (0.1864ms)
+✔ MyOrders pre-trade role routing (3.8132ms)
+▶ order progress and wallet-specific next action
+  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (1.6081ms)
+  ✔ does not invent a fallback countdown when chain configuration is missing (0.33ms)
+  ✔ has no separate seller-confirmation deadline after a successful initial feed (1.219ms)
+  ✔ does not offer confirmation to an unselected seller quote (0.3553ms)
+  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1939ms)
+  ✔ never carries a countdown into cancelled or settled orders (0.6873ms)
+  ✔ uses the buyer-acceptance step for a public seller listing (1.543ms)
+  ✔ does not show cancelled parent orders as still waiting on an alternative quote (0.3192ms)
+  ✔ covers every actual chain status for both wallets (0.5294ms)
+✔ order progress and wallet-specific next action (8.8927ms)
+▶ buyer quote selection lifecycle
+  ✔ does not count cancelled, rejected, or expired quotes against capacity (1.7059ms)
+  ✔ keeps all active quotes actionable before selection (0.4235ms)
+  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.3081ms)
+  ✔ restores an active alternative when the order returns to quoting (0.1422ms)
+  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.2137ms)
+  ✔ uses the accepted quote phase for the parent buyer order card (0.1613ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.1775ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.1035ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.1249ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.2268ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.1004ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.061ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.1477ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0866ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.1673ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.1466ms)
+  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.1721ms)
+  ✔ keeps an accepted quote accepted after its former quote deadline (0.1824ms)
+  ✔ does not describe an active but expired alternative as waiting (0.1093ms)
+  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.1418ms)
+✔ buyer quote selection lifecycle (7.964ms)
+▶ seller holding order synchronization
+  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (2.4697ms)
+  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.2915ms)
+  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2395ms)
+  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.2166ms)
+  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.2133ms)
+  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.2386ms)
+  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (1.0892ms)
+✔ seller holding order synchronization (6.2698ms)
+▶ seller quote transaction and feed lifecycle
+  ✔ has not started feeding before the buyer chooses the quote (1.4155ms)
+  ✔ waits for Feed after the buyer chooses the quote (0.1502ms)
+  ✔ enables the seller decision only after Feed writes a valid initial price (0.1267ms)
+  ✔ marks an unselected seller quote as temporarily locked during another quote feed flow (0.134ms)
+  ✔ does not treat a matched order without a written price as feed-complete (0.1045ms)
+  ✔ keeps a rejected quote out of the feed flow (0.1356ms)
+  ✔ keeps the completed initial price visible but disables seller decisions after LIVE (0.132ms)
+  ✔ allows a cancelled, rejected, or expired seller quote to be replaced while the buyer inquiry is open (0.2677ms)
+  ✔ does not allow re-quoting an active quote or a closed buyer inquiry (0.1532ms)
+✔ seller quote transaction and feed lifecycle (4.6574ms)
+ℹ tests 49
+ℹ suites 5
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 421.2601

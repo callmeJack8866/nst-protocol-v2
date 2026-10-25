@@ -1,0 +1,60 @@
+{
+  "manifest": [
+    {
+      "file": "contracts/libraries/NSTTypes.sol",
+      "before": "1c10d568ae5f5336132d39669fc0c0eb4d5dedf59994d0b1e66a364cd450efc1"
+    },
+    {
+      "file": "contracts/feed/FeedProtocol.sol",
+      "before": "0a8ce30d8febbcbc4d9e30c58c8e63adc6f1bdf6335452f40701df363500cbdf"
+    },
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "309ed90f0950eeca24b26223863505441c71c5cd40b4ba698ec592346966b20a"
+    },
+    {
+      "file": "frontend/src/constants/orderStatus.ts",
+      "before": "426a46e5322789cfbc1b6770448b571ac8e3576d5e9f72bbfd7cbcba202ec612"
+    },
+    {
+      "file": "frontend/src/utils/dynamicFeedPayment.ts",
+      "before": "6e19c9e54db95d066cbd106e7422c9493b22e11114a716ea57ac011c0ad679af"
+    },
+    {
+      "file": "frontend/src/components/DynamicFeedPaymentDetails.tsx",
+      "before": "644316f1a15598f47f447e93482a7f32dd994cb4cbcc151859959a3f4dc318f2"
+    },
+    {
+      "file": "frontend/src/components/DynamicFeedConfirmation.tsx",
+      "before": null
+    },
+    {
+      "file": "frontend/src/utils/initialFeedHistory.ts",
+      "before": null
+    },
+    {
+      "file": "test/dynamic-feed-enhancements.test.cjs",
+      "before": null
+    },
+    {
+      "file": "test/FeedTestTier.test.ts",
+      "before": null
+    },
+    {
+      "file": "hardhat.config.ts",
+      "before": "bf0a18824dcc2e4c4364b33734b1287a173fb01c3ac5bb2b81cc416b85e33ef7"
+    },
+    {
+      "file": "contracts/test/FeedTierCoreMock.sol",
+      "before": null
+    },
+    {
+      "file": "test/dynamic-feed-payment.test.cjs",
+      "before": "a930545fa62f706ea1f4dee4f693e03d97b18f40c370fd282dcc7da3a5136681"
+    }
+  ],
+  "website": {
+    "entry": "/nst/assets/index-BSekCspd.js",
+    "sha256": "e1afded4ed8a642aad2429d3479d4bea90df23698543a9edabfea5f3f8cfd4b4"
+  }
+}

@@ -1,0 +1,287 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "compile"
+    ],
+    "env": {},
+    "stdout": "Nothing to compile\nNo need to generate any newer typings.\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "test",
+      "--no-compile",
+      "test/SellerOrderCreateGas.test.ts",
+      "test/OrderBookModules.test.ts"
+    ],
+    "env": {},
+    "stdout": "\n\n  Seller order creation gas and index parity\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (1367ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (877ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (207ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (201ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (196ms)\n    √ keeps authorization and option buyer margin rules (178ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (230ms)\n\n  OrderBook module architecture\n    √ creates a buyer RFQ, accepts a seller quote, and stores state in OrderBook (466ms)\n    √ stores and returns the buyer RFQ asset category independently from market metadata (421ms)\n    √ rejects invalid buyer margin rules by contract structure (437ms)\n    √ stores overnight rate and win-win profit share on quote acceptance (432ms)\n\n\n  11 passing (5s)\n\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "test",
+      "--no-compile",
+      "test/MarketplaceFlowRules.test.ts",
+      "--grep",
+      "public seller order"
+    ],
+    "env": {},
+    "stdout": "\n\n  NST marketplace flow rules\n    √ keeps an accepted public seller order pending until feed return and seller confirmation (1423ms)\n    √ stores public seller order margin-call terms separately from runtime deadlines (444ms)\n    √ rejects a second active public seller order with the same class (495ms)\n    √ rejects accepting expired public seller orders (551ms)\n\n\n  4 passing (3s)\n\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/sellerOrderTransaction.test.ts"
+    ],
+    "env": {},
+    "stdout": "✔ seller order preflight precedes send; send skips estimation and waits for receipt (1.355ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.5239ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.2189ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.3163ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (0.2642ms)\n✔ status-zero receipt is never accepted as a successful order (0.2242ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.1883ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 151.0028\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      ".tmp-deploy/seller-create-20261004/seller-presentation-tests.cjs"
+    ],
+    "env": {},
+    "stdout": "✔ calculates spread seller-order fees with overnight rate in percent per day (0.801ms)\n✔ shows only the actual seller creation funding requirement (0.1308ms)\n✔ builds structure-specific seller collection rows (14.4641ms)\n✔ formats token display amounts with thousands separators (0.258ms)\n✔ keeps opening fee rate for every seller-order structure submission (0.7764ms)\n✔ validates required seller margin and date order before publishing (1.4445ms)\n✔ validates seller maintenance line above liquidation line (0.1845ms)\n✔ builds createSellerOrder params from seller form controls (0.9521ms)\n✔ rejects seller USDC settlement before unsupported backend call (0.1141ms)\n✔ orders createSellerOrder args to match OptionsCore ABI (10.2795ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 248.6368\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/buyer-hall-quotes.test.cjs",
+      "test/quote-collapse.test.cjs",
+      "test/quote-condition-design.test.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_CONFIRMED independent counter/detail reads; nonowner hides quote records without identifying owner wallet\nREAD_ONLY_LIVE_SAMPLE block=134787098 quoteId=127 capacity=0/5 expired=true broadcast=false\n✔ baseline reproduces missing owner-wallet explanation and independent count/detail state (2.2841ms)\n✔ unsigned: no chain quote => zero capacity (0.1834ms)\n✔ approval-pending: no chain quote => zero capacity (0.0785ms)\n✔ wallet-rejected: no chain quote => zero capacity (0.0953ms)\n✔ unmined: no chain quote => zero capacity (0.103ms)\n✔ reverted: no chain quote => zero capacity (0.0747ms)\n✔ confirmed active quote counts and appears to buyer before buyer signature (0.659ms)\n✔ expiry boundary, cancellation, rejection, acceptance and invalid drafts do not count (0.163ms)\n✔ seller sees own quote only; other/unconnected wallets see no private quotes (0.1469ms)\n✔ new detail snapshot wins over delayed hall refresh (0.2803ms)\n✔ read failure retains verified records with explicit error, then successful retry replaces both (0.158ms)\n✔ actual page JSX: buyer sees 1/5 and full confirmed quote before accepting (171.9447ms)\n✔ actual page JSX: unsigned quote does not produce ghost 1/5 (73.7072ms)\n✔ actual page JSX: wrong wallet has role explanation and switch entry, no other quote values (63.2536ms)\n✔ actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept (139.7987ms)\n✔ page guards session changes and uses shared snapshot, not local optimistic count (0.945ms)\n✔ live order #219 sample is a mined quote, currently expired; no transaction broadcast (0.5329ms)\nBASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (7.0863ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (0.7265ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.2845ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.1133ms)\n✔ seller trade information owns its collapse button and price-decision controls (1.2867ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (0.5533ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (2.4467ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (3.4353ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (7.7055ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.3251ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.2706ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.2826ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.316ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.2935ms)\n✔ confirmed status 1: exact result and library icon (0.9021ms)\n✔ confirmed status 2: exact result and library icon (0.3349ms)\n✔ both buyer and seller share identical row frame, metrics and status (3.2458ms)\n✔ selected quote border and single four-column trade panel (1.3682ms)\n✔ page integration preserves gating, details, and conditional trade information (2.6481ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (4.514ms)\nℹ tests 37\nℹ suites 0\nℹ pass 37\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 832.4452\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/buyer-hall-quotes.test.cjs",
+      "test/quote-collapse.test.cjs",
+      "test/quote-condition-design.test.cjs"
+    ],
+    "env": {
+      "HALL_SOURCE_PREFIX": ".tmp-deploy/seller-create-20261004/stage/",
+      "QUOTE_SOURCE_PREFIX": ".tmp-deploy/seller-create-20261004/stage/"
+    },
+    "stdout": "BASELINE_CONFIRMED independent counter/detail reads; nonowner hides quote records without identifying owner wallet\nREAD_ONLY_LIVE_SAMPLE block=134787098 quoteId=127 capacity=0/5 expired=true broadcast=false\n✔ baseline reproduces missing owner-wallet explanation and independent count/detail state (1.8095ms)\n✔ unsigned: no chain quote => zero capacity (0.1862ms)\n✔ approval-pending: no chain quote => zero capacity (0.0862ms)\n✔ wallet-rejected: no chain quote => zero capacity (0.1223ms)\n✔ unmined: no chain quote => zero capacity (0.0986ms)\n✔ reverted: no chain quote => zero capacity (0.0733ms)\n✔ confirmed active quote counts and appears to buyer before buyer signature (0.7017ms)\n✔ expiry boundary, cancellation, rejection, acceptance and invalid drafts do not count (0.1575ms)\n✔ seller sees own quote only; other/unconnected wallets see no private quotes (0.1495ms)\n✔ new detail snapshot wins over delayed hall refresh (0.2209ms)\n✔ read failure retains verified records with explicit error, then successful retry replaces both (0.1439ms)\n✔ actual page JSX: buyer sees 1/5 and full confirmed quote before accepting (178.5294ms)\n✔ actual page JSX: unsigned quote does not produce ghost 1/5 (72.3985ms)\n✔ actual page JSX: wrong wallet has role explanation and switch entry, no other quote values (62.0959ms)\n✔ actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept (139.7309ms)\n✔ page guards session changes and uses shared snapshot, not local optimistic count (0.9941ms)\n✔ live order #219 sample is a mined quote, currently expired; no transaction broadcast (0.4006ms)\nBASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (7.2242ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (0.6081ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.2681ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.1192ms)\n✔ seller trade information owns its collapse button and price-decision controls (1.2405ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (0.5257ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (2.3706ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (2.8798ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (6.428ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.3708ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.2465ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.2621ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.2884ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.2894ms)\n✔ confirmed status 1: exact result and library icon (0.8764ms)\n✔ confirmed status 2: exact result and library icon (0.3068ms)\n✔ both buyer and seller share identical row frame, metrics and status (1.4544ms)\n✔ selected quote border and single four-column trade panel (3.1174ms)\n✔ page integration preserves gating, details, and conditional trade information (2.6909ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (2.4827ms)\nℹ tests 37\nℹ suites 0\nℹ pass 37\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 820.2263\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/marginActions.test.ts",
+      "frontend/src/utils/holdingPnl.test.ts",
+      "test/margin-risk-calculation.test.mjs",
+      "test/seller-order-sync.test.mjs",
+      "test/quote-selection-lifecycle.test.mjs",
+      "test/order-progress.test.mjs",
+      "test/my-order-tab-routing.test.mjs"
+    ],
+    "env": {},
+    "stdout": "✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.4582ms)\n✔ seller pending premium is income; buyer fees are not charged to seller (0.2669ms)\n✔ release proves buyer payment, but not seller wallet arrival (0.1682ms)\n✔ confirmed premium receipt, not order status, proves seller collected it (0.1906ms)\n✔ partial release and collection expose actual components without double counting (0.172ms)\n✔ feed and margin records are separate and never enter order PnL (0.2238ms)\n✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (1.1949ms)\n✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.222ms)\n✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1733ms)\n✔ impossible premium accounting stays unverified (0.1907ms)\n✔ cancelled refund clears premium obligation while fees and penalty remain distinct (0.2306ms)\n✔ settled net uses actual wallet flows, not collateral-inclusive payout as profit (0.2085ms)\n✔ normal and margin-call sellers can add without waiting for the reader (0.8051ms)\n✔ option buyers have no margin account, including stale reader allowances (0.1669ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.1707ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1471ms)\n▶ holding margin risk calculation\n  ✔ keeps reader basis points as raw integers instead of 18-decimal token amounts (0.6786ms)\n  ✔ calculates all thresholds from the same fixed 1,000/100/5%/1% case (0.2131ms)\n✔ holding margin risk calculation (1.8025ms)\n▶ MyOrders pre-trade role routing\n  ✔ keeps every buyer RFQ phase in the buyer-only inquiry tab (0.8109ms)\n  ✔ routes public seller orders and seller quotes to the seller-only quote tab (0.2132ms)\n  ✔ stops using pre-trade tabs after the order enters holding (0.2279ms)\n  ✔ does not expose another wallet role in either pre-trade tab (0.1713ms)\n✔ MyOrders pre-trade role routing (2.4632ms)\n▶ order progress and wallet-specific next action\n  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (0.8154ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.1317ms)\n  ✔ has no separate seller-confirmation deadline after a successful initial feed (0.2173ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.1336ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1142ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.1638ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (0.1685ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (0.1553ms)\n  ✔ covers every actual chain status for both wallets (0.3179ms)\n✔ order progress and wallet-specific next action (4.1224ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (0.8231ms)\n  ✔ keeps all active quotes actionable before selection (0.9647ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.2034ms)\n  ✔ restores an active alternative when the order returns to quoting (0.1727ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.1579ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.1294ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.1485ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.1028ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.1499ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.2039ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.0937ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.0635ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.0986ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0464ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.0976ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.0608ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.0541ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.2093ms)\n  ✔ does not describe an active but expired alternative as waiting (0.0857ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.0935ms)\n✔ buyer quote selection lifecycle (5.306ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (1.1805ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.1643ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2295ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.1424ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.1504ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.1617ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (0.2048ms)\n✔ seller holding order synchronization (3.1861ms)\nℹ tests 58\nℹ suites 5\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 385.6579\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 306 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-2vbgx2um.css            94.66 kB │ gzip:  15.47 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-ODaXEWot.js          1,230.86 kB │ gzip: 365.62 kB\n✓ built in 2.98s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      ".tmp-deploy/seller-create-20261004/stage/frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 303 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-B2EjseF1.css            91.90 kB │ gzip:  15.11 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-BziHX4HL.js          1,224.96 kB │ gzip: 363.51 kB\n✓ built in 2.94s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "run",
+      "--no-compile",
+      ".tmp-deploy/seller-create-20261004/chain-release.ts",
+      "--network",
+      "bscTestnet"
+    ],
+    "env": {},
+    "stdout": "SELLER_STORAGE_LAYOUT_VALIDATED proxy=0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b baseline=0xb1a3DFa6a96Ba06F017195A6eDC61A0868953c8A candidateBytes=13664\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "run",
+      "--no-compile",
+      ".tmp-deploy/seller-create-20261004/chain-release.ts",
+      "--network",
+      "bscTestnet"
+    ],
+    "env": {
+      "SELLER_RELEASE_MODE": "rollback-check"
+    },
+    "stdout": "CHAIN_ROLLBACK_PREFLIGHT_OK no transaction sent\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/seller-create-20261004/probe.cjs"
+    ],
+    "env": {
+      "COMPARE_CANDIDATE": "1"
+    },
+    "stdout": "{\n  \"chainId\": 97,\n  \"blockNumber\": 134789930,\n  \"timestamp\": 1791102428,\n  \"blockGasLimit\": \"99512394\",\n  \"broadcast\": false,\n  \"orderCount\": 219,\n  \"config\": {\n    \"creationFee\": \"1000000000000000000\",\n    \"minMarginRate\": \"1000\",\n    \"minExerciseDelay\": \"1\",\n    \"maxExerciseDelay\": \"5\",\n    \"maxConsecutiveDays\": \"10\",\n    \"minArbitrationWindow\": \"3600\",\n    \"maxArbitrationWindow\": \"172800\"\n  },\n  \"actors\": [\n    {\n      \"actor\": \"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\",\n      \"balance\": \"9668200000000000000000\",\n      \"allowance\": \"471600000000000000000\",\n      \"sellerOrders\": [\n        199,\n        204,\n        211\n      ],\n      \"calls\": [\n        {\n          \"gas\": 5000000,\n          \"success\": false,\n          \"error\": {\n            \"code\": \"CALL_EXCEPTION\",\n            \"message\": \"missing revert data (action=\\\"call\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n            \"data\": null,\n            \"providerError\": {\n              \"code\": 3,\n              \"message\": \"execution reverted\"\n            }\n          }\n        },\n        {\n          \"gas\": 25000000,\n          \"success\": false,\n          \"error\": {\n            \"code\": \"CALL_EXCEPTION\",\n            \"message\": \"missing revert data (action=\\\"call\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n            \"data\": null,\n            \"providerError\": {\n              \"code\": 3,\n              \"message\": \"execution reverted\"\n            }\n          }\n        },\n        {\n          \"gas\": 90000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        }\n      ],\n      \"estimateError\": {\n        \"code\": \"CALL_EXCEPTION\",\n        \"message\": \"missing revert data (action=\\\"estimateGas\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x937250E937eD956eD73fB8988FFe3fACB4bc4EeC\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n        \"data\": null,\n        \"providerError\": {\n          \"code\": 3,\n          \"message\": \"execution reverted\"\n        }\n      },\n      \"candidateSimulation\": {\n        \"gas\": 5000000,\n        \"success\": true,\n        \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\",\n        \"stateOverride\": true,\n        \"broadcast\": false\n      }\n    },\n    {\n      \"actor\": \"0x27ACB338cdA60B3C164365239b2eBc01001340D8\",\n      \"balance\": \"459231930000000000000000\",\n      \"allowance\": \"468867030000000000000000\",\n      \"sellerOrders\": [\n        33,\n        65,\n        67,\n        70,\n        71,\n        73,\n        76,\n        78,\n        79,\n        82,\n        83,\n        84,\n        86,\n        119,\n        147,\n        149,\n        160,\n        161,\n        162,\n        168,\n        210\n      ],\n      \"calls\": [\n        {\n          \"gas\": 5000000,\n          \"success\": false,\n          \"error\": {\n            \"code\": \"CALL_EXCEPTION\",\n            \"message\": \"missing revert data (action=\\\"call\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x27ACB338cdA60B3C164365239b2eBc01001340D8\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n            \"data\": null,\n            \"providerError\": {\n              \"code\": 3,\n              \"message\": \"execution reverted\"\n            }\n          }\n        },\n        {\n          \"gas\": 25000000,\n          \"success\": false,\n          \"error\": {\n            \"code\": \"CALL_EXCEPTION\",\n            \"message\": \"missing revert data (action=\\\"call\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x27ACB338cdA60B3C164365239b2eBc01001340D8\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n            \"data\": null,\n            \"providerError\": {\n              \"code\": 3,\n              \"message\": \"execution reverted\"\n            }\n          }\n        },\n        {\n          \"gas\": 90000000,\n          \"success\": true,\n          \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\"\n        }\n      ],\n      \"estimateError\": {\n        \"code\": \"CALL_EXCEPTION\",\n        \"message\": \"missing revert data (action=\\\"estimateGas\\\", data=null, reason=null, transaction={ \\\"data\\\": \\\"0x192092e900000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000440000000000000000000000000000000000000000000000000000000000000048000000000000000000000000000000000000000000000000000000000000004c00000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001b1ae4d6e2ef500000000000000000000000000000000000000000000000000000000000006b38b4dc00000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000000000000000000000000002b5e3af16b1880000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000001f400000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ae0833e637d1d99f3fcb6204860386f6a6713c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000e10000000000000000000000000000000000000000000000000000000000000a8c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce8b4b5e5b79ee88c85e58fb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000636303035313900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009e4b88ae4baa4e689800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ce4b8ade59bbde5a4a7e9998600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004362e383000000000000000000000000000000000000000000000000000000000\\\", \\\"from\\\": \\\"0x27ACB338cdA60B3C164365239b2eBc01001340D8\\\", \\\"to\\\": \\\"0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\\\" }, invocation=null, revert=null, code=CALL_EXCEPTION, version=6.16.0)\",\n        \"data\": null,\n        \"providerError\": {\n          \"code\": 3,\n          \"message\": \"execution reverted\"\n        }\n      },\n      \"candidateSimulation\": {\n        \"gas\": 5000000,\n        \"success\": true,\n        \"result\": \"0x00000000000000000000000000000000000000000000000000000000000000dc\",\n        \"stateOverride\": true,\n        \"broadcast\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/seller-create-20261004/patch-rehearsal",
+      ".tmp-deploy/seller-create-20261004/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/seller-create-20261004/patch-rehearsal",
+      ".tmp-deploy/seller-create-20261004/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/seller-create-20261004/frontend.tgz",
+      "-C",
+      ".tmp-deploy/seller-create-20261004/stage/frontend/dist",
+      "."
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/seller-create-20261004/frontend.tgz"
+    ],
+    "env": {},
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-B2EjseF1.css\r\n./assets/index-BziHX4HL.js\r\n./assets/PhCaretDown-ddSjwcwm.js\r\n./assets/PhCheckCircle-C_i-3asS.js\r\n./assets/PhXCircle-DhIu27cf.js\r\n./assets/property-CnFDNXw5.js\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/seller-create-20261004/modified.tgz",
+      "contracts/modules/SellerOrderModule.sol",
+      "frontend/src/hooks/useContracts.ts",
+      "frontend/src/pages/CreateSellerOrder.tsx",
+      "frontend/src/utils/sellerOrderTransaction.ts",
+      "frontend/src/utils/sellerOrderTransaction.test.ts",
+      "test/SellerOrderCreateGas.test.ts"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/seller-create-20261004/modified.tgz"
+    ],
+    "env": {},
+    "stdout": "contracts/modules/SellerOrderModule.sol\r\nfrontend/src/hooks/useContracts.ts\r\nfrontend/src/pages/CreateSellerOrder.tsx\r\nfrontend/src/utils/sellerOrderTransaction.ts\r\nfrontend/src/utils/sellerOrderTransaction.test.ts\r\ntest/SellerOrderCreateGas.test.ts\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/seller-create-20261004/rollback.ps1",
+      "-Sandbox"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_VERIFIED: original dirty files restored; task additions removed; other work preserved\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/seller-create-20261004/rollback.ps1"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

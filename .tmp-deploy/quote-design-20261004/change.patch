@@ -1,0 +1,494 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index d78a75af..5f1b2f8c 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -33,7 +33,8 @@ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecor
+ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetails';
+ import { readDynamicFeedQuote, submitDynamicFeedPayment, parseDynamicFeedPayment, withFeedReadTimeout, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
+-import { OrderProgressPanel, OrderQuoteGroup } from '../components/OrderProgressPanel';
++import { OrderProgressPanel } from '../components/OrderProgressPanel';
++import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon } from '../components/QuoteConditionRow';
+ import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+@@ -6258,7 +6259,7 @@ export function MyOrders() {
+             return (
+               <SectionCard
+                 key={orderId}
+-                className={`overflow-hidden ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
++                className={`overflow-hidden ${order.sellerQuotePending || isBuyerInquiryOrder || isPublicSellerQuoteCard ? 'quote-order-card' : ''} ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
+                 title={
+                   order.sellerQuotePending ? (
+                     <div className="relative w-full pr-0 md:pr-[370px]">
+@@ -6520,32 +6521,25 @@ export function MyOrders() {
+                         ))}
+                       </div>
+ 
+-                      <div>
+-                        <ActionButton
+-                          className="w-full"
+-                          variant="ghost"
+-                          onClick={() => setExpandedSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
+-                        >
+-                          {sellerQuoteExpanded ? '收起报价详情' : '展开报价详情'}
+-                        </ActionButton>
+-                      </div>
++                      <button type="button" className="quote-module-bar" aria-expanded={sellerQuoteExpanded}
++                        onClick={() => setExpandedSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
++                        <span>我的报价</span><small>{sellerQuoteExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
++                      </button>
+ 
+                       {sellerQuoteExpanded ? (
+                         <>
+-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+-                        {getSubmittedSellerQuoteSummaryItems(order).map((item) => (
+-                          <div key={item.label} className="rounded-xl border border-border/70 bg-background/35 px-3 py-2 text-center">
+-                            <div className="text-[11px] text-muted-foreground">{item.label}</div>
+-                            <div className="mt-1 text-sm font-semibold text-foreground">{item.value}</div>
+-                          </div>
+-                        ))}
+-                      </div>
+-
+-                      <div>
+-                        <ActionButton className="w-full px-2 text-[11px] sm:text-xs" onClick={() => setSellerQuoteDetailOpenIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
+-                          {sellerQuoteDetailsOpen ? '收起参数详情' : '展开参数详情'}
+-                        </ActionButton>
+-                      </div>
++                      <QuoteConditionRow
++                        title={`我的报价 · 报价${order.quoteId || '--'}`}
++                        timestamp={formatFullDateTime(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt)}
++                        status={Number(order.quoteStatus ?? 0)}
++                        items={getSubmittedSellerQuoteSummaryItems(order).filter((item) => item.label !== '结算币种')}
++                        actions={<button type="button" onClick={() => setSellerQuoteDetailOpenIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>{sellerQuoteDetailsOpen ? '收起参数详情' : '查看更改参数'}</button>}
++                      />
++                      {Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo
++                        seller="我的报价" status="已接受并锁定" feedStatus={sellerQuoteLifecycle.feedStatus}
++                        price={sellerQuoteLifecycle.initialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
++                        currency={feedQuoteCurrency}
++                      /> : null}
+ 
+                       <div className="rounded-xl border border-border/80 bg-secondary/15">
+                         <div className="border-b border-border/70 px-4 py-2.5 text-sm font-semibold text-foreground">参数对比</div>
+@@ -6600,55 +6594,6 @@ export function MyOrders() {
+                         </div>
+                       ) : null}
+ 
+-                      <div className="overflow-hidden rounded-lg border border-border/80 bg-background/35 text-sm">
+-                        {[
+-                          {
+-                            label: '交易状态',
+-                            value: activeSellerQuoteExpired ? '报价已过期' : sellerQuoteLifecycle.tradeStatus,
+-                            tone: sellerQuoteLifecycle.tradeStatus === '买方已拒绝成交' || activeSellerQuoteExpired
+-                              ? 'bg-rose-400'
+-                              : sellerQuoteLifecycle.tradeStatus === '买方已选择成交'
+-                                ? 'bg-emerald-400'
+-                                : 'bg-amber-400',
+-                          },
+-                          {
+-                            label: '喂价状态',
+-                            value: sellerQuoteLifecycle.feedStatus,
+-                            tone: sellerQuoteLifecycle.feedStatus === '喂价已完成'
+-                              ? 'bg-emerald-400'
+-                              : sellerQuoteLifecycle.feedStatus === '等待喂价'
+-                                ? 'bg-amber-400'
+-                                : 'bg-muted-foreground',
+-                          },
+-                        ].map((item) => (
+-                          <div key={item.label} className="grid min-h-11 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center gap-3 border-b border-border/60 px-3 py-2.5">
+-                            <span className="text-muted-foreground">{item.label}</span>
+-                            <span className="flex min-w-0 items-center justify-end gap-2 text-right font-semibold text-foreground">
+-                              <span>{item.value}</span>
+-                              <span className={`h-2 w-2 shrink-0 rounded-full ${item.tone}`} aria-hidden="true" />
+-                            </span>
+-                          </div>
+-                        ))}
+-                        <div className="grid min-h-11 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center gap-3 border-b border-border/60 px-3 py-2.5">
+-                          <span className="text-muted-foreground">初始成交价格</span>
+-                          <span className="min-h-5 text-right font-semibold text-emerald-300">
+-                            {sellerQuoteLifecycle.initialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : '\u00A0'}
+-                          </span>
+-                        </div>
+-                        <div className="grid min-h-11 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center gap-3 border-b border-border/60 px-3 py-2.5">
+-                          <span className="text-muted-foreground">计价币种</span>
+-                          <span className="text-right font-semibold text-foreground">{feedQuoteCurrency}</span>
+-                        </div>
+-                        <div className="grid min-h-11 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center gap-3 border-b border-border/60 px-3 py-2.5">
+-                          <span className="text-muted-foreground">卖方报价开仓费率</span>
+-                          <span className="text-right font-semibold text-foreground">{formatPercentFromBp(order.premiumRate)}</span>
+-                        </div>
+-                        <div className="grid min-h-11 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center gap-3 px-3 py-2.5">
+-                          <span className="text-muted-foreground">卖方初始保证金率</span>
+-                          <span className="text-right font-semibold text-foreground">{formatPercentFromBp(order.marginRate)}</span>
+-                        </div>
+-                      </div>
+-
+                       {awaitingInitialFeed ? (
+                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-400/25 bg-cyan-400/5 px-3 py-2 text-xs">
+                           <span className="text-muted-foreground">初始喂价发起时买卖双方各扣 1.5 USDT；单独结算，不计入净盈亏。</span>
+@@ -6676,17 +6621,10 @@ export function MyOrders() {
+                     </>
+                   ) : isBuyerInquiryOrder ? (
+                     <>
+-                      <button
+-                        type="button"
+-                        className="flex w-full items-center justify-between rounded-2xl border border-primary/45 bg-primary/12 px-4 py-3 text-left text-sm font-semibold text-primary shadow-[0_0_18px_rgba(16,185,129,0.12)] transition hover:border-primary/70 hover:bg-primary/15"
+-                        onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
+-                      >
+-                        <span>
+-                          {quotesLoading
+-                            ? '报价同步中...'
+-                            : `${acceptedBuyerQuote ? '已选报价 · 当前交易处理中' : visibleQuoteCapacity === 0 ? '暂无有效报价' : `有效报价 ${visibleQuoteCapacity} 条`} · ${buyerInquiryExpanded ? '收起报价记录' : `展开查看报价记录（${displayQuotes.length}）`}`}
+-                        </span>
+-                        <span className="text-lg text-primary">{buyerInquiryExpanded ? '⌃' : '⌄'}</span>
++                      <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
++                        onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
++                        <span>{quotesLoading ? '报价同步中...' : `卖方报价（${visibleQuoteCapacity}/5）`}</span>
++                        <small>{buyerInquiryExpanded ? '收起报价记录' : '查看报价及已失效记录'}<QuoteIcon name="caret" /></small>
+                       </button>
+ 
+                       {buyerInquiryExpanded ? (
+@@ -6704,70 +6642,25 @@ export function MyOrders() {
+                               { title: '已选报价', selected: true, collapsed: false, quotes: displayQuotes.filter((quote: any) => getBuyerQuoteLifecycle(order, quote, currentTime).selected) },
+                               { title: '其他有效报价', selected: false, collapsed: Boolean(acceptedBuyerQuote), quotes: displayQuotes.filter((quote: any) => !getBuyerQuoteLifecycle(order, quote, currentTime).selected && isActiveQuote(quote, currentTime)) },
+                               { title: '历史报价', selected: false, collapsed: true, quotes: displayQuotes.filter((quote: any) => !getBuyerQuoteLifecycle(order, quote, currentTime).selected && !isActiveQuote(quote, currentTime)) },
+-                            ].map((group) => <OrderQuoteGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
++                            ].map((group) => <QuoteRecordsGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
+                               const index = displayQuotes.indexOf(quote);
+                               const quoteKey = getQuoteKey(orderId, quote, index);
+                               const quoteChangeOpen = Boolean(expandedQuoteChangeIds[quoteKey]);
+                               const quoteChangeRows = getQuoteChangeRows(order, quote);
+                               const quoteAllChangeRows = getQuoteChangeRows(order, quote, true);
+                               const quoteLifecycle = getBuyerQuoteLifecycle(order, quote, currentTime);
+-                              const quoteInitialPriceReady = quoteLifecycle.selected && quoteLifecycle.feedStatus === '喂价已完成' && initialAnchorPrice > 0;
+                               return (
+-                                <div key={quoteKey} className={`rounded-xl border p-4 ${quoteLifecycle.selected ? 'border-primary/55 bg-primary/10 shadow-[0_0_18px_rgba(16,185,129,0.10)]' : 'border-border/80 bg-secondary/15'}`}>
+-                                  <div className="flex flex-wrap items-start justify-between gap-3">
+-                                    <div>
+-                                      <div className="text-sm font-semibold text-foreground">
+-                                        {getContractStructureLabel(order.contractStructure).replace('结构', '')} · 报价{index + 1} · {getSellerNameText(order, quote, displayQuotes)}
+-                                      </div>
+-                                      <div className="mt-1 text-xs text-muted-foreground">
+-                                        报价时间 {formatFullDateTime(quote.createdAt || quote.timestamp || order.createdAt)}
+-                                      </div>
+-                                      <div className="mt-1 text-xs text-muted-foreground">卖方类型：{getSellerTypeText(quote, order)}</div>
+-                                      <div className={`mt-2 inline-flex rounded-full border px-2 py-1 text-[11px] font-semibold ${quoteLifecycle.locked ? 'border-amber-400/35 bg-amber-400/10 text-amber-300' : quoteLifecycle.selected ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border bg-background/35 text-muted-foreground'}`}>
+-                                        {quoteLifecycle.quoteStatus}
+-                                      </div>
+-                                    </div>
+-                                    <div className="flex flex-wrap gap-2">
+-                                      <ActionButton
+-                                        size="sm"
+-                                        variant="ghost"
+-                                        onClick={() => setExpandedQuoteChangeIds((prev) => ({ ...prev, [quoteKey]: !prev[quoteKey] }))}
+-                                      >
+-                                        查看更改参数
+-                                      </ActionButton>
+-                                      {quoteLifecycle.canBuyerAct ? <>
+-                                      <ActionButton size="sm" variant="ghost" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired}>
+-                                        拒绝报价
+-                                      </ActionButton>
+-                                      <ActionButton size="sm" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired}>
+-                                        接受报价
+-                                      </ActionButton>
+-                                      </> : null}
+-                                    </div>
+-                                  </div>
+-
+-                                  <div className="mt-4 grid gap-3 sm:grid-cols-5">
+-                                    {getQuoteSummaryItems(order, quote).map((item) => (
+-                                      <SellerQuotePair key={item.label} label={item.label} value={item.value} highlight={item.label === '已更改'} />
+-                                    ))}
+-                                  </div>
+-
+-                                  <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl border border-border/80 bg-background/35 sm:grid-cols-4">
+-                                    {[
+-                                      { label: '报价状态', value: quoteLifecycle.quoteStatus },
+-                                      { label: '喂价状态', value: quoteLifecycle.feedStatus },
+-                                      { label: 'Feed 初始参考价', value: quoteInitialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : '' },
+-                                      { label: '计价币种', value: feedQuoteCurrency },
+-                                    ].map((item) => (
+-                                      <div key={item.label} className="min-h-16 border-b border-r border-border/60 px-3 py-2 last:border-r-0 sm:border-b-0">
+-                                        <div className="text-[11px] text-muted-foreground">{item.label}</div>
+-                                        <div className={`mt-1 min-h-5 text-sm font-semibold ${item.label === 'Feed 初始参考价' && item.value ? 'text-emerald-300' : 'text-foreground'}`}>
+-                                          {item.value || '\u00A0'}
+-                                        </div>
+-                                      </div>
+-                                    ))}
+-                                  </div>
+-
++                                <QuoteConditionRow key={quoteKey}
++                                  title={`${getSellerNameText(order, quote, displayQuotes).replace('开放', '')} · 报价${index + 1}`}
++                                  timestamp={formatFullDateTime(quote.createdAt || quote.timestamp || order.createdAt)}
++                                  status={Number(quote.status ?? 0)}
++                                  items={getQuoteSummaryItems(order, quote)}
++                                  actions={<>
++                                    <button type="button" onClick={() => setExpandedQuoteChangeIds((prev) => ({ ...prev, [quoteKey]: !prev[quoteKey] }))}>查看更改参数</button>
++                                    <button type="button" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>拒绝报价条件</button>
++                                    <button type="button" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>接受报价条件</button>
++                                  </>}
++                                >
+                                   {quoteChangeOpen ? (
+                                     <div className="mt-4 rounded-xl border border-border/80 bg-background/40">
+                                       <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">报价参数详情</div>
+@@ -6796,27 +6689,30 @@ export function MyOrders() {
+                                       </div>
+                                     </div>
+                                   ) : null}
+-                                </div>
++                                </QuoteConditionRow>
+                               );
+-                            })}</OrderQuoteGroup>)
++                            })}</QuoteRecordsGroup>)
+                           )}
++                          {acceptedBuyerQuote ? <QuoteTradeInfo
++                            seller={`${getSellerNameText(order, acceptedBuyerQuote, displayQuotes).replace('开放', '')} · 报价${displayQuotes.indexOf(acceptedBuyerQuote) + 1}`}
++                            status="已接受并锁定" feedStatus={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus}
++                            price={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus === '喂价已完成' && initialAnchorPrice > 0 ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
++                            currency={feedQuoteCurrency}
++                          /> : null}
+                         </div>
+                       ) : null}
+                     </>
+                   ) : isPublicSellerQuoteCard ? (
+                     <>
+-                      <button
+-                        type="button"
+-                        className="flex w-full items-center justify-between rounded-2xl border border-primary/45 bg-primary/12 px-4 py-3 text-left text-sm font-semibold text-primary shadow-[0_0_18px_rgba(16,185,129,0.12)] transition hover:border-primary/70 hover:bg-primary/15"
+-                        aria-expanded={publicSellerQuoteExpanded}
+-                        onClick={() => setExpandedPublicSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}
+-                      >
+-                        <span>我的公开报价 · {publicSellerQuoteExpanded ? '收起报价详情' : '展开查看报价详情'}</span>
+-                        <span className="text-lg text-primary">{publicSellerQuoteExpanded ? '⌃' : '⌄'}</span>
++                      <button type="button" className="quote-module-bar" aria-expanded={publicSellerQuoteExpanded}
++                        onClick={() => setExpandedPublicSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
++                        <span>我的公开报价</span><small>{publicSellerQuoteExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+                       </button>
+                       {publicSellerQuoteExpanded ? (
+-                        <div className="rounded-xl border border-border/80 bg-secondary/15 p-4">
+-                          <div className="grid gap-3 sm:grid-cols-4">
++                        <QuoteConditionRow title="我的公开报价"
++                          timestamp={formatFullDateTime(order.createdAt)} status={0}
++                          items={getSubmittedSellerQuoteSummaryItems(order).filter((item) => item.label !== '结算币种' && item.label !== '已更改')} actions={null}>
++                          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                             <SellerQuotePair label="方向" value={getDirectionLabel(order)} />
+                             <SellerQuotePair label="名义本金" value={formatMoney(order.notionalUSDT)} />
+                             <SellerQuotePair label="当前阶段" value={phaseLabel} />
+@@ -6824,7 +6720,7 @@ export function MyOrders() {
+                             <SellerQuotePair label="到期时间" value={formatDate(order.expiryTimestamp)} />
+                             <SellerQuotePair label="报价有效期" value={rfqDeadline ? formatDate(rfqDeadline) : '--'} />
+                           </div>
+-                        </div>
++                        </QuoteConditionRow>
+                       ) : null}
+                       {(status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.CANCELLED || openOrderExpired) ? (
+                         <div className="grid gap-2 sm:grid-cols-2">
+diff --git a/design-qa.md b/design-qa.md
+index 9785e908..be6c51ce 100644
+--- a/design-qa.md
++++ b/design-qa.md
+@@ -18,3 +18,40 @@
+ - The authenticated holding state cannot be opened in the available in-app browser because no wallet session is available.
+ 
+ Final result: blocked
++
++---
++
++# Quote Conditions Design QA — 2026-10-04
++
++Scope: inquiry and quoting modules only. Prior holding-details QA above is preserved; its acceptance state is not changed by this release.
++
++## Source and comparison
++
++- Reference: C:/Users/MT/AppData/Local/Temp/codex-clipboard-0bb841ce-ff7e-4d43-ada7-d102057d7cc6.png
++- Decision-icon reference: C:/Users/MT/AppData/Local/Temp/codex-clipboard-65fc535e-437c-452b-8dd5-ea42becc9273.png
++- Desktop frame: 865 x 523; mobile frame: 390 x 844. Desktop reference and final implementation were inspected together.
++- Actual production QuoteConditionRow and QuoteTradeInfo components are rendered in the local interactive fixture; its header/navigation/test state are fixtures, not connected wallet data.
++- Evidence: F:/Unstandardized_Products/NST/.tmp-deploy/quote-design-20261004/desktop-results.png, desktop-pending.png, desktop-seller.png, mobile-pending.png, mobile-seller.png.
++
++## Fidelity and iterations
++
++- Border: common 1px row border and 7px radius for buyer/seller; selected quote uses green border and subtle green surface. Shared order frame and full-width bar replace disparate rounded/glowing controls.
++- Layout: seller, quotation time, compact metrics, parameter/decision controls, right decision status; one selected-quote trade information panel below the records. Historical records remain expandable, preserving lifecycle/history requirements.
++- Typography: existing Inter/Chinese system fallback retained; quote title 14px semibold, metadata/metric labels 11px, values 14px. Row height and dense dividers adjusted after screenshot comparison.
++- Color: reference dark blue-green surfaces, muted labels, mint acceptance, red rejection; disabled controls subdued. Existing order progress and permissions are preserved rather than reconstructed from the screenshot.
++- Icons: installed Phosphor fill check-circle/x-circle and caret-down, with real SVG rendered inside library shadow DOM. No custom SVG illustration or raster substitution.
++- Iteration 1 fixed action buttons stacking vertically at desktop width; iteration 2 tightened row spacing and fixed the narrow fixture header button wrapping.
++- Content: untouched quote decision slot is blank, not pending/temporarily locked. Only quote status 1/2 gets the requested decision badge. Expired/cancelled records keep real status inside parameter details/history and are not called rejected.
++- Mobile: metric blocks wrap, actions stay usable, actual button heights 40px; no horizontal overflow (scrollWidth 375 <= viewport 390). Desktop scrollWidth 850 <= viewport 865.
++
++## Interactions and evidence
++
++- Pending fixture: decision text ["", ""], no trade information panel.
++- Mock rejection followed by mock acceptance: ["已拒绝 · 已失效", "已接受 · 已锁定"], processed controls disabled, one trade panel.
++- Parameter details and quote-list expand/collapse tested through browser controls.
++- Seller view uses the same row frame/metrics/trade panel, omitting buyer-only acceptance/rejection buttons.
++- Desktop DOM: both row borders 1px/radius 7px; three library icons svgReady=true; no captured error/warning logs.
++- Component tests and page integration tests cover unacted, accepted, rejected, expired, cancelled, unknown states and confirm actual handler gating is retained.
++- No real wallet signature/USDT transfer was submitted. Browser acceptance covers real rendered shared components with explicit mocked state, not a completed connected-wallet transaction.
++
++Scoped quote-module final result: passed
+diff --git a/frontend/src/components/QuoteConditionRow.tsx b/frontend/src/components/QuoteConditionRow.tsx
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/components/QuoteConditionRow.tsx
+@@ -0,0 +1,62 @@
++import { createElement, useEffect, type ReactNode } from 'react';
++import './quoteConditions.css';
++
++export function QuoteIcon({ name }: { name: 'check' | 'reject' | 'caret' }) {
++  useEffect(() => {
++    void Promise.all([
++      import('@phosphor-icons/webcomponents/PhCheckCircle'),
++      import('@phosphor-icons/webcomponents/PhXCircle'),
++      import('@phosphor-icons/webcomponents/PhCaretDown'),
++    ]);
++  }, []);
++  return createElement(`ph-${name === 'check' ? 'check-circle' : name === 'reject' ? 'x-circle' : 'caret-down'}`, { size: name === 'caret' ? 16 : 22, weight: name === 'caret' ? 'bold' : 'fill', 'aria-hidden': true });
++}
++
++// Only the quote's confirmed on-chain status determines the decision badge.
++// Pending, expired, cancelled and sibling-lock states are not accept/reject decisions.
++export function QuoteDecisionStatus({ status }: { status: number }) {
++  return <div className="quote-decision" aria-label="报价处理结果" aria-live="polite">
++    {status === 1 || status === 2 ? <span className={status === 1 ? 'quote-accepted' : 'quote-rejected'}>
++      <QuoteIcon name={status === 1 ? 'check' : 'reject'} />
++      {status === 1 ? '已接受 · 已锁定' : '已拒绝 · 已失效'}
++    </span> : null}
++  </div>;
++}
++
++export function QuoteConditionRow({ title, timestamp, status, items, actions, children }: {
++  title: string; timestamp: string; status: number;
++  items: { label: string; value: ReactNode }[]; actions: ReactNode; children?: ReactNode;
++}) {
++  return <article className={`quote-condition-row${status === 1 ? ' is-selected' : ''}`}>
++    <h4>{title}</h4><div className="quote-timestamp">报价时间 {timestamp}</div>
++    <div className="quote-condition-content">
++      <div className="quote-condition-metrics">{items.map(item => <div key={item.label}>
++        <span>{item.label.replace('卖方报价', '').replace('卖方初始', '初始')}</span>
++        <strong className={item.label === '已更改' ? 'quote-accepted' : undefined}>{item.value}</strong>
++      </div>)}</div>
++      <div className="quote-condition-actions">{actions}</div>
++      <QuoteDecisionStatus status={status} />
++    </div>
++    {children}
++  </article>;
++}
++
++export function QuoteTradeInfo({ seller, status, feedStatus, price, currency }: {
++  seller: string; status: string; feedStatus: string; price: string; currency: string;
++}) {
++  return <section className="quote-trade-info" aria-label="成交信息">
++    <header><h4>成交信息</h4><span>{seller}</span></header>
++    <div className="quote-trade-grid">{[
++      { label: '报价状态', value: status }, { label: '喂价状态', value: feedStatus },
++      { label: '初始成交价格', value: price || '--' }, { label: '计价币种', value: currency || '--' },
++    ].map(item => <div key={item.label}><span>{item.label}</span><strong className={item.label === '报价状态' ? 'quote-accepted' : undefined}>{item.value}</strong></div>)}</div>
++  </section>;
++}
++
++export function QuoteRecordsGroup({ title, count, collapsed, children }: {
++  title: string; count: number; selected?: boolean; collapsed?: boolean; children: ReactNode;
++}) {
++  if (!count) return null;
++  if (collapsed) return <details className="quote-history"><summary>{title === '历史报价' ? '查看已失效报价记录' : title}（{count}）</summary><div>{children}</div></details>;
++  return <section className="space-y-2" aria-label={title}>{children}</section>;
++}
+diff --git a/frontend/src/components/quoteConditions.css b/frontend/src/components/quoteConditions.css
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/components/quoteConditions.css
+@@ -0,0 +1,38 @@
++.quote-order-card { border: 1px solid #32464c !important; border-radius: 10px !important; box-shadow: none !important; }
++.quote-order-card > div:first-child { width: 100%; padding: 12px; }
++.quote-order-card > div:first-child > div:first-child { width: 100%; }
++.quote-order-card > div:first-child button { border-radius: 6px; padding: 5px 12px; font-size: 12px; box-shadow: none; }
++.quote-order-card > div:first-child .text-lg { font-size: 15px; }
++.quote-order-card > div:first-child .mt-3 { margin-top: 8px; }
++.quote-order-card > div:nth-child(2) { padding: 8px 12px 12px; }
++.quote-module-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 1px solid #468f75; border-radius: 6px; background: #102d23; color: #e2efeb; padding: 7px 12px; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
++.quote-module-bar small { display: inline-flex; align-items: center; gap: 12px; color: #d5dedb; font-size: 11px; }
++.quote-condition-row { border: 1px solid #2d444e; border-radius: 7px; background: #0c1b21; padding: 6px 14px; }
++.quote-condition-row.is-selected { border-color: #4b977e; background: #0e241f; }
++.quote-condition-row h4 { margin: 0; color: #eef6f4; font-size: 14px; font-weight: 600; line-height: 18px; }
++.quote-timestamp { color: #b4c0c2; font-size: 11px; line-height: 16px; }
++.quote-condition-content { display: flex; align-items: center; gap: 12px; }
++.quote-condition-metrics { display: flex; flex: 1 1 300px; min-width: 0; }
++.quote-condition-metrics > div { flex: 1; padding: 0 16px; border-right: 1px solid #2c434b; }
++.quote-condition-metrics > div:first-child { padding-left: 12px; border-left: 1px solid #2c434b; }
++.quote-condition-metrics span, .quote-trade-grid span { display: block; color: #b4c0c2; font-size: 11px; line-height: 17px; }
++.quote-condition-metrics strong, .quote-trade-grid strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
++.quote-condition-actions { display: flex; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; }
++.quote-condition-actions button { min-height: 26px; border: 1px solid #546366; border-radius: 6px; background: #0b161b; color: #e4eeee; padding: 4px 12px; font-size: 11px; line-height: 16px; cursor: pointer; }
++.quote-condition-actions button:disabled { opacity: .4; cursor: not-allowed; }
++.quote-condition-actions button:hover:not(:disabled) { border-color: #67f3c1; }
++.quote-decision { flex: 0 0 128px; min-height: 26px; }
++.quote-decision > span { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; font-weight: 600; }
++.quote-accepted { color: #6af5ce; }
++.quote-rejected { color: #fa676a; }
++.quote-trade-info { overflow: hidden; border: 1px solid #2d444e; border-radius: 7px; background: #0c1b21; }
++.quote-trade-info header { display: flex; align-items: center; gap: 12px; background: #122923; padding: 8px 12px; }
++.quote-trade-info h4 { margin: 0; font-size: 14px; font-weight: 600; }
++.quote-trade-info header > span { border: 1px solid #34695c; border-radius: 5px; padding: 2px 12px; background: #183e39; font-size: 11px; }
++.quote-trade-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 12px; }
++.quote-trade-grid > div { padding: 0 14px; border-left: 1px solid #2d444e; }
++.quote-history { border: 1px solid #2d444e; border-radius: 7px; padding: 8px; }
++.quote-history summary { cursor: pointer; padding: 4px; color: #b4c0c2; font-size: 12px; }
++.quote-history > div { display: grid; gap: 8px; padding-top: 8px; }
++@media (max-width: 800px) { .quote-condition-content { flex-wrap: wrap; gap: 8px; } .quote-condition-metrics { flex-basis: 100%; } .quote-condition-actions { flex: 1; flex-wrap: wrap; } .quote-decision { flex-basis: 128px; } }
++@media (max-width: 560px) { .quote-condition-row { padding: 10px; } .quote-condition-metrics > div { padding: 0 8px; } .quote-condition-actions button { min-height: 40px; } .quote-decision { flex-basis: 100%; } .quote-trade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .quote-module-bar { gap: 8px; } .quote-module-bar small { font-size: 10px; gap: 4px; } }
+diff --git a/test/quote-condition-design.test.cjs b/test/quote-condition-design.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/quote-condition-design.test.cjs
+@@ -0,0 +1,49 @@
++const fs = require('fs'), path = require('path'), assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { createRequire } = require('module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const React = req('react'), ts = req('typescript'), { renderToStaticMarkup } = req('react-dom/server');
++const prefix = process.env.QUOTE_SOURCE_PREFIX || '';
++const file = path.join(prefix, 'frontend/src/components/QuoteConditionRow.tsx');
++const source = fs.readFileSync(file, 'utf8');
++const raw = source.replace(/^import .*;$/gm, '');
++const js = ts.transpileModule(raw, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
++const moduleExports = {};
++new Function('exports', 'React', 'createElement', 'useEffect', js)(moduleExports, React, React.createElement, () => {});
++const render = (name, props) => renderToStaticMarkup(React.createElement(moduleExports[name], props));
++for (const status of [0, 3, 4, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
++  const html = render('QuoteDecisionStatus', { status });
++  assert.match(html, /aria-label="报价处理结果"/);
++  assert.ok(!html.includes('已接受') && !html.includes('已拒绝') && !html.includes('ph-'));
++});
++for (const [status, label, icon] of [[1, '已接受 · 已锁定', 'check-circle'], [2, '已拒绝 · 已失效', 'x-circle']]) test(`confirmed status ${status}: exact result and library icon`, () => {
++  const html = render('QuoteDecisionStatus', { status });
++  assert.ok(html.includes(label) && html.includes(`ph-${icon}`));
++});
++test('both buyer and seller share identical row frame, metrics and status', () => {
++  for (const title of ['卖方A · 报价1', '我的报价 · 报价1']) {
++    const html = render('QuoteConditionRow', { title, timestamp: '2026/09/23 16:56:14', status: 0, items: [{ label: '已更改', value: '1项' }], actions: React.createElement('button', null, '查看更改参数') });
++    assert.match(html, /class="quote-condition-row"/); assert.ok(!html.includes('待买方处理'));
++    assert.ok(html.includes('quote-condition-metrics') && html.includes('quote-condition-actions'));
++  }
++});
++test('selected quote border and single four-column trade panel', () => {
++  assert.ok(render('QuoteConditionRow', { title: '报价2', timestamp: '', status: 1, items: [], actions: null }).includes('is-selected'));
++  const html = render('QuoteTradeInfo', { seller: '卖方B · 报价2', status: '已接受并锁定', feedStatus: '等待喂价', price: '', currency: 'CNY' });
++  for (const label of ['报价状态', '喂价状态', '初始成交价格', '计价币种']) assert.equal(html.split(label).length - 1, 1);
++  assert.ok(html.includes('CNY') && !html.includes('0 CNY'));
++});
++test('page integration preserves gating, details, and conditional trade information', () => {
++  const page = fs.readFileSync(path.join(prefix, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
++  assert.equal((page.match(/<QuoteConditionRow/g) || []).length, 3);
++  assert.ok(page.includes('status={Number(quote.status ?? 0)}') && page.includes('status={Number(order.quoteStatus ?? 0)}'));
++  assert.ok(page.includes('acceptedBuyerQuote ? <QuoteTradeInfo') && page.includes('Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
++  assert.ok(page.includes('busy || openOrderExpired || !quoteLifecycle.canBuyerAct'));
++  assert.ok(page.includes('handleConfirmTradeAfterInitialFeed(order)') && page.includes('handleRejectTradeAfterInitialFeed(order)'));
++  assert.ok(page.includes('quoteChangeOpen ? (') && page.includes('sellerQuoteDetailsOpen ? ('));
++});
++test('baseline pending quote incorrectly displays its lifecycle badge/status cells', () => {
++  const old = fs.readFileSync('.tmp-deploy/quote-design-20261004/original/MyOrders.root.tsx', 'utf8');
++  assert.ok(old.includes('{quoteLifecycle.quoteStatus}') && old.includes("{ label: '报价状态', value: quoteLifecycle.quoteStatus }"));
++  console.log('BASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank');
++});

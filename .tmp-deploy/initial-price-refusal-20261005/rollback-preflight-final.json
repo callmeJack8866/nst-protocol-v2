@@ -1,0 +1,15 @@
+{
+  "label": "rollback-preflight-final",
+  "command": "powershell.exe",
+  "args": [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    ".tmp-deploy/initial-price-refusal-20261005/rollback.ps1"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "ROLLBACK_PREFLIGHT_OK: no workspace or chain changes\r\n",
+  "stderr": "",
+  "exitStatus": 0
+}

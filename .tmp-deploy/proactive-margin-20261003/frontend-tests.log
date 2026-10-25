@@ -1,0 +1,16 @@
+✔ holding net PnL is floating PnL less the displayed fee total (0.7653ms)
+✔ fee total uses the same components as the holding fee table (0.8229ms)
+✔ normal and margin-call sellers can add without waiting for the reader (0.9827ms)
+✔ option buyers have no margin account, including stale reader allowances (0.1809ms)
+✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.192ms)
+✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1657ms)
+✔ countdown ticks from a timestamp and clamps at zero (2.128ms)
+✔ normal, missing deadline and pending-feed states stay distinct (0.1845ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 277.6566

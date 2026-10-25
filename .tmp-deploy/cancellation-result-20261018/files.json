@@ -1,0 +1,31 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "7a6ba552e075505644eda85c59406f47979a5b650d21e2d894b8dbe8c76e2225",
+      "after": "44c15b692f0221e1113dea73dee0a2ca204cba9e647483adeac74a7f3750af95"
+    },
+    {
+      "file": "frontend/src/services/cancellationResult.ts",
+      "before": null,
+      "after": "c824897531014b3c6c5df000c5382aefde331e222e3ce8e5b028c45450d73afd"
+    },
+    {
+      "file": "frontend/src/components/CancellationResultCard.tsx",
+      "before": null,
+      "after": "9571e9c79c962a69f0d476e9f9fc0e29b0832e1d7dc64aa44b4727af372d3429"
+    },
+    {
+      "file": "test/cancellation-result.test.cjs",
+      "before": null,
+      "after": "3748642a97aeecbe570f2a41fc5f7dc3fd35b78450d13b9d1c291fd014159ae1"
+    },
+    {
+      "file": "frontend/src/components/OrderDetailModal.tsx",
+      "before": "f7c6e1578d58f13b266a29fdb3e73c219509e492664748cccbe560ecca087a0b",
+      "after": "6574bf463d959c51d5c30b5d5402c081a7b7d2f26c7db063b9c4514edab79970"
+    }
+  ],
+  "packageHash": "57401e05d74816bd3c22f9f04bd4aa4550ba4262aec7c4c343cb1e6bf70598e8",
+  "scope": "Five task files only; no deployment package; existing dirty baseline preserved"
+}

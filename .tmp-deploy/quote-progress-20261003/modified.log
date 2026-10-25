@@ -1,0 +1,1 @@
+{"mode":"modified","input":{"order":{"status":2,"strikePrice":65000},"quote":{"quoteId":122,"status":4,"premiumRate":500,"expiresAt":1790539271},"now":1790535817},"output":{"quoteStatus":"已取消","feedStatus":"未开始","canBuyerAct":false,"selected":false,"locked":false}}

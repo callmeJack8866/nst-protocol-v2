@@ -1,0 +1,617 @@
+diff --git a/contracts/core/OptionsSettlement.sol b/contracts/core/OptionsSettlement.sol
+index 946942c0..6e6ba6df 100644
+--- a/contracts/core/OptionsSettlement.sol
++++ b/contracts/core/OptionsSettlement.sol
+@@ -49,6 +49,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
+ 
+     // ==================== Custom Errors ====================
+     error AmountMustBePositive();
++    error AdditionalMarginBelowMinimum();
+     error ArbitrationWindowClosed();
+     error CannotInitiateArbitration();
+     error CannotWithdrawBelowInitialMargin();
+@@ -519,6 +520,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
+         if (msg.sender != order.seller) revert NotSeller();
+         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+ 
++        uint256 minimumAmount = (order.notionalUSDT * order.sellerAdditionalMarginRate + 9999) / 10000;
++        if (amount < minimumAmount) revert AdditionalMarginBelowMinimum();
++
+         uint256 oldMargin = order.currentMargin;
+         uint256 newMargin = order.currentMargin + amount;
+         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
+diff --git a/contracts/core/OptionsSettlementExerciseV2.sol b/contracts/core/OptionsSettlementExerciseV2.sol
+index 7b2f8c97..1bb6c51d 100644
+--- a/contracts/core/OptionsSettlementExerciseV2.sol
++++ b/contracts/core/OptionsSettlementExerciseV2.sol
+@@ -48,6 +48,7 @@ contract OptionsSettlementExerciseV2 is IOptionsSettlementExerciseV2, Initializa
+ 
+     // ==================== Custom Errors ====================
+     error AmountMustBePositive();
++    error AdditionalMarginBelowMinimum();
+     error ArbitrationWindowClosed();
+     error CannotInitiateArbitration();
+     error CannotWithdrawBelowInitialMargin();
+@@ -415,6 +416,9 @@ contract OptionsSettlementExerciseV2 is IOptionsSettlementExerciseV2, Initializa
+         if (msg.sender != order.seller) revert NotSeller();
+         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
+ 
++        uint256 minimumAmount = (order.notionalUSDT * order.sellerAdditionalMarginRate + 9999) / 10000;
++        if (amount < minimumAmount) revert AdditionalMarginBelowMinimum();
++
+         uint256 oldMargin = order.currentMargin;
+         uint256 newMargin = order.currentMargin + amount;
+         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
+diff --git a/hardhat.config.ts b/hardhat.config.ts
+index 426d7752..7fc0fc6d 100644
+--- a/hardhat.config.ts
++++ b/hardhat.config.ts
+@@ -13,8 +13,7 @@ const BSCSCAN_API_KEY = process.env.BSCSCAN_API_KEY || "";
+ 
+ const config: HardhatUserConfig = {
+   solidity: {
+-    version: "0.8.20",
+-    settings: {
++    compilers: [{ version: "0.8.20", settings: {
+       optimizer: {
+         enabled: true,
+         runs: 1,
+@@ -23,7 +22,20 @@ const config: HardhatUserConfig = {
+       metadata: {
+         bytecodeHash: "none",
+       },
+-    },
++    } }],
++    overrides: {
++      // BSC Testnet PUSH0 support is verified by a read-only creation eth_call.
++      // Scope this size reduction to the settlement implementation being upgraded.
++      "contracts/core/OptionsSettlementExerciseV2.sol": {
++        version: "0.8.20",
++        settings: {
++          optimizer: { enabled: true, runs: 1 },
++          viaIR: true,
++          evmVersion: "shanghai",
++          metadata: { bytecodeHash: "none" },
++        },
++      },
++    },
+   },
+   networks: {
+     hardhat: {
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 0b078bcc..2b1e173c 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -1,6 +1,7 @@
+ ﻿import { type ReactNode, useEffect, useMemo, useState } from 'react';
+ import { useCallback, useRef } from 'react';
+ import { getMarginCountdown } from '../utils/marginCountdown';
++import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+@@ -1558,6 +1559,17 @@ function buildMarginRecordRows(marginRecords: HoldingMarginRecord[]) {
+     });
+ }
+ 
++function getRiskAdjustedMarginAmount(order: any, side: 'buyer' | 'seller') {
++  const current = toNumber(side === 'buyer' ? order.buyerCurrentMargin : order.currentMargin);
++  const strike = toNumber(order.strikePrice);
++  const adjustedStrike = order.dividendAdjustment ? Math.max(0, strike - toNumber(order.dividendAmount)) : strike;
++  const { floating } = calculatePositionPnl({
++    side, notionalAmount: toNumber(order.notionalUSDT), strikePrice: adjustedStrike,
++    marketPrice: toNumber(order.lastFeedPrice), direction: Number(order.direction || 0), premiumAmount: 0,
++  });
++  return Math.max(0, current + floating);
++}
++
+ function getHoldingRiskStatus(order: any, status: number, side: 'buyer' | 'seller'): HoldingRiskStatus {
+   if (
+     status === ORDER_STATUS.WAITING_FINAL_FEED ||
+@@ -1569,7 +1581,7 @@ function getHoldingRiskStatus(order: any, status: number, side: 'buyer' | 'selle
+     return 'locked';
+   }
+ 
+-  const currentMargin = side === 'buyer' ? order.buyerCurrentMargin : order.currentMargin;
++  const currentMargin = getRiskAdjustedMarginAmount(order, side);
+   const marginRate = Number(side === 'buyer' ? order.buyerMaintenanceMarginRate : order.sellerMaintenanceMarginRate || order.minMarginRate || 0);
+   const liquidationRate = Number(side === 'buyer' ? order.buyerLiquidationMarginRate : order.sellerLiquidationMarginRate || 0);
+   const currentRate = toNumber(order.notionalUSDT) ? (toNumber(currentMargin) / toNumber(order.notionalUSDT)) * 10000 : 0;
+@@ -2207,7 +2219,8 @@ function buildHoldingSideSnapshot(
+     notionalAmount: toNumber(order.notionalUSDT),
+     currentMarginAmount,
+     initialMarginAmount,
+-    currentMarginRateBp: riskSnapshot ? normalizeBasisPoints(riskSnapshot.currentMarginRateBp) : undefined,
++    currentMarginRateBp: riskSnapshot ? normalizeBasisPoints(riskSnapshot.currentMarginRateBp)
++      : toNumber(order.notionalUSDT) > 0 ? getRiskAdjustedMarginAmount(order, side) * 10000 / toNumber(order.notionalUSDT) : 0,
+     marginCallRateBp: normalizeBasisPoints(marginCallRate),
+     liquidationRateBp: normalizeBasisPoints(liquidationRate),
+   });
+@@ -2229,7 +2242,9 @@ function buildHoldingSideSnapshot(
+     riskStatusText: getRiskStatusText(riskStatus),
+     countdown: deadline > 0 ? formatCountdownToTimestamp(deadline, Math.floor(Date.now() / 1000)) : '--',
+     requiredToMarginCallLine:
+-      riskStatus === 'margin_call' ? (riskSnapshot ? formatMoney(riskSnapshot.requiredToMarginCallLine) : calcRequiredToLine(order, currentMargin, marginCallRate)) : riskStatus === 'pending_feed_confirm' ? '待动态喂价确认' : '--',
++      riskStatus === 'margin_call' || riskStatus === 'margin_call_timeout'
++        ? (riskSnapshot && riskStatus !== 'margin_call_timeout' ? formatMoney(riskSnapshot.requiredToMarginCallLine) : calcRequiredToLine(order, getRiskAdjustedMarginAmount(order, side), marginCallRate))
++        : riskStatus === 'pending_feed_confirm' ? '待动态喂价确认' : '--',
+     withdrawableMargin: riskStatus === 'normal' ? formatMoney(withdrawableAmount) : '$0',
+     notionalAmount: marginRiskMetrics.notionalAmount,
+     initialMarginAmount,
+@@ -2285,11 +2300,12 @@ function buildHoldingSnapshot(
+   const canDynamicFeed = hasViewerRiskSnapshot
+     ? Boolean(viewerRiskSnapshot?.canDynamicFeed)
+     : status === ORDER_STATUS.LIVE;
+-  const canWithdraw = hasViewerRiskSnapshot ? Boolean(viewerRiskSnapshot?.canWithdrawMargin) : false;
+-  const canAdd = hasViewerRiskSnapshot ? Boolean(viewerRiskSnapshot?.canAddMargin) : false;
++  const canWithdraw = hasMarginAccount(Number(order.contractStructure || 0), viewerSide)
++    && hasViewerRiskSnapshot && Boolean(viewerRiskSnapshot?.canWithdrawMargin);
++  const canAdd = canAddPositionMargin(status, Number(order.contractStructure || 0), viewerSide, myRisk);
+   const buttonStatusText = hasViewerRiskSnapshot
+     ? viewerRiskSnapshot?.buttonStatus || `动态喂价 ${formatBooleanStatus(canDynamicFeed)} / 提取保证金 ${formatBooleanStatus(canWithdraw)} / 追加保证金 ${formatBooleanStatus(canAdd)}`
+-    : '等待后端/reader 返回按钮状态';
++    : `追加按链上持仓状态校验；提取等待 reader 确认`;
+ 
+   const hint =
+     myRisk === 'margin_call'
+@@ -2336,7 +2352,7 @@ function buildHoldingSnapshot(
+     canAddMargin: canAdd,
+     buttonStatusSource: hasViewerRiskSnapshot ? 'reader' : 'missing',
+     buttonStatusText,
+-    dynamicFeedHighlighted: hasViewerRiskSnapshot ? Boolean(viewerRiskSnapshot?.needDynamicFeedConfirm) : false,
++    dynamicFeedHighlighted: myRisk === 'pending_feed_confirm',
+     exerciseInitiator,
+     finalFeedSubmittedAt: Number(latestSuccessfulFinalFeed?.createdAt || 0),
+     contractRows: [
+@@ -3979,6 +3995,7 @@ function HoldingOrderPanels({
+     (snapshot.counterSide.riskStatus === 'margin_call_timeout' || snapshot.counterSide.riskStatus === 'liquidation');
+   const buyerExerciseReady = getExerciseReady(order, currentTime) || counterpartyDefaultExercise;
+   const waitingButtonStatus = snapshot.buttonStatusSource === 'missing';
++  const viewerHasMarginAccount = hasMarginAccount(Number(order.contractStructure || 0), viewerSide);
+   const orderStatus = getStatusValue(order);
+   const awaitingSellerConfirmation = orderStatus === ORDER_STATUS.MATCHED;
+   const waitingInitialFeed = orderStatus === ORDER_STATUS.WAITING_INITIAL_FEED;
+@@ -4012,9 +4029,11 @@ function HoldingOrderPanels({
+               : awaitingSellerConfirmation
+                 ? 'Feed 已回传锚定标的价格，等待卖方确认或拒绝。'
+                 : '等待初始喂价请求。';
+-  const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => side.riskStatus === 'margin_call' || side.riskStatus === 'margin_call_timeout');
++  const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => ['margin_call', 'margin_call_timeout', 'pending_feed_confirm'].includes(side.riskStatus));
+   const marginAlertText = activeMarginCallSide
+-    ? `${activeMarginCallSide.identityLabel}当前追保状态：追保中，当前追保额度 ${activeMarginCallSide.requiredToMarginCallLine}，需追加 ${activeMarginCallSide.requiredToMarginCallLine} 方可恢复至追保线。`
++    ? activeMarginCallSide.riskStatus === 'pending_feed_confirm'
++      ? `${activeMarginCallSide.identityLabel}保证金已达到追保线，等待动态喂价确认；原追保倒计时保持不变。`
++      : `${activeMarginCallSide.identityLabel}当前追保状态：追保中，当前追保额度 ${activeMarginCallSide.requiredToMarginCallLine}，需追加 ${activeMarginCallSide.requiredToMarginCallLine} 方可恢复至追保线。`
+     : snapshot.statusHint;
+   if (marginDetailOpen) {
+     return (
+@@ -4119,7 +4138,7 @@ function HoldingOrderPanels({
+             </div>
+             <div className={`mt-1 text-xs ${activeMarginCallSide ? 'text-orange-200' : 'text-muted-foreground'}`}>{marginAlertText}</div>
+           </div>
+-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
++          <div className={`grid grid-cols-2 gap-2 ${viewerHasMarginAccount ? 'sm:grid-cols-4' : ''}`}>
+             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(true)}>保证金详情</ActionButton>
+             <ActionButton
+               size="sm"
+@@ -4129,7 +4148,7 @@ function HoldingOrderPanels({
+             >
+               动态喂价
+             </ActionButton>
+-            <ActionButton
++            {viewerHasMarginAccount ? <><ActionButton
+               size="sm"
+               variant="ghost"
+               onClick={() => onOpenMargin('withdraw', viewerSide)}
+@@ -4140,10 +4159,10 @@ function HoldingOrderPanels({
+             <ActionButton
+               size="sm"
+               onClick={() => onOpenMargin('add', viewerSide)}
+-              disabled={busy || waitingButtonStatus || !snapshot.canAddMargin}
++              disabled={busy || !snapshot.canAddMargin}
+             >
+               追加保证金
+-            </ActionButton>
++            </ActionButton></> : null}
+           </div>
+         </div>
+         <div className="grid grid-cols-2 gap-3">
+@@ -4371,6 +4390,10 @@ export function MyOrders() {
+   const [marginSide, setMarginSide] = useState<'buyer' | 'seller'>('seller');
+   const [marginOrderId, setMarginOrderId] = useState<number | null>(null);
+   const [marginAmount, setMarginAmount] = useState('');
++  const marginSubmitInFlight = useRef(false);
++  const riskReadVersion = useRef(0);
++  const confirmedMarginBlock = useRef(0);
++  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; }, [account, chainId]);
+   const [readOrderVersions, setReadOrderVersions] = useState<Record<string, string>>({});
+   const activeOrdersAccountRef = useRef('');
+   const baseOrdersReadyAccountRef = useRef('');
+@@ -4991,6 +5014,7 @@ export function MyOrders() {
+     let cancelled = false;
+ 
+     const loadRiskSnapshots = async () => {
++      const readVersion = riskReadVersion.current;
+       if (!isConnected || !chainId || !activeHoldingOrderIdsKey) {
+         setRiskSnapshotsByOrder({});
+         return;
+@@ -5011,20 +5035,23 @@ export function MyOrders() {
+ 
+       try {
+         const reader = new Contract(readerAddress, MarginRiskReaderABI, readProvider);
++        const blockTag = Math.max(await readProvider.getBlockNumber(), confirmedMarginBlock.current);
+         const results = await Promise.allSettled(
+           Array.from(new Set(orderIds)).map(async (orderId) => {
+             const [buyer, seller] = await Promise.all([
+-              reader.getMarginRiskSnapshot(orderId, true),
+-              reader.getMarginRiskSnapshot(orderId, false),
++              reader.getMarginRiskSnapshot(orderId, true, { blockTag }),
++              reader.getMarginRiskSnapshot(orderId, false, { blockTag }),
+             ]);
+             return [orderId, { buyer: normalizeRiskSnapshot(buyer), seller: normalizeRiskSnapshot(seller) }] as const;
+           })
+         );
+         const entries = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+-        if (!cancelled) setRiskSnapshotsByOrder(Object.fromEntries(entries));
++        if (!cancelled && readVersion === riskReadVersion.current) {
++          setRiskSnapshotsByOrder((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
++        }
+       } catch (err) {
+         console.error('Failed to load holding risk snapshots:', err);
+-        if (!cancelled) setRiskSnapshotsByOrder({});
++        // Preserve the latest successful snapshot when a refresh RPC read fails.
+       }
+     };
+ 
+@@ -5770,6 +5797,9 @@ export function MyOrders() {
+   };
+ 
+   const openMarginModal = (orderId: number, action: 'add' | 'withdraw', side: 'buyer' | 'seller') => {
++    const order = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === orderId);
++    if (!order || !hasMarginAccount(Number(order.contractStructure || 0), side)) return;
++    if (getOrderSide(order, account) !== side || getStatusValue(order) !== ORDER_STATUS.LIVE) return;
+     setMarginOrderId(orderId);
+     setMarginAction(action);
+     setMarginSide(side);
+@@ -5777,30 +5807,68 @@ export function MyOrders() {
+     setMarginModalOpen(true);
+   };
+ 
++  const marginOrder = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === marginOrderId);
++  const marginMinimum = marginSide === 'seller' && marginOrder
++    ? toNumber(marginOrder.notionalUSDT) * Number(marginOrder.sellerAdditionalMarginRate || 0) / 10000 : 0;
++  const marginAmountValid = /^\d+(\.\d*)?$/.test(marginAmount) && Number(marginAmount) > 0
++    && (marginAction !== 'add' || marginSide !== 'seller' || Number(marginAmount) >= marginMinimum);
++
+   const handleMarginSubmit = async () => {
+-    if (!marginOrderId || !marginAmount || Number(marginAmount) <= 0) return;
++    if (!marginOrderId || !marginAmountValid || marginSubmitInFlight.current || !marginOrder
++      || !hasMarginAccount(Number(marginOrder.contractStructure || 0), marginSide)
++      || getOrderSide(marginOrder, account) !== marginSide || getStatusValue(marginOrder) !== ORDER_STATUS.LIVE) return;
++    marginSubmitInFlight.current = true;
++    const accountKey = `${chainId || targetChain.chainId}:${account?.toLowerCase()}`;
+     try {
+       setWorkingOrderId(marginOrderId);
++      let receipt;
+       if (marginAction === 'add') {
+         if (marginSide === 'buyer') {
+-          await addBuyerMargin(marginOrderId, marginAmount);
++          receipt = await addBuyerMargin(marginOrderId, marginAmount);
+         } else {
+-          await addMargin(marginOrderId, marginAmount);
++          receipt = await addMargin(marginOrderId, marginAmount);
+         }
+         showToast('success', '保证金已追加');
+       } else {
+         if (marginSide === 'buyer') {
+-          await withdrawBuyerExcessMargin(marginOrderId, marginAmount);
++          receipt = await withdrawBuyerExcessMargin(marginOrderId, marginAmount);
+         } else {
+-          await withdrawExcessMargin(marginOrderId, marginAmount);
++          receipt = await withdrawExcessMargin(marginOrderId, marginAmount);
+         }
+         showToast('success', '超额保证金已提取');
+       }
+       setMarginModalOpen(false);
++      if (receipt?.blockNumber && activeOrdersAccountRef.current === accountKey) {
++        confirmedMarginBlock.current = Math.max(confirmedMarginBlock.current, receipt.blockNumber);
++        riskReadVersion.current += 1;
++        try {
++          const freshOrder = await getOrder(marginOrderId, receipt.blockNumber);
++          if (activeOrdersAccountRef.current !== accountKey) return;
++          const update = (previous: any[]) => previous.map((item) => Number(item.orderId) === marginOrderId
++            ? mergeAuthoritativeOrderSnapshot(item, freshOrder) : item);
++          setBuyerOrders(update);
++          setSellerOrders(update);
++          const readerAddress = getContractAddresses(chainId || targetChain.chainId).MarginRiskReader;
++          if (readerAddress) {
++            const reader = new Contract(readerAddress, MarginRiskReaderABI, readProvider);
++            const [buyer, seller] = await Promise.all([
++              reader.getMarginRiskSnapshot(marginOrderId, true, { blockTag: receipt.blockNumber }),
++              reader.getMarginRiskSnapshot(marginOrderId, false, { blockTag: receipt.blockNumber }),
++            ]);
++            if (activeOrdersAccountRef.current === accountKey) {
++              setRiskSnapshotsByOrder((previous) => ({ ...previous, [marginOrderId]: { buyer: normalizeRiskSnapshot(buyer), seller: normalizeRiskSnapshot(seller) } }));
++            }
++          }
++        } catch (syncError) {
++          console.warn('Margin transaction confirmed; state synchronization will retry:', syncError);
++          showToast('warning', '保证金操作已上链，最新状态同步中；无需重复提交。');
++        }
++      }
+       refreshOrders();
+     } catch (err: any) {
+       showToast('error', err?.reason || err?.message || '保证金操作失败');
+     } finally {
++      marginSubmitInFlight.current = false;
+       setWorkingOrderId(null);
+     }
+   };
+@@ -7108,7 +7176,7 @@ export function MyOrders() {
+                       </ActionButton>
+                     ) : null}
+ 
+-                    {!isSellerOrder && status === ORDER_STATUS.LIVE && !holdingSnapshot ? (
++                    {!isSellerOrder && Number(order.contractStructure || 0) !== 0 && status === ORDER_STATUS.LIVE && !holdingSnapshot ? (
+                       <>
+                         <ActionButton onClick={() => openMarginModal(orderId, 'add', 'buyer')} disabled={busy}>
+                           追加买方保证金
+@@ -7200,18 +7268,24 @@ export function MyOrders() {
+         ) : null}
+       </Modal>
+ 
+-      <Modal open={marginModalOpen} title={`${marginSide === 'buyer' ? '买方' : '卖方'}${marginAction === 'add' ? '追加保证金' : '提取超额保证金'}`} onClose={() => setMarginModalOpen(false)}>
++      <Modal open={marginModalOpen} title={`${marginSide === 'buyer' ? '买方' : '卖方'}${marginAction === 'add' ? '追加保证金' : '提取超额保证金'}`} onClose={() => { if (workingOrderId !== marginOrderId) setMarginModalOpen(false); }}>
+         <div className="space-y-4">
+           <div className="text-sm text-muted-foreground">
+             {marginAction === 'add' ? '输入本次需要追加的保证金额度。' : '仅可提取超出当前保证金底线的余额。'}
+           </div>
+-          <input className="nst-input" value={marginAmount} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
++          {marginAction === 'add' && marginSide === 'seller' ? (
++            <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
++              <div>单次最低追加：{marginMinimum > 0 ? `${marginMinimum.toLocaleString(undefined, { maximumFractionDigits: 18 })} USDT（名义本金 × ${formatPercentFromBp(marginOrder?.sellerAdditionalMarginRate)}）` : '大于 0 USDT'}</div>
++              <div className="mt-2 text-xs text-muted-foreground">正常持仓也可主动追加。按成交订单最低值执行，不设剩余差额例外；追保期间补款不重置倒计时，补足后仍需动态喂价确认。</div>
++            </div>
++          ) : null}
++          <input className="nst-input" value={marginAmount} disabled={workingOrderId === marginOrderId} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
+           <div className="grid grid-cols-2 gap-3">
+-            <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)}>
++            <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)} disabled={workingOrderId === marginOrderId}>
+               取消
+             </ActionButton>
+-            <ActionButton onClick={handleMarginSubmit} disabled={!marginAmount || Number(marginAmount) <= 0}>
+-              确认提交
++            <ActionButton onClick={handleMarginSubmit} disabled={!marginAmountValid || workingOrderId === marginOrderId}>
++              {workingOrderId === marginOrderId ? '处理中...' : '确认提交'}
+             </ActionButton>
+           </div>
+         </div>
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 14a58135..3491f9cf 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -10,6 +10,7 @@ import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/o
+ import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
++import { minimumAdditionalMargin } from '../utils/marginActions';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+@@ -108,10 +109,11 @@ const withAssetCategory = (order: unknown, assetCategory: unknown): any => {
+     return { ...indexedFields, ...namedFields, assetCategory: String(assetCategory || '') };
+ };
+ 
+-const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number) => {
++const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number, blockTag?: number) => {
++    const overrides = blockTag === undefined ? {} : { blockTag };
+     for (let attempt = 0; attempt < 3; attempt++) {
+         try {
+-            const result = await readOptionsCore.getOrderWithAssetCategory(orderId);
++            const result = await readOptionsCore.getOrderWithAssetCategory(orderId, overrides);
+             return withAssetCategory(result.order ?? result[0], result.assetCategory ?? result[1]);
+         } catch (err) {
+             if (!isTransientRpcReadError(err) || attempt === 2) break;
+@@ -123,7 +125,7 @@ const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: nu
+     // base order instead of failing the entire active-order refresh.
+     for (let attempt = 0; attempt < 3; attempt++) {
+         try {
+-            const order = await readOptionsCore.getOrder(orderId);
++            const order = await readOptionsCore.getOrder(orderId, overrides);
+             return withAssetCategory(order, '');
+         } catch (err) {
+             if (!isTransientRpcReadError(err) || attempt === 2) throw err;
+@@ -307,6 +309,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
+ 
+ const getReadableContractError = (err: any) => {
+     const text = errorText(err);
++    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额低于成交订单的单次最低追加要求，请按名义本金与成交比例补足本次金额。';
+     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
+     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
+     if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
+@@ -731,10 +734,10 @@ export function useOptions() {
+         }
+     }, [account, getRuntimeContracts, getVaultManagerAddress]);
+ 
+-    const getOrder = useCallback(async (orderId: number) => {
++    const getOrder = useCallback(async (orderId: number, blockTag?: number) => {
+         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+         if (!readOptionsCore) throw new Error('Contract not initialized');
+-        return readOrderWithAssetCategory(readOptionsCore, orderId);
++        return readOrderWithAssetCategory(readOptionsCore, orderId, blockTag);
+     }, [optionsCore]);
+ 
+     const getBuyerOrders = useCallback(async () => {
+@@ -1510,8 +1513,11 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
+-            const decimals = await usdt.decimals();
++            const [decimals, order] = await Promise.all([usdt.decimals(), optionsCore.getOrder(orderId)]);
+             const amount = parseUnits(amountUSDT, decimals);
++            const minimum = minimumAdditionalMargin(BigInt(order.notionalUSDT), BigInt(order.sellerAdditionalMarginRate));
++            if (amount <= 0n) throw new Error('请输入大于 0 的追加金额。');
++            if (amount < minimum) throw new Error(`本次追加至少 ${formatUnits(minimum, decimals)} USDT；按成交订单最低追加比例执行，不设剩余差额例外。`);
+ 
+             const vaultAddr = getVaultManagerAddress();
+ 
+diff --git a/frontend/src/contracts/abis.ts b/frontend/src/contracts/abis.ts
+index f1f2d4b0..86dfd8aa 100644
+--- a/frontend/src/contracts/abis.ts
++++ b/frontend/src/contracts/abis.ts
+@@ -93,6 +93,7 @@ export const OptionsCoreABI = [
+ 
+ // OptionsSettlement ABI
+ export const OptionsSettlementABI = [
++    'error AdditionalMarginBelowMinimum()',
+     // Functions
+     'function DEFAULT_ADMIN_ROLE() view returns (bytes32)',
+     'function addBuyerMargin(uint256 orderId, uint256 amount)',
+diff --git a/frontend/src/utils/marginActions.ts b/frontend/src/utils/marginActions.ts
+new file mode 100644
+index e69de29b..64d38234 100644
+--- /dev/null
++++ b/frontend/src/utils/marginActions.ts
+@@ -0,0 +1,15 @@
++import { ORDER_STATUS } from '../constants/orderStatus.ts';
++
++export function hasMarginAccount(contractStructure: number, side: 'buyer' | 'seller') {
++  return side === 'seller' || contractStructure !== 0;
++}
++
++export function canAddPositionMargin(status: number, contractStructure: number, side: 'buyer' | 'seller', riskStatus: string) {
++  return status === ORDER_STATUS.LIVE
++    && hasMarginAccount(contractStructure, side)
++    && ['normal', 'margin_call', 'pending_feed_confirm'].includes(riskStatus);
++}
++
++export function minimumAdditionalMargin(notional: bigint, rateBp: bigint) {
++  return (notional * rateBp + 9999n) / 10000n;
++}
+diff --git a/frontend/src/utils/marginActions.test.ts b/frontend/src/utils/marginActions.test.ts
+new file mode 100644
+index e69de29b..aa084318 100644
+--- /dev/null
++++ b/frontend/src/utils/marginActions.test.ts
+@@ -0,0 +1,29 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { canAddPositionMargin, hasMarginAccount, minimumAdditionalMargin } from './marginActions.ts';
++
++test('normal and margin-call sellers can add without waiting for the reader', () => {
++  for (const risk of ['normal', 'margin_call', 'pending_feed_confirm']) {
++    assert.equal(canAddPositionMargin(4, 0, 'seller', risk), true);
++  }
++});
++test('option buyers have no margin account, including stale reader allowances', () => {
++  assert.equal(hasMarginAccount(0, 'buyer'), false);
++  assert.equal(canAddPositionMargin(4, 0, 'buyer', 'normal'), false);
++  assert.equal(hasMarginAccount(1, 'buyer'), true);
++  assert.equal(canAddPositionMargin(4, 1, 'buyer', 'normal'), true);
++});
++test('pre-trade, settlement, liquidation and timed-out margins stay closed', () => {
++  for (const status of [0, 1, 2, 3, 5, 6, 7, 8, 9]) {
++    assert.equal(canAddPositionMargin(status, 0, 'seller', 'normal'), false);
++  }
++  for (const risk of ['locked', 'margin_call_timeout', 'liquidation']) {
++    assert.equal(canAddPositionMargin(4, 0, 'seller', risk), false);
++  }
++});
++test('minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception', () => {
++  assert.equal(minimumAdditionalMargin(10000n * 10n ** 18n, 300n), 300n * 10n ** 18n);
++  assert.equal(minimumAdditionalMargin(1n, 1n), 1n);
++  assert.equal(minimumAdditionalMargin(10000n, 0n), 0n);
++  assert.equal(50n < minimumAdditionalMargin(10000n, 100n), true);
++});
+diff --git a/test/MarginRiskChain.test.ts b/test/MarginRiskChain.test.ts
+index 69ea0f12..97935092 100644
+--- a/test/MarginRiskChain.test.ts
++++ b/test/MarginRiskChain.test.ts
+@@ -191,7 +191,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+      */
+     async function createMatchedOrder(
+         oc: any, buyer: any, seller: any,
+-        notional = 10_000, marginRate = 3000, minMarginRate = 1000
++        notional = 10_000, marginRate = 3000, minMarginRate = 1000, additionalRate = 0
+     ) {
+         const exp = (await time.latest()) + 86400 * 30;
+         await oc.connect(buyer).createBuyerRFQ(
+@@ -214,7 +214,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             0                   // feedRule = NormalFeed
+         );
+         const orderId = Number(await oc.nextOrderId()) - 1;
+-        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
++        await oc.connect(seller).submitQuote(orderId, 500, marginRate, 0, 0, 0, 0, 0, 0, 0, 0, additionalRate, 0, 0, 0, 0, 0, 3, 10);
+         const quoteId = Number(await oc.nextQuoteId()) - 1;
+         await oc.connect(buyer).acceptQuote(quoteId);
+         return orderId;
+@@ -279,6 +279,69 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+         await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
+     }
+ 
++    describe("Proactive seller margin", function () {
++        it("adds margin during a normal LIVE position and updates vault and risk", async function () {
++            const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 300);
++            await makeOrderLive(optionsCore, admin, id);
++            const balance = await usdt.balanceOf(seller.address);
++            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).canAddMargin).to.equal(true);
++            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(300))).to.emit(optionsSettlement, "MarginChanged");
++            const order = await optionsCore.getOrder(id);
++            expect(order.currentMargin).to.equal(UNITS(1500));
++            expect(order.marginCallDeadline).to.equal(0);
++            expect(await usdt.balanceOf(seller.address)).to.equal(balance - UNITS(300));
++            const risk = await marginRiskReader.getMarginRiskSnapshot(id, false);
++            expect(risk.currentMargin).to.equal(UNITS(1500));
++            expect(risk.currentMarginRateBp).to.equal(1500);
++            expect(risk.riskStatus).to.equal(0);
++        });
++
++        it("enforces the negotiated minimum before any transfer", async function () {
++            const { optionsCore, optionsSettlement, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 300);
++            await makeOrderLive(optionsCore, admin, id);
++            const balance = await usdt.balanceOf(seller.address);
++            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(299)))
++                .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
++            expect(await usdt.balanceOf(seller.address)).to.equal(balance);
++            expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(1200));
++        });
++
++        it("keeps the original deadline after partial top-ups and insufficient Dynamic feed", async function () {
++            const { optionsCore, optionsSettlement, marginCallManager, marginRiskReader, admin, buyer, seller } = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 100);
++            await makeOrderLive(optionsCore, admin, id);
++            await optionsCore.connect(admin).updateOrderMargin(id, UNITS(950));
++            await marginCallManager.triggerMarginCall(id, false);
++            const deadline = (await optionsCore.getOrder(id)).marginCallDeadline;
++            await time.increase(60);
++            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
++            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
++            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
++            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(UNITS(150));
++            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
++            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(50)))
++                .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
++            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
++            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
++            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
++            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).riskStatus).to.equal(2);
++            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
++            expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(0);
++        });
++
++        it("allows positive deposits for zero-rate orders, but only from the seller in LIVE", async function () {
++            const { optionsCore, optionsSettlement, admin, buyer, seller } = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(optionsCore, buyer, seller);
++            await expect(optionsSettlement.connect(seller).addMargin(id, 1n)).to.be.revertedWithCustomError(optionsSettlement, "OrderNotLive");
++            await makeOrderLive(optionsCore, admin, id);
++            await expect(optionsSettlement.connect(buyer).addMargin(id, 1n)).to.be.revertedWithCustomError(optionsSettlement, "NotSeller");
++            await expect(optionsSettlement.connect(seller).addMargin(id, 0n)).to.be.revertedWithCustomError(optionsSettlement, "AmountMustBePositive");
++            await optionsSettlement.connect(seller).addMargin(id, 1n);
++        });
++    });
++
+     // ==================== 公式验证 ====================
+     describe("minRequired 公式 — notionalUSDT * minMarginRate / 10000", function () {
+         it("triggerMarginCall 使用正确公式阻止充足保证金的订单", async function () {

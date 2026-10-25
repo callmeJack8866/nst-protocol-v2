@@ -1,0 +1,11 @@
+{
+  "label": "artifact-rehearsal",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/seller-create-20261010/rehearse.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "PATCH_REPLAY_AND_ROLLBACK_VERIFIED files=4 reopenedArtifactTests=12\nLOCAL_ROLLBACK_VERIFIED: previous dirty source state restored; no live changes\r\n",
+  "stderr": "",
+  "exit": 0
+}

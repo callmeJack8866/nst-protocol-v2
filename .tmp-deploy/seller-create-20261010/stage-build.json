@@ -1,0 +1,13 @@
+{
+  "label": "stage-build",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/vite/bin/vite.js",
+    "build",
+    ".tmp-deploy/seller-create-20261010/stage/frontend"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "vite v7.3.0 building client environment for production...\ntransforming...\n✓ 303 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DYrYdeDp.css            99.89 kB │ gzip:  16.13 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-D9Iu1ow6.js          1,225.63 kB │ gzip: 363.79 kB\n✓ built in 14.24s\n",
+  "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+  "exit": 0
+}

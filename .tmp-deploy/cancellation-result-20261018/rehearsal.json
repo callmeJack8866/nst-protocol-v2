@@ -1,0 +1,13 @@
+{
+  "command": "E:/nodejs/node.exe",
+  "args": [
+    ".tmp-deploy/cancellation-result-20261018/rehearse.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "inputs": {
+    "CANCELLATION_SOURCE_PREFIX": ""
+  },
+  "stdout": "FOUR_ROLES_REPLAY_ROLLBACK_REOPEN_VERIFIED files=5 reopenedTests=28\n",
+  "stderr": "",
+  "exit": 0
+}

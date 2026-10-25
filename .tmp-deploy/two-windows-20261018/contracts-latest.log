@@ -1,0 +1,835 @@
+
+
+  FeedProtocol
+    部署
+      1) protocol-only initial creation starts the same deadline and rejects duplicate fees
+      2) dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice
+      3) charges buyer and seller 1.5 USDT each exactly once when initial feed is requested
+      4) does not charge either party when the seller has not authorized the initial feed fee
+      5) Config 地址正确
+      6) nextRequestId 初始为 1
+    喂价员注册
+      7) 满足最低质押可注册
+      8) 低于最低质押 revert
+      9) 重复注册 revert
+      10) 追加质押
+    档位配置
+      11) Tier 5-3 正确
+      12) Tier 7-5 正确
+      13) Tier 10-7 正确
+    喂价提交→聚合→Finalize→回调
+      14) 5 个喂价员提交后自动 finalize，中位数正确
+      √ 历史订单保留偶数个提交取平均中位数及原截止规则 (717ms)
+      15) emit FeedSubmitted 和 FeedFinalized 事件
+      16) 重复提交 revert
+      17) price=0 revert
+    喂价拒绝
+      18) 活跃喂价员可以拒绝，计入 rejectedFeeds
+      19) 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3）
+      20) 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized
+      21) reject 也计入 submittedCount
+    finalizeFeed 安全加固
+      22) deadline 前外部调用 finalizeFeed 被拒绝
+      23) 有效报价数不足 effectiveFeeds 时 finalize 被拒绝
+      24) 新初始请求即使满足门槛也禁止截止后回传
+    Finalize → OptionsCore 回调
+      25) rejects expired initial external consensus even from the official operator
+      26) finalizes active feeder consensus and updates the order
+      27) 初始喂价完成后 OptionsCore 订单状态变为 LIVE
+    Seller final feed margin grace
+      28) records a charged failed final feed when seller margin is insufficient
+      29) blocks buyer final feed during seller top-up grace and allows it after timeout
+      30) blocks final feed requests while a margin-call countdown is active
+    Feed failure rollback
+      31) marks a final feed as failed and rolls the order back to LIVE
+      32) marks a new initial feed failed and cancels instead of relocking the RFQ
+
+  BSC Testnet dynamic 1/1 tier
+    √ keeps old enum values and all three tier configurations unchanged (180ms)
+    √ requires admin, exactly 1/1 and 1 USDT, and BSC Testnet (173ms)
+    - one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked
+    √ rejects unconfigured 1/1 and non-dynamic uses (157ms)
+
+  FinalFeedTimeBasis — 终轮喂价时间基准
+    earlyExercise 写入 finalFeedRequestedAt
+      √ earlyExercise 后 finalFeedRequestedAt 等于 block.timestamp (782ms)
+    onFeedRequested(Final) 写入 finalFeedRequestedAt
+      √ FeedProtocol 路径请求终轮喂价后 finalFeedRequestedAt 被写入
+    权限控制
+      √ 非 SETTLEMENT_ROLE 不能调用 updateOrderFinalFeedRequestedAt
+    字段不被其他操作意外覆盖
+      √ processFeedCallback(Final) 不会覆盖已写入的 finalFeedRequestedAt
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Initial feed timeout phase separation
+INITIAL_REFUSAL_FUNDS_OK margin=10 rejectionFee=0.15 refund=9.85 initialServiceBuyer=1.5 initialServiceSeller=1.5 duplicateCharge=0
+      √ separates the existing initial Feed service fee from the 1.5% seller rejection charge (844ms)
+      √ protects #213-style callback at +572 and permits confirmation after +600
+      √ protects a successful price callback at deadline offset 599
+      √ protects a successful price callback at deadline offset 600
+      √ refunds a genuinely missing feed once, rejects repeats and late callbacks
+      √ does not allow cancellation exactly at accepted + deadline
+      √ ignores a stale initial failure after a valid price callback
+    Proactive seller margin
+REPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline
+      √ #216 replay: 6.80 to 7.21, minimum deposit credited, original timer retained, dynamic feed restores risk (55ms)
+      √ adds margin during a normal LIVE position and updates vault and risk
+      √ enforces the negotiated minimum before any transfer
+      √ keeps the original deadline after partial top-ups and insufficient Dynamic feed (58ms)
+      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE
+    minRequired 公式 — notionalUSDT * minMarginRate / 10000
+      √ triggerMarginCall 使用正确公式阻止充足保证金的订单
+      √ 旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）
+    链路A — 动态喂价后触发追保
+      √ reader uses latest valid feed PnL when calculating seller margin rate
+      √ triggerMarginCall uses latest valid feed PnL instead of raw seller margin
+      √ 动态喂价后保证金不足 → emit DynamicFeedMarginAlert
+      √ 动态喂价后可链上触发追保 → emit MarginCallTriggered (50ms)
+      √ 保证金充足时动态喂价 → 不 emit DynamicFeedMarginAlert
+    链路B — 补保证金后恢复
+      √ 追保触发后，卖方补足保证金 → 等待动态喂价确认后清零 (58ms)
+      √ 补保证金不足 → marginCallDeadline 仍有效
+    链路D — 买方追保运行时状态
+      √ buyer margin call opens below maintenance line and clears only after dynamic feed confirmation (43ms)
+      √ does not open buyer margin-call countdown at or below liquidation line
+    链路C — 超时强平
+      √ 追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED
+      √ deadline 未到 → forceLiquidateMarginCall revert
+      √ buyer-side margin-call timeout lets only the order seller start final-feed exercise
+      √ 保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored
+
+  NST marketplace flow rules
+    √ enforces two independent ten-minute windows and refunds only once (798ms)
+    √ freezes rollout boundary without modifying any existing order or escrow (737ms)
+    √ rejects initial prices at deadline and cancels through the existing timeout entry (706ms)
+    √ keeps a timely seller confirmation LIVE and unlocks alternate quotes on timeout (754ms)
+    √ requires initial feed and seller confirmation before a buyer RFQ becomes LIVE (717ms)
+    √ restores the RFQ when the initial feed fails (696ms)
+    √ keeps alternative quotes locked until the selected trade is finally confirmed (724ms)
+    √ restores unselected quotes when the selected seller rejects the returned initial price (748ms)
+    √ keeps an accepted public seller order pending until feed return and seller confirmation (773ms)
+    √ defaults RFQ validity to 60 minutes (740ms)
+    √ stores buyer and seller negotiation terms on buyer RFQs (718ms)
+    √ stores public seller order margin-call terms separately from runtime deadlines (746ms)
+    √ applies accepted quote seller terms to the matched order (767ms)
+    √ rejects new quotes after the buyer RFQ listing window expires (768ms)
+    √ rejects a buyer quoting their own RFQ (792ms)
+    √ rejects new quotes after contract expiry even while the RFQ window is open (819ms)
+    √ caps quote validity at contract expiry and rejects late acceptance (787ms)
+    √ keeps accepted quotes tradable until RFQ expiry and rejects acceptance after expiry (755ms)
+    √ rejects the sixth active seller quote for one buyer RFQ (816ms)
+    √ rejects a second active buyer RFQ with the same class (739ms)
+    √ allows a same-class buyer RFQ after the previous one expires (730ms)
+    √ rejects a second active public seller order with the same class (736ms)
+    √ rejects a second active quote from the same seller for one buyer RFQ (754ms)
+    √ rejects quotes above the buyer overnight-rate ceiling (738ms)
+    √ keeps buyer execution rules immutable in seller quotes (774ms)
+    √ lets the buyer reject a quote and refunds the seller margin (753ms)
+    √ keeps a losing quote margin locked until final confirmation and keeps its service fee (760ms)
+    √ keeps the buyer RFQ active after all five quotes are rejected and frees quote capacity (851ms)
+    √ rejects accepting expired public seller orders (767ms)
+    √ rejects a seller accepting their own public order (808ms)
+    √ uses seller negotiation terms for margin-call trigger, deadline, and restore target (1647ms)
+    √ triggers seller margin call below maintenance line before liquidation line (1853ms)
+    √ does not open seller margin-call countdown at or below liquidation line (981ms)
+    √ blocks buyer exercise while seller margin call is active (853ms)
+    √ allows buyer exercise after seller margin-call timeout even before T plus N (845ms)
+    √ allows only the seller to exercise after an unresolved buyer margin-call timeout (846ms)
+    √ allows buyer exercise when seller margin reaches liquidation line even before T plus N (839ms)
+    √ liquidates after the custom seller margin-call deadline if margin is not restored (799ms)
+    √ uses seller withdrawable margin as the seller excess-withdraw floor (804ms)
+    √ lets the buyer add margin and uses buyer withdrawable margin as the buyer floor (806ms)
+
+  OptionsCore + OptionsSettlement Integration
+    1. 买方 RFQ 创建
+      √ 应成功创建 RFQ，状态为 RFQ_CREATED（0） (858ms)
+      √ orderId 自增
+      √ notional=0 应 revert
+      √ 过期时间在过去应 revert
+      √ emit OrderCreated 事件
+      √ 卖方可以取消未成交的有效报价并记录取消时间
+      √ 卖方取消有效报价后可以对同一询价重新报价
+      √ 卖方报价有效期从提交报价时间按 quoteValidityPeriod 独立计算
+      √ 卖方报价保存具体变更字段 bitmask，供前端稳定展示参数对比
+      √ 卖方只能归档已结束报价并记录链上归档状态
+      √ 卖方报价不能修改买方资金责任字段
+    2. 卖方挂单
+      √ 应成功创建卖方单
+      √ 卖方订单应正确追踪
+    3. 报价→接单→成交
+      √ 卖方报价后状态变为 QUOTING（1）
+      √ 买方接受报价后状态变为 MATCHED（2），保证金正确锁定
+      √ emit OrderMatched 事件
+    4. 首轮喂价→LIVE
+      √ 5 个喂价员提交价格后，订单状态从 MATCHED → LIVE，strikePrice 被设置 (41ms)
+    4a. Initial feed retry
+      √ allows retrying after the previous initial feed request expires
+    4b. 动态喂价 → lastFeedPrice 更新，状态保持 LIVE
+      √ LIVE 订单动态喂价后 lastFeedPrice 更新，状态仍为 LIVE (52ms)
+      √ 非 LIVE 状态不能执行动态喂价
+    5. 结算（Call 盈利 / Put 盈利 / 卖方盈利）
+      √ Call 买方盈利：finalPrice > strikePrice → buyer 获利 (64ms)
+      √ 卖方盈利：finalPrice <= strikePrice → 卖方拿回全部保证金 (52ms)
+    6. 取消 / 退款 / 超时
+      √ 买方可取消未成交的 RFQ
+      √ 非买方不能取消
+      √ 初始喂价超时 → cancelOrderDueToFeedTimeout（权利金退还 + 卖方扣违约金）
+    7. 仲裁
+      √ MATCHED 状态不能发起仲裁
+      √ 完整仲裁流程：initiateArbitration → resolveArbitration (62ms)
+    8. 补保证金 / 强平
+      √ MATCHED 状态不能 addMargin
+      √ LIVE 状态可以 addMargin (68ms)
+      √ 非 LIVE 状态不能 forceLiquidate
+      √ 无强平规则的订单不能 forceLiquidate (40ms)
+      √ 有强平规则的 LIVE 订单可以被 forceLiquidate → 保证金赔付买方 (40ms)
+    9. Config 约束边界校验
+      √ createBuyerRFQ: minMarginRate 低于 config 最小值应 revert
+      √ createBuyerRFQ: arbitrationWindow 超上限应 revert
+      √ createBuyerRFQ: arbitrationWindow 低于下限应 revert
+      √ createBuyerRFQ: marginCallDeadline 超上限应 revert
+      √ createBuyerRFQ: consecutiveDays 超上限应 revert
+      √ createBuyerRFQ: exerciseDelay T+0 should be saved
+      √ createBuyerRFQ: exerciseDelay above T+5 should revert
+      √ createBuyerRFQ: 所有参数在合法边界值应成功
+      √ createSellerOrder: exerciseDelay T+0 应保存
+      √ createSellerOrder: exerciseDelay 超 T+5 应 revert
+      √ createSellerOrder: arbitrationWindow 超上限应 revert
+      √ createSellerOrder: seller margin below config minimum should revert
+      √ createSellerOrder: 合法边界值应成功
+      √ submitQuote: consecutiveDays 超上限应 revert
+      √ submitQuote: marginRate 低于 config 最小值应 revert
+      √ submitQuote: 超过最大报价数应 revert (38ms)
+      √ submitQuote: 合法参数应成功
+      √ submitQuote: designated seller order rejects other sellers and allows designated seller
+
+  OrderBook module architecture
+    √ creates a buyer RFQ, accepts a seller quote, and stores state in OrderBook (699ms)
+    √ stores and returns the buyer RFQ asset category independently from market metadata (682ms)
+    √ rejects invalid buyer margin rules by contract structure (669ms)
+    √ stores overnight rate and win-win profit share on quote acceptance (688ms)
+
+  SeatSellerFundFlow
+    √ blocks seat quotes until capacity is configured and enforces single order limit (869ms)
+    √ occupies seat exposure only after acceptance and releases it after topped-up settlement (881ms)
+
+  Seller order creation gas and index parity
+OWN_HISTORY_GAS_VERIFIED count=40 fixed5m=reverted estimate=5747682 limit=7184603 gasUsed=5631638 serviceFee=1 collateral=50
+    √ growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee (1347ms)
+BASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true
+    √ baseline global scan exceeds 5m after unrelated order growth (607ms)
+MODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811
+    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (979ms)
+    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (305ms)
+    √ cancellation releases margin and permits repost; expiry and matched records do not block (308ms)
+    √ does not early-break on nonchronological accepted RFQ index entries (290ms)
+    √ keeps authorization and option buyer margin rules (292ms)
+LOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved
+    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (351ms)
+
+  SettlementFundFlow
+    RFQ timeout cancellation
+      √ does not refund the creation fee after RFQ timeout (789ms)
+    Buyer RFQ publication reserve
+      √ locks the maximum premium and trading fee, then converts the fee without a second allowance (814ms)
+    Buyer RFQ cancellation
+      √ refunds only active seller quote margin when buyer cancels a quoting RFQ (807ms)
+      √ keeps the quote service fee after buyer rejection (797ms)
+      √ keeps the quote service fee and releases margin after quote expiry (795ms)
+      √ keeps the accepted quote margin locked through the initial-feed phase (775ms)
+    Initial feed timeout cancellation
+      √ does not cancel after timely price, even before seller confirmation (811ms)
+      √ refunds buyer premium and full seller margin without any timeout penalty (798ms)
+    Initial price seller rejection charge
+      √ charges 1.5% of current margin only on explicit seller rejection and preserves buyer RFQ funds (810ms)
+      √ rejects buyer or pre-price rejection without charging funds (869ms)
+      √ returns full seller margin on failed initial feed and charges no refusal fee (813ms)
+      √ does not charge on confirmation, even long after a timely price return (824ms)
+      √ rejects stale feed failures at the quote module boundary, including an older core caller (842ms)
+    Normal settlement - buyer profit capped by seller margin
+      √ pays buyer up to seller margin and releases premium to seller (833ms)
+    Normal settlement - buyer loss does not create extra liability
+      √ pays seller margin plus premium when call expires out of the money (807ms)
+    Seller default settlement
+      √ pays buyer profit from seller margin and releases fees pro rata on seller default (820ms)
+      √ refunds all fees to buyer on seller full default (840ms)
+      √ enforces seller-default caller roles (811ms)
+    Arbitration
+      √ charges fee, resolves once, and prevents repeated arbitration (830ms)
+      √ settles funds when arbitration keeps the original final price (817ms)
+    Arbitration window
+      √ rejects arbitration after the window closes (829ms)
+    Settlement confirmation
+      √ blocks early settlement after only one party confirms (844ms)
+      √ settles immediately after both parties confirm (829ms)
+      √ prevents a confirmed party from initiating arbitration while the other party can still arbitrate (892ms)
+      √ allows settlement after arbitration window expires even without confirmations (853ms)
+      √ rejects confirmation from non-parties and outside pending settlement (836ms)
+    Final feed timeout cancellation
+      √ moves stale exercise orders to pending settlement using the last feed price (826ms)
+      √ refunds buyer premium and seller margin (830ms)
+      √ emits margin records for both sides on final feed timeout (836ms)
+
+  Two-window release bytecode gate
+    √ QuoteModule fits EIP-170 and deploys as immutable implementation
+    √ OptionsCore fits EIP-170 and deploys as immutable implementation
+    √ OptionsSettlementExerciseV2 fits EIP-170 and deploys as immutable implementation
+    √ FeedProtocol fits EIP-170 and deploys as immutable implementation
+    √ VolumeBasedFeed fits EIP-170 and deploys as immutable implementation
+    √ InitialTradeCancellation fits EIP-170 and deploys as immutable implementation
+
+  UUPS deployment
+    √ deploys core modules behind ERC1967 UUPS proxies (790ms)
+
+  VolumeBasedFeed
+    安全校验 — 买方冒充卖方
+VOLUME_DYNAMIC_FEE_CONTRACT_OK serviceFee=0 USDT; gas separate; allowance=0; both balances unchanged
+      √ dynamic suggested price collects no USDT in the current implementation (865ms)
+      √ initial feed charges buyer and seller 1.5 USDT each on suggestion submission
+      √ reverts atomically when the buyer has not authorized the initial feed fee
+      √ 买方调用 submitSuggestedPrice → revert: caller is not order seller
+      √ 第三方（stranger）调用 submitSuggestedPrice → revert: caller is not order seller
+    安全校验 — 不存在的订单
+      √ orderId=0 → revert: order does not exist
+      √ orderId=99999（从未创建）→ revert: order does not exist
+      √ NormalFeed 订单（feedRule=0）→ revert: order feedRule is not VolumeBasedFeed
+    安全校验 — 错误状态提交
+      √ 订单处于 MATCHED 状态，提交 FeedType.Final → revert: order not in correct status for final feed
+      √ 订单处于 MATCHED 状态，提交 FeedType.Dynamic → revert: order must be LIVE for dynamic feed
+      √ 订单处于 MATCHED(非 LIVE/WAITING_FINAL_FEED)，提交 FeedType.Initial 成功（合法场景）
+    安全校验 — 重复请求防护
+      √ 同一订单同一 feedType 第二次提交 → revert: pending request already exists
+      √ 不同 feedType 可以各自提交（Initial + Dynamic 不互斥）
+      √ blocks final suggested price while a margin-call countdown is active
+      √ opens seller final-feed margin grace and lets buyer submit final VBF after timeout (38ms)
+      √ 新初始请求被拒绝后不重复创建、扣费或重置十分钟
+    喂价员操作 — approve / modify / reject
+      √ approvePrice → emit PriceApproved + 订单状态变 LIVE
+      √ modifyPrice → emit PriceModified + finalPrice 为修正价格
+      √ rejectPrice → emit PriceRejected，请求变为 Rejected
+      √ markRequestFailed records a failed initial VBF request without advancing order
+      √ markRequestFailed rolls WAITING_FINAL_FEED VBF order back to LIVE (39ms)
+      √ 非 FEEDER_ROLE 调用 approvePrice → revert
+      √ Pending 请求过期后无法 approve → revert: request expired
+      √ price=0 时 revert: price must be positive
+      √ priceEvidence 为空时 revert: evidence required
+
+
+  200 passing (1m)
+  1 pending
+  32 failing
+
+  1) FeedProtocol
+       部署
+         protocol-only initial creation starts the same deadline and rejects duplicate fees:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xc6e7df5e7b4f2a278906862b61205850344d4e7d)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:206:72)
+  
+
+  2) FeedProtocol
+       部署
+         dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xf5059a5d33d5853360d16c683c16e67980206f36)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:223:121)
+  
+
+  3) FeedProtocol
+       部署
+         charges buyer and seller 1.5 USDT each exactly once when initial feed is requested:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x82e01223d51eb87e16a03e24687edf0f294da6f1)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:244:117)
+  
+
+  4) FeedProtocol
+       部署
+         does not charge either party when the seller has not authorized the initial feed fee:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x2e2ed0cfd3ad2f1d34481277b3204d807ca2f8c2)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:256:117)
+  
+
+  5) FeedProtocol
+       部署
+         Config 地址正确:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x1c85638e118b37167e9298c2268758e058ddfda0)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:268:46)
+  
+
+  6) FeedProtocol
+       部署
+         nextRequestId 初始为 1:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xd5ac451b0c50b9476107823af206ed814a2e2580)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:273:38)
+  
+
+  7) FeedProtocol
+       喂价员注册
+         满足最低质押可注册:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xe3011a37a904ab90c8881a99bd1f6e21401f1522)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:283:47)
+  
+
+  8) FeedProtocol
+       喂价员注册
+         低于最低质押 revert:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x5feaebfb4439f3516c74939a9d04e95afe82c4ae)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:295:47)
+  
+
+  9) FeedProtocol
+       喂价员注册
+         重复注册 revert:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x96f3ce39ad2bfdcf92c0f6e2c2cabf83874660fc)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:302:47)
+  
+
+  10) FeedProtocol
+       喂价员注册
+         追加质押:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xa56f946d6398dd7d9d4d9b337cf9e0f68982ca5b)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:312:47)
+  
+
+  11) FeedProtocol
+       档位配置
+         Tier 5-3 正确:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x12bcb546bc60ff39f1adfc7ce4605d5bd6a6a876)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:328:38)
+  
+
+  12) FeedProtocol
+       档位配置
+         Tier 7-5 正确:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x3904b8f5b0f49cd206b7d5aabee5d1f37ee15d8d)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:336:38)
+  
+
+  13) FeedProtocol
+       档位配置
+         Tier 10-7 正确:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xdde063ebe8e85d666ad99f731b4dbf8c98f29708)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:344:38)
+  
+
+  14) FeedProtocol
+       喂价提交→聚合→Finalize→回调
+         5 个喂价员提交后自动 finalize，中位数正确:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xe1708fa6bb2844d5384613ef0846f9bc1e8ec55e)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:358:17)
+  
+
+  15) FeedProtocol
+       喂价提交→聚合→Finalize→回调
+         emit FeedSubmitted 和 FeedFinalized 事件:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xcd7c00ac6dc51e8dcc773971ac9221cc582f3b1b)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:419:17)
+  
+
+  16) FeedProtocol
+       喂价提交→聚合→Finalize→回调
+         重复提交 revert:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x4000f8820522ac96c4221b299876e3e53bcc8525)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:443:17)
+  
+
+  17) FeedProtocol
+       喂价提交→聚合→Finalize→回调
+         price=0 revert:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x627b9a657eac8c3463ad17009a424dfe3fdbd0b1)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:461:17)
+  
+
+  18) FeedProtocol
+       喂价拒绝
+         活跃喂价员可以拒绝，计入 rejectedFeeds:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xec827421505972a2ae9c320302d3573b42363c26)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:482:17)
+  
+
+  19) FeedProtocol
+       喂价拒绝
+         3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3）:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x103a3b128991781ee2c8db0454ca99d67b257923)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:501:17)
+  
+
+  20) FeedProtocol
+       喂价拒绝
+         2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x3a622db2db50f463df562dc5f341545a64c580fc)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:531:17)
+  
+
+  21) FeedProtocol
+       喂价拒绝
+         reject 也计入 submittedCount:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x398e4948e373db819606a459456176d31c3b1f91)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:559:17)
+  
+
+  22) FeedProtocol
+       finalizeFeed 安全加固
+         deadline 前外部调用 finalizeFeed 被拒绝:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xdf951d2061b12922bfbf22cb17b17f3b39183570)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:582:17)
+  
+
+  23) FeedProtocol
+       finalizeFeed 安全加固
+         有效报价数不足 effectiveFeeds 时 finalize 被拒绝:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x773330693cb7d5d233348e25809770a32483a940)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:604:17)
+  
+
+  24) FeedProtocol
+       finalizeFeed 安全加固
+         新初始请求即使满足门槛也禁止截止后回传:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xd855ce0c298537ad5b5b96060cf90e663696bbf6)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:630:17)
+  
+
+  25) FeedProtocol
+       Finalize → OptionsCore 回调
+         rejects expired initial external consensus even from the official operator:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x92a00fc48ad3dd4a8b5266a8f467a52ac784fc83)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:673:17)
+  
+
+  26) FeedProtocol
+       Finalize → OptionsCore 回调
+         finalizes active feeder consensus and updates the order:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x43ca9bae8df108684e5eaaa720c25e1b32b0a075)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:695:17)
+  
+
+  27) FeedProtocol
+       Finalize → OptionsCore 回调
+         初始喂价完成后 OptionsCore 订单状态变为 LIVE:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xc6c5ab5039373b0cba7d0116d9ba7fb9831c3f42)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:721:17)
+  
+
+  28) FeedProtocol
+       Seller final feed margin grace
+         records a charged failed final feed when seller margin is insufficient:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x1757a98c1333b9dc8d408b194b2279b5afdf70cc)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:749:17)
+  
+
+  29) FeedProtocol
+       Seller final feed margin grace
+         blocks buyer final feed during seller top-up grace and allows it after timeout:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x6345e50859b0ce82d8a495ba9894c6c81de385f3)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:786:17)
+  
+
+  30) FeedProtocol
+       Seller final feed margin grace
+         blocks final feed requests while a margin-call countdown is active:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x68d2ecd85bdebffd075fb6d87ffd829ad025dd5c)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:817:17)
+  
+
+  31) FeedProtocol
+       Feed failure rollback
+         marks a final feed as failed and rolls the order back to LIVE:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0xbec6419cd931e29ef41157fe24c6928a0c952f0b)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:845:17)
+  
+
+  32) FeedProtocol
+       Feed failure rollback
+         marks a new initial feed failed and cancels instead of relocking the RFQ:
+     Error: VM Exception while processing transaction: reverted with reason string 'AccessControl: account 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 is missing role 0x0000000000000000000000000000000000000000000000000000000000000000'
+    at QuoteModule._checkRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:116)
+    at QuoteModule.onlyRole (@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:72)
+    at <UnrecognizedContract>.<unknown> (0x4432a6dcfaeab227673b43c30c6fef40eabd5d30)
+    at EdrProviderWrapper.request (node_modules\hardhat\src\internal\hardhat-network\provider\provider.ts:455:41)
+    at async HardhatEthersSigner.sendTransaction (node_modules\@nomicfoundation\hardhat-ethers\src\signers.ts:185:18)
+    at async send (node_modules\ethers\src.ts\contract\contract.ts:313:20)
+    at async Proxy.initializeInitialWindows (node_modules\ethers\src.ts\contract\contract.ts:352:16)
+    at async deployFeedProtocolFixture (test\FeedProtocol.test.ts:77:28)
+    at async loadFixture (node_modules\@nomicfoundation\hardhat-network-helpers\src\loadFixture.ts:59:18)
+    at async Context.<anonymous> (test\FeedProtocol.test.ts:872:17)
+  
+
+
+

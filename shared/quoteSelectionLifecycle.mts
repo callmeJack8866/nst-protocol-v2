@@ -1,7 +1,7 @@
 import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
 
 export type BuyerQuoteLifecycle = {
-  quoteStatus: '待买方处理' | '已接受 / 待初始喂价' | '已接受 / 待卖方确认' | '已接受 / 已成交' | '暂时锁定' | '未选中' | '已拒绝' | '已过期' | '已取消';
+  quoteStatus: '待买方处理' | '已接受 / 待初始喂价' | '已接受 / 待卖方确认' | '已接受 / 已成交' | '等待已选报价处理' | '未选中' | '已拒绝' | '已过期' | '已取消' | '订单已取消';
   feedStatus: '未开始' | '等待喂价' | '喂价已完成';
   canBuyerAct: boolean;
   selected: boolean;
@@ -64,9 +64,19 @@ export function getBuyerQuoteLifecycle(
   const finalTrade = isFinalTradeStatus(orderStatus);
   const openOrder = orderStatus === ORDER_STATUS.RFQ_CREATED || orderStatus === ORDER_STATUS.QUOTING;
 
+  // A quote's recorded terminal state must not be overwritten by its parent
+  // order's selected-quote phase (notably cancel -> requote -> accept).
+  const inactive = (label: BuyerQuoteLifecycle['quoteStatus']): BuyerQuoteLifecycle => ({
+    quoteStatus: label, feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false,
+  });
+  if (quoteStatus === 4) return inactive('已取消');
+  if (quoteStatus === 2) return inactive('已拒绝');
+  if (quoteStatus === 3 || (!selected && expiresAt > 0 && nowTimestamp >= expiresAt)) return inactive('已过期');
+  if (orderStatus === ORDER_STATUS.CANCELLED) return inactive('订单已取消');
+
   if (waitingInitialFeed) {
     return {
-      quoteStatus: selected ? '已接受 / 待初始喂价' : '暂时锁定',
+      quoteStatus: selected ? '已接受 / 待初始喂价' : '等待已选报价处理',
       feedStatus: selected ? '等待喂价' : '未开始',
       canBuyerAct: false,
       selected,
@@ -76,7 +86,7 @@ export function getBuyerQuoteLifecycle(
 
   if (waitingSellerConfirmation) {
     return {
-      quoteStatus: selected ? '已接受 / 待卖方确认' : '暂时锁定',
+      quoteStatus: selected ? '已接受 / 待卖方确认' : '等待已选报价处理',
       feedStatus: selected ? '喂价已完成' : '未开始',
       canBuyerAct: false,
       selected,
@@ -92,16 +102,6 @@ export function getBuyerQuoteLifecycle(
       selected,
       locked: !selected,
     };
-  }
-
-  if (quoteStatus === 2) {
-    return { quoteStatus: '已拒绝', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
-  }
-  if (quoteStatus === 3 || (expiresAt > 0 && nowTimestamp >= expiresAt)) {
-    return { quoteStatus: '已过期', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
-  }
-  if (quoteStatus === 4) {
-    return { quoteStatus: '已取消', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
   }
 
   return {

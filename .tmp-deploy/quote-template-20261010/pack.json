@@ -1,0 +1,12 @@
+{
+  "label": "pack",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/quote-template-20261010/pack.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "TEMPLATE_PACKAGE_VERIFIED /nst/assets/index-BSekCspd.js manifest=8 stageScope=4-source-files pendingFinanceChangesExcluded=true\n",
+  "stderr": "",
+  "exit": 0
+}

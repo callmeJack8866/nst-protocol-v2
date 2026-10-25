@@ -29,5 +29,7 @@ import type * as settlement from "./settlement";
 export type { settlement };
 import type * as storage from "./storage";
 export type { storage };
+import type * as test from "./test";
+export type { test };
 import type * as vault from "./vault";
 export type { vault };

@@ -1,0 +1,14 @@
+{
+  "label": "root-typecheck-final",
+  "command": "E:/nodejs/node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "-b",
+    "frontend/tsconfig.json"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,152 @@
+/**
+ * Initial Feed Keeper - 成交后初始喂价超时监控
+ * 
+ * 规范要求 (§8.2):
+ * - 接受报价后，初始价格应在 Config.initialFeedDeadline 内链上回传
+ * - 已回传价格的 MATCHED 订单等待卖方确认，不适用初始喂价超时
+ * - 仅未回传价格的超时订单按 Config.initialFeedPenaltyRate 扣罚退款
+ */
+
+import { getOptionsCore, getOptionsSettlement, getConfig, getProvider, log, safeExecute, OrderStatus } from './utils';
+import { isInitialFeedTimeoutEligible } from '../../shared/initialFeedTimeout';
+
+// Same-process overlap lock; contract checks also cover multiple keeper workers.
+let scanning = false;
+
+interface TimeoutCandidate {
+    orderId: number;
+    matchedAt: number;
+    timeoutAt: number;
+    secondsOverdue: number;
+    sellerAddress: string;
+    buyerAddress: string;
+    notionalUSDT: bigint;
+}
+
+export async function runInitialFeedKeeper(): Promise<void> {
+    const moduleName = 'INITIAL_FEED_KEEPER';
+    if (scanning) { log(moduleName, 'Scan already in progress; skipping overlapping tick.'); return; }
+    scanning = true;
+    log(moduleName, '🔍 Starting initial feed timeout scan...');
+
+    try {
+        const optionsCore = getOptionsCore();
+        const optionsSettlement = getOptionsSettlement();
+        const provider = getProvider();
+        if ((await provider.getNetwork()).chainId !== 97n) throw new Error('Expected BSC Testnet 97');
+        const config = getConfig();
+        const block = await provider.getBlock('latest');
+        if (!block) throw new Error('Latest chain block missing');
+        const overrides = { blockTag: block.number };
+        const [nextOrderId, deadline, penalty] = await Promise.all([
+            optionsCore.nextOrderId(overrides), config.initialFeedDeadline(overrides), config.initialFeedPenaltyRate(overrides),
+        ]);
+        const deadlineSeconds = Number(deadline);
+        const dryRun = process.env.KEEPER_DRY_RUN === 'true';
+        const totalOrders = Number(nextOrderId);
+
+        log(moduleName, `Scanning ${totalOrders - 1} orders for MATCHED status without initial feed...`);
+
+        const now = block.timestamp;
+        log(moduleName, 'Chain configuration', { block: block.number, deadlineSeconds, penaltyRateBp: String(penalty), dryRun });
+        const candidates: TimeoutCandidate[] = [];
+
+        for (let orderId = 1; orderId < totalOrders; orderId++) {
+            try {
+                const order = await optionsCore.getOrder(orderId, overrides);
+                const status = Number(order.status);
+
+                // 检测状态：MATCHED 或 WAITING_INITIAL_FEED
+                // MATCHED may also mean price-ready; the shared price guard below
+                // separates seller confirmation from waiting for initial feed.
+                if (status !== OrderStatus.MATCHED && status !== OrderStatus.WAITING_INITIAL_FEED) {
+                    continue;
+                }
+
+                const matchedAt = Number(order.matchedAt);
+
+                // 如果 matchedAt 为 0，说明订单尚未真正成交
+                if (matchedAt === 0) {
+                    continue;
+                }
+
+                const timeoutAt = matchedAt + deadlineSeconds;
+
+                if (isInitialFeedTimeoutEligible(order, now, deadlineSeconds)) {
+                    const secondsOverdue = now - timeoutAt;
+                    candidates.push({
+                        orderId,
+                        matchedAt,
+                        timeoutAt,
+                        secondsOverdue,
+                        sellerAddress: order.seller,
+                        buyerAddress: order.buyer,
+                        notionalUSDT: order.notionalUSDT,
+                    });
+                }
+            } catch (err) {
+                // 跳过无效订单
+                continue;
+            }
+        }
+
+        if (candidates.length === 0) {
+            log(moduleName, '✅ No initial feed timeout violations found.');
+            return;
+        }
+
+        log(moduleName, `⚠️ Found ${candidates.length} orders with initial feed timeout:`,
+            candidates.map(c => ({
+                orderId: c.orderId,
+                matchedAt: new Date(c.matchedAt * 1000).toISOString(),
+                overdueMinutes: Math.floor(c.secondsOverdue / 60),
+            }))
+        );
+
+        // 处理超时订单
+        let cancelledCount = 0;
+        for (const candidate of candidates) {
+            log(moduleName, `🚨 Order #${candidate.orderId} INITIAL FEED TIMEOUT`, {
+                seller: candidate.sellerAddress,
+                buyer: candidate.buyerAddress,
+                matchedAt: new Date(candidate.matchedAt * 1000).toISOString(),
+                overdueMinutes: Math.floor(candidate.secondsOverdue / 60),
+                action: 'Cancelling order, refunding buyer, penalizing seller',
+            });
+
+            // 调用合约超时取消函数（含违约金扣除逻辑）
+            let success = false;
+            try {
+                // Callback/confirmation/cancellation may arrive during scanning.
+                const latest = await provider.getBlock('latest');
+                if (!latest) throw new Error('Latest chain block missing');
+                const currentOverrides = { blockTag: latest.number };
+                const [current, currentDeadline] = await Promise.all([
+                    optionsCore.getOrder(candidate.orderId, currentOverrides), config.initialFeedDeadline(currentOverrides),
+                ]);
+                if (!isInitialFeedTimeoutEligible(current, latest.timestamp, Number(currentDeadline))) {
+                    log(moduleName, 'Candidate changed; cancellation skipped', { orderId: candidate.orderId });
+                    continue;
+                }
+                await optionsSettlement.cancelOrderDueToFeedTimeout.staticCall(candidate.orderId, currentOverrides);
+                if (dryRun) { log(moduleName, 'DRY_RUN: simulated, no transaction sent', { orderId: candidate.orderId }); continue; }
+                success = await safeExecute(moduleName, candidate.orderId, 'cancelOrderDueToFeedTimeout',
+                    optionsSettlement.cancelOrderDueToFeedTimeout(candidate.orderId));
+            } catch (error) {
+                log(moduleName, 'Preflight failed; no cancellation sent', { orderId: candidate.orderId, error: (error as Error).message });
+            }
+
+            if (success) {
+                cancelledCount++;
+                log(moduleName, `💰 Order #${candidate.orderId} cancelled successfully`, {
+                    buyerRefund: 'Premium returned',
+                    sellerPenalty: `${Number(penalty) / 100}% of margin deducted`,
+                });
+            }
+        }
+
+        log(moduleName, `📊 Scan complete. Cancelled ${cancelledCount}/${candidates.length} timed-out orders.`);
+    } catch (error) {
+        log(moduleName, '❌ Scan failed', { error: (error as Error).message });
+    } finally { scanning = false; }
+}

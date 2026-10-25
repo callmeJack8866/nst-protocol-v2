@@ -1,0 +1,12 @@
+{
+  "label": "metadata-live",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/quote-template-20261010/metadata-live.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "{\"http\":200,\"orderId\":216,\"event\":\"InitialFeedPriceReady\",\"source\":\"core\",\"timestamp\":\"1790541487\",\"transactionHash\":\"0x408af546dbfcab701803cf3cea8f4dd98fbe19f79d9626e80df63a1b1c82cd30\",\"complete\":true,\"transactionBroadcast\":false}\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -265,6 +265,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256 feederReward,
         uint256 totalFee
     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (tier == FeedTier.Tier_1_1_Test) {
+            if (block.chainid != 97 || totalFeeders != 1 || effectiveFeeds != 1
+                || totalFee != 1 ether || platformFee + feederReward != totalFee) revert InvalidRequest();
+        }
         tierConfigs[tier] = FeedTierConfig({
             totalFeeders: totalFeeders,
             effectiveFeeds: effectiveFeeds,
@@ -272,6 +276,13 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             feederReward: feederReward,
             totalFee: totalFee
         });
+    }
+
+    function _validateTestTier(FeedType feedType, FeedTier tier, FeedTierConfig memory tierConfig) internal view {
+        if (tier == FeedTier.Tier_1_1_Test && (block.chainid != 97 || feedType != FeedType.Dynamic
+            || tierConfig.totalFeeders != 1 || tierConfig.totalFee != 1 ether)) {
+            revert InvalidRequest();
+        }
     }
 
     // ==================== 修改�?====================
@@ -361,7 +372,11 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         FeedTier tier
     ) external payable override onlyProtocol nonReentrant returns (uint256 requestId) {
         FeedTierConfig memory tierConfig = tierConfigs[tier];
-        
+        _validateTestTier(feedType, tier, tierConfig);
+
+        if (feedType == FeedType.Initial) {
+            optionsCore.onFeedRequested(orderId, feedType);
+        }
         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
 
         requestId = nextRequestId++;
@@ -415,6 +430,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         FeedTier tier
     ) external nonReentrant whenNotPaused returns (uint256 requestId) {
         FeedTierConfig memory tierConfig = tierConfigs[tier];
+        _validateTestTier(feedType, tier, tierConfig);
 
         // �?订单有效性校验：不存在的 orderId 返回�?struct（buyer = address(0)�?
         Order memory order = optionsCore.getOrder(orderId);
@@ -614,7 +630,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
             // 统计有效报价�?
             FeedSubmission[] storage submissions = requestSubmissions[requestId];
             uint256 validCount = 0;
-            for (uint256 i = 0; i < submissions.length; i++) {
+            for (uint256 i = 0; i < submissions.length; i = _nextIndex(i)) {
                 if (submissions[i].isValid && submissions[i].price > 0) {
                     validCount++;
                 }
@@ -692,7 +708,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256[] memory prices = new uint256[](submissions.length);
         uint256 validCount = 0;
         
-        for (uint256 i = 0; i < submissions.length; i++) {
+        for (uint256 i = 0; i < submissions.length; i = _nextIndex(i)) {
             if (submissions[i].isValid && submissions[i].price > 0) {
                 prices[validCount] = submissions[i].price;
                 validCount++;
@@ -706,8 +722,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         }
 
         // ── 排序价格 ──
-        for (uint256 i = 0; i < validCount - 1; i++) {
-            for (uint256 j = 0; j < validCount - i - 1; j++) {
+        for (uint256 i = 0; i < validCount - 1; i = _nextIndex(i)) {
+            for (uint256 j = 0; j < validCount - i - 1; j = _nextIndex(j)) {
                 if (prices[j] > prices[j + 1]) {
                     uint256 temp = prices[j];
                     prices[j] = prices[j + 1];
@@ -747,7 +763,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         
         uint256 rewardPerFeeder = tierConfig.feederReward / submissions.length;
 
-        for (uint256 i = 0; i < submissions.length; i++) {
+        for (uint256 i = 0; i < submissions.length; i = _nextIndex(i)) {
             if (submissions[i].isValid) {
                 address feeder = submissions[i].feeder;
                 usdt.safeTransfer(feeder, rewardPerFeeder);
@@ -793,7 +809,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
     function getPendingRequests() external view returns (FeedRequest[] memory) {
         // 先统计未完成请求数量
         uint256 pendingCount = 0;
-        for (uint256 i = 1; i < nextRequestId; i++) {
+        for (uint256 i = 1; i < nextRequestId; i = _nextIndex(i)) {
             if (!feedRequests[i].finalized && block.timestamp <= feedRequests[i].deadline) {
                 pendingCount++;
             }
@@ -803,7 +819,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         FeedRequest[] memory pendingRequests = new FeedRequest[](pendingCount);
         uint256 index = 0;
 
-        for (uint256 i = 1; i < nextRequestId; i++) {
+        for (uint256 i = 1; i < nextRequestId; i = _nextIndex(i)) {
             if (!feedRequests[i].finalized && block.timestamp <= feedRequests[i].deadline) {
                 pendingRequests[index] = feedRequests[i];
                 index++;
@@ -834,7 +850,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256 resultCount = endIndex - offset;
         FeedRequest[] memory requests = new FeedRequest[](resultCount);
 
-        for (uint256 i = 0; i < resultCount; i++) {
+        for (uint256 i = 0; i < resultCount; i = _nextIndex(i)) {
             requests[i] = feedRequests[offset + i + 1]; // requestId �?1 开�?
         }
 
@@ -855,22 +871,13 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
      * @return activeFeeders 活跃喂价员地址数组
      */
     function getActiveFeeders() external view returns (address[] memory) {
-        uint256 activeCount = 0;
-        
-        // 先统计活跃数�?
-        for (uint256 i = 0; i < feederList.length; i++) {
-            if (feeders[feederList[i]].isActive && 
-                !feeders[feederList[i]].isBlacklisted &&
-                feeders[feederList[i]].stakedAmount >= config.minFeederStake()) {
-                activeCount++;
-            }
-        }
+        uint256 activeCount = _countActiveFeeders();
         
         // 创建结果数组
         address[] memory activeFeeders = new address[](activeCount);
         uint256 index = 0;
         
-        for (uint256 i = 0; i < feederList.length; i++) {
+        for (uint256 i = 0; i < feederList.length; i = _nextIndex(i)) {
             if (feeders[feederList[i]].isActive && 
                 !feeders[feederList[i]].isBlacklisted &&
                 feeders[feederList[i]].stakedAmount >= config.minFeederStake()) {
@@ -1045,7 +1052,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
      */
     function _requireNoActiveFeedRequest(uint256 orderId, FeedType feedType) internal view {
         uint256[] storage requestIds = orderFeedRequests[orderId];
-        for (uint256 i = 0; i < requestIds.length; i++) {
+        for (uint256 i = 0; i < requestIds.length; i = _nextIndex(i)) {
             FeedRequest storage req = feedRequests[requestIds[i]];
             if (req.feedType == feedType && !req.finalized && block.timestamp <= req.deadline) {
                 revert ActiveFeedRequestExists();
@@ -1057,7 +1064,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
      * @dev 统计当前活跃喂价员数量（gas 优化：仅计数，不分配数组�?
      */
     function _countActiveFeeders() internal view returns (uint256 count) {
-        for (uint256 i = 0; i < feederList.length; i++) {
+        for (uint256 i = 0; i < feederList.length; i = _nextIndex(i)) {
             if (feeders[feederList[i]].isActive &&
                 !feeders[feederList[i]].isBlacklisted &&
                 feeders[feederList[i]].stakedAmount >= config.minFeederStake()) {
@@ -1072,7 +1079,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
      */
     function _getFeedDeadline(FeedType feedType) internal view returns (uint256) {
         if (feedType == FeedType.Initial) {
-            return config.initialFeedDeadline();
+            return 10 minutes; // New initial requests match Core's fixed first window.
         }
         return config.closingFeedDeadline();
     }
@@ -1086,13 +1093,18 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
         uint256 balance = usdt.balanceOf(address(this));
         // 需要减去所有质押金�?
         uint256 totalStaked = 0;
-        for (uint256 i = 0; i < feederList.length; i++) {
+        for (uint256 i = 0; i < feederList.length; i = _nextIndex(i)) {
             totalStaked += feeders[feederList[i]].stakedAmount;
         }
         uint256 platformFees = balance > totalStaked ? balance - totalStaked : 0;
         if (platformFees > 0) {
             usdt.safeTransfer(to, platformFees);
         }
+    }
+
+    // Every caller uses a counter strictly below a uint256 length.
+    function _nextIndex(uint256 i) private pure returns (uint256) {
+        unchecked { return i + 1; }
     }
 
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {

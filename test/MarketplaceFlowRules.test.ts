@@ -1,10 +1,11 @@
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
 describe("NST marketplace flow rules", function () {
-  async function deployFixture() {
+  async function deployFixture(enableWindows = true) {
     const [admin, buyer, seller, seller2, seller3, seller4, seller5, seller6] = await ethers.getSigners();
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
@@ -43,7 +44,7 @@ describe("NST marketplace flow rules", function () {
     ], { kind: "uups" });
     await sellerOrderModule.waitForDeployment();
 
-    const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
     const quoteModule = await upgrades.deployProxy(QuoteModule, [
       await config.getAddress(),
       await orderBook.getAddress(),
@@ -53,6 +54,7 @@ describe("NST marketplace flow rules", function () {
       admin.address,
     ], { kind: "uups" });
     await quoteModule.waitForDeployment();
+    if (enableWindows) await quoteModule.initializeInitialWindows();
 
     const FeedModule = await ethers.getContractFactory("FeedModule");
     const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
@@ -309,6 +311,104 @@ describe("NST marketplace flow rules", function () {
     return orderId;
   }
 
+  it("enforces two independent ten-minute windows and refunds only once", async function () {
+    const fixture = await deployFixture();
+    const orderId = await createBuyerRFQ(fixture);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(orderId, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    await fixture.optionsCore.onFeedRequested(orderId, 0);
+    const [feedDeadline] = await fixture.optionsCore.getInitialWindowDeadlines(orderId);
+    await time.setNextBlockTimestamp(Number(feedDeadline) - 1);
+    await fixture.optionsCore.processFeedCallback(orderId, 0, ethers.parseEther('65000'));
+    const [, confirmDeadline] = await fixture.optionsCore.getInitialWindowDeadlines(orderId);
+    expect(confirmDeadline).to.equal(feedDeadline + 599n);
+    await expect(fixture.optionsCore.cancelInitialWindowTimeout(orderId)).to.be.revertedWithCustomError(fixture.quoteModule, 'InitialWindowNotExpired');
+    await time.setNextBlockTimestamp(Number(confirmDeadline));
+    await expect(fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(orderId)).to.be.revertedWithCustomError(fixture.quoteModule, 'InitialWindowExpired');
+    await expect(fixture.optionsCore.connect(fixture.seller).rejectTradeAfterInitialFeed(orderId)).to.be.revertedWithCustomError(fixture.quoteModule, 'InitialWindowExpired');
+    const order = await fixture.optionsCore.getOrder(orderId);
+    const buyerBefore = await fixture.usdt.balanceOf(fixture.buyer.address);
+    const sellerBefore = await fixture.usdt.balanceOf(fixture.seller.address);
+    await fixture.optionsCore.cancelInitialWindowTimeout(orderId);
+    const cancelled = await fixture.optionsCore.getOrder(orderId);
+    expect(cancelled.status).to.equal(10);
+    expect(cancelled.currentMargin).to.equal(0);
+    expect(cancelled.premiumEscrowAmount).to.equal(0);
+    expect(await fixture.usdt.balanceOf(fixture.buyer.address)).to.equal(buyerBefore + order.premiumEscrowAmount + order.buyerCurrentMargin + order.buyerPremiumReserve);
+    expect(await fixture.usdt.balanceOf(fixture.seller.address)).to.equal(sellerBefore + order.currentMargin);
+    await expect(fixture.optionsCore.cancelInitialWindowTimeout(orderId)).to.be.reverted;
+    await expect(fixture.optionsCore.processFeedCallback(orderId, 0, 1)).to.be.reverted;
+  });
+
+  it("freezes rollout boundary without modifying any existing order or escrow", async function () {
+    const f = await deployFixture(false);
+    const id = await createBuyerRFQ(f);
+    await f.optionsCore.connect(f.seller).submitQuote(id, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+    await f.optionsCore.connect(f.buyer).acceptQuote(1);
+    const before = await f.optionsCore.getOrder(id);
+    const balance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
+    await expect(f.quoteModule.connect(f.buyer).initializeInitialWindows()).to.be.reverted;
+    await f.optionsCore.onFeedRequested(id, 0);
+    expect(await f.optionsCore.getInitialWindowDeadlines(id)).to.deep.equal([0n, 0n]);
+    const pending = await f.optionsCore.getOrder(id);
+    await f.quoteModule.initializeInitialWindows();
+    expect(await f.optionsCore.getOrder(id)).to.deep.equal(pending);
+    expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(balance);
+    await expect(f.quoteModule.initializeInitialWindows()).to.be.reverted;
+    await f.optionsCore.onFeedRequested(id, 0);
+    expect(await f.optionsCore.getInitialWindowDeadlines(id)).to.deep.equal([0n, 0n]);
+    await time.increase(601);
+    await f.optionsCore.processFeedCallback(id, 0, ethers.parseEther('65000'));
+    expect(await f.optionsCore.getInitialWindowDeadlines(id)).to.deep.equal([0n, 0n]);
+    await time.increase(601);
+    await f.optionsCore.connect(f.seller).confirmTradeAfterInitialFeed(id);
+    expect((await f.optionsCore.getOrder(id)).status).to.equal(4);
+  });
+
+  it("rejects initial prices at deadline and cancels through the existing timeout entry", async function () {
+    const fixture = await deployFixture();
+    const id = await createBuyerRFQ(fixture);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(id, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    await fixture.optionsCore.onFeedRequested(id, 0);
+    const [deadline] = await fixture.optionsCore.getInitialWindowDeadlines(id);
+    await time.setNextBlockTimestamp(Number(deadline));
+    await expect(fixture.optionsCore.processFeedCallback(id, 0, 100)).to.be.revertedWithCustomError(fixture.quoteModule, 'InitialWindowExpired');
+    await fixture.settlement.cancelOrderDueToFeedTimeout(id);
+    expect((await fixture.optionsCore.getOrder(id)).status).to.equal(10);
+  });
+
+  it("keeps a timely seller confirmation LIVE and unlocks alternate quotes on timeout", async function () {
+    const fixture = await deployFixture();
+    const id = await createBuyerRFQ(fixture);
+    for (const seller of [fixture.seller, fixture.seller2]) {
+      await fixture.optionsCore.connect(seller).submitQuote(id, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+    }
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(1);
+    await fixture.optionsCore.onFeedRequested(id, 0);
+    const [deadline] = await fixture.optionsCore.getInitialWindowDeadlines(id);
+    const alternate = await fixture.orderBook.getQuote(2);
+    const before = await fixture.usdt.balanceOf(fixture.seller2.address);
+    await time.setNextBlockTimestamp(Number(deadline));
+    await fixture.settlement.cancelOrderDueToFeedTimeout(id);
+    expect(await fixture.usdt.balanceOf(fixture.seller2.address)).to.equal(before + alternate.marginAmount);
+    expect((await fixture.orderBook.getQuote(1)).status).to.equal(2);
+    expect((await fixture.orderBook.getQuote(2)).status).to.equal(2);
+    await expect(fixture.settlement.cancelOrderDueToFeedTimeout(id)).to.be.reverted;
+
+    const next = await createBuyerRFQ(fixture);
+    await fixture.optionsCore.connect(fixture.seller).submitQuote(next, 400, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 10);
+    await fixture.optionsCore.connect(fixture.buyer).acceptQuote(3);
+    await fixture.optionsCore.onFeedRequested(next, 0);
+    await fixture.optionsCore.processFeedCallback(next, 0, ethers.parseEther('65000'));
+    const [, confirmationDeadline] = await fixture.optionsCore.getInitialWindowDeadlines(next);
+    await time.setNextBlockTimestamp(Number(confirmationDeadline) - 1);
+    await fixture.optionsCore.connect(fixture.seller).confirmTradeAfterInitialFeed(next);
+    await time.increase(2);
+    await expect(fixture.settlement.cancelOrderDueToFeedTimeout(next)).to.be.reverted;
+    expect((await fixture.optionsCore.getOrder(next)).status).to.equal(4);
+  });
+
   it("requires initial feed and seller confirmation before a buyer RFQ becomes LIVE", async function () {
     const fixture = await deployFixture();
     const orderId = await createBuyerRFQ(fixture);
@@ -414,7 +514,7 @@ describe("NST marketplace flow rules", function () {
         fixture.buyer.address,
         fixture.seller.address,
         0,
-        ethers.parseEther("1500"),
+        ethers.parseEther("1477.5"),
         anyValue
       );
 
@@ -427,7 +527,7 @@ describe("NST marketplace flow rules", function () {
     expect((await fixture.orderBook.getQuote(1)).status).to.equal(2); // selected quote rejected
     expect((await fixture.orderBook.getQuote(2)).status).to.equal(0); // alternative restored
     expect((await fixture.usdt.balanceOf(fixture.buyer.address)) - buyerBefore).to.equal(0);
-    expect((await fixture.usdt.balanceOf(fixture.seller.address)) - sellerBefore).to.equal(ethers.parseEther("1500"));
+    expect((await fixture.usdt.balanceOf(fixture.seller.address)) - sellerBefore).to.equal(ethers.parseEther("1477.5"));
 
     await fixture.optionsCore.connect(fixture.buyer).acceptQuote(2);
     await fixture.optionsCore.connect(fixture.admin).processFeedCallback(orderId, 0, ethers.parseEther("65100"));
@@ -461,7 +561,7 @@ describe("NST marketplace flow rules", function () {
     order = await fixture.orderBook.getOrder(orderId);
     expect(order.status).to.equal(10); // CANCELLED
     expect((await fixture.usdt.balanceOf(fixture.buyer.address)) - buyerBefore).to.equal(ethers.parseEther("1750"));
-    expect((await fixture.usdt.balanceOf(fixture.seller.address)) - sellerBefore).to.equal(ethers.parseEther("7500"));
+    expect((await fixture.usdt.balanceOf(fixture.seller.address)) - sellerBefore).to.equal(ethers.parseEther("7387.5"));
   });
 
   it("defaults RFQ validity to 60 minutes", async function () {

@@ -1,0 +1,14 @@
+{
+  "label": "contract-tests-fixed",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "test/SellerOrderCreateGas.test.ts",
+    "--no-compile"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (551ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (1049ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (225ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (208ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (194ms)\n    √ keeps authorization and option buyer margin rules (185ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (232ms)\n\n\n  7 passing (4s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     AssertionError: Expected transaction to be reverted\n      at async Context.<anonymous> (test\\SellerOrderCreateGas.test.ts:53:5)\n\n\n\n",
+  "stderr": "",
+  "exit": 1
+}

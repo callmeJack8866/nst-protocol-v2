@@ -1,0 +1,18 @@
+[
+  {
+    "name": "QuoteModule",
+    "proxy": "0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716",
+    "implementation": "0xAbC9D3ec819605abe4c6DbfD1020B73067CDc801",
+    "runtimeBytes": 23225,
+    "storageLayout": "validated",
+    "broadcast": false
+  },
+  {
+    "name": "OptionsSettlementExerciseV2",
+    "proxy": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+    "implementation": "0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662",
+    "runtimeBytes": 24286,
+    "storageLayout": "validated",
+    "broadcast": false
+  }
+]

@@ -1,0 +1,354 @@
+diff --git a/shared/quoteSelectionLifecycle.mts b/shared/quoteSelectionLifecycle.mts
+index 6335722b..cfa4591b 100644
+--- a/shared/quoteSelectionLifecycle.mts
++++ b/shared/quoteSelectionLifecycle.mts
+@@ -1,7 +1,7 @@
+ import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
+ 
+ export type BuyerQuoteLifecycle = {
+-  quoteStatus: '待买方处理' | '已接受 / 待初始喂价' | '已接受 / 待卖方确认' | '已接受 / 已成交' | '暂时锁定' | '未选中' | '已拒绝' | '已过期' | '已取消';
++  quoteStatus: '待买方处理' | '已接受 / 待初始喂价' | '已接受 / 待卖方确认' | '已接受 / 已成交' | '等待已选报价处理' | '未选中' | '已拒绝' | '已过期' | '已取消' | '订单已取消';
+   feedStatus: '未开始' | '等待喂价' | '喂价已完成';
+   canBuyerAct: boolean;
+   selected: boolean;
+@@ -64,9 +64,19 @@ export function getBuyerQuoteLifecycle(
+   const finalTrade = isFinalTradeStatus(orderStatus);
+   const openOrder = orderStatus === ORDER_STATUS.RFQ_CREATED || orderStatus === ORDER_STATUS.QUOTING;
+ 
++  // A quote's recorded terminal state must not be overwritten by its parent
++  // order's selected-quote phase (notably cancel -> requote -> accept).
++  const inactive = (label: BuyerQuoteLifecycle['quoteStatus']): BuyerQuoteLifecycle => ({
++    quoteStatus: label, feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false,
++  });
++  if (quoteStatus === 4) return inactive('已取消');
++  if (quoteStatus === 2) return inactive('已拒绝');
++  if (quoteStatus === 3 || (!selected && expiresAt > 0 && nowTimestamp >= expiresAt)) return inactive('已过期');
++  if (orderStatus === ORDER_STATUS.CANCELLED) return inactive('订单已取消');
++
+   if (waitingInitialFeed) {
+     return {
+-      quoteStatus: selected ? '已接受 / 待初始喂价' : '暂时锁定',
++      quoteStatus: selected ? '已接受 / 待初始喂价' : '等待已选报价处理',
+       feedStatus: selected ? '等待喂价' : '未开始',
+       canBuyerAct: false,
+       selected,
+@@ -76,7 +86,7 @@ export function getBuyerQuoteLifecycle(
+ 
+   if (waitingSellerConfirmation) {
+     return {
+-      quoteStatus: selected ? '已接受 / 待卖方确认' : '暂时锁定',
++      quoteStatus: selected ? '已接受 / 待卖方确认' : '等待已选报价处理',
+       feedStatus: selected ? '喂价已完成' : '未开始',
+       canBuyerAct: false,
+       selected,
+@@ -94,16 +104,6 @@ export function getBuyerQuoteLifecycle(
+     };
+   }
+ 
+-  if (quoteStatus === 2) {
+-    return { quoteStatus: '已拒绝', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
+-  }
+-  if (quoteStatus === 3 || (expiresAt > 0 && nowTimestamp >= expiresAt)) {
+-    return { quoteStatus: '已过期', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
+-  }
+-  if (quoteStatus === 4) {
+-    return { quoteStatus: '已取消', feedStatus: '未开始', canBuyerAct: false, selected: false, locked: false };
+-  }
+-
+   return {
+     quoteStatus: '待买方处理',
+     feedStatus: '未开始',
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 0148470d..28b3c831 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -30,6 +30,7 @@ import { calculateMarginRiskMetrics, normalizeBasisPoints } from '../utils/margi
+ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
+ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecord } from '../utils/holdingPnl';
+ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
++import { OrderProgressPanel, OrderQuoteGroup } from '../components/OrderProgressPanel';
+ import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+@@ -630,7 +631,7 @@ function getQuoteStatusLabel(order: any) {
+   const orderStatus = getStatusValue(order);
+   if (status === 0) {
+     return orderStatus === ORDER_STATUS.WAITING_INITIAL_FEED || orderStatus === ORDER_STATUS.MATCHED
+-      ? '暂时锁定'
++      ? '等待已选报价处理'
+       : '待买方处理';
+   }
+   if (status === 1) return orderStatus >= ORDER_STATUS.LIVE && orderStatus < ORDER_STATUS.CANCELLED ? '已成交' : '买方已选择成交';
+@@ -6430,6 +6431,7 @@ export function MyOrders() {
+                 action={null}
+               >
+                 <div className="space-y-4">
++                  <OrderProgressPanel order={order} side={isSellerOrder ? 'seller' : 'buyer'} now={currentTime} initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} />
+                   {order.sellerQuotePending ? (
+                     <>
+                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+@@ -6612,7 +6614,7 @@ export function MyOrders() {
+                         <span>
+                           {quotesLoading
+                             ? '报价同步中...'
+-                            : `${visibleQuoteCapacity === 0 ? '暂无有效报价' : `有效报价 ${visibleQuoteCapacity} 条`} · ${buyerInquiryExpanded ? '收起报价记录' : `展开查看报价记录（${displayQuotes.length}）`}`}
++                            : `${acceptedBuyerQuote ? '已选报价 · 当前交易处理中' : visibleQuoteCapacity === 0 ? '暂无有效报价' : `有效报价 ${visibleQuoteCapacity} 条`} · ${buyerInquiryExpanded ? '收起报价记录' : `展开查看报价记录（${displayQuotes.length}）`}`}
+                         </span>
+                         <span className="text-lg text-primary">{buyerInquiryExpanded ? '⌃' : '⌄'}</span>
+                       </button>
+@@ -6623,12 +6625,17 @@ export function MyOrders() {
+                             <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
+                               正在同步报价，订单基础信息可正常查看。
+                             </div>
+-                          ) : displayQuotes.slice(0, 5).length === 0 ? (
++                          ) : displayQuotes.length === 0 ? (
+                             <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
+                               暂无有效报价。
+                             </div>
+                           ) : (
+-                            displayQuotes.slice(0, 5).map((quote: any, index: number) => {
++                            [
++                              { title: '已选报价', selected: true, collapsed: false, quotes: displayQuotes.filter((quote: any) => getBuyerQuoteLifecycle(order, quote, currentTime).selected) },
++                              { title: '其他有效报价', selected: false, collapsed: Boolean(acceptedBuyerQuote), quotes: displayQuotes.filter((quote: any) => !getBuyerQuoteLifecycle(order, quote, currentTime).selected && isActiveQuote(quote, currentTime)) },
++                              { title: '历史报价', selected: false, collapsed: true, quotes: displayQuotes.filter((quote: any) => !getBuyerQuoteLifecycle(order, quote, currentTime).selected && !isActiveQuote(quote, currentTime)) },
++                            ].map((group) => <OrderQuoteGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
++                              const index = displayQuotes.indexOf(quote);
+                               const quoteKey = getQuoteKey(orderId, quote, index);
+                               const quoteChangeOpen = Boolean(expandedQuoteChangeIds[quoteKey]);
+                               const quoteChangeRows = getQuoteChangeRows(order, quote);
+@@ -6658,12 +6665,14 @@ export function MyOrders() {
+                                       >
+                                         查看更改参数
+                                       </ActionButton>
+-                                      <ActionButton size="sm" variant="ghost" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>
++                                      {quoteLifecycle.canBuyerAct ? <>
++                                      <ActionButton size="sm" variant="ghost" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired}>
+                                         拒绝报价
+                                       </ActionButton>
+-                                      <ActionButton size="sm" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>
++                                      <ActionButton size="sm" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired}>
+                                         接受报价
+                                       </ActionButton>
++                                      </> : null}
+                                     </div>
+                                   </div>
+ 
+@@ -6677,12 +6686,12 @@ export function MyOrders() {
+                                     {[
+                                       { label: '报价状态', value: quoteLifecycle.quoteStatus },
+                                       { label: '喂价状态', value: quoteLifecycle.feedStatus },
+-                                      { label: '初始成交价格', value: quoteInitialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : '' },
++                                      { label: 'Feed 初始参考价', value: quoteInitialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : '' },
+                                       { label: '计价币种', value: feedQuoteCurrency },
+                                     ].map((item) => (
+                                       <div key={item.label} className="min-h-16 border-b border-r border-border/60 px-3 py-2 last:border-r-0 sm:border-b-0">
+                                         <div className="text-[11px] text-muted-foreground">{item.label}</div>
+-                                        <div className={`mt-1 min-h-5 text-sm font-semibold ${item.label === '初始成交价格' && item.value ? 'text-emerald-300' : 'text-foreground'}`}>
++                                        <div className={`mt-1 min-h-5 text-sm font-semibold ${item.label === 'Feed 初始参考价' && item.value ? 'text-emerald-300' : 'text-foreground'}`}>
+                                           {item.value || '\u00A0'}
+                                         </div>
+                                       </div>
+@@ -6719,7 +6728,7 @@ export function MyOrders() {
+                                   ) : null}
+                                 </div>
+                               );
+-                            })
++                            })}</OrderQuoteGroup>)
+                           )}
+                         </div>
+                       ) : null}
+diff --git a/frontend/src/components/OrderProgressPanel.tsx b/frontend/src/components/OrderProgressPanel.tsx
+new file mode 100644
+index 00000000..259d7f09
+--- /dev/null
++++ b/frontend/src/components/OrderProgressPanel.tsx
+@@ -0,0 +1,28 @@
++import type { ReactNode } from 'react';
++import { getOrderProgress } from '../utils/orderProgress';
++import { formatCountdownToTimestamp } from '../utils/countdown';
++
++const steps = ['询价发布', '收到报价', '初始喂价 / 卖方确认', '订单生效', '行权 / 结算'];
++
++export function OrderProgressPanel({ order, side, now, initialFeedDeadlineSeconds }: {
++  order: Record<string, any>; side: 'buyer' | 'seller'; now: number; initialFeedDeadlineSeconds: number | null;
++}) {
++  const progress = getOrderProgress(order, side, initialFeedDeadlineSeconds);
++  const confirming = progress.title === '等待卖方确认初始价格';
++  return <section aria-label="订单交易进度" className="space-y-4">
++    <div className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-4 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_0.9fr_1.2fr]">
++      <div><div className="text-[11px] text-muted-foreground">当前状态</div><div className="mt-1 text-sm font-semibold text-foreground">{progress.title}</div></div>
++      <div><div className="text-[11px] text-muted-foreground">下一步</div><div className="mt-1 text-xs font-semibold leading-5 text-foreground">{progress.next}</div></div>
++      <div><div className="text-[11px] text-muted-foreground">{progress.deadline !== null ? '初始喂价剩余时间' : '阶段期限'}</div><div className="mt-1 text-sm font-semibold tabular-nums text-primary">{progress.deadline !== null ? now > progress.deadline ? '已超时，等待链上处理' : formatCountdownToTimestamp(progress.deadline, now) : confirming ? '不设独立确认倒计时' : progress.phase === 2 ? '正在读取链上期限' : '以当前订单规则为准'}</div></div>
++      <div><div className="text-[11px] text-muted-foreground">{side === 'buyer' ? '买方需要做什么' : '卖方需要做什么'}</div><div className="mt-1 text-xs leading-5 text-foreground">{progress.action}</div></div>
++      <p className="text-[11px] leading-5 text-muted-foreground sm:col-span-2 lg:col-span-4">{progress.detail}</p>
++    </div>
++    <div><div className="mb-2 text-xs text-muted-foreground">交易进度</div><ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">{steps.map((step, index) => <li key={step} aria-current={!progress.terminal && progress.phase === index ? 'step' : undefined} className={`rounded-lg border px-3 py-2 ${progress.phase === index ? 'border-primary/45 bg-primary/10' : 'border-border/60 bg-background/20'}`}><div className={`text-xs font-semibold ${index <= progress.phase ? 'text-primary' : 'text-muted-foreground'}`}>{step}</div><div className="mt-1 text-[10px] text-muted-foreground">{progress.phase < 0 ? '已终止' : index < progress.phase ? '已完成' : index === progress.phase ? progress.terminal ? '已完成' : '进行中' : '待进行'}</div></li>)}</ol></div>
++  </section>;
++}
++
++export function OrderQuoteGroup({ title, count, selected, collapsed, children }: { title: string; count: number; selected?: boolean; collapsed?: boolean; children: ReactNode }) {
++  if (!count) return null;
++  if (collapsed) return <details className="rounded-xl border border-border/80 bg-background/20"><summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-muted-foreground">{title}（{count}） · 展开查看</summary><div className="space-y-3 p-3 pt-0">{children}</div></details>;
++  return <section className={`space-y-3 rounded-xl border p-3 ${selected ? 'border-primary/35 bg-primary/5' : 'border-border/60'}`} aria-label={title}><div className="text-xs font-semibold text-primary">{title}（{count}）{selected ? ' · 当前成交流程仅针对这条报价' : ''}</div>{children}</section>;
++}
+diff --git a/frontend/src/utils/orderProgress.ts b/frontend/src/utils/orderProgress.ts
+new file mode 100644
+index 00000000..0d4e88d3
+--- /dev/null
++++ b/frontend/src/utils/orderProgress.ts
+@@ -0,0 +1,45 @@
++import { ORDER_STATUS } from '../constants/orderStatus.ts';
++
++export type OrderProgress = {
++  phase: number;
++  title: string;
++  next: string;
++  action: string;
++  detail: string;
++  deadline: number | null;
++  terminal: boolean;
++};
++
++export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'seller', initialFeedDeadlineSeconds: number | null): OrderProgress {
++  const status = Number(order.status);
++  const selectedSeller = !order.sellerQuotePending || Number(order.quoteStatus) === 1;
++  const priceReady = Number(order.strikePrice || 0) > 0;
++  const base = { deadline: null, terminal: false };
++  if (status === ORDER_STATUS.CANCELLED) return { ...base, phase: -1, terminal: true, title: '订单已取消', next: '查看取消及资金记录', action: '核对实际退款与扣费', detail: '订单已结束，不再等待喂价或确认；历史报价记录保留。' };
++  if (side === 'seller' && order.sellerQuotePending && !selectedSeller) {
++    const quoteStatus = Number(order.quoteStatus);
++    const closedQuote = [2, 3, 4].includes(quoteStatus);
++    const openOrder = status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.QUOTING;
++    const label = quoteStatus === 4 ? '我的报价已取消' : quoteStatus === 3 ? '我的报价已过期' : quoteStatus === 2 ? '我的报价已被拒绝' : openOrder ? '我的报价等待买方处理' : '我的报价未被选中';
++    return { ...base, phase: closedQuote ? -1 : 1, terminal: closedQuote, title: label,
++      next: openOrder ? closedQuote ? '按询价规则重新报价' : '等待买方选择报价' : '查看询价当前成交进度',
++      action: openOrder && closedQuote ? '可在订单卡片重新报价；先核对询价是否仍有效' : '无需为已选报价喂价，也不参与其成交确认',
++      detail: closedQuote ? '此条报价仅保留历史记录，不占报价容量；询价是否继续以父订单链上状态为准。' : '买方处理已选报价期间，本报价暂停选择，不代表已取消；请等待询价最新状态。' };
++  }
++  if (status === ORDER_STATUS.SETTLED || status === ORDER_STATUS.LIQUIDATED) return { ...base, phase: 4, terminal: true, title: status === ORDER_STATUS.SETTLED ? '订单已结算' : '订单已清算', next: '核对资金明细', action: '查看结算与到账记录', detail: '金额和到账状态以链上资金记录为准。' };
++  if (status === ORDER_STATUS.ARBITRATION) return { ...base, phase: 4, title: '仲裁处理中', next: '等待仲裁结果', action: '查看仲裁进度', detail: '按仲裁流程处理，不重复发起结算。' };
++  if (status === ORDER_STATUS.WAITING_FINAL_FEED || status === ORDER_STATUS.PENDING_SETTLEMENT) return { ...base, phase: 4, title: status === ORDER_STATUS.WAITING_FINAL_FEED ? '等待终期喂价' : '等待结算确认', next: status === ORDER_STATUS.WAITING_FINAL_FEED ? '终期价格回传' : '双方确认结算', action: status === ORDER_STATUS.WAITING_FINAL_FEED ? '等待价格回传' : '核对并确认结算结果', detail: '请使用下方行权及结算入口，结算完成前仍保留订单。' };
++  if (status === ORDER_STATUS.LIVE) return { ...base, phase: 3, title: '合约已生效 / 持仓中', next: '持仓管理与行权 / 结算', action: side === 'seller' ? '关注风险，按需动态喂价或追加保证金' : '关注标的价格与行权条件', detail: '卖方已确认初始价格；保证金、喂价记录与资金明细见下方。' };
++  if (status === ORDER_STATUS.MATCHED && priceReady) return { ...base, phase: 2, title: '等待卖方确认初始价格', next: '卖方确认或拒绝初始价格', action: side === 'seller' && selectedSeller ? '核对价格，在下方确认成交或拒绝' : '等待已选卖方处理，当前无需提交交易', detail: '初始 Feed 已回传。此阶段没有独立确认倒计时；是否成交以卖方链上确认为准。' };
++  if (status === ORDER_STATUS.WAITING_INITIAL_FEED || status === ORDER_STATUS.MATCHED) {
++    const start = Number(order.matchedAt || 0);
++    return { ...base, phase: 2, title: '报价已接受，等待初始喂价', next: '初始 Feed 回传，再由卖方确认', action: '等待 Feed；仅在提示授权不足时检查喂价费授权', detail: '初始喂价期限从买方接受报价的链上时间起算，喂价成功不等于已正式成交。', deadline: start > 0 && initialFeedDeadlineSeconds !== null ? start + initialFeedDeadlineSeconds : null };
++  }
++  const publicSellerOrder = String(order.buyer || '').toLowerCase() === '0x0000000000000000000000000000000000000000';
++  if (publicSellerOrder && status === ORDER_STATUS.RFQ_CREATED) return { ...base, phase: 1,
++    title: '卖方公开报价已发布，等待买方接受', next: '买方核对并接受报价',
++    action: side === 'seller' ? '等待买方接受，可管理自己的公开报价' : '核对报价条件，决定是否接受',
++    detail: '这是卖方主动发布的报价，不是买方询价；买方接受后进入初始喂价流程。' };
++  const hasQuotes = status === ORDER_STATUS.QUOTING || order.sellerQuotePending;
++  return { ...base, phase: hasQuotes ? 1 : 0, title: hasQuotes ? '等待买方选择报价' : '询价已发布，等待卖方报价', next: hasQuotes ? '买方选择并接受有效报价' : '卖方提交报价', action: side === 'buyer' ? hasQuotes ? '比较有效报价，选择接受或拒绝' : '等待报价，可查看或取消询价' : hasQuotes ? '等待买方处理，可管理自己的有效报价' : '查看询价并提交报价', detail: '接受前可以选择其他有效报价；已取消报价仅作历史记录，不占报价容量。' };
++}
+diff --git a/test/quote-selection-lifecycle.test.mjs b/test/quote-selection-lifecycle.test.mjs
+index 993980dc..ed445a12 100644
+--- a/test/quote-selection-lifecycle.test.mjs
++++ b/test/quote-selection-lifecycle.test.mjs
+@@ -35,7 +35,7 @@ describe('buyer quote selection lifecycle', () => {
+     const other = getBuyerQuoteLifecycle({ status: ORDER_STATUS.WAITING_INITIAL_FEED }, { status: 0 });
+     assert.equal(selected.quoteStatus, '已接受 / 待初始喂价');
+     assert.equal(selected.feedStatus, '等待喂价');
+-    assert.equal(other.quoteStatus, '暂时锁定');
++    assert.equal(other.quoteStatus, '等待已选报价处理');
+     assert.equal(other.locked, true);
+     assert.equal(other.canBuyerAct, false);
+   });
+@@ -50,7 +50,7 @@ describe('buyer quote selection lifecycle', () => {
+     const selected = getBuyerQuoteLifecycle({ status: ORDER_STATUS.LIVE }, { status: 1 });
+     const other = getBuyerQuoteLifecycle({ status: ORDER_STATUS.LIVE }, { status: 2 });
+     assert.equal(selected.quoteStatus, '已接受 / 已成交');
+-    assert.equal(other.quoteStatus, '未选中');
++    assert.equal(other.quoteStatus, '已拒绝');
+     assert.equal(other.canBuyerAct, false);
+   });
+ 
+@@ -65,6 +65,25 @@ describe('buyer quote selection lifecycle', () => {
+     );
+   });
+ 
++  for (const status of Object.values(ORDER_STATUS)) {
++    it(`preserves cancelled/rejected/expired quote states in order phase ${status}`, () => {
++      for (const [quoteStatus, expected] of [[4, '已取消'], [2, '已拒绝'], [3, '已过期']]) {
++        const view = getBuyerQuoteLifecycle({ status }, { status: quoteStatus, expiresAt: 900 }, 1000);
++        assert.equal(view.quoteStatus, expected);
++        assert.equal(view.canBuyerAct, false);
++        assert.equal(view.locked, false);
++      }
++    });
++  }
++  it('keeps an accepted quote accepted after its former quote deadline', () => {
++    const view = getBuyerQuoteLifecycle({ status: ORDER_STATUS.MATCHED }, { status: 1, expiresAt: 900 }, 1000);
++    assert.equal(view.quoteStatus, '已接受 / 待卖方确认');
++  });
++  it('does not describe an active but expired alternative as waiting', () => {
++    const view = getBuyerQuoteLifecycle({ status: ORDER_STATUS.MATCHED }, { status: 0, expiresAt: 900 }, 1000);
++    assert.equal(view.quoteStatus, '已过期');
++  });
++
+   it('exposes accepted quote terms from Feed waiting through the live trade', () => {
+     assert.equal(hasAcceptedQuoteTerms({ status: ORDER_STATUS.QUOTING }), false);
+     assert.equal(hasAcceptedQuoteTerms({ status: ORDER_STATUS.WAITING_INITIAL_FEED }), true);
+diff --git a/test/order-progress.test.mjs b/test/order-progress.test.mjs
+new file mode 100644
+index 00000000..991d596f
+--- /dev/null
++++ b/test/order-progress.test.mjs
+@@ -0,0 +1,56 @@
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import { getOrderProgress } from '../frontend/src/utils/orderProgress.ts';
++import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
++
++describe('order progress and wallet-specific next action', () => {
++  it('times initial feed from on-chain buyer acceptance, not the Feed task timestamp', () => {
++    const value = getOrderProgress({ status: 3, matchedAt: 1000, feedCreatedAt: 1200 }, 'buyer', 600);
++    assert.equal(value.deadline, 1600);
++    assert.equal(value.phase, 2);
++  });
++  it('does not invent a fallback countdown when chain configuration is missing', () => {
++    assert.equal(getOrderProgress({ status: 3, matchedAt: 1000 }, 'buyer', null).deadline, null);
++  });
++  it('has no separate seller-confirmation deadline after a successful initial feed', () => {
++    const order = { status: 2, matchedAt: 1000, strikePrice: 6.8 };
++    const buyer = getOrderProgress(order, 'buyer', 600);
++    const seller = getOrderProgress(order, 'seller', 600);
++    assert.equal(buyer.deadline, null);
++    assert.equal(seller.deadline, null);
++    assert.match(buyer.action, /等待已选卖方/);
++    assert.match(seller.action, /确认成交或拒绝/);
++  });
++  it('does not offer confirmation to an unselected seller quote', () => {
++    const value = getOrderProgress({ status: 2, strikePrice: 6.8, sellerQuotePending: true, quoteStatus: 4 }, 'seller', 600);
++    assert.doesNotMatch(value.action, /在下方确认/);
++    assert.equal(value.title, '我的报价已取消');
++    assert.equal(value.deadline, null);
++  });
++  it('does not call a MATCHED order with no price ready for seller confirmation', () => {
++    assert.equal(getOrderProgress({ status: 2, matchedAt: 1000, strikePrice: 0 }, 'seller', 600).title, '报价已接受，等待初始喂价');
++  });
++  it('never carries a countdown into cancelled or settled orders', () => {
++    for (const status of [8, 9, 10]) {
++      const value = getOrderProgress({ status, matchedAt: 1000, strikePrice: 6.8 }, 'buyer', 600);
++      assert.equal(value.deadline, null);
++      assert.equal(value.terminal, true);
++    }
++  });
++  it('uses the buyer-acceptance step for a public seller listing', () => {
++    const value = getOrderProgress({ status: 0, buyer: '0x0000000000000000000000000000000000000000' }, 'seller', 600);
++    assert.match(value.title, /等待买方接受/);
++    assert.equal(value.phase, 1);
++  });
++  it('does not show cancelled parent orders as still waiting on an alternative quote', () => {
++    const value = getOrderProgress({ status: 10, sellerQuotePending: true, quoteStatus: 0 }, 'seller', 600);
++    assert.equal(value.title, '订单已取消');
++    assert.equal(value.terminal, true);
++  });
++  it('covers every actual chain status for both wallets', () => {
++    for (const status of Object.values(ORDER_STATUS)) for (const side of ['buyer', 'seller']) {
++      const value = getOrderProgress({ status, strikePrice: 6.8 }, side, 600);
++      assert.ok(value.title && value.next && value.action && value.detail);
++    }
++  });
++});

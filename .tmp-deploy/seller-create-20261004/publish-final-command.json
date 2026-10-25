@@ -1,0 +1,11 @@
+{
+  "command": "powershell",
+  "args": [
+    "-NoProfile",
+    "-File",
+    ".tmp-deploy/seller-create-20261004/rollback-chain.ps1"
+  ],
+  "stdout": "CHAIN_ROLLBACK_PREFLIGHT_OK no transaction sent\n",
+  "stderr": "",
+  "exit": 0
+}

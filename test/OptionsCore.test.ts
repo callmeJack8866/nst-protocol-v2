@@ -12,6 +12,7 @@
  *   8. 补保证金 / 强平
  */
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import type { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
@@ -77,7 +78,7 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         ], { kind: "uups" });
         await sellerOrderModule.waitForDeployment();
 
-        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
         const quoteModule = await upgrades.deployProxy(QuoteModule, [
             await config.getAddress(),
             await orderBook.getAddress(),
@@ -158,6 +159,8 @@ describe("OptionsCore + OptionsSettlement Integration", function () {
         const fpAddr = await feedProtocol.getAddress();
         await usdt.connect(buyer).approve(vmAddr, MILLION);
         await usdt.connect(seller).approve(vmAddr, MILLION);
+        // Initial feed service fee is split across both counterparties.
+        await usdt.connect(seller).approve(fpAddr, MILLION);
         for (const f of [feeder1, feeder2, feeder3, feeder4, feeder5]) {
             await usdt.connect(f).approve(fpAddr, MILLION);
         }

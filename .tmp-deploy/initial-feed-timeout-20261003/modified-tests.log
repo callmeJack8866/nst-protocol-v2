@@ -1,0 +1,156 @@
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Initial feed timeout phase separation
+      √ protects #213-style callback at +572 and permits confirmation after +600 (1464ms)
+      √ protects a successful price callback at deadline offset 599
+      √ protects a successful price callback at deadline offset 600
+      √ refunds a genuinely missing feed once, rejects repeats and late callbacks
+      √ does not allow cancellation exactly at accepted + deadline
+      √ ignores a stale initial failure after a valid price callback
+    Proactive seller margin
+      √ adds margin during a normal LIVE position and updates vault and risk
+      √ enforces the negotiated minimum before any transfer
+      √ keeps the original deadline after partial top-ups and insufficient Dynamic feed (57ms)
+      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE (54ms)
+    minRequired 公式 — notionalUSDT * minMarginRate / 10000
+      √ triggerMarginCall 使用正确公式阻止充足保证金的订单
+      √ 旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）
+    链路A — 动态喂价后触发追保
+      √ reader uses latest valid feed PnL when calculating seller margin rate
+      √ triggerMarginCall uses latest valid feed PnL instead of raw seller margin
+      √ 动态喂价后保证金不足 → emit DynamicFeedMarginAlert
+      √ 动态喂价后可链上触发追保 → emit MarginCallTriggered
+      √ 保证金充足时动态喂价 → 不 emit DynamicFeedMarginAlert
+    链路B — 补保证金后恢复
+      √ 追保触发后，卖方补足保证金 → 等待动态喂价确认后清零 (65ms)
+      √ 补保证金不足 → marginCallDeadline 仍有效
+    链路D — 买方追保运行时状态
+      √ buyer margin call opens below maintenance line and clears only after dynamic feed confirmation (49ms)
+      √ does not open buyer margin-call countdown at or below liquidation line
+    链路C — 超时强平
+      √ 追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED (58ms)
+      √ deadline 未到 → forceLiquidateMarginCall revert
+      √ buyer-side margin-call timeout lets only the order seller start final-feed exercise (42ms)
+      √ 保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored
+
+  SettlementFundFlow
+    RFQ timeout cancellation
+      √ does not refund the creation fee after RFQ timeout (471ms)
+    Buyer RFQ publication reserve
+      √ locks the maximum premium and trading fee, then converts the fee without a second allowance (435ms)
+    Buyer RFQ cancellation
+      √ refunds only active seller quote margin when buyer cancels a quoting RFQ (414ms)
+      √ keeps the quote service fee after buyer rejection (424ms)
+      √ keeps the quote service fee and releases margin after quote expiry (472ms)
+      √ keeps the accepted quote margin locked through the initial-feed phase (436ms)
+    Initial feed timeout cancellation
+      √ does not cancel after timely price, even before seller confirmation (438ms)
+      √ refunds buyer premium and seller margin minus penalty (434ms)
+    Normal settlement - buyer profit capped by seller margin
+      √ pays buyer up to seller margin and releases premium to seller (455ms)
+    Normal settlement - buyer loss does not create extra liability
+      √ pays seller margin plus premium when call expires out of the money (469ms)
+    Seller default settlement
+      √ pays buyer profit from seller margin and releases fees pro rata on seller default (470ms)
+      √ refunds all fees to buyer on seller full default (477ms)
+      √ enforces seller-default caller roles (499ms)
+    Arbitration
+      √ charges fee, resolves once, and prevents repeated arbitration (526ms)
+      √ settles funds when arbitration keeps the original final price (513ms)
+    Arbitration window
+      √ rejects arbitration after the window closes (538ms)
+    Settlement confirmation
+      √ blocks early settlement after only one party confirms (527ms)
+      √ settles immediately after both parties confirm (499ms)
+      √ prevents a confirmed party from initiating arbitration while the other party can still arbitrate (511ms)
+      √ allows settlement after arbitration window expires even without confirmations (483ms)
+      √ rejects confirmation from non-parties and outside pending settlement (495ms)
+    Final feed timeout cancellation
+      √ moves stale exercise orders to pending settlement using the last feed price (452ms)
+      √ refunds buyer premium and seller margin (497ms)
+      √ emits margin records for both sides on final feed timeout (547ms)
+
+  NST marketplace flow rules
+    √ requires initial feed and seller confirmation before a buyer RFQ becomes LIVE (547ms)
+    √ restores the RFQ when the initial feed fails (502ms)
+    √ keeps alternative quotes locked until the selected trade is finally confirmed (583ms)
+    √ restores unselected quotes when the selected seller rejects the returned initial price (520ms)
+    √ keeps an accepted public seller order pending until feed return and seller confirmation (440ms)
+    √ defaults RFQ validity to 60 minutes (424ms)
+    √ stores buyer and seller negotiation terms on buyer RFQs (426ms)
+    √ stores public seller order margin-call terms separately from runtime deadlines (424ms)
+    √ applies accepted quote seller terms to the matched order (445ms)
+    √ rejects new quotes after the buyer RFQ listing window expires (442ms)
+    √ rejects a buyer quoting their own RFQ (433ms)
+    √ rejects new quotes after contract expiry even while the RFQ window is open (419ms)
+    √ caps quote validity at contract expiry and rejects late acceptance (450ms)
+    √ keeps accepted quotes tradable until RFQ expiry and rejects acceptance after expiry (442ms)
+    √ rejects the sixth active seller quote for one buyer RFQ (510ms)
+    √ rejects a second active buyer RFQ with the same class (452ms)
+    √ allows a same-class buyer RFQ after the previous one expires (426ms)
+    √ rejects a second active public seller order with the same class (443ms)
+    √ rejects a second active quote from the same seller for one buyer RFQ (437ms)
+    √ rejects quotes above the buyer overnight-rate ceiling (429ms)
+    √ keeps buyer execution rules immutable in seller quotes (447ms)
+    √ lets the buyer reject a quote and refunds the seller margin (442ms)
+    √ keeps a losing quote margin locked until final confirmation and keeps its service fee (446ms)
+    √ keeps the buyer RFQ active after all five quotes are rejected and frees quote capacity (487ms)
+    √ rejects accepting expired public seller orders (443ms)
+    √ rejects a seller accepting their own public order (436ms)
+    √ uses seller negotiation terms for margin-call trigger, deadline, and restore target (454ms)
+    √ triggers seller margin call below maintenance line before liquidation line (445ms)
+    √ does not open seller margin-call countdown at or below liquidation line (455ms)
+    √ blocks buyer exercise while seller margin call is active (445ms)
+    √ allows buyer exercise after seller margin-call timeout even before T plus N (458ms)
+    √ allows only the seller to exercise after an unresolved buyer margin-call timeout (455ms)
+    √ allows buyer exercise when seller margin reaches liquidation line even before T plus N (456ms)
+    √ liquidates after the custom seller margin-call deadline if margin is not restored (446ms)
+    √ uses seller withdrawable margin as the seller excess-withdraw floor (456ms)
+    √ lets the buyer add margin and uses buyer withdrawable margin as the buyer floor (458ms)
+
+  FeedProtocol
+    部署
+      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested (470ms)
+      √ does not charge either party when the seller has not authorized the initial feed fee
+      √ Config 地址正确
+      √ nextRequestId 初始为 1
+    喂价员注册
+      √ 满足最低质押可注册
+      √ 低于最低质押 revert
+      √ 重复注册 revert
+      √ 追加质押
+    档位配置
+      √ Tier 5-3 正确
+      √ Tier 7-5 正确
+      √ Tier 10-7 正确
+    喂价提交→聚合→Finalize→回调
+      √ 5 个喂价员提交后自动 finalize，中位数正确
+      √ 偶数个提交取平均中位数
+      √ emit FeedSubmitted 和 FeedFinalized 事件
+      √ 重复提交 revert
+      √ price=0 revert
+    喂价拒绝
+      √ 活跃喂价员可以拒绝，计入 rejectedFeeds
+      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3）
+      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized (46ms)
+      √ reject 也计入 submittedCount
+    finalizeFeed 安全加固
+      √ deadline 前外部调用 finalizeFeed 被拒绝
+      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝
+      √ deadline 后且满足门槛可以 finalize
+    Finalize → OptionsCore 回调
+      √ allows the official operator to settle an expired external consensus
+      √ finalizes active feeder consensus and updates the order
+      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE
+    Seller final feed margin grace
+      √ records a charged failed final feed when seller margin is insufficient (45ms)
+      √ blocks buyer final feed during seller top-up grace and allows it after timeout (44ms)
+      √ blocks final feed requests while a margin-call countdown is active (40ms)
+    Feed failure rollback
+      √ marks a final feed as failed and rolls the order back to LIVE (67ms)
+      √ marks an initial feed as failed and rolls the order back to MATCHED
+
+
+  116 passing (31s)
+

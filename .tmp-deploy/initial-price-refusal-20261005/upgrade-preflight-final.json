@@ -1,0 +1,16 @@
+{
+  "label": "upgrade-preflight-final",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "run",
+    ".tmp-deploy/initial-price-refusal-20261005/validate-upgrade.ts",
+    "--network",
+    "bscTestnet",
+    "--no-compile"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "[\n  {\n    \"name\": \"QuoteModule\",\n    \"proxy\": \"0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716\",\n    \"implementation\": \"0xAbC9D3ec819605abe4c6DbfD1020B73067CDc801\",\n    \"runtimeBytes\": 23225,\n    \"storageLayout\": \"validated\",\n    \"broadcast\": false\n  },\n  {\n    \"name\": \"OptionsSettlementExerciseV2\",\n    \"proxy\": \"0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60\",\n    \"implementation\": \"0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662\",\n    \"runtimeBytes\": 24286,\n    \"storageLayout\": \"validated\",\n    \"broadcast\": false\n  }\n]\n",
+  "stderr": "",
+  "exitStatus": 0
+}

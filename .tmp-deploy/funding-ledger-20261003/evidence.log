@@ -1,0 +1,7 @@
+baseline: exit=0
+parser-service-tests: exit=0
+funding-margin-tests: exit=0
+component-render: exit=0
+controller-scope: exit=0
+PATCH_REPLAY_OK: 13 file hashes match modified artifact
+MODIFIED_ARTIFACT_OK: SHA256=34307b1bbe82052b2a704148f3c2c12b374c9b2cc2d75ee35ac9ef9a95c022d4

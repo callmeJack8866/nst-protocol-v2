@@ -1,0 +1,51 @@
+
+
+  FeedProtocol
+    部署
+      √ protocol-only initial creation starts the same deadline and rejects duplicate fees (1754ms)
+DYNAMIC_FEE_CONTRACT_OK payer=buyer fee=3.0 receiptTransfers=1 duplicateFee=0
+DYNAMIC_FEE_CONTRACT_OK payer=seller fee=3.0 receiptTransfers=1 duplicateFee=0
+      √ dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice (109ms)
+      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested
+      √ does not charge either party when the seller has not authorized the initial feed fee
+      √ Config 地址正确
+      √ nextRequestId 初始为 1
+    喂价员注册
+      √ 满足最低质押可注册
+      √ 低于最低质押 revert
+      √ 重复注册 revert
+      √ 追加质押
+    档位配置
+      √ Tier 5-3 正确
+      √ Tier 7-5 正确
+      √ Tier 10-7 正确
+    喂价提交→聚合→Finalize→回调
+      √ 5 个喂价员提交后自动 finalize，中位数正确 (49ms)
+      √ 历史订单保留偶数个提交取平均中位数及原截止规则 (715ms)
+      √ emit FeedSubmitted 和 FeedFinalized 事件 (39ms)
+      √ 重复提交 revert
+      √ price=0 revert
+    喂价拒绝
+      √ 活跃喂价员可以拒绝，计入 rejectedFeeds
+      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3） (39ms)
+      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized
+      √ reject 也计入 submittedCount (43ms)
+    finalizeFeed 安全加固
+      √ deadline 前外部调用 finalizeFeed 被拒绝
+      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝
+      √ 新初始请求即使满足门槛也禁止截止后回传 (46ms)
+    Finalize → OptionsCore 回调
+      √ rejects expired initial external consensus even from the official operator (44ms)
+      √ finalizes active feeder consensus and updates the order (42ms)
+      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE (41ms)
+    Seller final feed margin grace
+      √ records a charged failed final feed when seller margin is insufficient (67ms)
+      √ blocks buyer final feed during seller top-up grace and allows it after timeout (56ms)
+      √ blocks final feed requests while a margin-call countdown is active (48ms)
+    Feed failure rollback
+      √ marks a final feed as failed and rolls the order back to LIVE (54ms)
+      √ marks a new initial feed failed and cancels instead of relocking the RFQ (39ms)
+
+
+  33 passing (3s)
+

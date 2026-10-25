@@ -1,0 +1,383 @@
+diff --git a/contracts/modules/SellerOrderModule.sol b/contracts/modules/SellerOrderModule.sol
+index 467cf1c5..42f321ca 100644
+--- a/contracts/modules/SellerOrderModule.sol
++++ b/contracts/modules/SellerOrderModule.sol
+@@ -176,14 +176,17 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
+ 
+     function _hasActiveSameClassSellerOrder(address actor, NSTModuleTypes.SellerOrderParams calldata p) internal view returns (bool) {
+         bytes32 newAssetKey = _assetKey(p.underlyingCode, p.underlyingName);
+-        uint256 nextId = orderBook.nextOrderId();
+-        for (uint256 orderId = 1; orderId < nextId; orderId++) {
+-            Order memory existing = orderBook.getOrder(orderId);
++        uint256[] memory sellerOrderIds = orderBook.getSellerOrders(actor);
++        uint256 validityPeriod = config.rfqValidityPeriod();
++        // The index also includes accepted RFQs, appended when they are matched.
++        // Do not stop on an expired entry: createdAt is not monotonic here.
++        for (uint256 i = 0; i < sellerOrderIds.length; i++) {
++            Order memory existing = orderBook.getOrder(sellerOrderIds[i]);
+             if (
+                 existing.seller == actor &&
+                 existing.buyer == address(0) &&
+                 existing.status == OrderStatus.RFQ_CREATED &&
+-                block.timestamp <= existing.createdAt + config.rfqValidityPeriod() &&
++                block.timestamp <= existing.createdAt + validityPeriod &&
+                 existing.contractStructure == p.contractStructure &&
+                 existing.direction == p.direction &&
+                 _assetKey(existing.underlyingCode, existing.underlyingName) == newAssetKey
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index a88c4988..210c53ee 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -697,10 +697,11 @@ export function useOptions() {
+         arbitrationWindow: number;
+         marginCallDeadline?: number;
+         dividendAdjustment: boolean;
+-    }) => {
++    }, onProgress?: (message: string) => void) => {
+         setLoading(true);
+         setError(null);
+         try {
++            onProgress?.('正在检查钱包网络和资金');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             // 动态获取 USDT 精度（可能是 6 或 18）
+             const decimals = await activeUsdt.decimals();
+@@ -717,18 +718,20 @@ export function useOptions() {
+                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
+             }
+ 
++            onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
++            onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
+             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
+ 
+             // 先让合约校验参数，再跳过部分节点不稳定的 eth_estimateGas。
+             // 静态调用失败时不发送交易；真实交易仍由链上最终确认。
+             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+-            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT);
++            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT, onProgress);
+         } catch (err) {
+             const message = getReadableContractError(err);
+             setError(message);
+-            throw new Error(message);
++            throw Object.assign(new Error(message), { cause: err, txHash: (err as { txHash?: string }).txHash });
+         } finally {
+             setLoading(false);
+         }
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+index 1903edba..6fee7456 100644
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -1,11 +1,12 @@
+ ﻿import { useEffect, useMemo, useState } from 'react';
+-import { useCallback } from 'react';
++import { useCallback, useRef } from 'react';
+ import { type InputHTMLAttributes, type ReactNode } from 'react';
+ import { useLocation, useNavigate } from 'react-router-dom';
+ 
+ import { ActionButton, FormField, PageHeader, SectionCard } from '../components/UI';
+ import AssetPresetPicker from '../components/AssetPresetPicker';
+ import ContractStructureSelect from '../components/ContractStructureSelect';
++import { TransactionHashPanel } from '../components/TransactionHashPanel';
+ import NstSelect from '../components/NstSelect';
+ import { ASSET_PRESETS, CHINA_A_SHARE_MARKETS, resolveOrderAssetCategory, type AssetPreset } from '../constants/assetPresets';
+ import { getContractAddresses, TARGET_CHAIN_ID } from '../contracts/config';
+@@ -534,6 +535,9 @@ export function CreateSellerOrder() {
+   const { createSellerOrder, loading, error } = useOptions();
+   const [submitted, setSubmitted] = useState(false);
+   const [submitError, setSubmitError] = useState('');
++  const [submitProgress, setSubmitProgress] = useState('');
++  const [submitTxHash, setSubmitTxHash] = useState('');
++  const submitLock = useRef(false);
+   const [fieldErrors, setFieldErrors] = useState<SellerOrderFieldErrors>({});
+   const [republishNotice, setRepublishNotice] = useState('');
+   const [draftNotice, setDraftNotice] = useState('');
+@@ -882,6 +886,7 @@ export function CreateSellerOrder() {
+   };
+ 
+   const handleSubmit = async () => {
++    if (submitLock.current) return;
+     setSubmitError('');
+     const validationError = validate();
+     if (validationError) {
+@@ -891,19 +896,25 @@ export function CreateSellerOrder() {
+     }
+     try {
+       const settlementToken = getContractAddresses(TARGET_CHAIN_ID).USDT;
++      submitLock.current = true;
++      setSubmitTxHash('');
++      setSubmitProgress('正在准备卖方报价订单');
+       await createSellerOrder(buildSellerOrderCreateParams({
+         form,
+         marginAmount,
+         isStockAsset,
+         settlementToken,
+-      }));
++      }), setSubmitProgress);
+       localStorage.removeItem(DRAFT_STORAGE_KEY);
+       setSubmitted(true);
+       navigate('/seller-hall');
+     } catch (err) {
+       setSubmitError(err instanceof Error ? err.message : '发布卖方订单失败，请检查钱包和参数后重试。');
++      setSubmitTxHash((err as { txHash?: string }).txHash || '');
++      setSubmitProgress('');
+     } finally {
+       setPublishConfirmOpen(false);
++      submitLock.current = false;
+     }
+   };
+ 
+@@ -1216,7 +1227,8 @@ export function CreateSellerOrder() {
+       </label>
+ 
+       {draftNotice ? <SectionCard><div className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">{draftNotice}</div></SectionCard> : null}
+-      {(submitError || error) ? <SectionCard><div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError || error}</div></SectionCard> : null}
++      {loading && submitProgress ? <SectionCard><div className="text-sm text-primary" role="status" aria-live="polite">{submitProgress}</div></SectionCard> : null}
++      {(submitError || error) ? <SectionCard><div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{submitError || error}</div>{submitTxHash ? <div className="mt-3"><TransactionHashPanel txHash={submitTxHash} /></div> : null}</SectionCard> : null}
+       <div className="grid gap-3 sm:grid-cols-[1fr_1.25fr]">
+         <ActionButton className="w-full" variant="ghost" onClick={saveDraft}>保存草稿</ActionButton>
+         <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || !confirmed}>{loading ? '提交中...' : '发布报价'}</ActionButton>
+diff --git a/frontend/src/utils/sellerOrderTransaction.ts b/frontend/src/utils/sellerOrderTransaction.ts
+index dfa95600..93003123 100644
+--- a/frontend/src/utils/sellerOrderTransaction.ts
++++ b/frontend/src/utils/sellerOrderTransaction.ts
+@@ -1,5 +1,5 @@
+ type SellerOrderMethod = {
+-  (...args: unknown[]): Promise<{ wait: () => Promise<unknown> }>;
++  (...args: unknown[]): Promise<{ hash?: string; wait: () => Promise<unknown> }>;
+   staticCall: (...args: unknown[]) => Promise<unknown>;
+ };
+ 
+@@ -7,8 +7,35 @@ export async function submitSellerOrderTransaction(
+   createSellerOrder: SellerOrderMethod,
+   args: readonly unknown[],
+   gasLimit: bigint,
++  onProgress?: (message: string) => void,
+ ) {
+-  await createSellerOrder.staticCall(...args);
+-  const tx = await createSellerOrder(...args, { gasLimit });
+-  return tx.wait();
++  let stage = 'preflight';
++  let txHash: string | undefined;
++  try {
++    onProgress?.('正在校验建单参数和 Gas 上限');
++    // Preflight must use the same budget as the transaction. An unlimited call
++    // can succeed while the bounded real send runs out of gas.
++    await createSellerOrder.staticCall(...args, { gasLimit });
++    stage = 'wallet';
++    onProgress?.('等待钱包确认发布报价');
++    const tx = await createSellerOrder(...args, { gasLimit });
++    txHash = tx.hash;
++    stage = 'receipt';
++    onProgress?.('链上处理中，请勿重复提交');
++    const receipt = await tx.wait() as { status?: number; gasUsed?: bigint; hash?: string } | null;
++    if (!receipt || Number(receipt.status) !== 1) throw Object.assign(new Error('交易回执未确认成功'), { receipt });
++    onProgress?.('报价发布成功');
++    return receipt;
++  } catch (cause) {
++    const error = cause as { shortMessage?: string; message?: string; data?: string; info?: { error?: { data?: string } }; receipt?: { hash?: string; gasUsed?: bigint; status?: number } };
++    const hash = error.receipt?.hash || txHash;
++    const detail = error.shortMessage || error.message || '未返回具体原因';
++    const exhausted = error.receipt?.gasUsed !== undefined && BigInt(error.receipt.gasUsed) >= gasLimit;
++    const message = stage === 'preflight' ? '发布前合约校验失败，尚未发送建单交易：' + detail
++      : stage === 'wallet' ? '钱包确认或发送失败：' + detail
++      : exhausted ? '卖方建单交易回滚，本次 Gas 已耗尽。请保留交易记录，勿按相同参数重复提交。'
++      : error.receipt?.status === 0 ? '卖方建单交易已回滚，请查看交易记录核对原因：' + detail
++      : '尚未确认建单结果，请先查看交易记录，勿重复发布：' + detail;
++    throw Object.assign(new Error(message), { cause, txHash: hash, stage, receipt: error.receipt, data: error.data || error.info?.error?.data });
++  }
+ }
+diff --git a/frontend/src/utils/sellerOrderTransaction.test.ts b/frontend/src/utils/sellerOrderTransaction.test.ts
+index 1cb2f78c..f238dff1 100644
+--- a/frontend/src/utils/sellerOrderTransaction.test.ts
++++ b/frontend/src/utils/sellerOrderTransaction.test.ts
+@@ -13,7 +13,7 @@ test('seller order preflight precedes send; send skips estimation and waits for
+   );
+   const result = await submitSellerOrderTransaction(method, ['ETH', 50n], 5_000_000n);
+   assert.deepEqual(calls, [
+-    ['preflight', 'ETH', 50n],
++    ['preflight', 'ETH', 50n, { gasLimit: 5_000_000n }],
+     ['send', 'ETH', 50n, { gasLimit: 5_000_000n }],
+     ['wait'],
+   ]);
+@@ -27,6 +27,47 @@ test('contract preflight failure does not open the wallet or send a transaction'
+     async () => { sends += 1; return { wait: async () => undefined }; },
+     { staticCall: async () => { throw revert; } },
+   );
+-  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), revert);
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /发布前合约校验失败.*ActiveSellerOrderAlreadyExists/);
+   assert.equal(sends, 0);
+ });
++
++test('same-budget preflight prevents unlimited-success / bounded-send OOG mismatch', async () => {
++  let sends = 0;
++  const method = Object.assign(async () => { sends++; return { wait: async () => ({ status: 1 }) }; }, {
++    staticCall: async (...args: unknown[]) => {
++      const options = args.at(-1) as { gasLimit: bigint };
++      if (options.gasLimit < 25_000_000n) throw new Error('out of gas');
++    },
++  });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /尚未发送建单交易.*out of gas/);
++  assert.equal(sends, 0);
++});
++
++test('receipt failure preserves hash and labels exhausted gas rather than claiming success', async () => {
++  const method = Object.assign(async () => ({
++    hash: '0xHASH',
++    wait: async () => { throw Object.assign(new Error('transaction execution reverted'), { receipt: { hash: '0xHASH', status: 0, gasUsed: 5_000_000n } }); },
++  }), { staticCall: async () => {} });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), (e: any) => {
++    assert.equal(e.txHash, '0xHASH'); assert.equal(e.stage, 'receipt'); assert.match(e.message, /Gas 已耗尽/); return true;
++  });
++});
++
++test('wallet rejection has no broadcast hash; progress uses actual stages', async () => {
++  const steps: string[] = [];
++  const method = Object.assign(async () => { throw new Error('user rejected'); }, { staticCall: async () => {} });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n, s => steps.push(s)), (e: any) => {
++    assert.equal(e.txHash, undefined); assert.equal(e.stage, 'wallet'); return true;
++  });
++  assert.deepEqual(steps, ['正在校验建单参数和 Gas 上限', '等待钱包确认发布报价']);
++});
++
++test('status-zero receipt is never accepted as a successful order', async () => {
++  const method = Object.assign(async () => ({ hash: '0xHASH', wait: async () => ({ status: 0, hash: '0xHASH', gasUsed: 1n }) }), { staticCall: async () => {} });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), /交易已回滚/);
++});
++
++test('known contract error selector survives the stage wrapper for readable business errors', async () => {
++  const method = Object.assign(async () => ({ wait: async () => ({ status: 1 }) }), { staticCall: async () => { throw Object.assign(new Error('unknown custom error'), { data: '0x3f9ca604' }); } });
++  await assert.rejects(submitSellerOrderTransaction(method, [], 5_000_000n), (e: any) => { assert.equal(e.data, '0x3f9ca604'); return true; });
++});
+diff --git a/test/SellerOrderCreateGas.test.ts b/test/SellerOrderCreateGas.test.ts
+new file mode 100644
+--- /dev/null
++++ b/test/SellerOrderCreateGas.test.ts
+@@ -0,0 +1,127 @@
++import { expect } from "chai";
++import { ethers, upgrades } from "hardhat";
++import { time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
++import fs from "node:fs";
++
++describe("Seller order creation gas and index parity", function () {
++  this.timeout(120000);
++  async function fixture(legacy = false) {
++    const [admin, seller, other, buyer] = await ethers.getSigners();
++    const usdt = await (await ethers.getContractFactory("MockERC20")).deploy("USDT", "USDT", 18);
++    const config = await upgrades.deployProxy(await ethers.getContractFactory("Config"), [admin.address], { kind: "uups" });
++    const vault = await upgrades.deployProxy(await ethers.getContractFactory("VaultManager"), [await config.getAddress(), admin.address], { kind: "uups" });
++    const book = await upgrades.deployProxy(await ethers.getContractFactory("OrderBook"), [admin.address], { kind: "uups" });
++    const artifact = legacy ? JSON.parse(fs.readFileSync(".tmp-deploy/seller-create-20261004/original/SellerOrderModule.artifact.json", "utf8")) : null;
++    const factory = artifact ? new ethers.ContractFactory(artifact.abi, artifact.bytecode, admin) : await ethers.getContractFactory("SellerOrderModule");
++    const implementation = await factory.deploy();
++    const proxyArtifact = JSON.parse(fs.readFileSync("node_modules/@openzeppelin/upgrades-core/artifacts/@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol/ERC1967Proxy.json", "utf8"));
++    const Proxy = new ethers.ContractFactory(proxyArtifact.abi, proxyArtifact.bytecode, admin);
++    const proxy = await Proxy.deploy(await implementation.getAddress(), factory.interface.encodeFunctionData("initialize", [await config.getAddress(), await book.getAddress(), await vault.getAddress(), await usdt.getAddress(), admin.address]));
++    const module = factory.attach(await proxy.getAddress()) as any;
++    await module.grantRole(ethers.id("CORE_ROLE"), admin.address);
++    await book.grantRole(ethers.id("WRITER_ROLE"), admin.address);
++    await book.grantRole(ethers.id("WRITER_ROLE"), await module.getAddress());
++    await vault.grantRole(ethers.id("VAULT_OPERATOR_ROLE"), await module.getAddress());
++    for (const actor of [seller, other]) {
++      await usdt.mint(actor.address, ethers.parseEther("10000"));
++      await usdt.connect(actor).approve(await vault.getAddress(), ethers.MaxUint256);
++    }
++    const params = {
++      underlyingName: "贵州茅台", underlyingCode: "600519", market: "上交所", country: "中国大陆", refPrice: "6.80",
++      settlementToken: await usdt.getAddress(), contractStructure: 0, direction: 0, notionalUSDT: ethers.parseEther("500"),
++      expiryTimestamp: await time.latest() + 90 * 86400, premiumRate: 500, marginAmount: ethers.parseEther("50"),
++      sellerAdditionalMarginRate: 100, sellerMaintenanceMarginRate: 500, sellerLiquidationMarginRate: 100, sellerWithdrawableMarginRate: 0,
++      buyerMarginRate: 0, buyerMaintenanceMarginRate: 0, buyerLiquidationMarginRate: 0, buyerAdditionalMarginRate: 0, buyerMarginCallDeadline: 0,
++      buyerWithdrawableMarginRate: 0, overnightRateBp: 0, profitShareRate: 0, liquidationRule: 0, consecutiveDays: 3, dailyLimitPercent: 10,
++      arbitrationWindow: 3600, marginCallDeadline: 43200, dividendAdjustment: false, exerciseDelay: 1, feedRule: 0,
++    };
++    // Produce a complete Order tuple without duplicating its changing ABI fields.
++    await module.createSellerOrder(other.address, { ...params, underlyingCode: "OTHER" });
++    const order = (await book.getOrder(1)).toObject();
++    async function seed(owner: string, fields: Record<string, unknown> = {}, buyerOrder = false) {
++      await book.createOrder({ ...order, seller: owner, ...fields }, buyerOrder);
++    }
++    return { admin, seller, other, buyer, usdt, config, vault, book, module, params, seed };
++  }
++
++  it("baseline global scan exceeds 5m after unrelated order growth", async function () {
++    const f = await fixture(true);
++    for (let i = 0; i < 50; i++) await f.seed(f.other.address, { underlyingCode: "UNRELATED" + i });
++    await expect(f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: 5_000_000 })).to.be.reverted;
++    await f.module.createSellerOrder.staticCall(f.seller.address, f.params, { gasLimit: 16_000_000 });
++    console.log("BASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true");
++  });
++
++  it("modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin", async function () {
++    const f = await fixture();
++    const before = await f.usdt.balanceOf(f.seller.address);
++    const gasBefore = await f.module.createSellerOrder.estimateGas(f.seller.address, f.params);
++    for (let i = 0; i < 218; i++) await f.seed(f.other.address, { underlyingCode: "UNRELATED" + i });
++    const gasAfter = await f.module.createSellerOrder.estimateGas(f.seller.address, f.params);
++    const tx = await f.module.createSellerOrder(f.seller.address, f.params, { gasLimit: 5_000_000 });
++    const receipt = await tx.wait();
++    console.log("MODIFIED_SELLER_GAS globalOrders=219 before=" + gasBefore + " after=" + gasAfter + " used=" + receipt.gasUsed);
++    expect(gasAfter).to.be.lessThan(5_000_000n);
++    expect(gasAfter > gasBefore ? gasAfter - gasBefore : gasBefore - gasAfter).to.be.lessThan(50000n);
++    expect(before - await f.usdt.balanceOf(f.seller.address)).to.equal(ethers.parseEther("51"));
++    expect((await f.book.getOrder(220)).currentMargin).to.equal(ethers.parseEther("50"));
++  });
++
++  it("rejects active duplicate with no debit; allows distinct direction, structure and asset", async function () {
++    const f = await fixture();
++    await f.module.createSellerOrder(f.seller.address, f.params);
++    const balance = await f.usdt.balanceOf(f.seller.address);
++    await expect(f.module.createSellerOrder(f.seller.address, f.params)).to.be.revertedWithCustomError(f.module, "ActiveSellerOrderAlreadyExists");
++    expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance);
++    await f.module.createSellerOrder(f.seller.address, { ...f.params, direction: 1 });
++    await f.module.createSellerOrder(f.seller.address, { ...f.params, underlyingCode: "OTHER" });
++    await f.module.createSellerOrder(f.seller.address, { ...f.params, contractStructure: 2, buyerMarginRate: 1000, buyerMaintenanceMarginRate: 500, buyerLiquidationMarginRate: 100 });
++  });
++
++  it("cancellation releases margin and permits repost; expiry and matched records do not block", async function () {
++    const f = await fixture();
++    await f.module.createSellerOrder(f.seller.address, f.params);
++    await f.module.cancelSellerOrder(f.seller.address, 2);
++    await f.module.createSellerOrder(f.seller.address, f.params);
++    await f.module.cancelSellerOrder(f.seller.address, 3);
++    await f.seed(f.seller.address, { underlyingCode: "600519", createdAt: 1 });
++    await f.seed(f.seller.address, { underlyingCode: "600519", buyer: f.buyer.address, status: 4 });
++    await f.module.createSellerOrder(f.seller.address, f.params);
++  });
++
++  it("does not early-break on nonchronological accepted RFQ index entries", async function () {
++    const f = await fixture();
++    await f.module.createSellerOrder(f.seller.address, f.params);
++    await f.seed(f.other.address, { createdAt: 1 });
++    const oldId = Number(await f.book.nextOrderId()) - 1;
++    await f.book.addSellerOrder(f.seller.address, oldId);
++    await expect(f.module.createSellerOrder(f.seller.address, f.params)).to.be.revertedWithCustomError(f.module, "ActiveSellerOrderAlreadyExists");
++  });
++
++  it("keeps authorization and option buyer margin rules", async function () {
++    const f = await fixture();
++    await expect(f.module.connect(f.seller).createSellerOrder(f.seller.address, f.params)).to.be.reverted;
++    await expect(f.module.createSellerOrder(f.seller.address, { ...f.params, buyerMarginRate: 500 })).to.be.revertedWithCustomError(f.module, "InvalidOptionBuyerMargin");
++    await expect(f.module.createSellerOrder(f.seller.address, { ...f.params, marginAmount: ethers.parseEther("1") })).to.be.revertedWithCustomError(f.module, "MarginAmountBelowConfigMinimum");
++  });
++
++  it("rehearses implementation upgrade and rollback while preserving orders, balances and dependencies", async function () {
++    const f = await fixture(true);
++    await f.module.createSellerOrder(f.seller.address, f.params);
++    const oldImpl = await upgrades.erc1967.getImplementationAddress(await f.module.getAddress());
++    const before = (await f.book.getOrder(2)).toObject();
++    const balance = await f.usdt.balanceOf(f.seller.address);
++    const newImpl = await (await ethers.getContractFactory("SellerOrderModule")).deploy();
++    await f.module.upgradeTo(await newImpl.getAddress());
++    expect(await f.module.config()).to.equal(await f.config.getAddress());
++    expect(await f.module.orderBook()).to.equal(await f.book.getAddress());
++    expect((await f.book.getOrder(2)).toObject()).to.deep.equal(before);
++    expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance);
++    await expect(f.module.createSellerOrder(f.seller.address, f.params)).to.be.revertedWithCustomError(f.module, "ActiveSellerOrderAlreadyExists");
++    await f.module.upgradeTo(oldImpl);
++    expect(await upgrades.erc1967.getImplementationAddress(await f.module.getAddress())).to.equal(oldImpl);
++    expect((await f.book.getOrder(2)).toObject()).to.deep.equal(before);
++    expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance);
++    console.log("LOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved");
++  });
++});

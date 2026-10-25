@@ -176,14 +176,17 @@ contract SellerOrderModule is Initializable, AccessControlUpgradeable, Reentranc
 
     function _hasActiveSameClassSellerOrder(address actor, NSTModuleTypes.SellerOrderParams calldata p) internal view returns (bool) {
         bytes32 newAssetKey = _assetKey(p.underlyingCode, p.underlyingName);
-        uint256 nextId = orderBook.nextOrderId();
-        for (uint256 orderId = 1; orderId < nextId; orderId++) {
-            Order memory existing = orderBook.getOrder(orderId);
+        uint256[] memory sellerOrderIds = orderBook.getSellerOrders(actor);
+        uint256 validityPeriod = config.rfqValidityPeriod();
+        // The index also includes accepted RFQs, appended when they are matched.
+        // Do not stop on an expired entry: createdAt is not monotonic here.
+        for (uint256 i = 0; i < sellerOrderIds.length; i++) {
+            Order memory existing = orderBook.getOrder(sellerOrderIds[i]);
             if (
                 existing.seller == actor &&
                 existing.buyer == address(0) &&
                 existing.status == OrderStatus.RFQ_CREATED &&
-                block.timestamp <= existing.createdAt + config.rfqValidityPeriod() &&
+                block.timestamp <= existing.createdAt + validityPeriod &&
                 existing.contractStructure == p.contractStructure &&
                 existing.direction == p.direction &&
                 _assetKey(existing.underlyingCode, existing.underlyingName) == newAssetKey

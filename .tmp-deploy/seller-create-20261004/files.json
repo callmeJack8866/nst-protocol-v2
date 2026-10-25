@@ -1,0 +1,46 @@
+{
+  "changedStageFiles": [
+    "frontend/src/hooks/useContracts.ts",
+    "frontend/src/pages/CreateSellerOrder.tsx",
+    "frontend/src/utils/sellerOrderTransaction.ts"
+  ],
+  "changed": [
+    {
+      "file": "contracts/modules/SellerOrderModule.sol",
+      "backup": "SellerOrderModule.sol",
+      "originalHash": "f0f4977c84c3a599962e6cf20455b283a0511670b809deb9b34e7700f704af00",
+      "modifiedHash": "376d371982e90313b4995145600b58fb5120b46419d7a14593d4ba6acde4da5b"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "backup": "useContracts.ts",
+      "originalHash": "0c855e017900e33c21b5f15c7a8264ddca493c4fd29a2d33d9130521f64bd9ca",
+      "modifiedHash": "0829647e4885fd17643be47979bfd85f7e327787d2bf2cc9bc3e74cf21ed3ee6"
+    },
+    {
+      "file": "frontend/src/pages/CreateSellerOrder.tsx",
+      "backup": "CreateSellerOrder.tsx",
+      "originalHash": "ce849477c926ecc29bb6c7c80605c8c87be356b7904937dcdca4e031fa082543",
+      "modifiedHash": "e7fc5958ea1dde8d27977aff359ec951596bddd0dab11ca76ecbf743b24d5626"
+    },
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.ts",
+      "backup": "sellerOrderTransaction.ts",
+      "originalHash": "1df95a51147b7b8d27f1591cbf3f534e72a4640fc07964f7efd2a44583e2b697",
+      "modifiedHash": "df311edc438d227c444534d931f31bb94c9eeda1a54009541e4093efbca71488"
+    },
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.test.ts",
+      "backup": "sellerOrderTransaction.test.ts",
+      "originalHash": "720cba7571ccc6a87bec862333741b8bee8bd3aafcdd495d5f8f289074d4180a",
+      "modifiedHash": "e3f6bbcacd22fcb7a26eef91c2f7234994b57eb45cd6812095aff7eace3898ad"
+    }
+  ],
+  "additions": [
+    {
+      "file": "test/SellerOrderCreateGas.test.ts",
+      "modifiedHash": "d238c27593e3a532460ce2a6a4a7be5c7ae10d0d7e2bf3103b75022cfcf6ea85"
+    }
+  ],
+  "packageHash": "9a54cec2355055dd35177ba24df93e4eea6794f1c44d43c304c33e6a9e28ebee"
+}

@@ -1,0 +1,27 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.ts",
+      "before": "df311edc438d227c444534d931f31bb94c9eeda1a54009541e4093efbca71488"
+    },
+    {
+      "file": "frontend/src/utils/sellerOrderTransaction.test.ts",
+      "before": "e3f6bbcacd22fcb7a26eef91c2f7234994b57eb45cd6812095aff7eace3898ad"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "0829647e4885fd17643be47979bfd85f7e327787d2bf2cc9bc3e74cf21ed3ee6"
+    },
+    {
+      "file": "test/SellerOrderCreateGas.test.ts",
+      "original": "original/SellerOrderCreateGas.test.ts",
+      "before": "d238c27593e3a532460ce2a6a4a7be5c7ae10d0d7e2bf3103b75022cfcf6ea85"
+    }
+  ],
+  "website": {
+    "entry": "/nst/assets/index-BziHX4HL.js",
+    "sha256": "beefc0e6f02750d4ecf2b147d49a831be9717ec137ab7ae8019d972fa7434d10",
+    "status": 200
+  },
+  "broadcast": false
+}

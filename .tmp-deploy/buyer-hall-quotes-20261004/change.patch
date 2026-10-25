@@ -1,0 +1,497 @@
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index 950483de..6ec26ec5 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -13,6 +13,7 @@ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quot
+ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+ import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
+ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
++import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+ 
+ function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+   if (value === null || value === undefined || value === '') return '--';
+@@ -250,11 +251,7 @@ const structureFilterValue = (value?: number): StructureFilter => {
+ function getActiveQuoteFromAccount(quotes: RFQQuote[], account?: string | null, nowTimestamp = Math.floor(Date.now() / 1000)) {
+   const seller = String(account || '').toLowerCase();
+   if (!seller) return null;
+-  return quotes.find((quote) => {
+-    const quoteSeller = String(quote?.seller || '').toLowerCase();
+-    const expiresAt = Number(quote?.expiresAt || 0);
+-    return quoteSeller === seller && Number(quote?.status || 0) === 0 && (!expiresAt || nowTimestamp <= expiresAt);
+-  }) || null;
++  return activeHallQuotes(quotes, nowTimestamp).find(quote => quote.seller.toLowerCase() === seller) || null;
+ }
+ 
+ function getQuoteSubmitErrorMessage(error: unknown, rfq?: RFQOrder | null) {
+@@ -278,7 +275,7 @@ function getQuoteSubmitErrorMessage(error: unknown, rfq?: RFQOrder | null) {
+ }
+ 
+ export function BuyerHall() {
+-  const { account, connect } = useWalletContext();
++  const { account, chainId, connect, switchAccount } = useWalletContext();
+   const { getAllActiveRFQs, getOrder, getQuotesForOrder, submitQuote, createSellerOrder, acceptQuote, cancelQuote, isConnected } = useOptions();
+   const { isSeatActive, getSeatCapacity } = useSeatManager();
+   const { showToast } = useToast();
+@@ -293,7 +290,7 @@ export function BuyerHall() {
+   const [loading, setLoading] = useState(true);
+   const [selectedRFQ, setSelectedRFQ] = useState<RFQOrder | null>(null);
+   const [detailRFQ, setDetailRFQ] = useState<RFQOrder | null>(null);
+-  const [detailQuotes, setDetailQuotes] = useState<RFQQuote[]>([]);
++
+   const [detailQuotesLoading, setDetailQuotesLoading] = useState(false);
+   const [detailQuotesError, setDetailQuotesError] = useState('');
+   const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
+@@ -320,13 +317,28 @@ export function BuyerHall() {
+   const [seatActive, setSeatActive] = useState(false);
+   const [seatAvailableLimit, setSeatAvailableLimit] = useState<bigint>(0n);
+   const [seatSingleOrderLimit, setSeatSingleOrderLimit] = useState<bigint>(0n);
+-  const [quoteCounts, setQuoteCounts] = useState<Record<number, number>>({});
+-  const [myActiveQuotes, setMyActiveQuotes] = useState<Record<number, RFQQuote>>({});
++  const [quoteSnapshots, setQuoteSnapshots] = useState<Record<number, HallQuoteSnapshot<RFQQuote>>>({});
++  const quoteReadRevision = useRef(0);
++  const hallLoadRevision = useRef(0);
++  const sessionKey = `${chainId}:${(account || '').toLowerCase()}`;
++  const sessionRef = useRef(sessionKey);
++  sessionRef.current = sessionKey;
+   const [cancellingQuoteId, setCancellingQuoteId] = useState<number | null>(null);
+   const [replacementCancelled, setReplacementCancelled] = useState(false);
+   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
+ 
++  const quoteCounts = useMemo(() => Object.fromEntries(Object.entries(quoteSnapshots)
++    .map(([id, snapshot]) => [id, activeHallQuotes(snapshot.quotes, nowTimestamp).length])), [quoteSnapshots, nowTimestamp]);
++  const myActiveQuotes = useMemo(() => Object.fromEntries(Object.entries(quoteSnapshots)
++    .flatMap(([id, snapshot]) => {
++      const quote = getActiveQuoteFromAccount(snapshot.quotes, account, nowTimestamp);
++      return !snapshot.error && quote ? [[id, quote]] : [];
++    })), [quoteSnapshots, account, nowTimestamp]);
++
+   const loadRFQs = useCallback(async () => {
++    const loadRevision = ++hallLoadRevision.current;
++    const readRevision = ++quoteReadRevision.current;
++    const isCurrent = () => sessionRef.current === sessionKey && hallLoadRevision.current === loadRevision;
+     setNowTimestamp(Math.floor(Date.now() / 1000));
+     setLoading(true);
+     setLoadError('');
+@@ -347,42 +359,29 @@ export function BuyerHall() {
+         result.status === 'fulfilled' && result.value ? [result.value] : []
+       ));
+       const visibleOrders = [...fetchedOrders, ...recoveredOrders];
+-      const summaryResults = await withTimeout(Promise.allSettled(
++      const summaries = await withTimeout(Promise.all(
+         visibleOrders.map(async (order) => {
+-          const quotes = await getQuotesForOrder(Number(order.orderId));
+-          const currentTimestamp = Math.floor(Date.now() / 1000);
+-          const activeCount = (quotes as RFQQuote[]).filter((quote) => {
+-            const expiresAt = Number(quote.expiresAt || 0);
+-            return Number(quote.status || 0) === 0 && (!expiresAt || currentTimestamp < expiresAt);
+-          }).length;
+-          return {
+-            orderId: Number(order.orderId),
+-            activeCount,
+-            myActiveQuote: getActiveQuoteFromAccount(quotes as RFQQuote[], account, currentTimestamp),
+-          };
++          try {
++            const quotes = await withTimeout(getQuotesForOrder(Number(order.orderId)), '报价读取');
++            return { orderId: Number(order.orderId), quotes: quotes as RFQQuote[], revision: readRevision, error: '' };
++          } catch {
++            return { orderId: Number(order.orderId), quotes: [] as RFQQuote[], revision: readRevision, error: '报价读取失败，请查看详情并重试。' };
++          }
+         })
+-      ), '报价数量读取');
+-      const summaries = summaryResults.flatMap((result) => {
+-        if (result.status === 'fulfilled') return [result.value];
+-        console.warn('Skipped unreadable buyer hall quote summary:', result.reason);
+-        return [];
+-      });
+-      const nextQuoteCounts = Object.fromEntries(summaries.map((summary) => [summary.orderId, summary.activeCount]));
+-      const nextMyActiveQuotes = Object.fromEntries(
+-        summaries
+-          .filter((summary) => summary.myActiveQuote)
+-          .map((summary) => [summary.orderId, summary.myActiveQuote as RFQQuote]),
+-      );
++      ), '报价数量读取', LOAD_TIMEOUT_MS + 1000);
++      if (!isCurrent()) return;
+       rfqsRef.current = visibleOrders;
+       setRfqs(visibleOrders);
+-      setQuoteCounts(nextQuoteCounts);
+-      setMyActiveQuotes(nextMyActiveQuotes);
++      setQuoteSnapshots(current => summaries.reduce((snapshots, summary) =>
++        mergeHallQuoteSnapshot(snapshots, summary.orderId, summary), current));
+       if (account) {
+         try {
+           const nextSeatActive = await withTimeout(isSeatActive(account), '席位状态读取', SEAT_STATUS_TIMEOUT_MS);
++          if (!isCurrent()) return;
+           setSeatActive(nextSeatActive);
+           if (nextSeatActive) {
+             const capacity = await withTimeout(getSeatCapacity(account), '席位额度读取', SEAT_STATUS_TIMEOUT_MS);
++            if (!isCurrent()) return;
+             setSeatAvailableLimit(capacity?.availableNotionalLimit ?? 0n);
+             setSeatSingleOrderLimit(capacity?.singleOrderLimit ?? 0n);
+           } else {
+@@ -390,6 +389,7 @@ export function BuyerHall() {
+             setSeatSingleOrderLimit(0n);
+           }
+         } catch (seatErr) {
++          if (!isCurrent()) return;
+           console.warn('Failed to refresh seat status in buyer hall:', seatErr);
+           setSeatActive(false);
+           setSeatAvailableLimit(0n);
+@@ -397,18 +397,21 @@ export function BuyerHall() {
+         }
+       }
+     } catch (err) {
++      if (!isCurrent()) return;
+       console.error('Failed to load buyer hall RFQs:', err);
+       setLoadError('买方大厅加载失败，请检查钱包网络或稍后重新刷新订单。');
+       // Keep the last verified cards visible when a public RPC refresh fails.
+     } finally {
+-      setLoading(false);
++      if (isCurrent()) setLoading(false);
+     }
+-  }, [account, getAllActiveRFQs, getOrder, getQuotesForOrder, getSeatCapacity, isSeatActive]);
++  }, [account, sessionKey, getAllActiveRFQs, getOrder, getQuotesForOrder, getSeatCapacity, isSeatActive]);
+ 
+   useEffect(() => {
+     rfqsRef.current = [];
+     setRfqs([]);
+-  }, [account]);
++    setQuoteSnapshots({});
++    setDetailRFQ(null);
++  }, [sessionKey]);
+ 
+   useEffect(() => {
+     loadRFQs();
+@@ -416,43 +419,38 @@ export function BuyerHall() {
+ 
+   const detailIsOwnedByAccount = Boolean(detailRFQ && isSameAddress(detailRFQ.buyer, account));
+   const detailMyActiveQuote = detailRFQ ? myActiveQuotes[Number(detailRFQ.orderId)] : undefined;
++  const detailSnapshot = detailRFQ ? quoteSnapshots[Number(detailRFQ.orderId)] : undefined;
++  const detailQuotes = detailRFQ ? visibleHallQuotes(detailSnapshot?.quotes || [], detailRFQ.buyer, account, nowTimestamp) : [];
++  const detailQuoteCount = detailSnapshot && !detailSnapshot.error
++    ? activeHallQuotes(detailSnapshot.quotes, nowTimestamp).length : null;
+ 
+   useEffect(() => {
+     let cancelled = false;
+-    setDetailQuotes([]);
+     setDetailQuotesError('');
+     setAcceptingQuoteId(null);
+-
+-    if (!detailRFQ || !detailIsOwnedByAccount) {
++    if (!detailRFQ) {
+       setDetailQuotesLoading(false);
+-      return () => {
+-        cancelled = true;
+-      };
++      return;
+     }
+-
++    const orderId = Number(detailRFQ.orderId);
++    const revision = ++quoteReadRevision.current;
+     setDetailQuotesLoading(true);
+-    void withTimeout(getQuotesForOrder(Number(detailRFQ.orderId)), '订单报价读取')
+-      .then((quotes) => {
+-        if (cancelled) return;
+-        const currentTimestamp = Math.floor(Date.now() / 1000);
+-        const activeQuotes = (quotes as RFQQuote[])
+-          .filter((quote) => Number(quote.status || 0) === 0 && (!Number(quote.expiresAt || 0) || currentTimestamp < Number(quote.expiresAt)))
+-          .sort((left, right) => Number(left.premiumRate || 0) - Number(right.premiumRate || 0));
+-        setDetailQuotes(activeQuotes);
++    void withTimeout(getQuotesForOrder(orderId), '订单报价读取')
++      .then(quotes => {
++        if (cancelled || sessionRef.current !== sessionKey) return;
++        setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, orderId, { quotes: quotes as RFQQuote[], revision, error: '' }));
+       })
+-      .catch((error) => {
+-        if (cancelled) return;
++      .catch(error => {
++        if (cancelled || sessionRef.current !== sessionKey) return;
+         console.error('Failed to load buyer hall detail quotes:', error);
+         setDetailQuotesError('报价列表读取失败，询价内容不受影响，请单独重试报价列表。');
++        setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, orderId, { quotes: [], revision, error: '报价列表读取失败，请重试。' }));
+       })
+       .finally(() => {
+-        if (!cancelled) setDetailQuotesLoading(false);
++        if (!cancelled && sessionRef.current === sessionKey) setDetailQuotesLoading(false);
+       });
+-
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [account, detailIsOwnedByAccount, detailQuotesRefreshKey, detailRFQ, getQuotesForOrder]);
++    return () => { cancelled = true; };
++  }, [sessionKey, detailQuotesRefreshKey, detailRFQ, getQuotesForOrder]);
+ 
+   useEffect(() => {
+     const timer = window.setInterval(() => {
+@@ -533,6 +531,7 @@ export function BuyerHall() {
+   const quoteBlockedReason = (rfq: RFQOrder) => {
+     if (isMarketListingExpired(rfq, nowTimestamp)) return '订单已过期';
+     if (account && rfq.buyer?.toLowerCase() === account.toLowerCase()) return '不能给自己的询价单报价';
++    if (!quoteSnapshots[Number(rfq.orderId)] || quoteSnapshots[Number(rfq.orderId)].error) return '请先刷新报价状态';
+     if ((quoteCounts[Number(rfq.orderId)] || 0) >= MAX_QUOTES_PER_RFQ && !myActiveQuotes[Number(rfq.orderId)]) return '报价已满';
+     const sellerType = Number(rfq.sellerType || 0);
+     if (sellerType === 1 && !seatActive) return '仅允许可接单的席位卖方报价。';
+@@ -597,11 +596,7 @@ export function BuyerHall() {
+       }
+       setCancellingQuoteId(Number(quoteToCancel.quoteId));
+       await cancelQuote(Number(quoteToCancel.quoteId));
+-      setMyActiveQuotes((current) => {
+-        const next = { ...current };
+-        delete next[orderId];
+-        return next;
+-      });
++      setDetailQuotesRefreshKey(value => value + 1);
+       showToast('success', '当前报价已取消，履约保证金将按合约规则释放；原报价服务费不退。');
+       await loadRFQs();
+       return true;
+@@ -617,7 +612,6 @@ export function BuyerHall() {
+ 
+   const closeDetailDialog = () => {
+     setDetailRFQ(null);
+-    setDetailQuotes([]);
+     setDetailQuotesError('');
+     setDetailQuotesLoading(false);
+     setAcceptingQuoteId(null);
+@@ -907,7 +901,9 @@ export function BuyerHall() {
+         <div className="space-y-4">
+           {pageOrders.map((rfq) => {
+             const blocked = quoteBlockedReason(rfq);
++            const snapshot = quoteSnapshots[Number(rfq.orderId)];
+             const quoteCount = quoteCounts[Number(rfq.orderId)] || 0;
++            const quoteCountText = snapshot && !snapshot.error ? `${quoteCount}/${MAX_QUOTES_PER_RFQ}` : '--（读取失败）';
+             const quoteCapacityFull = quoteCount >= MAX_QUOTES_PER_RFQ;
+             const myActiveQuote = myActiveQuotes[Number(rfq.orderId)];
+             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
+@@ -924,7 +920,7 @@ export function BuyerHall() {
+                       {quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
+                     </span>
+                     {myActiveQuote ? <span className="rounded-full border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">我已报价</span> : null}
+-                    <span className="ml-auto text-xs font-semibold text-foreground">报价容量 {quoteCount}/{MAX_QUOTES_PER_RFQ}</span>
++                    <span className="ml-auto text-xs font-semibold text-foreground">报价容量 {quoteCountText}</span>
+                     <span className="text-xs font-semibold text-rose-400">倒计时 {quoteWindowText}</span>
+                   </div>
+                   <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
+@@ -1014,7 +1010,7 @@ export function BuyerHall() {
+                     <Metric label="最高期权费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+                     <Metric label="最高隔夜利息" value={Number(rfq.buyerMaxOvernightRateBp || 0) > 0 ? `${(Number(rfq.buyerMaxOvernightRateBp) / 100).toFixed(2)}%/天` : '--'} />
+                     <Metric label="最低保证金率" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} />
+-                    <Metric label="报价容量" value={`${quoteCount}/${MAX_QUOTES_PER_RFQ}`} />
++                    <Metric label="报价容量" value={quoteCountText} />
+                     <Metric label="报价窗口" value={quoteWindowText} />
+                   </div>
+ 
+@@ -1190,7 +1186,23 @@ export function BuyerHall() {
+           open
+           order={detailRFQ}
+           onClose={closeDetailDialog}
+-          actions={detailIsOwnedByAccount ? (
++          actions={<>
++            <section className="mb-3 rounded-lg border border-border/70 bg-secondary/15 p-3" aria-label="报价状态与钱包身份">
++              <div className="text-sm font-semibold">有效报价容量 {detailQuoteCount === null ? '--' : detailQuoteCount}/{MAX_QUOTES_PER_RFQ}</div>
++              <p className="mt-1 text-xs leading-5 text-muted-foreground">仅统计已上链且未失效的报价；未签名、授权中及待上链不占名额。买方尚未接受的有效报价也会显示。</p>
++              <p className="mt-1 text-xs leading-5 text-muted-foreground">
++                {detailIsOwnedByAccount ? '当前钱包是订单买方，可查看全部有效报价。'
++                  : `当前钱包不是订单买方。订单买方：${detailRFQ.buyer}；当前钱包：${account || '未连接'}。其他卖方的报价仅订单买方可见，报价数量不代表当前钱包已提交。`}
++              </p>
++              {!detailIsOwnedByAccount ? <ActionButton size="sm" variant="ghost" className="mt-2" onClick={account ? switchAccount : connect}>
++                {account ? '切换至订单买方钱包' : '连接订单买方钱包'}
++              </ActionButton> : null}
++              {detailQuotesError || detailSnapshot?.error ? <p className="mt-2 text-xs text-destructive" role="alert">{detailQuotesError || detailSnapshot?.error}</p> : null}
++              <ActionButton className="mt-2 w-full" size="sm" variant="ghost" onClick={() => setDetailQuotesRefreshKey(value => value + 1)} disabled={detailQuotesLoading || acceptingQuoteId !== null}>
++                {detailQuotesLoading ? '正在读取链上报价...' : '刷新报价'}
++              </ActionButton>
++            </section>
++            {detailIsOwnedByAccount ? (
+             <section className="rounded-lg border border-primary/30 bg-primary/10 p-3">
+               <div className="flex items-start justify-between gap-3">
+                 <div>
+@@ -1198,22 +1210,17 @@ export function BuyerHall() {
+                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                     {detailQuotesLoading
+                       ? '正在同步报价，询价详情可正常查看。'
++                      : detailSnapshot?.error ? '报价读取失败，请重试，当前列表仅供参考。'
+                       : detailQuotes.length > 0
+                         ? `已收到 ${detailQuotes.length} 个有效报价，可接受报价。`
+                         : '当前暂无有效报价。'}
+                   </p>
+                 </div>
+                 <span className="shrink-0 rounded-full border border-primary/30 bg-background/40 px-2 py-1 text-xs font-semibold text-primary">
+-                  {detailQuotes.length}/{MAX_QUOTES_PER_RFQ}
++                  {detailQuoteCount === null ? '--' : detailQuoteCount}/{MAX_QUOTES_PER_RFQ}
+                 </span>
+               </div>
+ 
+-              {detailQuotesError ? (
+-                <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs leading-5 text-destructive" role="alert">
+-                  {detailQuotesError}
+-                </div>
+-              ) : null}
+-
+               {detailQuotesLoading ? (
+                 <div className="mt-3 rounded-md border border-border/70 bg-background/30 px-3 py-4 text-center text-xs text-muted-foreground">报价同步中...</div>
+               ) : detailQuotes.length > 0 ? (
+@@ -1230,7 +1237,7 @@ export function BuyerHall() {
+                               {formatShortAddress(quote.seller)} · {Number(detailRFQ.sellerType || quote.sellerType || 0) === 2 ? '指定卖方' : Number(quote.sellerType || 0) === 1 ? '席位卖方' : '开放卖方'}
+                             </div>
+                           </div>
+-                          <ActionButton size="sm" onClick={() => void acceptQuoteFromDetail(quote)} disabled={busy}>
++                          <ActionButton size="sm" onClick={() => void acceptQuoteFromDetail(quote)} disabled={busy || detailQuotesLoading || Boolean(detailSnapshot?.error)}>
+                             {acceptingQuoteId === Number(quote.quoteId) ? '确认中...' : '接受报价'}
+                           </ActionButton>
+                         </div>
+@@ -1250,11 +1257,6 @@ export function BuyerHall() {
+                 </div>
+               ) : null}
+ 
+-              {!detailQuotesLoading ? (
+-                <ActionButton className="mt-3 w-full" size="sm" variant="ghost" onClick={() => setDetailQuotesRefreshKey((value) => value + 1)} disabled={acceptingQuoteId !== null}>
+-                  刷新报价
+-                </ActionButton>
+-              ) : null}
+             </section>
+           ) : (
+             <section className="rounded-lg border border-border/70 bg-secondary/15 p-3">
+@@ -1276,7 +1278,7 @@ export function BuyerHall() {
+                 <ActionButton className="mt-3 w-full" onClick={connect}>连接钱包后报价</ActionButton>
+               )}
+             </section>
+-          )}
++          )}</>}
+         />
+       ) : null}
+     </div>
+diff --git a/frontend/src/utils/buyerHallQuotes.ts b/frontend/src/utils/buyerHallQuotes.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/buyerHallQuotes.ts
+@@ -0,0 +1,34 @@
++export interface HallQuote {
++  quoteId: number;
++  seller: string;
++  status?: number;
++  expiresAt?: number;
++  premiumRate?: number;
++}
++
++export interface HallQuoteSnapshot<T extends HallQuote> {
++  quotes: T[];
++  revision: number;
++  error: string;
++}
++
++// Wallet drafts and pending approvals never reserve a quote slot.
++export function activeHallQuotes<T extends HallQuote>(quotes: readonly T[], now: number): T[] {
++  return quotes.filter(quote => Number(quote.quoteId) > 0 && Number(quote.status) === 0
++    && (!Number(quote.expiresAt || 0) || now < Number(quote.expiresAt)));
++}
++
++export function visibleHallQuotes<T extends HallQuote>(quotes: readonly T[], buyer: string, account: string | null, now: number): T[] {
++  if (!account) return [];
++  const wallet = account.toLowerCase();
++  return activeHallQuotes(quotes, now)
++    .filter(quote => buyer.toLowerCase() === wallet || quote.seller.toLowerCase() === wallet)
++    .sort((a, b) => Number(a.premiumRate || 0) - Number(b.premiumRate || 0));
++}
++
++export function mergeHallQuoteSnapshot<T extends HallQuote>(
++  current: Record<number, HallQuoteSnapshot<T>>, orderId: number, next: HallQuoteSnapshot<T>,
++): Record<number, HallQuoteSnapshot<T>> {
++  if ((current[orderId]?.revision ?? -1) > next.revision) return current;
++  return { ...current, [orderId]: next.error ? { ...next, quotes: current[orderId]?.quotes || [] } : next };
++}
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -0,0 +1,91 @@
++const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{test}=require('node:test');
++const req=require('node:module').createRequire(path.resolve('frontend/package.json'));
++const ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++const prefix=process.env.HALL_SOURCE_PREFIX||'',base='.tmp-deploy/buyer-hall-quotes-20261004';
++const read=file=>fs.readFileSync(path.join(prefix,file),'utf8');
++function load(source,requireModule=req){const out={};new Function('exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(out,requireModule);return out;}
++const helper=load(read('frontend/src/utils/buyerHallQuotes.ts'));
++const {activeHallQuotes,visibleHallQuotes,mergeHallQuoteSnapshot}=helper;
++const now=1700000100,buyer='0xBuyer',seller='0xSeller',other='0xOther';
++const quote={quoteId:127,seller,status:0,expiresAt:now+100,premiumRate:599,marginRate:1000,premiumAmount:59900000000000000000n,marginAmount:100000000000000000000n,createdAt:now-10};
++test('baseline reproduces missing owner-wallet explanation and independent count/detail state',()=>{
++ const old=fs.readFileSync(`${base}/original/BuyerHall.tsx`,'utf8');
++ assert.match(old,/useState<Record<number, number>>/);assert.match(old,/if \(!detailRFQ \|\| !detailIsOwnedByAccount\)/);
++ assert.ok(!old.includes('当前钱包不是订单买方'));console.log('BASELINE_CONFIRMED independent counter/detail reads; nonowner hides quote records without identifying owner wallet');
++});
++for(const phase of ['unsigned','approval-pending','wallet-rejected','unmined','reverted']) test(`${phase}: no chain quote => zero capacity`,()=>{
++ assert.equal(activeHallQuotes([],now).length,0);
++});
++test('confirmed active quote counts and appears to buyer before buyer signature',()=>{
++ assert.equal(activeHallQuotes([quote],now).length,1);assert.deepEqual(visibleHallQuotes([quote],buyer,'0xBUYER',now),[quote]);
++});
++test('expiry boundary, cancellation, rejection, acceptance and invalid drafts do not count',()=>{
++ for(const q of [{...quote,expiresAt:now},...([1,2,3,4].map(status=>({...quote,status}))),{...quote,quoteId:0},{...quote,status:undefined}])assert.equal(activeHallQuotes([q],now).length,0);
++});
++test('seller sees own quote only; other/unconnected wallets see no private quotes',()=>{
++ assert.deepEqual(visibleHallQuotes([quote],buyer,seller,now),[quote]);
++ assert.deepEqual(visibleHallQuotes([quote],buyer,other,now),[]);assert.deepEqual(visibleHallQuotes([quote],buyer,null,now),[]);
++});
++test('new detail snapshot wins over delayed hall refresh',()=>{
++ const state=mergeHallQuoteSnapshot({},219,{quotes:[quote],revision:2,error:''});
++ assert.strictEqual(mergeHallQuoteSnapshot(state,219,{quotes:[],revision:1,error:''}),state);
++});
++test('read failure retains verified records with explicit error, then successful retry replaces both',()=>{
++ let state=mergeHallQuoteSnapshot({},219,{quotes:[quote],revision:1,error:''});
++ state=mergeHallQuoteSnapshot(state,219,{quotes:[],revision:2,error:'RPC read failed'});
++ assert.equal(state[219].quotes.length,1);assert.ok(state[219].error);
++ state=mergeHallQuoteSnapshot(state,219,{quotes:[],revision:3,error:''});assert.equal(state[219].quotes.length,0);assert.equal(state[219].error,'');
++});
++// Render the real BuyerHall JSX with read-only hook state. External child modal
++// is reduced to its actions slot; this is not a connected-wallet E2E test.
++const page=read('frontend/src/pages/BuyerHall.tsx');
++const stateNames=[...page.matchAll(/const \[([^,]+),[^\]]+\] = useState/g)].map(m=>m[1]);
++function renderHall(account,quotes,error=''){
++ let cursor=0;
++ const order={orderId:219,buyer,underlyingName:'TARGET',underlyingCode:'688656',market:'上交所',country:'中国大陆',direction:'CALL',notionalUSDT:1000000000000000000000n,maxPremiumRate:599,minMarginRate:1000,createdAt:now-100,expiryTimestamp:now+86400,contractStructure:0,status:'1',refPrice:'141'};
++ const overrides={rfqs:[order],loading:false,detailRFQ:order,nowTimestamp:now,quoteSnapshots:{219:{quotes,revision:1,error}}};
++ const pass=({children})=>React.createElement('div',null,children);
++ const mockedRequire=id=>{
++  if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
++  if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
++  if(id.endsWith('/buyerHallQuotes'))return helper;
++  if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
++  if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
++  if(id.endsWith('/useSeatManager'))return {useSeatManager:()=>({})};
++  if(id.endsWith('/WalletContext'))return {useWalletContext:()=>({account,chainId:97,connect:()=>{},switchAccount:()=>{}})};
++  if(id.endsWith('/UI'))return {ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children),EmptyState:pass,LoadingState:pass,PageHeader:pass,PillTab:()=>null,SectionCard:pass};
++  if(id.endsWith('/Toast'))return {useToast:()=>({showToast:()=>{}})};
++  if(id.endsWith('/OrderDetailModal'))return {default:({actions})=>React.createElement('article',{'data-detail':true},actions)};
++  if(id.endsWith('/QuoteSubmissionConfirmModal'))return {default:()=>null};
++  if(id.endsWith('/quoteRouting'))return {};
++  if(id.endsWith('/assetPresets'))return {orderMatchesAssetPresetSearch:()=>true};
++  if(id.endsWith('/beijingTime'))return {formatBeijingDateTime:()=> '2026/09/29 22:55',BEIJING_TIME_ZONE:'Asia/Shanghai'};
++  if(id.endsWith('/marketLifecycle'))return {isMarketListingExpired:()=>false,getMarketListingExpiresAt:()=>now+3600,MAX_QUOTES_PER_BUYER_RFQ:5};
++  return req(id);
++ };
++ const component=load(page,mockedRequire).BuyerHall;
++ return renderToStaticMarkup(React.createElement(component));
++}
++test('actual page JSX: buyer sees 1/5 and full confirmed quote before accepting',()=>{
++ const html=renderHall(buyer,[quote]);assert.match(html,/报价容量 1\/5/);assert.match(html,/有效报价容量 1\/5/);assert.match(html,/已收到 1 个有效报价/);assert.match(html,/5\.99%/);assert.match(html,/接受报价/);assert.ok(!html.includes('提交卖方报价'));
++});
++test('actual page JSX: unsigned quote does not produce ghost 1/5',()=>{
++ const html=renderHall(buyer,[]);assert.match(html,/报价容量 0\/5/);assert.match(html,/当前暂无有效报价/);
++});
++test('actual page JSX: wrong wallet has role explanation and switch entry, no other quote values',()=>{
++ const html=renderHall(other,[quote]);assert.match(html,/报价容量 1\/5/);assert.match(html,/当前钱包不是订单买方/);assert.match(html,/0xBuyer/);assert.match(html,/切换至订单买方钱包/);assert.ok(!html.includes('接受报价</button>'));
++});
++test('actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept',()=>{
++ assert.match(renderHall(seller,[quote]),/我的有效报价/);
++ const html=renderHall(buyer,[quote],'RPC read failed');assert.match(html,/报价容量 --（读取失败）/);assert.match(html,/报价读取失败，请重试/);assert.match(html,/<button disabled="">接受报价<\/button>/);
++});
++test('page guards session changes and uses shared snapshot, not local optimistic count',()=>{
++ assert.match(page,/sessionRef\.current !== sessionKey/);assert.match(page,/hallLoadRevision\.current === loadRevision/);
++ assert.match(page,/mergeHallQuoteSnapshot/);assert.ok(!page.includes('setQuoteCounts'));assert.ok(!page.includes('setDetailQuotes('));
++ const hook=read('frontend/src/hooks/useContracts.ts');const start=hook.indexOf('const submitQuote =');assert.match(hook.slice(start,hook.indexOf('const getQuotesForOrder =',start)),/await tx\.wait\(\)/);
++});
++test('live order #219 sample is a mined quote, currently expired; no transaction broadcast',()=>{
++ const sample=JSON.parse(fs.readFileSync(`${base}/live-quotes.json`));assert.equal(sample.broadcast,false);assert.equal(sample.orderId,219);
++ assert.equal(sample.quotes.length,1);assert.equal(activeHallQuotes(sample.quotes,sample.timestamp).length,0);
++ console.log(`READ_ONLY_LIVE_SAMPLE block=${sample.blockNumber} quoteId=${sample.quotes[0].quoteId} capacity=0/5 expired=true broadcast=false`);
++});

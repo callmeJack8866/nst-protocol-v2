@@ -1,0 +1,12 @@
+{
+  "label": "rehearsal",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/quote-template-20261010/rehearse.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "PATCH_REPLAY_ROLLBACK_AND_REOPEN_VERIFIED files=8 reopenedTests=34\n",
+  "stderr": "",
+  "exit": 0
+}

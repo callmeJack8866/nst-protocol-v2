@@ -1,0 +1,21 @@
+{
+  "label": "backend-helper-typecheck",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "--noEmit",
+    "--strict",
+    "--target",
+    "ES2022",
+    "--module",
+    "commonjs",
+    "--skipLibCheck",
+    "--esModuleInterop",
+    ".tmp-deploy/dynamic-feed-20261013/backend-stage/src/services/nst-dynamic-tier.ts"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "",
+  "stderr": "",
+  "exit": 0
+}

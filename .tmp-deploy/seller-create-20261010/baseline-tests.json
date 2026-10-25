@@ -1,0 +1,13 @@
+{
+  "label": "baseline-tests",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/seller-create-20261010/test-run.cjs",
+    ".tmp-deploy/seller-create-20261010/original/frontend/src/utils/sellerOrderTransaction.test.ts",
+    "baseline-tests.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "✔ seller order preflight precedes send; send skips estimation and waits for receipt (1.7817ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.6877ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.3111ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.4592ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (1.0232ms)\n✔ status-zero receipt is never accepted as a successful order (0.2429ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.2121ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 148.6809\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,6 @@
+{
+  "command": "rollback.ps1 -Workspace rehearsal -Apply",
+  "stdout": "ROLLBACK_VERIFIED: task baseline restored; earlier dirty changes preserved; no chain changes\r\n",
+  "stderr": "",
+  "exitStatus": 0
+}

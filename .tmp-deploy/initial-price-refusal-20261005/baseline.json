@@ -1,0 +1,18 @@
+{
+  "label": "baseline",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "test/SettlementFundFlow.test.ts",
+    "test/MarketplaceFlowRules.test.ts",
+    "test/MarginRiskChain.test.ts",
+    "--no-compile",
+    "--grep",
+    "Initial feed timeout|returned initial price|pending until feed"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "\n\n  SettlementFundFlow\n    Initial feed timeout cancellation\n      √ does not cancel after timely price, even before seller confirmation (2138ms)\n      √ refunds buyer premium and seller margin minus penalty (462ms)\n\n  NST marketplace flow rules\n    √ restores unselected quotes when the selected seller rejects the returned initial price (511ms)\n    √ keeps an accepted public seller order pending until feed return and seller confirmation (469ms)\n\n  MarginRiskChain — 动态喂价→追保→强平\n    Initial feed timeout phase separation\n      √ protects #213-style callback at +572 and permits confirmation after +600 (593ms)\n      √ protects a successful price callback at deadline offset 599 (42ms)\n      √ protects a successful price callback at deadline offset 600\n      √ refunds a genuinely missing feed once, rejects repeats and late callbacks (39ms)\n      √ does not allow cancellation exactly at accepted + deadline\n      √ ignores a stale initial failure after a valid price callback\n\n\n  10 passing (4s)\n\n",
+  "stderr": "",
+  "exitStatus": 0
+}

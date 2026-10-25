@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/funding-ledger-20261003/remote.cjs",
+    "pm2 list"
+  ],
+  "stdout": "┌────┬────────────────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐\n│ id │ name                       │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │\n├────┼────────────────────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤\n│ 0  │ feedengine-backend         │ default     │ 1.0.0   │ fork    │ 612257   │ 77m    │ 1    │ online    │ 0%       │ 115.8mb  │ ubuntu   │ disabled │\n│ 1  │ nst-initial-feed-keeper    │ default     │ N/A     │ fork    │ 920      │ 25D    │ 0    │ online    │ 0%       │ 79.7mb   │ ubuntu   │ disabled │\n│ 2  │ nst-margin-keeper          │ default     │ N/A     │ fork    │ 388644   │ 8D     │ 2    │ online    │ 0%       │ 78.6mb   │ ubuntu   │ disabled │\n└────┴────────────────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘\n",
+  "stderr": "",
+  "exit": 0
+}

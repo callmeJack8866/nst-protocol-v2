@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+    "sha256sum /opt/nst/app/frontend/assets/index-BziHX4HL.js"
+  ],
+  "stdout": "beefc0e6f02750d4ecf2b147d49a831be9717ec137ab7ae8019d972fa7434d10  /opt/nst/app/frontend/assets/index-BziHX4HL.js\n",
+  "stderr": "",
+  "exit": 0
+}

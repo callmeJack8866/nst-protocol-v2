@@ -1,0 +1,18 @@
+[
+  {
+    "name": "OptionsCore",
+    "proxy": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "currentImplementation": "0x9A29eeeD79408190516206975a5e2e92cfe6aFbd",
+    "runtimeBytes": 24117,
+    "storageLayout": "validated",
+    "broadcast": false
+  },
+  {
+    "name": "OptionsSettlementExerciseV2",
+    "proxy": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+    "currentImplementation": "0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662",
+    "runtimeBytes": 24528,
+    "storageLayout": "validated",
+    "broadcast": false
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "label": "contract-tests-complete",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "test/SellerOrderCreateGas.test.ts",
+    "--no-compile"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "\n\n  Seller order creation gas and index parity\nOWN_HISTORY_GAS_VERIFIED count=40 fixed5m=reverted estimate=5747682 limit=7184603 gasUsed=5631638 serviceFee=1 collateral=50\n    √ growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee (2119ms)\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (727ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (1257ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (268ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (232ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (232ms)\n    √ keeps authorization and option buyer margin rules (229ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (290ms)\n\n\n  8 passing (5s)\n\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "frontend/src/pages/MyOrders.tsx",
+    "before": "57acafbfeaeafa6dddfa550caef38359150208f0db4a4d418d6dd26a5e0d9a03",
+    "after": "d59552aa8f9e031e9008d13ffde812f58241b38386a03c206a722850f6efbbd0"
+  },
+  {
+    "path": "frontend/src/utils/holdingPnl.ts",
+    "before": "18e489ea2116021f09f718ceacb4f3bbe2c432153cf3c5250a91eaff8169a42d",
+    "after": "f3f3dd31b42b5b65dcca0c6c1aae34a1ea661d7da2359f971a405bfd375da421"
+  },
+  {
+    "path": "frontend/src/utils/holdingPnl.test.ts",
+    "before": "d5e21c60cdde322989b4e8912842496ff8967ac2db2bfc0c8699f6053adea095",
+    "after": "682c2d1f5ff93c36780ffbb0f5d692b82edd248a0ec8bc649d2aea080d7cdd01"
+  },
+  {
+    "path": "frontend/src/components/HoldingFundingDetails.tsx",
+    "before": null,
+    "after": "d4f87ea38bddeb64bbb148be93fc6e5523b796aa96c6bada12afa70926064ae5"
+  }
+]

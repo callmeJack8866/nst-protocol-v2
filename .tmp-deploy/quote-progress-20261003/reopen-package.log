@@ -1,0 +1,6 @@
+shared/quoteSelectionLifecycle.mts
+frontend/src/pages/MyOrders.tsx
+frontend/src/components/OrderProgressPanel.tsx
+frontend/src/utils/orderProgress.ts
+test/quote-selection-lifecycle.test.mjs
+test/order-progress.test.mjs

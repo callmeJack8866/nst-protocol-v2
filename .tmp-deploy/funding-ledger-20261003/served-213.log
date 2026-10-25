@@ -1,0 +1,6 @@
+{"http":200,"orderId":213,"records":0,"complete":false,"issues":0}
+{"http":200,"orderId":213,"records":14,"from":133353272,"to":133703271,"complete":false,"issues":0}
+{"http":200,"orderId":213,"records":14,"from":133353272,"to":134153271,"complete":false,"issues":0}
+{"http":200,"orderId":213,"records":14,"from":133353272,"to":134553271,"complete":false,"issues":0}
+{"http":200,"orderId":213,"records":14,"from":133353272,"to":134615859,"complete":true,"issues":0}
+SERVED_LEDGER_OK: #213 authenticated funding API complete; no funds transaction submitted

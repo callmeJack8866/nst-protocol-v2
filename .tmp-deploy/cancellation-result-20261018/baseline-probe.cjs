@@ -1,0 +1,7 @@
+const fs=require('fs'),assert=require('assert/strict'),ts=require('../../frontend/node_modules/typescript');
+const old=fs.readFileSync(__dirname+'/original/frontend/src/pages/MyOrders.tsx','utf8'),start=old.indexOf('const handleCancelOrder ='),end=old.indexOf('const handleAcceptQuote =',start);
+const output=ts.transpileModule(old.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+const calls=[],receipt={status:1,hash:'0x'+'1'.repeat(64),logs:['refund 10 USDT']};
+const names=['cancelTarget','getQuotesForOrder','isSellerQuoteExpired','currentTime','cancelQuote','showToast','setCancelTarget','refreshOrders','setWorkingOrderId','getCancelErrorMessage'];
+const values=[{order:{orderId:216,quoteId:12,sellerQuotePending:true},isSellerOrder:true},async()=>[{quoteId:12,status:0}],()=>false,100,async()=>{calls.push('cancelQuote receipt status=1 refund=10 USDT');return receipt;},(type,text)=>calls.push(type+':'+text),()=>{},()=>{},()=>{},e=>e.message];
+(async()=>{await new Function(...names,output+';return handleCancelOrder;')(...values)();assert.deepEqual(calls,['cancelQuote receipt status=1 refund=10 USDT','success:报价已取消']);assert.ok(!old.includes('CancellationResultCard'));console.log(JSON.stringify({baseline:true,input:{orderId:216,quoteId:12,receipt},literalOutput:calls,refundAndFeeResultVisible:false}));})().catch(e=>{console.error(e);process.exitCode=1});

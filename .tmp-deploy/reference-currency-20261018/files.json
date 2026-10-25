@@ -1,0 +1,15 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/components/OrderDetailModal.tsx",
+      "before": "6574bf463d959c51d5c30b5d5402c081a7b7d2f26c7db063b9c4514edab79970",
+      "after": "f0f869b0a73a4af63cb1ff5d0ed96fd11b2a320122a022bc147590c627d691c2"
+    },
+    {
+      "file": "test/order-detail-currency.test.cjs",
+      "before": null,
+      "after": "e16fadb46dea9467e6d67ade1024bcb616f62f4d23213a4ebacc4f98dfc1a1aa"
+    }
+  ],
+  "packageHash": "628fef09c9a2e4b939e33ab9d141a57b0bbf2d783c649c56f1c7769a5aa5b166"
+}

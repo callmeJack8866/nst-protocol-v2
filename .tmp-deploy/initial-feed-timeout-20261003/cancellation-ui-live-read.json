@@ -1,0 +1,7 @@
+{
+  "txHash": "0xb53a8906cb208235a13d38c60486abfda7fe0d31c83634cdae2551af4d015fe6",
+  "reason": "ift",
+  "buyerRefund": "4800000000000000000",
+  "sellerRefund": "9500000000000000000",
+  "sellerPenalty": "500000000000000000"
+}

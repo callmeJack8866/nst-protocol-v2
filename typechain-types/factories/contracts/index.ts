@@ -15,4 +15,5 @@ export * as seat from "./seat";
 export * as security from "./security";
 export * as settlement from "./settlement";
 export * as storage from "./storage";
+export * as test from "./test";
 export * as vault from "./vault";

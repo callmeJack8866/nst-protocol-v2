@@ -1,0 +1,41 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261004-164953",
+  "verified": true,
+  "entry": "/nst/assets/index-BziHX4HL.js",
+  "sha256": "beefc0e6f02750d4ecf2b147d49a831be9717ec137ab7ae8019d972fa7434d10",
+  "assets": [
+    {
+      "name": "index-B2EjseF1.css",
+      "status": 200,
+      "sha256": "8163e900ac9893958808a96fba3336d10f37a2d6640bf1eed208d85084d69daf"
+    },
+    {
+      "name": "index-BziHX4HL.js",
+      "status": 200,
+      "sha256": "beefc0e6f02750d4ecf2b147d49a831be9717ec137ab7ae8019d972fa7434d10"
+    },
+    {
+      "name": "PhCaretDown-ddSjwcwm.js",
+      "status": 200,
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "name": "PhCheckCircle-C_i-3asS.js",
+      "status": 200,
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "name": "PhXCircle-DhIu27cf.js",
+      "status": 200,
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "name": "property-CnFDNXw5.js",
+      "status": 200,
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    }
+  ],
+  "pageStatus": 200,
+  "entryStatus": 200,
+  "backendAndKeeperPidsUnchanged": true
+}

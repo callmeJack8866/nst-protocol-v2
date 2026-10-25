@@ -1,0 +1,140 @@
+[
+  {
+    "path": "contracts/core/OptionsSettlement.sol",
+    "before": "2ac570a181573403e0f8d0e904b84cb4bc1ca1a94456007e6e4a94dba69ba519",
+    "after": "da28dd07b077e09989da018ba06aa932ce53da56d7e25487e87cef0bbbe6d43c",
+    "source": true
+  },
+  {
+    "path": "contracts/core/OptionsSettlementExerciseV2.sol",
+    "before": "c7e8d6478c362bc4be004b94e60a6bb3a584ba5e1da86d465dc65ab0042ec60a",
+    "after": "cf6cb8b6be4aff2f294491da14a085a6cbbe0ddcf5fdd23535df5f0e0e8dc2cc",
+    "source": true
+  },
+  {
+    "path": "hardhat.config.ts",
+    "before": "db5326ad46f3f52e62311ecee4b387449edcd406baab17c8899799c8b21dd3c4",
+    "after": "bf0a18824dcc2e4c4364b33734b1287a173fb01c3ac5bb2b81cc416b85e33ef7",
+    "source": true
+  },
+  {
+    "path": "frontend/src/pages/MyOrders.tsx",
+    "before": "ce7465da10889e61b17ee74f4afbee69c8e35d574a8b5dd4f4b0beee2f2c83ad",
+    "after": "57acafbfeaeafa6dddfa550caef38359150208f0db4a4d418d6dd26a5e0d9a03",
+    "source": true
+  },
+  {
+    "path": "frontend/src/hooks/useContracts.ts",
+    "before": "3ec01f5a88805fbb12b32924bd102637c21608448bef729fc3bb71143afeb93a",
+    "after": "0c855e017900e33c21b5f15c7a8264ddca493c4fd29a2d33d9130521f64bd9ca",
+    "source": true
+  },
+  {
+    "path": "frontend/src/contracts/abis.ts",
+    "before": "ae0f98fa42aa2520817f742005551eaa903904519a5eb0dbdfd475b6f67b2704",
+    "after": "cb31faba865711c1640da5c35e923a1d96175ec0657ccd2d0d88bf3faa31cdec",
+    "source": true
+  },
+  {
+    "path": "frontend/src/utils/marginActions.ts",
+    "before": null,
+    "after": "625e5de1ccc079f937b116e1bfb6bdc77e6962e71bbba46efe6866bf9da79af3",
+    "source": true
+  },
+  {
+    "path": "frontend/src/utils/marginActions.test.ts",
+    "before": null,
+    "after": "7ed505633932dd0dd7e21b822147de203870f4ea353cc4f7559f5ba3c2ee6cc9",
+    "source": true
+  },
+  {
+    "path": "test/MarginRiskChain.test.ts",
+    "before": "0823cc3f1bf26e8c95f0cc8d848528b7b85e7cb04d645de327bb3799db6857b2",
+    "after": "1193b0771a52b4ee30c6b9c45ad775d7e818e92917d7d384c113d0242ac65d4b",
+    "source": true
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlement.sol/IOptionsCoreForSettlement.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "c64e1f542e14b027388ed6a49f71db5c56bb42866c7a51d0d033b5e0719e17aa",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlement.sol/ISettlementConfirmationForSettlement.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "c64e1f542e14b027388ed6a49f71db5c56bb42866c7a51d0d033b5e0719e17aa",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlement.sol/OptionsSettlement.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "c64e1f542e14b027388ed6a49f71db5c56bb42866c7a51d0d033b5e0719e17aa",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlement.sol/OptionsSettlement.json",
+    "before": "8dbd940708d9e22633b127552ed3e2e92e5eb85b35dffa38345aa78aed2a2f48",
+    "after": "442dd47f8dd27cbaa9408708c7c4b0695f7923a05f3300c88439627b84a65c5d",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlementExerciseV2.sol/IOptionsCoreForSettlement.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "d1e3365e8b08293d31635fb595cff4c5e2e21d3d4eaf5f285fdd57eb634b5fc0",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlementExerciseV2.sol/ISettlementConfirmationForSettlement.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "d1e3365e8b08293d31635fb595cff4c5e2e21d3d4eaf5f285fdd57eb634b5fc0",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2.dbg.json",
+    "before": "2cbec5d54791a40e7918bb952f6c8c2be6844f2b64c20e26f4cde77986cd5401",
+    "after": "d1e3365e8b08293d31635fb595cff4c5e2e21d3d4eaf5f285fdd57eb634b5fc0",
+    "source": false
+  },
+  {
+    "path": "artifacts/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2.json",
+    "before": "6d8dea5b667a1022edc71bb030705590305362f199ecd8fd13520b43c3234484",
+    "after": "8d299c5d61adfc88359d5b4dd0cee53a5988d982f2b4cc9295acfb90ed71d654",
+    "source": false
+  },
+  {
+    "path": "cache/solidity-files-cache.json",
+    "before": "0f5825dc0656e706ba9a937999817452e8c431d032e38821188d973e62e4793f",
+    "after": "0fd84b8765c00cffd111593c535e4954d8dcda19f6339f31c1e5cbd82abb270b",
+    "source": false
+  },
+  {
+    "path": "cache/validations.json",
+    "before": null,
+    "after": "b439828e40a9cfcc2b2de9be1976edda67129af22ff155c31feaa84e92a55c5a",
+    "source": false
+  },
+  {
+    "path": "typechain-types/factories/contracts/core/OptionsSettlement.sol/OptionsSettlement__factory.ts",
+    "before": "85ccd7d8cf6a073a29799a615074ef0d05c0ffe63e9238374e21ae760dd54d26",
+    "after": "00e0b757f5455e8163f236e021d2adc4bf44e5b1f8efbe918b303bcc9ad93e55",
+    "source": false
+  },
+  {
+    "path": "typechain-types/factories/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2__factory.ts",
+    "before": "af81deee5c077b186566f668e8efe956a0d7bd9f6b500cf8c854ebdcbbad5bcc",
+    "after": "64645928c8038067b513ea196ed06ec8708d1451b1fa700db63edf0f3cba683a",
+    "source": false
+  },
+  {
+    "path": "artifacts/build-info/722b15a9df9c7dcc6c160dfc93e8a82d.json",
+    "before": null,
+    "after": "474e5b4f5212e2784e85b8c185f5ced12bee9bf5067e7c735cff0889df70c69c",
+    "source": false
+  },
+  {
+    "path": "artifacts/build-info/a9b92037bca4ac7251b0a2d1090cf359.json",
+    "before": null,
+    "after": "1710fb28bd5154f12ddd7c24bda413493a05eb76ec9a76699305cac202efe44e",
+    "source": false
+  }
+]

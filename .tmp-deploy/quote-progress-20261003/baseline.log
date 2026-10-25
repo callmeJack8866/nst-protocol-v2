@@ -1,0 +1,5 @@
+{"mode":"baseline","input":{"order":{"status":2,"strikePrice":65000},"quote":{"quoteId":122,"status":4,"premiumRate":500,"expiresAt":1790539271},"now":1790535817},"output":{"quoteStatus":"暂时锁定","feedStatus":"未开始","canBuyerAct":false,"selected":false,"locked":true}}
+(node:13688) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/.tmp-deploy/quote-progress-20261003/original/frontend/src/constants/orderStatus.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to F:\Unstandardized_Products\NST\.tmp-deploy\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

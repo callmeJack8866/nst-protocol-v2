@@ -1,0 +1,72 @@
+[
+  {
+    "file": "contracts/modules/QuoteModule.sol",
+    "before": "54a539bf7c55b32b4274367a4a9db4523f5d87be4e02611d0b18157b8cd7e404",
+    "after": "0f8c0fcf4baada3073c9b0c26fab6e9650401bf9fc4b330915c82b099bc96440"
+  },
+  {
+    "file": "contracts/core/OptionsSettlement.sol",
+    "before": "8d4b16e897f962dc2c058efbd61d375e4f4dc08e5738a0014e8d55c76fbbe074",
+    "after": "9f1c8422f46ca879023c3c25f10429f6fafce0ab7307e5772078fc97ce8134c0"
+  },
+  {
+    "file": "contracts/core/OptionsSettlementExerciseV2.sol",
+    "before": "bd8163bf8fa0c004d56adec31f1b9aee7533a5e068a9a45ee3e4c98c91c0a144",
+    "after": "cd96a39f7df309166b93ca5cebffb1a324935f28dadab86e9429af4a29d2443e"
+  },
+  {
+    "file": "scripts/keeper/initialFeedKeeper.ts",
+    "before": "8366cf28d7eb93e5eea9d32e07042042edcea9e02a2f4ebb5c1e6ec3a74c2bd6",
+    "after": "92d708ec0845340c7a1d72c41153c0727b57e4e5f5018993bb90c8b7e791f5fc"
+  },
+  {
+    "file": "scripts/keeper/utils.ts",
+    "before": "b166f37ae501b97895d473420480e1b6a6770bae59b9168aa4f738f8a069c8eb",
+    "after": "2ffa9a168144956ed6de364500214643abfabf8b605d031add9cf47d8dfacd55"
+  },
+  {
+    "file": "frontend/src/contracts/abis.ts",
+    "before": "9aa3e710919d6bd5657a53fdc04e59a9380cb5ea8c1f11df97d4810c95876821",
+    "after": "258f74ba67f2423a0bb0e19bf857b3989e0f542291d1d05e94fdbf10b9650f2b"
+  },
+  {
+    "file": "frontend/src/pages/MyOrders.tsx",
+    "before": "c07a960380fcd3cd4a9f3f76d928f0f05ecfc4f1d469b6556672fb8ed2f3eb9c",
+    "after": "2d2a2467a10f90a3dfac05edcef0333a24007cc3763e0e1a01c68d8aca9773d0"
+  },
+  {
+    "file": "test/SettlementFundFlow.test.ts",
+    "before": "0c293ed56bb115bee40acb5645e2e2079211e747e3b8d5cbaea1de1cd3df58d0",
+    "after": "ae5e1f765c9bd2be4f1e62f72667605b20744380455b053602d531523854f66e"
+  },
+  {
+    "file": "test/MarketplaceFlowRules.test.ts",
+    "before": "1c48db62aa7ba32722ba4a4b4fe6eab68e9206efbb1f224b4c3f7aca5df561a7",
+    "after": "6e1b945af5e28d6ccd8d066899c8270dadec7989a4e5c33cf0d675eee1dcb4b7"
+  },
+  {
+    "file": "test/MarginRiskChain.test.ts",
+    "before": "27c6eda7cb12115ed99fbec2b8e87c97d6f995ef5123999001ea6e243eda0286",
+    "after": "7c8e8c960aaaabf9d6bf54112dcfdf0301f23396b1b8d0bc1015674421f56f87"
+  },
+  {
+    "file": "test/initial-feed-keeper.test.cjs",
+    "before": "c671df5337e7b7457f8479bbc2ccb89ab4ecb530f2f81e125df109f874c2948f",
+    "after": "91e0dfcec35449dfad6231e1d0094b15840ca194fd761d75db97769dd869ce9e"
+  },
+  {
+    "file": "frontend/src/utils/initialFeedFinancialRules.ts",
+    "before": null,
+    "after": "ee737ea1a8c3d91bb8822d257642cfc2bf775bc494637f78d7589635a2771a3e"
+  },
+  {
+    "file": "test/initial-feed-financial-rules.test.cjs",
+    "before": null,
+    "after": "b8cf05be6a75e37171ed8d7b7e23174ada7f6b1c6a18b1065d3d9b09a97b0df7"
+  },
+  {
+    "file": ".tmp-deploy/initial-price-refusal-20261005/backend/src/services/nst-funding-parser.ts",
+    "before": "849546850f3300d060e9a44c23f6af3d78ab11c6be609a7e5cb246f467e7e070",
+    "after": "6eecb6973c6826adeeca92cd4f930e0672e0fcc4bd45fe865a15ef6d14c9eafd"
+  }
+]

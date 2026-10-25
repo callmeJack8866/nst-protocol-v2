@@ -11,23 +11,23 @@ import "../libraries/NSTTypes.sol";
 import "../storage/OrderBook.sol";
 import "../vault/VaultManager.sol";
 import "../core/Config.sol";
+import "../libraries/InitialTradeCancellation.sol";
 
 interface ILockedFeeVault {
     function collectLockedFee(address user, address token, uint256 amount, string calldata feeType) external;
 }
 
+/// @custom:oz-upgrades-unsafe-allow external-library-linking
 contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
     bytes32 public constant CORE_ROLE = keccak256("CORE_ROLE");
+    // Separate from the fixed FeedProtocol service fee; 150 basis points = 1.5%.
+    uint256 public constant initialPriceRejectionPenaltyRateBp = 150;
+    error InitialFeedAlreadyCompleted();
 
-    struct QuoteMeta {
-        uint256 changedFieldsCount;
-        uint256 cancelledAt;
-        uint256 buyerProcessedAt;
-        bool archivedBySeller;
-        uint256 archivedAt;
-        uint256 version;
-        uint256 changedFieldsMask;
-    }
+    event InitialPriceRejectionFeeCollected(
+        uint256 indexed orderId, address indexed seller,
+        uint256 marginBefore, uint256 rateBp, uint256 amount, uint256 timestamp
+    );
 
     struct OriginalSellerTerms {
         uint256 minMarginRate;
@@ -46,9 +46,62 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
     VaultManager public vaultManager;
     IERC20 public usdt;
     ISeatManager public seatManager;
-    mapping(uint256 => QuoteMeta) private quoteMeta;
+    mapping(uint256 => InitialTradeCancellation.QuoteMeta) private quoteMeta;
     mapping(uint256 => OriginalSellerTerms) private originalSellerTerms;
     mapping(uint256 => bool) private tradingFeeCollected;
+    // Append-only UUPS storage. Existing orders with zero deadlines stay legacy.
+    mapping(uint256 => uint256) private initialFeedExpiresAt;
+    mapping(uint256 => uint256) private sellerConfirmationExpiresAt;
+    error InitialWindowExpired();
+    error InitialWindowNotExpired();
+    event InitialWindowTimeout(uint256 indexed orderId, bool confirmationTimeout, uint256 buyerRefund, uint256 sellerRefund, uint256 timestamp);
+
+    function getInitialWindowDeadlines(uint256 orderId) external view returns (uint256, uint256) {
+        return (initialFeedExpiresAt[orderId], sellerConfirmationExpiresAt[orderId]);
+    }
+
+    function initializeInitialWindows() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (initialFeedExpiresAt[0] != 0) revert InitialFeedAlreadyCompleted();
+        // Slot zero is not an order. Freeze the rollout boundary atomically with upgrade.
+        initialFeedExpiresAt[0] = orderBook.nextOrderId();
+    }
+
+    function advanceInitialWindow(uint256 orderId, bool priceReady) external onlyRole(CORE_ROLE) {
+        // Disabled until all dependent implementations are upgraded. Activation
+        // snapshots nextOrderId, protecting orders created during the rollout too.
+        if (initialFeedExpiresAt[0] == 0 || orderId < initialFeedExpiresAt[0]) return;
+        uint256 deadline = initialFeedExpiresAt[orderId];
+        if (deadline != 0 && block.timestamp >= deadline) revert InitialWindowExpired();
+        if (sellerConfirmationExpiresAt[orderId] != 0) revert InitialFeedAlreadyCompleted();
+        if (priceReady) {
+            if (deadline == 0) return;
+            sellerConfirmationExpiresAt[orderId] = block.timestamp + 10 minutes;
+        } else if (deadline == 0) {
+            initialFeedExpiresAt[orderId] = block.timestamp + 10 minutes;
+        } else {
+            revert InitialFeedAlreadyCompleted();
+        }
+    }
+
+    function cancelInitialWindowTimeout(uint256 orderId) external onlyRole(CORE_ROLE) nonReentrant
+        returns (OrderStatus oldStatus)
+    {
+        Order memory order = orderBook.getOrder(orderId);
+        if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotPendingSellerConfirmation();
+        oldStatus = order.status;
+        bool confirmationTimeout = order.strikePrice != 0;
+        uint256 deadline = confirmationTimeout ? sellerConfirmationExpiresAt[orderId] : initialFeedExpiresAt[orderId];
+        if (deadline == 0 || block.timestamp < deadline) revert InitialWindowNotExpired();
+        (uint256 buyerRefund, uint256 sellerRefund) = _cancelInitialTrade(orderId, order);
+        emit InitialWindowTimeout(orderId, confirmationTimeout, buyerRefund, sellerRefund, block.timestamp);
+    }
+
+    function _cancelInitialTrade(uint256 orderId, Order memory order) private
+        returns (uint256 buyerRefund, uint256 sellerRefund)
+    {
+        (buyerRefund, sellerRefund) = InitialTradeCancellation.cancel(orderId, order.currentMargin, orderBook, vaultManager, address(usdt), seatManager);
+        _finalizeQuotes(orderId, true);
+    }
 
     error ConsecutiveDaysExceedsConfigMaximum();
     error MarginRateBelowConfigMinimum();
@@ -105,6 +158,11 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
+    // Used only by zero-based loops while i < array.length; i cannot overflow.
+    function _nextIndex(uint256 i) private pure returns (uint256) {
+        unchecked { return i + 1; }
+    }
+
     function _orderExpiresAt(Order memory order) private view returns (uint256) {
         if (order.createdAt == 0) {
             return order.expiryTimestamp;
@@ -121,7 +179,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (order.status != OrderStatus.QUOTING) return;
 
         Quote[] memory quotes = orderBook.getQuotes(orderId);
-        for (uint256 i = 0; i < quotes.length; i++) {
+        for (uint256 i = 0; i < quotes.length; i = _nextIndex(i)) {
             if (quotes[i].status == QuoteStatus.Active && block.timestamp <= quotes[i].expiresAt) {
                 return;
             }
@@ -160,18 +218,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         return order;
     }
 
-    function _finalizeUnselectedQuotes(uint256 orderId) private {
-        Quote[] memory allQuotes = orderBook.getQuotes(orderId);
-        for (uint256 i = 0; i < allQuotes.length; i++) {
-            if (allQuotes[i].status != QuoteStatus.Active) continue;
-            allQuotes[i].status = QuoteStatus.Rejected;
-            quoteMeta[allQuotes[i].quoteId].buyerProcessedAt = block.timestamp;
-            quoteMeta[allQuotes[i].quoteId].version++;
-            orderBook.setQuote(allQuotes[i].quoteId, allQuotes[i]);
-            if (allQuotes[i].marginAmount > 0) {
-                vaultManager.withdrawMargin(allQuotes[i].seller, address(usdt), allQuotes[i].marginAmount);
-            }
-        }
+    function _finalizeQuotes(uint256 orderId, bool cancelAccepted) private {
+        InitialTradeCancellation.finalizeQuotes(orderId, cancelAccepted, orderBook, vaultManager, address(usdt), quoteMeta);
     }
 
     function submitQuote(
@@ -212,7 +260,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
         Quote[] memory existingQuotes = orderBook.getQuotes(orderId);
         uint256 activeQuoteCount = 0;
-        for (uint256 i = 0; i < existingQuotes.length; i++) {
+        for (uint256 i = 0; i < existingQuotes.length; i = _nextIndex(i)) {
             if (existingQuotes[i].status == QuoteStatus.Active && block.timestamp <= existingQuotes[i].expiresAt) {
                 if (existingQuotes[i].seller == actor) {
                     revert SellerAlreadyQuotedThisRFQ();
@@ -297,7 +345,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
             consecutiveDays,
             dailyLimitPercent
         );
-        quoteMeta[quoteId] = QuoteMeta({
+        quoteMeta[quoteId] = InitialTradeCancellation.QuoteMeta({
             changedFieldsCount: _countChangedBits(changedFieldsMask),
             cancelledAt: 0,
             buyerProcessedAt: 0,
@@ -386,7 +434,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order.buyerPremiumReserve = 0;
 
         Quote[] memory allQuotes = orderBook.getQuotes(order.orderId);
-        for (uint256 i = 0; i < allQuotes.length; i++) {
+        for (uint256 i = 0; i < allQuotes.length; i = _nextIndex(i)) {
             if (allQuotes[i].quoteId == quoteId) {
                 allQuotes[i].status = QuoteStatus.Accepted;
                 quoteMeta[allQuotes[i].quoteId].buyerProcessedAt = block.timestamp;
@@ -415,9 +463,10 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (order.strikePrice == 0 || order.lastFeedPrice == 0) revert InitialFeedPriceNotReady();
 
         order.status = OrderStatus.LIVE;
+        if (sellerConfirmationExpiresAt[orderId] != 0 && block.timestamp >= sellerConfirmationExpiresAt[orderId]) revert InitialWindowExpired();
         order.matchedAt = block.timestamp;
         orderBook.setOrder(orderId, order);
-        _finalizeUnselectedQuotes(orderId);
+        _finalizeQuotes(orderId, false);
         return (order.buyer, order.seller);
     }
 
@@ -432,6 +481,18 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (order.status != OrderStatus.MATCHED) revert OrderNotPendingSellerConfirmation();
         if (order.strikePrice == 0 || order.lastFeedPrice == 0) revert InitialFeedPriceNotReady();
 
+        // Only an explicit seller rejection after a returned price is chargeable.
+        if (sellerConfirmationExpiresAt[orderId] != 0 && block.timestamp >= sellerConfirmationExpiresAt[orderId]) revert InitialWindowExpired();
+        // Feed failure uses failTradeAfterInitialFeed and never enters this path.
+        uint256 marginBefore = order.currentMargin;
+        uint256 fee = (marginBefore * initialPriceRejectionPenaltyRateBp) / 10000;
+        if (fee > 0) {
+            vaultManager.penaltyToTreasury(actor, address(usdt), fee);
+            order.currentMargin = marginBefore - fee;
+        }
+        emit InitialPriceRejectionFeeCollected(
+            orderId, actor, marginBefore, initialPriceRejectionPenaltyRateBp, fee, block.timestamp
+        );
         return _rollbackAcceptedTrade(orderId, order);
     }
 
@@ -445,6 +506,13 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         if (order.status != OrderStatus.WAITING_INITIAL_FEED && order.status != OrderStatus.MATCHED) {
             revert OrderNotPendingSellerConfirmation();
         }
+        // Do not let a stale failure bypass seller confirmation or refusal fees,
+        // including when the caller is an older OptionsCore implementation.
+        if (order.strikePrice != 0 || order.lastFeedPrice != 0) revert InitialFeedAlreadyCompleted();
+        if (initialFeedExpiresAt[orderId] != 0) {
+            (buyerRefund, sellerRefund) = _cancelInitialTrade(orderId, order);
+            return (order.buyer, order.seller, buyerRefund, sellerRefund, OrderStatus.CANCELLED);
+        }
         return _rollbackAcceptedTrade(orderId, order);
     }
 
@@ -452,13 +520,14 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         private
         returns (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus)
     {
-
+        delete initialFeedExpiresAt[orderId];
+        delete sellerConfirmationExpiresAt[orderId];
         buyer = order.buyer;
         seller = order.seller;
 
         Quote[] memory allQuotes = orderBook.getQuotes(orderId);
         uint256 acceptedQuoteIndex = type(uint256).max;
-        for (uint256 i = 0; i < allQuotes.length; i++) {
+        for (uint256 i = 0; i < allQuotes.length; i = _nextIndex(i)) {
             if (allQuotes[i].status == QuoteStatus.Accepted && allQuotes[i].seller == seller) {
                 acceptedQuoteIndex = i;
                 break;
@@ -468,17 +537,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         // Public seller orders do not have Quote records. Preserve their
         // terminal rejection/refund path.
         if (acceptedQuoteIndex == type(uint256).max) {
-            buyerRefund = order.premiumEscrowAmount + order.buyerCurrentMargin;
-            sellerRefund = order.currentMargin;
-            order.premiumEscrowAmount = 0;
-            order.buyerCurrentMargin = 0;
-            order.currentMargin = 0;
-            order.status = OrderStatus.CANCELLED;
-            order.settledAt = block.timestamp;
-            orderBook.setOrder(orderId, order);
-            if (buyerRefund > 0) vaultManager.withdrawMargin(buyer, address(usdt), buyerRefund);
-            if (sellerRefund > 0) vaultManager.withdrawMargin(seller, address(usdt), sellerRefund);
-            if (order.sellerType == SellerType.SeatSeller) seatManager.updateExposure(seller, order.notionalUSDT, false);
+            (buyerRefund, sellerRefund) = _cancelInitialTrade(orderId, order);
             return (buyer, seller, buyerRefund, sellerRefund, OrderStatus.CANCELLED);
         }
 
@@ -509,7 +568,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         order = _restoreOriginalSellerTerms(orderId, order);
 
         uint256 activeAlternatives = 0;
-        for (uint256 i = 0; i < allQuotes.length; i++) {
+        for (uint256 i = 0; i < allQuotes.length; i = _nextIndex(i)) {
             if (allQuotes[i].quoteId == acceptedQuote.quoteId || allQuotes[i].status != QuoteStatus.Active) continue;
             if (block.timestamp > allQuotes[i].expiresAt) {
                 allQuotes[i].status = QuoteStatus.Expired;
@@ -614,7 +673,7 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
         uint256 archivedAt,
         uint256 version
     ) {
-        QuoteMeta memory meta = quoteMeta[quoteId];
+        InitialTradeCancellation.QuoteMeta memory meta = quoteMeta[quoteId];
         return (
             meta.changedFieldsCount,
             meta.cancelledAt,
@@ -631,7 +690,8 @@ contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuard
 
     function _countChangedBits(uint256 mask) private pure returns (uint256 count) {
         while (mask != 0) {
-            count += mask & 1;
+            // A uint256 has at most 256 set bits.
+            unchecked { count += mask & 1; }
             mask >>= 1;
         }
     }

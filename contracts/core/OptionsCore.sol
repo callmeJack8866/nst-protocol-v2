@@ -346,6 +346,16 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         emit OrderMatched(orderId, buyer, seller, block.timestamp);
     }
 
+    function getInitialWindowDeadlines(uint256 orderId) external view returns (uint256 feedDeadline, uint256 confirmationDeadline) {
+        return quoteModule.getInitialWindowDeadlines(orderId);
+    }
+
+    function cancelInitialWindowTimeout(uint256 orderId) external {
+        // QuoteModule rejects every non-pending order, including missing IDs.
+        OrderStatus oldStatus = quoteModule.cancelInitialWindowTimeout(orderId);
+        emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, block.timestamp);
+    }
+
     function rejectTradeAfterInitialFeed(uint256 orderId) external validOrder(orderId) {
         OrderStatus oldStatus = orderBook.getOrder(orderId).status;
         (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus) =
@@ -363,6 +373,7 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
     function processFeedCallback(uint256 orderId, FeedType feedType, uint256 finalPrice) external validOrder(orderId) onlyRole(FEED_PROTOCOL_ROLE) {
         OrderStatus oldStatus = orderBook.getOrder(orderId).status;
+        if (feedType == FeedType.Initial) quoteModule.advanceInitialWindow(orderId, true);
         feedModule.processFeedCallback(orderId, feedType, finalPrice);
         OrderStatus newStatus = orderBook.getOrder(orderId).status;
         if (oldStatus != newStatus) {
@@ -378,6 +389,7 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
         OrderStatus oldStatus = order.status;
         if (feedType == FeedType.Initial) {
             if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert InvalidStatus();
+            quoteModule.advanceInitialWindow(orderId, false);
             order.status = OrderStatus.WAITING_INITIAL_FEED;
         } else if (feedType == FeedType.Final) {
             if (order.status != OrderStatus.LIVE && order.status != OrderStatus.WAITING_FINAL_FEED) revert InvalidStatus();
@@ -400,6 +412,8 @@ contract OptionsCore is Initializable, AccessControlUpgradeable, UUPSUpgradeable
 
         if (feedType == FeedType.Initial) {
             if (order.status != OrderStatus.WAITING_INITIAL_FEED && order.status != OrderStatus.MATCHED) revert InvalidStatus();
+            // A delayed failure from another request must not undo a ready price.
+            if (order.strikePrice != 0) revert InvalidStatus();
             (address buyer, address seller, uint256 buyerRefund, uint256 sellerRefund, OrderStatus newStatus) =
                 quoteModule.failTradeAfterInitialFeed(orderId);
             emit OrderStatusChanged(orderId, oldStatus, newStatus, block.timestamp);

@@ -7,6 +7,7 @@
  *  3. updateOrderFinalFeedRequestedAt 权限检查（非 SETTLEMENT_ROLE revert）
  */
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
@@ -63,7 +64,7 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
         ], { kind: "uups" });
         await sellerOrderModule.waitForDeployment();
 
-        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
         const quoteModule = await upgrades.deployProxy(QuoteModule, [
             await config.getAddress(),
             await orderBook.getAddress(),

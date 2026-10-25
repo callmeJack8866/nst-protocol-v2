@@ -1,0 +1,47 @@
+{
+  "verified": true,
+  "block": 136572602,
+  "proxy": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+  "implementation": "0xb28614acdAD300363ce38489bb5C0D9317091066",
+  "oldImplementation": "0xe77A1391A8b376405E12Ff7363f76e9D171FeFe8",
+  "implementationDeployment": "0x79a57cb3292043e8416a1cb3b0addac75e8819d22fad9932bd5a15d9daad7eee",
+  "txHash": "0xb45506344066df85bdbaf314e493604bd48177b4d003d5bd6bbf7558a3bc28f9",
+  "receiptStatus": 1,
+  "upgradeBlock": 136571441,
+  "runtimeSize": 24558,
+  "runtimeMatchesCompiled": true,
+  "configs": [
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "3000000000000000000"
+    ],
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "5000000000000000000"
+    ],
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "8000000000000000000"
+    ],
+    [
+      "1",
+      "1",
+      "100000000000000000",
+      "900000000000000000",
+      "1000000000000000000"
+    ]
+  ],
+  "oldTiersUnchanged": true,
+  "nextRequestId": "1826",
+  "previousReadWasCached": true,
+  "userOrderBroadcast": false
+}

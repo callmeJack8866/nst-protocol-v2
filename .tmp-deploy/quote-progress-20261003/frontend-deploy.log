@@ -1,0 +1,8 @@
+Uploading F:\Unstandardized_Products\NST\.tmp-deploy\quote-progress-20261003\frontend.tgz -> /tmp/frontend.tgz
+BACKUP=/opt/nst/app/frontend.backup-20261003-194356
+/opt/nst/app/frontend/assets/index-DaF1RFtp.css
+/opt/nst/app/frontend/assets/index-cV9oglJP.js
+/opt/nst/app/frontend/index.html
+/opt/nst/app/frontend/vite.svg
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful

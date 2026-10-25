@@ -1,0 +1,13 @@
+{
+  "label": "stage-typecheck",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "-b",
+    ".tmp-deploy/seller-create-20261010/stage/frontend/tsconfig.json"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "",
+  "stderr": "",
+  "exit": 0
+}

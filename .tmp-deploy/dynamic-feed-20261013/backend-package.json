@@ -1,0 +1,12 @@
+{
+  "label": "backend-package",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/dynamic-feed-20261013/backend-package.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "BACKEND_PACKAGE_VERIFIED files=6 runtime=3 source=3 noEnvOrOtherRoutes\n",
+  "stderr": "",
+  "exit": 0
+}

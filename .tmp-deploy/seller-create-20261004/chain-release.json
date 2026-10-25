@@ -1,0 +1,23 @@
+{
+  "before": {
+    "chainId": 97,
+    "proxy": "0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b",
+    "implementation": "0xb1a3DFa6a96Ba06F017195A6eDC61A0868953c8A",
+    "codeHash": "0xac4565f1765a8f81d2743c7231ba8a0e174b0048fe5a74a31611331458299dae",
+    "refs": {
+      "config": "0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D",
+      "orderBook": "0x1ce19539D591D8D9Ab543b3A838d8771B21fDE2D",
+      "vaultManager": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+      "usdt": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0"
+    },
+    "signer": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0"
+  },
+  "candidateBytecodeHash": "0xa6cad62bbf56953525112195ab9bc794043608f63a8c0610e8f32860a792699e",
+  "after": {
+    "implementation": "0xE1b6093626ae46c51B494c7C6EAde383c46FBac0",
+    "txHash": "0x3d79c8638d3196f129ccf5761c1c944225e02479e6a0414e7b49844c21c58d00",
+    "blockNumber": 134792858,
+    "codeHash": "0xc7f279fa5972ae6e949ffa5b9df8b3df1a424ee52a7fdc078d4f0c3b73b92672",
+    "status": 1
+  }
+}

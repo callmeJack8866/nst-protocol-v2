@@ -1,0 +1,9 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261003-204829",
+  "verified": true,
+  "entry": "/nst/assets/index-DPld5Xib.js",
+  "sha256": "2c67906ee6af1fb1e2ce9aacb325ea8e9aaf1a1689051ff4163efa42477002ad",
+  "pageStatus": 200,
+  "entryStatus": 200,
+  "backendAndKeeperPidsUnchanged": true
+}

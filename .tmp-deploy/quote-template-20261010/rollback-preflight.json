@@ -1,0 +1,16 @@
+{
+  "label": "rollback-preflight",
+  "command": "powershell.exe",
+  "args": [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    ".tmp-deploy/quote-template-20261010/rollback.ps1"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,781 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 2b1e173c..c9d52502 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -28,7 +28,8 @@ import { countActiveQuotes, getBuyerAcceptedPhaseLabel, getBuyerQuoteLifecycle,
+ import { parseOrderTradeTransaction, saveOrderTradeTransaction } from '../utils/orderTransaction';
+ import { calculateMarginRiskMetrics, normalizeBasisPoints } from '../utils/marginRisk';
+ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
+-import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl } from '../utils/holdingPnl';
++import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecord } from '../utils/holdingPnl';
++import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+ import { getFeedEngineOrderProfiles, isInitialFeedProfileExpired, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+ 
+@@ -1114,18 +1115,33 @@ function getEffectiveFeedPrice(order: any) {
+   return toNumber(order.lastFeedPrice) || toNumber(order.strikePrice) || toNumber(order.refPrice);
+ }
+ 
+-function getDisplayedHoldingFees(order: any, feedRecords: HoldingFeedRecord[]) {
++function getDisplayedHoldingFees(order: any, side: 'buyer' | 'seller', feeRecords: HoldingFeeRecord[] = []) {
++  const records: FundingRecord[] = feeRecords.flatMap((record) => {
++    if (record.orderId !== Number(order.orderId)) return [];
++    const code = `${record.feeName}:${record.feeType}`;
++    const category: FundingRecord['category'] | undefined = /premium_receipt/.test(code) ? 'premium_receipt'
++      : /premium_refund|:prr$/.test(code) ? 'premium_refund'
++      : /premium_release|premium_prorata|:prp?$/.test(code) ? 'premium_release'
++      : /feed/.test(code) ? 'feed'
++      : /margin/.test(code) ? 'margin'
++      : /creation_fee|quote_service_fee|trading_fee|seller_fee|^sf:|:sfl$/.test(code) ? 'fee' : undefined;
++    return category ? [{ category, label: getOrderFeeNameText(record.feeName), amount: toNumber(record.amount),
++      payer: record.payer, receiver: record.receiver, txHash: record.txHash || '', logIndex: record.logIndex }] : [];
++  });
+   return calculateHoldingFeeBreakdown({
+-    notional: toNumber(order.notionalUSDT),
+-    premium: toNumber(order.premiumAmount || order.premiumEscrowAmount),
+-    feedFees: feedRecords
+-      .map((record) => record.feedType === FEED_TYPE.INITIAL
+-        ? 1.5
+-        : record.source === 'volume' ? 0 : toNumber(record.feeAmount ?? getFeedTierFeeAmount(record.tier))),
++    side, wallet: String(side === 'buyer' ? order.buyer : order.seller),
++    premium: toNumber(order.premiumAmount),
++    escrow: order.premiumEscrowAmount === undefined ? undefined : toNumber(order.premiumEscrowAmount),
++    released: order.premiumReleasedAmount === undefined ? undefined : toNumber(order.premiumReleasedAmount),
++    accountingAvailable: order.premiumEscrowAmount !== undefined && order.premiumReleasedAmount !== undefined,
++    records,
++    // Current reader/indexer does not supply a complete per-order fee ledger.
++    // Empty records mean unknown coverage, never proof of zero fees.
++    recordsComplete: false,
+   });
+ }
+ 
+-function calculatePnL(order: any, view: 'buyer' | 'seller', feedRecords: HoldingFeedRecord[] = []) {
++function calculatePnL(order: any, view: 'buyer' | 'seller', feeRecords: HoldingFeeRecord[] = []) {
+   const notional = toNumber(order.notionalUSDT);
+   const strikePrice = toNumber(order.strikePrice);
+   const lastFeedPrice = getEffectiveFeedPrice(order);
+@@ -1138,8 +1154,9 @@ function calculatePnL(order: any, view: 'buyer' | 'seller', feedRecords: Holding
+     direction: Number(order.direction || 0),
+     premiumAmount: 0,
+   });
+-  const net = calculateHoldingNetPnl(floating, getDisplayedHoldingFees(order, feedRecords).total);
+-  return { floating, net, positive: net >= 0 };
++  const funds = getDisplayedHoldingFees(order, view, feeRecords);
++  const net = calculateHoldingNetPnl(floating, funds);
++  return { floating, net, positive: net >= 0, verified: funds.verified };
+ }
+ 
+ type HoldingRiskStatus = 'normal' | 'margin_call' | 'pending_feed_confirm' | 'margin_call_timeout' | 'liquidation' | 'locked';
+@@ -1277,6 +1294,7 @@ type HoldingFeeRecord = {
+   relatedAction: string;
+   timestamp?: number;
+   txHash?: string;
++  logIndex?: number;
+ };
+ 
+ type SettlementResultRecord = {
+@@ -1736,13 +1754,6 @@ function getFeedStateEffectText(record: HoldingFeedRecord) {
+   return '喂价失败，订单状态保持喂价前结果';
+ }
+ 
+-function getFeedTierFeeAmount(tier: any) {
+-  const value = Number(tier || 0);
+-  if (value === FEED_TIER.TIER_7_5) return 5;
+-  if (value === FEED_TIER.TIER_10_7) return 8;
+-  return 3;
+-}
+-
+ function feedDetailStack(rows: { label: string; value: ReactNode }[]) {
+   return (
+     <div className="space-y-1 text-right">
+@@ -1834,13 +1845,11 @@ function getFeedFeeTypeText(record: HoldingFeedRecord) {
+ }
+ 
+ function getFeedFeeAmountText(record: HoldingFeedRecord) {
+-  if (record.source === 'volume') return '未收取链上喂价费';
+-  return record.feeAmount !== undefined ? formatMoney(record.feeAmount) : formatMoney(getFeedTierFeeAmount(record.tier));
++  return record.feeAmount !== undefined ? formatMoney(record.feeAmount) : '实际扣费待流水核验';
+ }
+ 
+ function getFeedFeeStatusText(record: HoldingFeedRecord) {
+-  if (record.source === 'volume') return '未收取链上喂价费';
+-  return `已产生：${getFeedFeeAmountText(record)}`;
++  return record.feeAmount !== undefined ? `请求记录金额：${getFeedFeeAmountText(record)}（付款分摊待核验）` : '实际扣费待流水核验';
+ }
+ 
+ function getFeedFeeRecipientText(record: HoldingFeedRecord) {
+@@ -1848,6 +1857,9 @@ function getFeedFeeRecipientText(record: HoldingFeedRecord) {
+ }
+ 
+ function getOrderFeeNameText(value: string) {
++  if (value === 'creation_fee') return '挂单费';
++  if (value === 'quote_service_fee') return '报价服务费';
++  if (value === 'trading_fee') return '交易手续费';
+   if (value === 'premium' || value === 'p') return '持仓/期权费';
+   if (value === 'premium_release' || value === 'premium_prorata' || value === 'premium_refund' || value === 'pr' || value === 'prp' || value === 'prr') return '期权费释放/退回';
+   if (value === 'seller_fee' || value === 'seller_fee_layer' || value === 'sf' || value === 'sfl') return '隔夜/分润费用';
+@@ -1969,131 +1981,32 @@ function buildFeedRows(feedRecords: HoldingFeedRecord[]): { label: string; value
+   ];
+ }
+ 
+-function buildFeeRows(order: any, feedRecords: HoldingFeedRecord[], riskSnapshot?: HoldingRiskSnapshot, feeRecords: HoldingFeeRecord[] = []) {
+-  const orderTime = formatDate(order.matchedAt || order.createdAt);
+-  const buyerText = isSameAddress(order.buyer, ZERO_ADDRESS) ? '买方' : formatShortAddress(order.buyer);
+-  const sellerText = isSameAddress(order.seller, ZERO_ADDRESS) ? '卖方' : formatShortAddress(order.seller);
+-  const readerSummaryRows = riskSnapshot ? [
+-    {
+-      label: '后端费用摘要',
+-      value: buildFeeDetailStack({
+-        name: '后端费用摘要',
+-        type: riskSnapshot.feeDetailsStatus || 'reader_summary',
+-        amount: `期权费 ${formatMoney(riskSnapshot.premiumFeeAmount)} / 已释放 ${formatMoney(riskSnapshot.releasedPremiumAmount)} / 最近喂价费 ${formatMoney(riskSnapshot.latestFeedFeeAmount)}`,
+-        payer: buyerText,
+-        recipient: '订单参与方 / FeedProtocol',
+-        occurredAt: orderTime,
+-        action: `隔夜费率 ${formatPercentFromBp(riskSnapshot.overnightRateBp)}/天`,
+-      }),
+-    },
+-  ] : [];
+-  const baseRows = [
+-    {
+-      label: '持仓/期权费',
+-      value: buildFeeDetailStack({
+-        name: '持仓/期权费',
+-        type: '持仓费',
+-        amount: formatMoney(order.premiumAmount || order.premiumEscrowAmount),
+-        payer: buyerText,
+-        recipient: sellerText,
+-        occurredAt: orderTime,
+-        action: '订单成交锁定',
+-      }),
+-    },
+-    {
+-      label: '隔夜利息',
+-      value: buildFeeDetailStack({
+-        name: '隔夜利息',
+-        type: '按日计息',
+-        amount: `${formatPercentFromBp(order.overnightRateBp)}/天`,
+-        payer: buyerText,
+-        recipient: sellerText,
+-        occurredAt: '结算时按持仓天数计算',
+-        action: '待结算费用',
+-      }),
+-    },
+-    {
+-      label: '协议费',
+-      value: buildFeeDetailStack({
+-        name: '协议费',
+-        type: '协议费用',
+-        amount: formatMoney((toNumber(order.notionalUSDT) * 10) / 10000),
+-        payer: buyerText,
+-        recipient: 'NST 协议',
+-        occurredAt: orderTime,
+-        action: '订单成交/结算费用',
+-      }),
+-    },
+-    {
+-      label: '挂单/报价费',
+-      value: buildFeeDetailStack({
+-        name: '挂单/报价费',
+-        type: '平台操作费',
+-        amount: '$1',
+-        payer: '发起方',
+-        recipient: '平台',
+-        occurredAt: orderTime,
+-        action: '挂单或报价',
+-      }),
+-    },
+-    {
+-      label: '平台费',
+-      value: buildFeeDetailStack({
+-        name: '平台费',
+-        type: '平台费用',
+-        amount: '按结算结果归集',
+-        payer: '订单参与方',
+-        recipient: '平台',
+-        occurredAt: '结算或费用扣收时',
+-        action: '平台费用归集',
+-      }),
+-    },
+-  ];
+-
+-  const feedFeeRows = feedRecords
+-    .slice()
+-    .sort((a, b) => b.createdAt - a.createdAt)
+-    .slice(0, 5)
+-    .map((record) => ({
+-      label: `${getFeedTypeText(record)}费用 #${record.requestId}`,
+-      value: buildFeeDetailStack({
+-        name: `${getFeedTypeText(record)}费用`,
+-        type: getFeedFeeTypeText(record),
+-        amount: getFeedFeeAmountText(record),
+-        payer: getFeedRequesterText(record),
+-        recipient: getFeedFeeRecipientText(record),
+-        occurredAt: formatDate(record.createdAt),
+-        action: `${getFeedTypeText(record)} · ${getFeedStatusText(record)}`,
+-        txHash: getFeedFeeTxHashText(record),
+-      }),
+-    }));
+-  const settlementFeeRows = feeRecords
+-    .slice()
+-    .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
+-    .slice(0, 5)
+-    .map((record) => ({
+-      label: `${getOrderFeeNameText(record.feeName)} · ${getOrderFeeTypeText(record.feeType)}`,
++function buildFeeRows(order: any, feedRecords: HoldingFeedRecord[], _riskSnapshot?: HoldingRiskSnapshot, feeRecords: HoldingFeeRecord[] = [], side: 'buyer' | 'seller' = 'buyer') {
++  const funds = getDisplayedHoldingFees(order, side, feeRecords);
++  const wallet = String(side === 'buyer' ? order.buyer : order.seller);
++  return [
++    { label: side === 'buyer' ? '支付期权费' : '收取期权费',
++      value: `${funds.premiumStatus}；约定 ${funds.premium} USDT；已锁定 ${funds.premiumLocked} USDT；已释放 ${funds.premiumReleased} USDT` },
++    ...feeRecords.filter(record => record.orderId === Number(order.orderId)
++      && (isSameAddress(record.payer, wallet) || isSameAddress(record.receiver, wallet)) && record.txHash)
++      .map(record => ({
++        label: `${getOrderFeeNameText(record.feeName)} · ${getOrderFeeTypeText(record.feeType)}`,
++        value: buildFeeDetailStack({
++          name: getOrderFeeNameText(record.feeName), type: getOrderFeeTypeText(record.feeType),
++          amount: formatMoney(record.amount), payer: formatShortAddress(record.payer),
++          recipient: formatShortAddress(record.receiver), occurredAt: record.timestamp ? formatDate(record.timestamp) : '见交易时间',
++          action: getOrderFeeActionText(record.relatedAction), txHash: record.txHash,
++        }),
++      })),
++    ...feedRecords.filter(record => record.requester && isSameAddress(record.requester, wallet)).map(record => ({
++      label: `${getFeedTypeText(record)}服务费（单独计算）`,
+       value: buildFeeDetailStack({
+-        name: getOrderFeeNameText(record.feeName),
+-        type: getOrderFeeTypeText(record.feeType),
+-        amount: formatMoney(record.amount),
+-        payer: formatShortAddress(record.payer),
+-        recipient: formatShortAddress(record.receiver),
+-        occurredAt: record.timestamp ? formatDate(record.timestamp) : '见交易时间',
+-        action: getOrderFeeActionText(record.relatedAction),
+-        txHash: record.txHash ? formatShortAddress(record.txHash) : '待 indexer 归集',
++        name: getFeedTypeText(record), type: getFeedFeeTypeText(record), amount: '实际扣费待流水核验',
++        payer: getFeedRequesterText(record), recipient: getFeedFeeRecipientText(record),
++        occurredAt: formatDate(record.createdAt), action: getFeedStatusText(record), txHash: getFeedFeeTxHashText(record),
+       }),
+-    }));
+-
+-  return [
+-    ...readerSummaryRows,
+-    ...settlementFeeRows,
+-    ...baseRows,
+-    ...feedFeeRows,
+-    {
+-      label: '费用归属说明',
+-      value: 'FeedProtocol 请求费用可按订单请求记录展示；VaultManager FeeCollected 事件未携带 orderId，完整费用流水需后端/indexer 归集。',
+-    },
++    })),
++    { label: '资金记录完整性', value: '历史手续费和钱包到账流水未完整接入；不按订单状态推断到账，不用固定费用替代实际扣款。保证金不是费用。' },
+   ];
+ }
+ 
+@@ -2267,7 +2180,7 @@ function buildHoldingSnapshot(
+   order: any,
+   account: string | null | undefined,
+   status: number,
+-  pnl: { floating: number; net: number; positive: boolean },
++  pnl: { floating: number; net: number; positive: boolean; verified: boolean },
+   feedRecords: HoldingFeedRecord[] = [],
+   marginRecords: HoldingMarginRecord[] = [],
+   feeRecords: HoldingFeeRecord[] = [],
+@@ -2375,7 +2288,7 @@ function buildHoldingSnapshot(
+       { label: '按钮状态来源', value: hasViewerRiskSnapshot ? '后端/reader 返回' : '等待后端/reader' },
+       { label: '按钮状态', value: buttonStatusText },
+       { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
+-      { label: '净盈亏（浮动盈亏－费用合计）', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, highlight: true },
++      { label: '净盈亏（浮动盈亏＋收入－支出）', value: pnl.verified ? `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}` : '待资金流水核验', highlight: true },
+     ],
+     exerciseRows: [
+       {
+@@ -2467,7 +2380,7 @@ function buildHoldingSnapshot(
+       { label: '预估提取后保证金率', value: `${mySideSnapshot.estimatedMarginRateAfterWithdraw} / ${counterSideSnapshot.estimatedMarginRateAfterWithdraw}` },
+       ...buildMarginRecordRows(marginRecords),
+     ],
+-    feeRows: buildFeeRows(order, feedRecords, viewerRiskSnapshot, feeRecords),
++    feeRows: buildFeeRows(order, feedRecords, viewerRiskSnapshot, feeRecords, viewerSide),
+     settlementRows: buildSettlementRows(order, status),
+   };
+ }
+@@ -3694,80 +3607,16 @@ function ExerciseStatusPerspectives({
+   );
+ }
+ 
+-function HoldingFeeDetailsTable({
+-  order,
+-  feedRecords,
+-}: {
+-  order: any;
+-  feedRecords: HoldingFeedRecord[];
++function HoldingFeeDetailsTable({ order, side, feedRecords, feeRecords }: {
++  order: any; side: 'buyer' | 'seller'; feedRecords: HoldingFeedRecord[]; feeRecords: HoldingFeeRecord[];
+ }) {
+-  const notional = toNumber(order.notionalUSDT);
+-  const { premium, protocolFee, operationFee, total } = getDisplayedHoldingFees(order, feedRecords);
+-  const initialFeedCount = feedRecords.filter((record) => record.feedType === FEED_TYPE.INITIAL).length;
+-  const overnightRateBp = toNumber(order.overnightRateBp);
+-  const overnightDaily = (notional * overnightRateBp) / 10000;
+-  const rows = [
+-    {
+-      item: getContractStructureLabel(order.contractStructure) === '期权结构' ? '期权费' : '持仓费',
+-      formula: '成交时按约定锁定',
+-      amount: formatMoney(premium),
+-      note: '订单成交后由合约锁定',
+-    },
+-    {
+-      item: '协议费',
+-      formula: '名义本金 × 0.1%',
+-      amount: formatMoney(protocolFee),
+-      note: '成交及结算协议服务费',
+-    },
+-    {
+-      item: '挂单/报价费',
+-      formula: '平台固定费用',
+-      amount: formatMoney(operationFee),
+-      note: '创建订单或提交报价时收取',
+-    },
+-    ...(overnightRateBp > 0 ? [{
+-      item: '隔夜利息',
+-      formula: `名义本金 × ${formatPercentFromBp(overnightRateBp)}/天`,
+-      amount: `${formatMoney(overnightDaily)}/天`,
+-      note: '按实际持仓天数在结算时计算',
+-    }] : []),
+-  ];
+-
+-  return (
+-    <section className="overflow-hidden rounded-lg border border-border bg-secondary/20">
+-      <div className="border-b border-border/60 px-4 py-3 text-base font-semibold text-foreground">订单费用明细</div>
+-      <div className="overflow-x-auto">
+-        <div className="min-w-[600px]">
+-          <div className="grid grid-cols-[0.8fr_1.15fr_1fr_1.45fr] border-b border-border/60 bg-background/25 px-4 py-2 text-xs text-muted-foreground">
+-            <span>费用项目</span>
+-            <span>计算方式</span>
+-            <span className="text-right">费用 / 金额（USDT）</span>
+-            <span className="text-right">说明</span>
+-          </div>
+-          {rows.map((row) => (
+-            <div key={row.item} className="grid grid-cols-[0.8fr_1.15fr_1fr_1.45fr] items-center border-b border-border/45 px-4 py-2 text-xs last:border-b-0 sm:text-sm">
+-              <span className="font-medium text-foreground">{row.item}</span>
+-              <span className="text-muted-foreground">{row.formula}</span>
+-              <span className="text-right font-medium text-foreground">{row.amount}</span>
+-              <span className="text-right text-muted-foreground">{row.note}</span>
+-            </div>
+-          ))}
+-          <div className="flex items-center justify-between border-t border-border/70 bg-background/20 px-4 py-2.5 text-sm font-semibold">
+-            <span className="text-foreground">订单费用合计 <span className="ml-2 text-xs font-normal text-muted-foreground">仅包含以上订单费用</span></span>
+-            <span className="text-rose-300">-{formatMoney(total)}</span>
+-          </div>
+-        </div>
+-      </div>
+-      <div className="m-3 overflow-hidden rounded-lg border border-cyan-400/25 bg-cyan-400/5">
+-        <div className="border-b border-cyan-400/20 px-4 py-2 text-sm font-semibold text-foreground">⚡ 喂价服务费 <span className="ml-2 rounded border border-cyan-400/30 px-2 py-0.5 text-xs text-cyan-200">单独结算</span></div>
+-        <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+-          <div><div className="font-medium text-foreground">初始喂价</div><div className="text-xs text-muted-foreground">每次发起时，买方和卖方分别支付</div></div>
+-          <div className="text-right font-semibold text-cyan-200">1.5 USDT / 人 / 次</div>
+-        </div>
+-        <div className="border-t border-cyan-400/15 px-4 py-2 text-xs text-muted-foreground">{initialFeedCount > 0 ? `已发起 ${initialFeedCount} 次初始喂价。` : '尚未发起初始喂价。'}喂价费用按次收取，不计入上方订单费用合计及净盈亏。</div>
+-      </div>
+-    </section>
+-  );
++  return <HoldingFundingDetails
++    side={side}
++    premiumName={getContractStructureLabel(order.contractStructure) === '期权结构' ? '期权费' : '持仓费'}
++    wallet={String(side === 'buyer' ? order.buyer : order.seller)}
++    funds={getDisplayedHoldingFees(order, side, feeRecords)}
++    initialFeedCount={feedRecords.filter(record => record.feedType === FEED_TYPE.INITIAL).length}
++  />;
+ }
+ 
+ function HoldingValuationTable({
+@@ -3840,7 +3689,7 @@ function getHoldingState(order: any) {
+ function HoldingPortfolioSummary({
+   orders,
+   account,
+-  feedRecordsByOrder,
++  feeRecordsByOrder,
+   selectedOrderId,
+   holdingFilter,
+   compact,
+@@ -3850,7 +3699,7 @@ function HoldingPortfolioSummary({
+ }: {
+   orders: any[];
+   account?: string | null;
+-  feedRecordsByOrder: Record<number, HoldingFeedRecord[]>;
++  feeRecordsByOrder: Record<number, HoldingFeeRecord[]>;
+   selectedOrderId: number | null;
+   holdingFilter: HoldingFilter;
+   compact: boolean;
+@@ -3883,7 +3732,7 @@ function HoldingPortfolioSummary({
+       <div className="max-h-[280px] space-y-2 overflow-y-auto p-2 lg:max-h-[calc(100vh-300px)]">
+         {orders.map((order) => {
+           const side = getOrderSide(order, account);
+-          const pnl = calculatePnL(order, side, feedRecordsByOrder[Number(order.orderId)] || []);
++          const pnl = calculatePnL(order, side, feeRecordsByOrder[Number(order.orderId)] || []);
+           const state = getHoldingState(order);
+           return (
+             <button
+@@ -3899,7 +3748,7 @@ function HoldingPortfolioSummary({
+                 {!compact && <div className="mt-1 text-xs text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</div>}
+               </div>
+               {!compact && <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">浮动盈亏</span><span className={pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{pnl.floating >= 0 ? '+' : '-'}{Math.abs(pnl.floating).toFixed(2)} {getSettlementCurrencyLabel(order)}</span></div>}
+-              <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">净盈亏</span><span className={pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{pnl.net >= 0 ? '+' : '-'}{Math.abs(pnl.net).toFixed(2)} {getSettlementCurrencyLabel(order)}</span></div>
++              <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">净盈亏</span><span className={pnl.verified ? pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' : 'text-amber-300'}>{pnl.verified ? `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}` : '待资金流水核验'}</span></div>
+               <span className={`rounded-md border px-3 py-1 text-xs font-semibold ${state.tone}`}>{state.label}</span>
+             </button>
+           );
+@@ -3910,7 +3759,7 @@ function HoldingPortfolioSummary({
+   );
+ }
+ 
+-function HoldingContractSummary({ order, pnl }: { order: any; pnl: { floating: number; net: number; positive: boolean } }) {
++function HoldingContractSummary({ order, pnl }: { order: any; pnl: { floating: number; net: number; positive: boolean; verified: boolean } }) {
+   const settlementCurrency = getSettlementCurrencyLabel(order);
+   const items = [
+     { label: '合约到期时间', value: formatFullDateTime(Number(order.expiryTimestamp || 0)) },
+@@ -3920,7 +3769,7 @@ function HoldingContractSummary({ order, pnl }: { order: any; pnl: { floating: n
+     { label: '标的成交价格', value: formatFeedPrice(order.strikePrice, order) },
+     { label: '标的最新喂价', value: formatFeedPrice(order.lastFeedPrice, order) },
+     { label: '浮动盈亏', value: `${pnl.floating >= 0 ? '+' : '-'}${Math.abs(pnl.floating).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300' },
+-    { label: '净盈亏', value: `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}`, tone: pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' },
++    { label: '净盈亏', value: pnl.verified ? `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}` : '待资金流水核验', tone: pnl.verified ? pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' : 'text-amber-300' },
+   ];
+   return (
+     <section className="overflow-hidden rounded-lg border border-border bg-secondary/15">
+@@ -3948,6 +3797,7 @@ function HoldingOrderPanels({
+   order,
+   snapshot,
+   feedRecords,
++  feeRecords,
+   selectedBuyerReason,
+   selectedSellerReason,
+   currentTime,
+@@ -3966,6 +3816,7 @@ function HoldingOrderPanels({
+   order: any;
+   snapshot: HoldingSnapshot;
+   feedRecords: HoldingFeedRecord[];
++  feeRecords: HoldingFeeRecord[];
+   selectedBuyerReason: ExerciseReasonOption;
+   selectedSellerReason: ExerciseReasonOption;
+   currentTime: number;
+@@ -4173,7 +4024,7 @@ function HoldingOrderPanels({
+       </div>
+ 
+       <div id={`holding-records-${Number(order.orderId)}`} className="space-y-3">
+-        <HoldingFeeDetailsTable order={order} feedRecords={feedRecords} />
++        <HoldingFeeDetailsTable order={order} side={viewerSide} feedRecords={feedRecords} feeRecords={feeRecords} />
+         <HoldingValuationTable
+           order={order}
+           feedRecords={feedRecords}
+@@ -5200,6 +5051,7 @@ export function MyOrders() {
+                 receiver: String(args.receiver || ZERO_ADDRESS),
+                 relatedAction: decodeFeeCode(args.relatedAction),
+                 txHash: event.transactionHash,
++                logIndex: event.index,
+               });
+               return acc;
+             }, []);
+@@ -6195,7 +6047,7 @@ export function MyOrders() {
+             <HoldingPortfolioSummary
+               orders={sidebarHoldings}
+               account={account}
+-              feedRecordsByOrder={feedRecordsByOrder}
++              feeRecordsByOrder={feeRecordsByOrder}
+               selectedOrderId={effectiveSelectedHoldingOrderId}
+               holdingFilter={holdingFilter}
+               compact={holdingListCompact}
+@@ -6213,7 +6065,7 @@ export function MyOrders() {
+             const status = getStatusValue(order);
+             const orderUnread = isOrderUnread(order);
+             const orderSide = getOrderSide(order, account);
+-            const pnl = calculatePnL(order, orderSide, feedRecordsByOrder[orderId] || []);
++            const pnl = calculatePnL(order, orderSide, feeRecordsByOrder[orderId] || []);
+             const isSellerOrder = isSellerSideOrder(order, account);
+             const canCancelOrder = isSellerOrder
+               ? status === ORDER_STATUS.RFQ_CREATED
+@@ -6915,7 +6767,7 @@ export function MyOrders() {
+                       <div className="text-xs text-muted-foreground">{showPnL ? '净盈亏' : '当前阶段'}</div>
+                       {showPnL ? (
+                         <div className={`mt-2 text-base font-semibold ${pnl.positive ? 'text-primary' : 'text-rose-400'}`}>
+-                          {pnl.positive ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)}
++                          {pnl.verified ? `${pnl.positive ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)}` : '待资金流水核验'}
+                         </div>
+                       ) : (
+                         <div className="mt-2 text-base font-semibold text-foreground">{phaseLabel}</div>
+@@ -6940,6 +6792,12 @@ export function MyOrders() {
+                     ) : null}
+                   </div>}
+ 
++                  {[ORDER_STATUS.SETTLED, ORDER_STATUS.PENDING_SETTLEMENT, ORDER_STATUS.ARBITRATION].some(value => value === status) ? (
++                    <>
++                      <HoldingFeeDetailsTable order={order} side={orderSide} feedRecords={feedRecordsByOrder[orderId] || []} feeRecords={feeRecordsByOrder[orderId] || []} />
++                      <p className="text-xs text-amber-300">下方结算预览尚未与完整费用及到账流水核对，不作为实际付款、钱包到账或最终净盈亏证明。</p>
++                    </>
++                  ) : null}
+                   {status === ORDER_STATUS.SETTLED ? (
+                     <SettledResultPanel
+                       order={order}
+@@ -6981,6 +6839,7 @@ export function MyOrders() {
+                       order={order}
+                       snapshot={holdingSnapshot}
+                       feedRecords={feedRecordsByOrder[orderId] || []}
++                      feeRecords={feeRecordsByOrder[orderId] || []}
+                       selectedBuyerReason={selectedBuyerReason}
+                       selectedSellerReason={selectedSellerReason}
+                       currentTime={currentTime}
+diff --git a/frontend/src/utils/holdingPnl.ts b/frontend/src/utils/holdingPnl.ts
+index 2e854541..b661ab3c 100644
+--- a/frontend/src/utils/holdingPnl.ts
++++ b/frontend/src/utils/holdingPnl.ts
+@@ -1,25 +1,76 @@
+-export function calculateHoldingFeeBreakdown({
+-  notional,
+-  premium,
+-  feedFees,
++export type FundingRecord = {
++  category: 'fee' | 'feed' | 'margin' | 'premium_release' | 'premium_refund' | 'premium_receipt';
++  label: string;
++  amount: number;
++  payer: string;
++  receiver: string;
++  txHash: string;
++  logIndex?: number;
++};
++
++const sameAddress = (a: string, b: string) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
++const positiveAmount = (n: number | undefined) => Number.isFinite(n) && Number(n) >= 0 ? Number(n) : 0;
++
++// Values are in settlement-token units. Only confirmed, order-associated records
++// belong here. No nominal-rate estimate may silently stand in for a paid fee.
++export function calculateHoldingFeeBreakdown({ side, wallet, premium, escrow, released,
++  accountingAvailable, records = [], recordsComplete = false,
+ }: {
+-  notional: number;
+-  premium: number;
+-  feedFees: number[];
++  side: 'buyer' | 'seller'; wallet: string; premium: number;
++  escrow?: number; released?: number; accountingAvailable: boolean;
++  records?: FundingRecord[]; recordsComplete?: boolean;
+ }) {
+-  const protocolFee = (notional * 10) / 10000;
+-  const operationFee = 1;
+-  const feedFee = feedFees.reduce((sum, fee) => sum + fee, 0);
++  const nominal = positiveAmount(premium);
++  const locked = positiveAmount(escrow);
++  const paid = positiveAmount(released);
++  const seen = new Set<string>();
++  const confirmed = records.filter(record => {
++    if (!/^0x[0-9a-f]{64}$/i.test(record.txHash) || !Number.isFinite(record.amount) || record.amount < 0) return false;
++    const key = record.logIndex !== undefined ? `${record.txHash.toLowerCase()}:${record.logIndex}`
++      : `${record.txHash.toLowerCase()}:${record.category}:${record.label}:${record.amount}:${record.payer.toLowerCase()}:${record.receiver.toLowerCase()}`;
++    if (seen.has(key)) return false;
++    seen.add(key);
++    return true;
++  });
++  const sum = (category: FundingRecord['category'], incoming: boolean) => confirmed
++    .filter(record => record.category === category && sameAddress(incoming ? record.receiver : record.payer, wallet))
++    .reduce((total, record) => total + record.amount, 0);
++  const received = sum('premium_receipt', true);
++  const refunded = sum('premium_refund', true);
++  const accountingValid = accountingAvailable && escrow !== undefined && released !== undefined
++    && Number.isFinite(escrow) && Number.isFinite(released) && Number(escrow) >= 0 && Number(released) >= 0
++    && locked + paid <= nominal + 1e-9 && received <= paid + 1e-9;
++  let premiumStatus = '待核验';
++  if (accountingAvailable && !accountingValid) premiumStatus = '账目待核验';
++  if (accountingValid) {
++    if (side === 'buyer') {
++      premiumStatus = paid > 0 && locked > 0 ? '部分支付，部分锁定' : paid > 0 ? '已支付' : locked > 0 ? '已锁定' : refunded > 0 ? '已退回' : nominal === 0 ? '无期权费' : '待核验';
++    } else {
++      premiumStatus = received >= paid && paid > 0 && locked === 0 ? '已收取'
++        : paid > 0 && locked > 0 ? '部分释放，到账待核验'
++        : paid > 0 ? '已释放，到账待核验' : locked > 0 ? '待收取' : nominal === 0 ? '无期权费' : '待核验';
++    }
++  }
++  // Receivable premium is income for the seller, never an expense. After a
++  // pro-rata release, refunded/removed escrow is not counted a second time.
++  const recognizedPremium = accountingValid ? locked + paid : 0;
++  const premiumEffect = recognizedPremium === 0 ? 0 : side === 'seller' ? recognizedPremium : -recognizedPremium;
++  const feeExpense = sum('fee', false);
++  const feeIncome = sum('fee', true);
++  const fees = confirmed.filter(record => record.category === 'fee'
++    && (sameAddress(record.payer, wallet) || sameAddress(record.receiver, wallet)));
++  const feedRecords = confirmed.filter(record => record.category === 'feed' && sameAddress(record.payer, wallet));
+   return {
+-    premium,
+-    protocolFee,
+-    operationFee,
+-    feedFee,
+-    // Feed service is charged separately at request time, not part of order PnL.
+-    total: premium + protocolFee + operationFee,
++    premium: nominal, premiumStatus, premiumLocked: locked, premiumReleased: paid,
++    premiumWalletReceived: received, premiumRefunded: refunded, premiumEffect,
++    feeExpense, feeIncome, fees, feedExpense: sum('feed', false), feedRecords,
++    incoming: (side === 'seller' ? recognizedPremium : 0) + feeIncome,
++    outgoing: (side === 'buyer' ? recognizedPremium : 0) + feeExpense,
++    verified: accountingValid && (recognizedPremium > 0 || nominal === 0) && recordsComplete,
++    recordsComplete,
+   };
+ }
+ 
+-export function calculateHoldingNetPnl(floating: number, feeTotal: number) {
+-  return floating - feeTotal;
++export function calculateHoldingNetPnl(floating: number, funds: ReturnType<typeof calculateHoldingFeeBreakdown>) {
++  return floating + funds.premiumEffect + funds.feeIncome - funds.feeExpense;
+ }
+diff --git a/frontend/src/utils/holdingPnl.test.ts b/frontend/src/utils/holdingPnl.test.ts
+index f918d86d..e1e259d9 100644
+--- a/frontend/src/utils/holdingPnl.test.ts
++++ b/frontend/src/utils/holdingPnl.test.ts
+@@ -2,20 +2,83 @@ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl } from './holdingPnl.ts';
+ 
+-test('holding net PnL is floating PnL less the displayed fee total', () => {
+-  assert.equal(calculateHoldingNetPnl(0, 4), -4);
+-  assert.equal(calculateHoldingNetPnl(5, 4), 1);
+-  assert.equal(calculateHoldingNetPnl(-2, 4), -6);
+-});
++const buyer = '0x1111111111111111111111111111111111111111';
++const seller = '0x2222222222222222222222222222222222222222';
++const platform = '0x3333333333333333333333333333333333333333';
++const txHash = '0x' + 'a'.repeat(64);
++const input = { side: 'buyer' as const, wallet: buyer, premium: 51, escrow: 51, released: 0,
++  accountingAvailable: true, recordsComplete: true, records: [] };
++const fee = (payer: string, amount: number, logIndex = 1) => ({ category: 'fee' as const,
++  label: '协议费', amount, payer, receiver: platform, txHash, logIndex });
+ 
+-test('fee total uses the same components as the holding fee table', () => {
+-  const fees = calculateHoldingFeeBreakdown({ notional: 1000, premium: 4.8, feedFees: [3, 5] });
+-  assert.deepEqual(fees, {
+-    premium: 4.8,
+-    protocolFee: 1,
+-    operationFee: 1,
+-    feedFee: 8,
+-    total: 6.8,
+-  });
+-  assert.ok(Math.abs(calculateHoldingNetPnl(10, fees.total) - 3.2) < 1e-9);
++test('51 premium and 2 actual fees are separate: buyer expense 53, not premium 53', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, records: [fee(buyer, 2)] });
++  assert.equal(funds.premium, 51);
++  assert.equal(funds.premiumStatus, '已锁定');
++  assert.equal(funds.feeExpense, 2);
++  assert.equal(funds.outgoing, 53);
++  assert.equal(calculateHoldingNetPnl(0, funds), -53);
++});
++test('seller pending premium is income; buyer fees are not charged to seller', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, side: 'seller', wallet: seller,
++    records: [fee(buyer, 2), fee(seller, 1, 2)] });
++  assert.equal(funds.premiumStatus, '待收取');
++  assert.equal(funds.feeExpense, 1);
++  assert.equal(funds.incoming, 51);
++  assert.equal(funds.outgoing, 1);
++  assert.equal(calculateHoldingNetPnl(-0.18, funds), 49.82);
++});
++test('release proves buyer payment, but not seller wallet arrival', () => {
++  const paid = { ...input, escrow: 0, released: 51 };
++  assert.equal(calculateHoldingFeeBreakdown(paid).premiumStatus, '已支付');
++  assert.equal(calculateHoldingFeeBreakdown({ ...paid, side: 'seller', wallet: seller }).premiumStatus, '已释放，到账待核验');
++});
++test('confirmed premium receipt, not order status, proves seller collected it', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, side: 'seller', wallet: seller, escrow: 0, released: 51,
++    records: [{ category: 'premium_receipt', label: '期权费到账', amount: 51, payer: platform, receiver: seller, txHash, logIndex: 3 }] });
++  assert.equal(funds.premiumStatus, '已收取');
++  assert.equal(funds.premiumWalletReceived, 51);
++  assert.equal(funds.incoming, 51);
++});
++test('partial release and collection expose actual components without double counting', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, side: 'seller', wallet: seller, escrow: 30, released: 21,
++    records: [{ category: 'premium_receipt', label: '期权费到账', amount: 10, payer: platform, receiver: seller, txHash, logIndex: 3 }] });
++  assert.equal(funds.premiumStatus, '部分释放，到账待核验');
++  assert.equal(funds.premiumLocked, 30);
++  assert.equal(funds.premiumReleased, 21);
++  assert.equal(funds.premiumWalletReceived, 10);
++  assert.equal(funds.incoming, 51);
++});
++test('feed and margin records are separate and never enter order PnL', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, records: [
++    fee(buyer, 2),
++    { ...fee(buyer, 1.5, 3), category: 'feed', label: '初始喂价' },
++    { ...fee(buyer, 100, 4), category: 'margin', label: '保证金' },
++  ] });
++  assert.equal(funds.feedExpense, 1.5);
++  assert.equal(funds.feeExpense, 2);
++  assert.equal(funds.outgoing, 53);
++});
++test('missing historical fees and missing premium fields stay unverified, not fake zero/paid', () => {
++  assert.equal(calculateHoldingFeeBreakdown({ ...input, recordsComplete: false }).verified, false);
++  const legacy = calculateHoldingFeeBreakdown({ ...input, accountingAvailable: false, escrow: undefined, released: undefined });
++  assert.equal(legacy.premiumStatus, '待核验');
++  assert.equal(legacy.verified, false);
++  assert.equal(legacy.premiumEffect, 0);
++});
++test('unconfirmed or wrong-wallet records and duplicate logs do not alter totals', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, wallet: buyer.toUpperCase(),
++    records: [fee(buyer, 2), fee(buyer, 2), fee(seller, 7, 2), { ...fee(buyer, 9, 3), txHash: '' }] });
++  assert.equal(funds.feeExpense, 2);
++});
++test('seller default uses only remaining locked plus actual released premium, not original nominal fee', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, side: 'seller', wallet: seller, escrow: 0, released: 20 });
++  assert.equal(funds.premium, 51);
++  assert.equal(funds.premiumEffect, 20);
++  assert.equal(calculateHoldingNetPnl(0, funds), 20);
++});
++test('impossible premium accounting stays unverified', () => {
++  const funds = calculateHoldingFeeBreakdown({ ...input, escrow: 53 });
++  assert.equal(funds.premiumStatus, '账目待核验');
++  assert.equal(funds.verified, false);
+ });
+diff --git a/frontend/src/components/HoldingFundingDetails.tsx b/frontend/src/components/HoldingFundingDetails.tsx
+new file mode 100644
+index e69de29b..4997e645 100644
+--- /dev/null
++++ b/frontend/src/components/HoldingFundingDetails.tsx
+@@ -0,0 +1,49 @@
++import type { calculateHoldingFeeBreakdown } from '../utils/holdingPnl';
++
++type Funds = ReturnType<typeof calculateHoldingFeeBreakdown>;
++const amount = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: 8 })} USDT`;
++const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
++
++export function HoldingFundingDetails({ side, wallet, funds, initialFeedCount, premiumName = '期权费' }: {
++  side: 'buyer' | 'seller'; wallet: string; funds: Funds; initialFeedCount: number; premiumName?: '期权费' | '持仓费';
++}) {
++  const premiumUnverified = ['待核验', '账目待核验'].includes(funds.premiumStatus);
++  const rows = [{
++    key: 'premium', label: `${side === 'buyer' ? '支付' : '收取'}${premiumName}`,
++    amount: premiumUnverified ? '待核验' : amount(Math.abs(funds.premiumEffect)), status: funds.premiumStatus,
++    note: `约定${premiumName} ${amount(funds.premium)}；已锁定 ${amount(funds.premiumLocked)}；已释放 ${amount(funds.premiumReleased)}。${side === 'seller' ? '释放至卖方资金池与钱包到账分别核验。' : '锁定金额不等同于已支付给卖方。'}`,
++  }, ...funds.fees.map((record, i) => ({
++    key: `fee-${record.txHash}-${record.logIndex ?? i}`,
++    label: `${sameAddress(record.payer, wallet) ? '支付' : '收取'}${record.label}`,
++    amount: amount(record.amount), status: '已确认记录', note: `交易 ${record.txHash.slice(0, 10)}…${record.txHash.slice(-6)}`,
++  })), ...(!funds.recordsComplete ? [{ key: 'missing-fees', label: '手续费（当前钱包）', amount: '待核验',
++    status: '历史流水未完整接入', note: '仅计入能核实付款钱包的实际费用；不按固定费率或固定金额估算。' }] : [])];
++  return (
++    <section className="overflow-hidden rounded-lg border border-border bg-secondary/20">
++      <div className="border-b border-border/60 px-4 py-3 text-base font-semibold text-foreground">资金明细</div>
++      <div className="overflow-x-auto">
++        <div className="min-w-[600px]">
++          <div className="grid grid-cols-[1fr_0.8fr_1fr_1.6fr] border-b border-border/60 bg-background/25 px-4 py-2 text-xs text-muted-foreground">
++            <span>资金项目</span><span className="text-right">金额（USDT）</span><span className="text-right">实际状态</span><span className="text-right">资金记录说明</span>
++          </div>
++          {rows.map(row => <div key={row.key} className="grid grid-cols-[1fr_0.8fr_1fr_1.6fr] items-center gap-3 border-b border-border/45 px-4 py-2 text-xs sm:text-sm">
++            <span className="font-medium text-foreground">{row.label}</span><span className="text-right font-medium text-foreground">{row.amount}</span>
++            <span className="text-right text-muted-foreground">{row.status}</span><span className="text-right text-xs text-muted-foreground">{row.note}</span>
++          </div>)}
++          <div className="space-y-1 border-t border-border/70 bg-background/20 px-4 py-2.5 text-sm">
++            <div className="flex justify-between gap-3"><span>已知收入（含待收取）</span><span className="text-emerald-300">+{amount(funds.incoming)}</span></div>
++            <div className="flex justify-between gap-3"><span>已知支出（含{premiumName}锁定）</span><span className="text-rose-300">-{amount(funds.outgoing)}</span></div>
++            <div className="flex justify-between gap-3"><span>其中：当前钱包已确认费用</span><span>{funds.fees.length || funds.recordsComplete ? amount(funds.feeExpense) : '待资金流水核验'}</span></div>
++            {!funds.verified && <p className="text-xs text-amber-300">完整资金流水待核验；以上仅为已知部分，不代表最终净盈亏，也不代表没有其他费用。</p>}
++          </div>
++        </div>
++      </div>
++      <div className="m-3 overflow-hidden rounded-lg border border-cyan-400/25 bg-cyan-400/5">
++        <div className="border-b border-cyan-400/20 px-4 py-2 text-sm font-semibold">⚡ 喂价服务费 <span className="ml-2 text-xs text-cyan-200">单独计算</span></div>
++        <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm"><span>当前钱包已确认喂价费用</span><span className="text-cyan-200">{funds.feedRecords.length ? amount(funds.feedExpense) : '待资金流水核验'}</span></div>
++        <div className="px-4 pb-2 text-xs text-muted-foreground">初始喂价计费标准：买方、卖方各 1.5 USDT / 次。已发起 {initialFeedCount} 次；发起次数不作为已扣费证据。</div>
++        <div className="border-t border-cyan-400/15 px-4 py-2 text-xs text-muted-foreground">喂价费独立展示，不计入订单净盈亏；保证金锁定、追加和退回不是费用。</div>
++      </div>
++    </section>
++  );
++}

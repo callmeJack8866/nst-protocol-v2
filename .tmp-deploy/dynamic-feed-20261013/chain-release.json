@@ -1,0 +1,45 @@
+{
+  "chainId": 97,
+  "proxy": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+  "signer": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+  "oldImplementation": "0xe77A1391A8b376405E12Ff7363f76e9D171FeFe8",
+  "before": [
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "3000000000000000000"
+    ],
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "5000000000000000000"
+    ],
+    [
+      "1",
+      "1",
+      "300000000000000000",
+      "2700000000000000000",
+      "8000000000000000000"
+    ]
+  ],
+  "nextRequestId": "1826",
+  "codeSize": 24558,
+  "storageLayoutValidated": true,
+  "prepared": false,
+  "implementation": "0xe77A1391A8b376405E12Ff7363f76e9D171FeFe8",
+  "implementationCodeHash": "0x8fba5ada19d5caf4c7aa17716be7404ef3c2307670de913cac45e973ea69121f",
+  "testTier": [
+    "1",
+    "1",
+    "100000000000000000",
+    "900000000000000000",
+    "1000000000000000000"
+  ],
+  "oldTiersUnchanged": true,
+  "verified": true,
+  "userOrderBroadcast": false
+}

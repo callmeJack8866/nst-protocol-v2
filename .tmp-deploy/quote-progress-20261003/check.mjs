@@ -1,0 +1,12 @@
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+const rollback = process.argv.includes('--rollback');
+const baseline = rollback || process.argv.includes('--baseline');
+const location = rollback ? '.tmp-deploy/quote-progress-20261003/rollback-rehearsal/shared/quoteSelectionLifecycle.mts' : baseline ? '.tmp-deploy/quote-progress-20261003/original/shared/quoteSelectionLifecycle.mts' : 'shared/quoteSelectionLifecycle.mts';
+const { getBuyerQuoteLifecycle } = await import(pathToFileURL(resolve(location)));
+const input = { order: { status: 2, strikePrice: 65000 }, quote: { quoteId: 122, status: 4, premiumRate: 500, expiresAt: 1790539271 }, now: 1790535817 };
+const output = getBuyerQuoteLifecycle(input.order, input.quote, input.now);
+assert.equal(output.quoteStatus, baseline ? '暂时锁定' : '已取消');
+assert.equal(output.canBuyerAct, false);
+console.log(JSON.stringify({ mode: rollback ? 'rollback' : baseline ? 'baseline' : 'modified', input, output }));

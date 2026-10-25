@@ -1,0 +1,9 @@
+src/controllers/nst.controller.ts: OK
+src/services/nst-funding.service.ts: OK
+src/services/nst-funding-parser.ts: OK
+src/services/nst-funding-abi.json: OK
+dist/controllers/nst.controller.js: OK
+dist/services/nst-funding.service.js: OK
+dist/services/nst-funding-parser.js: OK
+dist/services/nst-funding-abi.json: OK
+REMOTE_ROLLBACK_PREFLIGHT_OK: current release and original backend/web backups verified; no live files changed

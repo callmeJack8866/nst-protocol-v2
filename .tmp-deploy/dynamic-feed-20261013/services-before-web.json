@@ -1,0 +1,11 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+    "pm2 jlist | node -e 'const fs=require(\"fs\");const names=[\"feedengine-backend\",\"nst-initial-feed-keeper\",\"nst-margin-keeper\"];console.log(JSON.stringify(JSON.parse(fs.readFileSync(0,\"utf8\")).filter(x=>names.includes(x.name)).map(x=>({name:x.name,pid:x.pid,restarts:x.pm2_env.restart_time,status:x.pm2_env.status}))))'"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "[{\"name\":\"feedengine-backend\",\"pid\":159276,\"restarts\":1,\"status\":\"online\"},{\"name\":\"nst-initial-feed-keeper\",\"pid\":912,\"restarts\":0,\"status\":\"online\"},{\"name\":\"nst-margin-keeper\",\"pid\":918,\"restarts\":0,\"status\":\"online\"}]\n",
+  "stderr": "",
+  "exit": 0
+}

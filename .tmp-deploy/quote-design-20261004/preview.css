@@ -1,0 +1,238 @@
+/* frontend/src/components/quoteConditions.css */
+.quote-order-card {
+  border: 1px solid #32464c !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.quote-order-card > div:first-child {
+  width: 100%;
+  padding: 12px;
+}
+.quote-order-card > div:first-child > div:first-child {
+  width: 100%;
+}
+.quote-order-card > div:first-child button {
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  box-shadow: none;
+}
+.quote-order-card > div:first-child .text-lg {
+  font-size: 15px;
+}
+.quote-order-card > div:first-child .mt-3 {
+  margin-top: 8px;
+}
+.quote-order-card > div:nth-child(2) {
+  padding: 8px 12px 12px;
+}
+.quote-module-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 1px solid #468f75;
+  border-radius: 6px;
+  background: #102d23;
+  color: #e2efeb;
+  padding: 7px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.quote-module-bar small {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #d5dedb;
+  font-size: 11px;
+}
+.quote-condition-row {
+  border: 1px solid #2d444e;
+  border-radius: 7px;
+  background: #0c1b21;
+  padding: 6px 14px;
+}
+.quote-condition-row.is-selected {
+  border-color: #4b977e;
+  background: #0e241f;
+}
+.quote-condition-row h4 {
+  margin: 0;
+  color: #eef6f4;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.quote-timestamp {
+  color: #b4c0c2;
+  font-size: 11px;
+  line-height: 16px;
+}
+.quote-condition-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.quote-condition-metrics {
+  display: flex;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.quote-condition-metrics > div {
+  flex: 1;
+  padding: 0 16px;
+  border-right: 1px solid #2c434b;
+}
+.quote-condition-metrics > div:first-child {
+  padding-left: 12px;
+  border-left: 1px solid #2c434b;
+}
+.quote-condition-metrics span,
+.quote-trade-grid span {
+  display: block;
+  color: #b4c0c2;
+  font-size: 11px;
+  line-height: 17px;
+}
+.quote-condition-metrics strong,
+.quote-trade-grid strong {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.quote-condition-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.quote-condition-actions button {
+  min-height: 26px;
+  border: 1px solid #546366;
+  border-radius: 6px;
+  background: #0b161b;
+  color: #e4eeee;
+  padding: 4px 12px;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.quote-condition-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.quote-condition-actions button:hover:not(:disabled) {
+  border-color: #67f3c1;
+}
+.quote-decision {
+  flex: 0 0 128px;
+  min-height: 26px;
+}
+.quote-decision > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.quote-accepted {
+  color: #6af5ce;
+}
+.quote-rejected {
+  color: #fa676a;
+}
+.quote-trade-info {
+  overflow: hidden;
+  border: 1px solid #2d444e;
+  border-radius: 7px;
+  background: #0c1b21;
+}
+.quote-trade-info header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #122923;
+  padding: 8px 12px;
+}
+.quote-trade-info h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.quote-trade-info header > span {
+  border: 1px solid #34695c;
+  border-radius: 5px;
+  padding: 2px 12px;
+  background: #183e39;
+  font-size: 11px;
+}
+.quote-trade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 10px 12px;
+}
+.quote-trade-grid > div {
+  padding: 0 14px;
+  border-left: 1px solid #2d444e;
+}
+.quote-history {
+  border: 1px solid #2d444e;
+  border-radius: 7px;
+  padding: 8px;
+}
+.quote-history summary {
+  cursor: pointer;
+  padding: 4px;
+  color: #b4c0c2;
+  font-size: 12px;
+}
+.quote-history > div {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+@media (max-width: 800px) {
+  .quote-condition-content {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .quote-condition-metrics {
+    flex-basis: 100%;
+  }
+  .quote-condition-actions {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .quote-decision {
+    flex-basis: 128px;
+  }
+}
+@media (max-width: 560px) {
+  .quote-condition-row {
+    padding: 10px;
+  }
+  .quote-condition-metrics > div {
+    padding: 0 8px;
+  }
+  .quote-condition-actions button {
+    min-height: 40px;
+  }
+  .quote-decision {
+    flex-basis: 100%;
+  }
+  .quote-trade-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .quote-module-bar {
+    gap: 8px;
+  }
+  .quote-module-bar small {
+    font-size: 10px;
+    gap: 4px;
+  }
+}

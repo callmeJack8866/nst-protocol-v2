@@ -1,0 +1,35 @@
+{
+  "changedStageFiles": [
+    "frontend/src/pages/MyOrders.tsx"
+  ],
+  "files": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "sha256": "9a85d8e23f40488569e48b4510e87ecd2f0a9c1f3a39f020d25257ff7e525db8"
+    },
+    {
+      "file": "test/option-buyer-margin.test.cjs",
+      "sha256": "eaa37ab412c204c81f733573d6385ac3297e22308f440a45dd99a68379899e58"
+    },
+    {
+      "file": ".tmp-deploy/option-buyer-margin-20261003/original/MyOrders.root.tsx",
+      "sha256": "3bcc316d368f09b938ed94994194c0ff23ddc80bcf11821a09d9ae969db81a8b"
+    },
+    {
+      "file": ".tmp-deploy/option-buyer-margin-20261003/original/MyOrders.stage.tsx",
+      "sha256": "3b6ba22305c876cf47999577594ac27c876e4b137fffcfdf177dd239bb811c9e"
+    },
+    {
+      "file": ".tmp-deploy/option-buyer-margin-20261003/change.patch",
+      "sha256": "bb1e92b975ad4bd5980af9b0c30d5f200ebee9b4fa17e8e585523592d8470f11"
+    },
+    {
+      "file": ".tmp-deploy/option-buyer-margin-20261003/frontend.tgz",
+      "sha256": "50f477d7d91af62b6a7083b700d0ccf453878c441c6e07447c74252bad7aeda4"
+    },
+    {
+      "file": ".tmp-deploy/option-buyer-margin-20261003/modified.tgz",
+      "sha256": "bc8121d35078753df031b0622340f9f06b756317501b9fcc88f9b2cd66929704"
+    }
+  ]
+}

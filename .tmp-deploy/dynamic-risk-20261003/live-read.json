@@ -1,0 +1,49 @@
+{
+  "blockNumber": 134626896,
+  "timestamp": 1791029061,
+  "reader": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+  "broadcast": false,
+  "order": {
+    "orderId": "216",
+    "status": "4",
+    "contractStructure": "0",
+    "strikePrice": "6800000000000000000",
+    "lastFeedPrice": "8000000000000000000",
+    "notionalUSDT": "100000000000000000000",
+    "currentMargin": "10000000000000000000",
+    "buyerCurrentMargin": "0",
+    "initialMargin": "10000000000000000000",
+    "marginCallDeadline": "0",
+    "marginCallSide": "0",
+    "sellerAdditionalMarginRate": "300",
+    "sellerMaintenanceMarginRate": "500",
+    "minMarginRate": "1000",
+    "sellerLiquidationMarginRate": "100",
+    "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+    "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4"
+  },
+  "risks": {
+    "buyer": {
+      "riskStatus": 0,
+      "currentMargin": "0.0",
+      "currentMarginRateBp": 0,
+      "addedMargin": "0.0",
+      "required": "0.0",
+      "marginCallDeadline": 0,
+      "canAddMargin": true,
+      "needDynamicFeedConfirm": false,
+      "oldDecode": "BAD_DATA"
+    },
+    "seller": {
+      "riskStatus": 4,
+      "currentMargin": "10.0",
+      "currentMarginRateBp": 0,
+      "addedMargin": "0.0",
+      "required": "0.0",
+      "marginCallDeadline": 0,
+      "canAddMargin": false,
+      "needDynamicFeedConfirm": false,
+      "oldDecode": "BAD_DATA"
+    }
+  }
+}

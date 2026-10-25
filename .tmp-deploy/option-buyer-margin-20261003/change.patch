@@ -1,0 +1,65 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 28b3c831..40f9e0ba 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -2447,7 +2447,16 @@ function MarginRiskScale({ snapshot }: { snapshot: HoldingSideSnapshot }) {
+   );
+ }
+ 
+-function HoldingMarginColumn({ snapshot }: { snapshot: HoldingSideSnapshot }) {
++function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: HoldingSideSnapshot; contractStructure: number }) {
++  if (!hasMarginAccount(contractStructure, snapshot.side)) {
++    return (
++      <div className="rounded-lg border border-border bg-secondary/20 p-4">
++        <div className="text-base font-semibold text-foreground">{snapshot.identityLabel}（{snapshot.roleLabel}）</div>
++        <div className="mt-4 text-lg font-semibold text-emerald-300">期权买方无需缴纳保证金</div>
++        <p className="mt-2 text-sm leading-6 text-muted-foreground">期权结构仅卖方需要保证金，买方不参与追保。</p>
++      </div>
++    );
++  }
+   const warning = snapshot.riskStatus === 'margin_call' || snapshot.riskStatus === 'margin_call_timeout';
+   const valueTone = warning ? 'text-orange-300' : snapshot.riskStatus === 'liquidation' ? 'text-rose-300' : 'text-emerald-300';
+   return (
+@@ -2478,10 +2487,11 @@ function HoldingMarginColumn({ snapshot }: { snapshot: HoldingSideSnapshot }) {
+   );
+ }
+ 
+-function MarginCallProgress({ snapshot, currentTime }: { snapshot: HoldingSnapshot; currentTime: number }) {
++function MarginCallProgress({ snapshot, currentTime, contractStructure }: { snapshot: HoldingSnapshot; currentTime: number; contractStructure: number }) {
++  const marginSides = [snapshot.mySide, snapshot.counterSide].filter(side => hasMarginAccount(contractStructure, side.side));
+   return (
+-    <div className="grid gap-3 sm:grid-cols-2" aria-label="追保倒计时">
+-      {[snapshot.mySide, snapshot.counterSide].map(side => {
++    <div className={`grid gap-3 ${marginSides.length > 1 ? 'sm:grid-cols-2' : ''}`} aria-label="追保倒计时">
++      {marginSides.map(side => {
+         const timer = getMarginCountdown(side.riskStatus, side.deadline, currentTime);
+         return (
+           <section key={side.side} className={`rounded-xl border p-4 ${timer.active ? 'border-orange-400/40 bg-orange-400/10' : 'border-border bg-secondary/15'}`}>
+@@ -3913,10 +3923,10 @@ function HoldingOrderPanels({
+           </div>
+         ) : null}
+         <div className="grid grid-cols-2 gap-3">
+-          <HoldingMarginColumn snapshot={snapshot.mySide} />
+-          <HoldingMarginColumn snapshot={snapshot.counterSide} />
++          <HoldingMarginColumn snapshot={snapshot.mySide} contractStructure={Number(order.contractStructure || 0)} />
++          <HoldingMarginColumn snapshot={snapshot.counterSide} contractStructure={Number(order.contractStructure || 0)} />
+         </div>
+-        <MarginCallProgress snapshot={snapshot} currentTime={currentTime} />
++        <MarginCallProgress snapshot={snapshot} currentTime={currentTime} contractStructure={Number(order.contractStructure || 0)} />
+       </div>
+     );
+   }
+@@ -4025,10 +4035,10 @@ function HoldingOrderPanels({
+           </div>
+         </div>
+         <div className="grid grid-cols-2 gap-3">
+-          <HoldingMarginColumn snapshot={snapshot.mySide} />
+-          <HoldingMarginColumn snapshot={snapshot.counterSide} />
++          <HoldingMarginColumn snapshot={snapshot.mySide} contractStructure={Number(order.contractStructure || 0)} />
++          <HoldingMarginColumn snapshot={snapshot.counterSide} contractStructure={Number(order.contractStructure || 0)} />
+         </div>
+-        <div className="mt-3"><MarginCallProgress snapshot={snapshot} currentTime={currentTime} /></div>
++        <div className="mt-3"><MarginCallProgress snapshot={snapshot} currentTime={currentTime} contractStructure={Number(order.contractStructure || 0)} /></div>
+       </div>
+ 
+       <div id={`holding-records-${Number(order.orderId)}`} className="space-y-3">

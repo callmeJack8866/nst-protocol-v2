@@ -35,7 +35,7 @@ describe('buyer quote selection lifecycle', () => {
     const other = getBuyerQuoteLifecycle({ status: ORDER_STATUS.WAITING_INITIAL_FEED }, { status: 0 });
     assert.equal(selected.quoteStatus, '已接受 / 待初始喂价');
     assert.equal(selected.feedStatus, '等待喂价');
-    assert.equal(other.quoteStatus, '暂时锁定');
+    assert.equal(other.quoteStatus, '等待已选报价处理');
     assert.equal(other.locked, true);
     assert.equal(other.canBuyerAct, false);
   });
@@ -50,7 +50,7 @@ describe('buyer quote selection lifecycle', () => {
     const selected = getBuyerQuoteLifecycle({ status: ORDER_STATUS.LIVE }, { status: 1 });
     const other = getBuyerQuoteLifecycle({ status: ORDER_STATUS.LIVE }, { status: 2 });
     assert.equal(selected.quoteStatus, '已接受 / 已成交');
-    assert.equal(other.quoteStatus, '未选中');
+    assert.equal(other.quoteStatus, '已拒绝');
     assert.equal(other.canBuyerAct, false);
   });
 
@@ -63,6 +63,25 @@ describe('buyer quote selection lifecycle', () => {
       getBuyerAcceptedPhaseLabel({ status: ORDER_STATUS.MATCHED, lastFeedPrice: 99.5 }),
       '待卖方确认标的价格'
     );
+  });
+
+  for (const status of Object.values(ORDER_STATUS)) {
+    it(`preserves cancelled/rejected/expired quote states in order phase ${status}`, () => {
+      for (const [quoteStatus, expected] of [[4, '已取消'], [2, '已拒绝'], [3, '已过期']]) {
+        const view = getBuyerQuoteLifecycle({ status }, { status: quoteStatus, expiresAt: 900 }, 1000);
+        assert.equal(view.quoteStatus, expected);
+        assert.equal(view.canBuyerAct, false);
+        assert.equal(view.locked, false);
+      }
+    });
+  }
+  it('keeps an accepted quote accepted after its former quote deadline', () => {
+    const view = getBuyerQuoteLifecycle({ status: ORDER_STATUS.MATCHED }, { status: 1, expiresAt: 900 }, 1000);
+    assert.equal(view.quoteStatus, '已接受 / 待卖方确认');
+  });
+  it('does not describe an active but expired alternative as waiting', () => {
+    const view = getBuyerQuoteLifecycle({ status: ORDER_STATUS.MATCHED }, { status: 0, expiresAt: 900 }, 1000);
+    assert.equal(view.quoteStatus, '已过期');
   });
 
   it('exposes accepted quote terms from Feed waiting through the live trade', () => {

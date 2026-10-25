@@ -1,0 +1,13 @@
+[
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/quote-collapse-20261004/rollback-web.ps1"
+    ],
+    "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261004-154727 d38cc43504acc78c1fbbe5f3621bfd528dd64e6cbf21db7a34e96d76767a8490\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

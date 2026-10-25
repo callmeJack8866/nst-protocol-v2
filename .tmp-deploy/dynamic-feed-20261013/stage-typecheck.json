@@ -1,0 +1,14 @@
+{
+  "label": "stage-typecheck",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "-b",
+    ".tmp-deploy/dynamic-feed-20261013/stage/frontend/tsconfig.json"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "",
+  "stderr": "",
+  "exit": 0
+}

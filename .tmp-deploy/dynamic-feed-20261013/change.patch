@@ -1,0 +1,536 @@
+diff --git a/contracts/libraries/NSTTypes.sol b/contracts/libraries/NSTTypes.sol
+index 13850f5c..bff28cda 100644
+--- a/contracts/libraries/NSTTypes.sol
++++ b/contracts/libraries/NSTTypes.sol
+@@ -77,7 +77,8 @@ enum FeedType {
+ enum FeedTier {
+     Tier_5_3,   // 5个喂价员，取3个有效
+     Tier_7_5,   // 7个喂价员，取5个有效
+-    Tier_10_7   // 10个喂价员，取7个有效
++    Tier_10_7,  // 10个喂价员，取7个有效
++    Tier_1_1_Test // BSC Testnet dynamic-feed testing only; append to preserve existing enum values
+ }
+ 
+ /**
+diff --git a/contracts/feed/FeedProtocol.sol b/contracts/feed/FeedProtocol.sol
+index 801ff966..0c272cfb 100644
+--- a/contracts/feed/FeedProtocol.sol
++++ b/contracts/feed/FeedProtocol.sol
+@@ -265,6 +265,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+         uint256 feederReward,
+         uint256 totalFee
+     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
++        if (tier == FeedTier.Tier_1_1_Test) {
++            if (block.chainid != 97 || totalFeeders != 1 || effectiveFeeds != 1
++                || totalFee != 1 ether || platformFee + feederReward != totalFee) revert InvalidRequest();
++        }
+         tierConfigs[tier] = FeedTierConfig({
+             totalFeeders: totalFeeders,
+             effectiveFeeds: effectiveFeeds,
+@@ -274,6 +278,13 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+         });
+     }
+ 
++    function _validateTestTier(FeedType feedType, FeedTier tier, FeedTierConfig memory tierConfig) internal view {
++        if (tier == FeedTier.Tier_1_1_Test && (block.chainid != 97 || feedType != FeedType.Dynamic
++            || tierConfig.totalFeeders != 1 || tierConfig.totalFee != 1 ether)) {
++            revert InvalidRequest();
++        }
++    }
++
+     // ==================== 修改�?====================
+     modifier onlyOperator() {
+         if (!(hasRole(FEED_OPERATOR_ROLE, msg.sender))) revert NotOperator();
+@@ -361,6 +372,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+         FeedTier tier
+     ) external payable override onlyProtocol nonReentrant returns (uint256 requestId) {
+         FeedTierConfig memory tierConfig = tierConfigs[tier];
++        _validateTestTier(feedType, tier, tierConfig);
+         
+         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
+ 
+@@ -415,6 +427,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+         FeedTier tier
+     ) external nonReentrant whenNotPaused returns (uint256 requestId) {
+         FeedTierConfig memory tierConfig = tierConfigs[tier];
++        _validateTestTier(feedType, tier, tierConfig);
+ 
+         // �?订单有效性校验：不存在的 orderId 返回�?struct（buyer = address(0)�?
+         Order memory order = optionsCore.getOrder(orderId);
+@@ -855,16 +868,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+      * @return activeFeeders 活跃喂价员地址数组
+      */
+     function getActiveFeeders() external view returns (address[] memory) {
+-        uint256 activeCount = 0;
+-        
+-        // 先统计活跃数�?
+-        for (uint256 i = 0; i < feederList.length; i++) {
+-            if (feeders[feederList[i]].isActive && 
+-                !feeders[feederList[i]].isBlacklisted &&
+-                feeders[feederList[i]].stakedAmount >= config.minFeederStake()) {
+-                activeCount++;
+-            }
+-        }
++        uint256 activeCount = _countActiveFeeders();
+         
+         // 创建结果数组
+         address[] memory activeFeeders = new address[](activeCount);
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 3b187471..8b76fb9e 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -33,7 +33,9 @@ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
+ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecord } from '../utils/holdingPnl';
+ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetails';
+-import { readDynamicFeedQuote, submitDynamicFeedPayment, parseDynamicFeedPayment, withFeedReadTimeout, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
++import { readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment, parseDynamicFeedPayment, assertSameQuote, withFeedReadTimeout, type DynamicFeedChoice, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
++import { DynamicFeedChoices, DynamicFeedConfirmation } from '../components/DynamicFeedConfirmation';
++import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
+ import { QuoteOrderHeading } from '../components/QuoteOrderHeading';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+@@ -1225,7 +1227,7 @@ type HoldingSnapshot = {
+ };
+ 
+ type HoldingFeedRecord = {
+-  source: 'normal' | 'volume';
++  source: 'normal' | 'volume' | 'core';
+   requestId: number;
+   feedType: number;
+   tier: number;
+@@ -1243,6 +1245,8 @@ type HoldingFeedRecord = {
+   rejectReasonCode?: number;
+   feeAmount?: any;
+   isTimeoutFinalFeed?: boolean;
++  isTradeInitial?: boolean;
++  finalizedAt?: number;
+ };
+ 
+ type HoldingMarginRecord = {
+@@ -1583,6 +1587,7 @@ function normalizeVolumeFeedRecord(request: any): HoldingFeedRecord {
+ }
+ 
+ function getFeedTypeText(feed: any) {
++  if (typeof feed === 'object' && feed?.isTradeInitial) return '初始喂价（成交）';
+   if (typeof feed === 'object' && feed?.isTimeoutFinalFeed) return '超时喂价';
+   const value = Number(typeof feed === 'object' ? feed?.feedType || 0 : feed || 0);
+   if (value === FEED_TYPE.DYNAMIC) return '动态喂价';
+@@ -3551,21 +3556,24 @@ function HoldingFeeDetailsTable({ order, side, feedRecords, feeRecords }: {
+ function HoldingValuationTable({
+   order,
+   feedRecords,
++  fundingLedger,
+   showAll,
+   onToggle,
+ }: {
+   order: any;
+   feedRecords: HoldingFeedRecord[];
++  fundingLedger?: OrderFundingLedger;
+   showAll: boolean;
+   onToggle: () => void;
+ }) {
+-  const sortedRecords = feedRecords.slice().sort((a, b) => b.createdAt - a.createdAt);
+-  const visibleRecords = showAll ? sortedRecords : sortedRecords.slice(0, 1);
++  const sortedRecords = mergeTradeInitialFeed(order, feedRecords, fundingLedger).slice().sort((a, b) => (b.finalizedAt || b.createdAt) - (a.finalizedAt || a.createdAt));
++  const tradeInitial = sortedRecords.find(record => record.isTradeInitial);
++  const visibleRecords = showAll ? sortedRecords : sortedRecords.filter((record, index) => index === 0 || record === tradeInitial);
+ 
+   return (
+     <section className="overflow-hidden rounded-lg border border-border bg-secondary/20">
+       <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+-        <div className="text-base font-semibold text-foreground">喂价记录（最新一条）</div>
++        <div className="text-base font-semibold text-foreground">喂价记录（最新及成交初始）</div>
+         {sortedRecords.length > 1 ? (
+           <ActionButton size="sm" variant="ghost" onClick={onToggle}>{showAll ? '收起' : '查看更多'}</ActionButton>
+         ) : null}
+@@ -3584,9 +3592,9 @@ function HoldingValuationTable({
+             </div>
+             {visibleRecords.map((record) => (
+               <div key={`${record.source}-${record.requestId}`} className="grid grid-cols-[1fr_0.8fr_1.3fr_0.8fr_1fr_0.7fr_0.7fr] items-center px-4 py-2.5 text-xs sm:text-sm">
+-                <span className="text-muted-foreground">{formatDate(record.createdAt)}</span>
++                <span className="text-muted-foreground">{formatFullDateTime(record.finalizedAt || record.createdAt)}</span>
+                 <span className="font-medium text-foreground">{getFeedTypeText(record)}</span>
+-                <span className="text-muted-foreground">{getFeedPurposeText(record)}</span>
++                <span className="text-muted-foreground">{record.isTradeInitial ? '成交初始价格' : getFeedPurposeText(record)}</span>
+                 <span className="text-foreground">{getFeedRequesterText(record)}</span>
+                 <span className="text-right font-medium text-foreground">
+                   {record.finalized && toNumber(record.finalPrice) > 0 ? formatFeedPrice(record.finalPrice, order) : '--'}
+@@ -3594,7 +3602,7 @@ function HoldingValuationTable({
+                 <span className="text-right text-primary">
+                   {record.totalFeeders > 0 ? `${Math.round((record.submittedCount / record.totalFeeders) * 100)}%` : '--'}
+                 </span>
+-                <span className="text-right text-foreground">{record.submittedCount}/{record.totalFeeders || '--'}</span>
++                <span className="text-right text-foreground">{record.totalFeeders > 0 ? `${record.submittedCount}/${record.totalFeeders}` : '--'}</span>
+               </div>
+             ))}
+           </div>
+@@ -3974,6 +3982,7 @@ function HoldingOrderPanels({
+         <HoldingValuationTable
+           order={order}
+           feedRecords={feedRecords}
++          fundingLedger={(feeRecords as HoldingFeeRecord[] & { ledger?: OrderFundingLedger }).ledger}
+           showAll={showAllFeedRecords}
+           onToggle={() => setShowAllFeedRecords((current) => !current)}
+         />
+@@ -4210,6 +4219,8 @@ export function MyOrders() {
+   const [vbfEvidence, setVbfEvidence] = useState('');
+   const [dynamicPaymentOpen, setDynamicPaymentOpen] = useState(false);
+   const [dynamicPaymentQuote, setDynamicPaymentQuote] = useState<DynamicFeedQuote | null>(null);
++  const [dynamicPaymentChoices, setDynamicPaymentChoices] = useState<DynamicFeedChoice[]>([]);
++  const [dynamicPaymentConfirmation, setDynamicPaymentConfirmation] = useState<{ quote: DynamicFeedQuote; price: string; evidence: string } | null>(null);
+   const [dynamicPaymentProgress, setDynamicPaymentProgress] = useState<FeedPaymentProgress>({ stage: 'ready' });
+   const [dynamicPaymentInput, setDynamicPaymentInput] = useState<any>(null);
+   const [dynamicPaymentHistory, setDynamicPaymentHistory] = useState<FeedPaymentResult[]>([]);
+@@ -4220,7 +4231,7 @@ export function MyOrders() {
+   const dynamicHistoryKey = `nst-dynamic-feed-payments:${chainId}:${account?.toLowerCase()}`;
+   useEffect(() => {
+     dynamicPaymentGeneration.current += 1;
+-    setDynamicPaymentOpen(false); setDynamicPaymentQuote(null);
++    setDynamicPaymentOpen(false); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null); setDynamicPaymentChoices([]);
+     try {
+       const saved = JSON.parse(localStorage.getItem(dynamicHistoryKey) || '[]');
+       setDynamicPaymentHistory(Array.isArray(saved) ? saved.filter((r: FeedPaymentResult) => r.chainId === chainId && r.payer?.toLowerCase() === account?.toLowerCase()).slice(0, 20) : []);
+@@ -5264,7 +5275,7 @@ export function MyOrders() {
+     const volume = Number(order.feedRule || 0) === 1;
+     const input = { orderId: Number(order.orderId), chainId, payer: account, role: String(order.seller).toLowerCase() === account.toLowerCase() ? '卖方' : '买方',
+       token: addresses.USDT, core: addresses.OptionsCore, spender: volume ? addresses.VolumeBasedFeed : addresses.FeedProtocol, volume, tier: FEED_TIER.TIER_5_3 };
+-    setDynamicPaymentInput(input); setDynamicPaymentOpen(true); setDynamicPaymentQuote(null);
++    setDynamicPaymentInput(input); setDynamicPaymentOpen(true); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null); setDynamicPaymentChoices([]);
+     setVbfSuggestedPrice(''); setVbfEvidence('');
+     await loadDynamicPaymentQuote(input);
+   };
+@@ -5272,11 +5283,11 @@ export function MyOrders() {
+   const loadDynamicPaymentQuote = async (input = dynamicPaymentInput) => {
+     if (!input || !provider || dynamicPaymentBusy.current) return;
+     const generation = ++dynamicPaymentGeneration.current;
+-    setDynamicPaymentProgress({ stage: 'reading' }); setDynamicPaymentQuote(null);
++    setDynamicPaymentProgress({ stage: 'reading' }); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null);
+     try {
+-      const quote = await withFeedReadTimeout(readDynamicFeedQuote(provider, input));
++      const [quote, choices] = await withFeedReadTimeout(Promise.all([readDynamicFeedQuote(provider, input), input.volume ? Promise.resolve([]) : readDynamicFeedChoices(provider, input.chainId, input.spender)]));
+       if (generation !== dynamicPaymentGeneration.current) return;
+-      setDynamicPaymentQuote(quote); setDynamicPaymentProgress({ stage: 'ready' });
++      setDynamicPaymentChoices(choices); setDynamicPaymentQuote(quote); setDynamicPaymentProgress({ stage: 'ready' });
+     } catch (err: any) {
+       if (generation === dynamicPaymentGeneration.current) setDynamicPaymentProgress({ stage: 'error', error: err?.message || '读取费用失败，请重新读取；尚未请求钱包。' });
+     }
+@@ -5295,8 +5306,10 @@ export function MyOrders() {
+   };
+ 
+   const confirmDynamicPayment = async () => {
+-    if (!provider || !dynamicPaymentQuote || dynamicPaymentBusy.current || dynamicPaymentProgress.txHash || dynamicPaymentProgress.stage !== 'ready') return;
+-    const quote = dynamicPaymentQuote, generation = dynamicPaymentGeneration.current;
++    if (!provider || !dynamicPaymentQuote || !dynamicPaymentConfirmation || dynamicPaymentBusy.current || dynamicPaymentProgress.txHash || dynamicPaymentProgress.stage !== 'ready') return;
++    const confirmation = dynamicPaymentConfirmation, quote = confirmation.quote, generation = dynamicPaymentGeneration.current;
++    try { assertSameQuote(quote, dynamicPaymentQuote); } catch (err: any) { setDynamicPaymentConfirmation(null); setDynamicPaymentProgress({ stage: 'error', error: err.message }); return; }
++    setDynamicPaymentConfirmation(null);
+     let latest: FeedPaymentProgress = { stage: 'preparing' };
+     const assertSession = () => {
+       const session = dynamicWalletSession.current;
+@@ -5304,7 +5317,7 @@ export function MyOrders() {
+     };
+     dynamicPaymentBusy.current = true; setWorkingOrderId(quote.orderId);
+     try {
+-      const suggested = quote.volume ? { price: parseUnits(vbfSuggestedPrice, 18), evidence: vbfEvidence.trim() } : undefined;
++      const suggested = quote.volume ? { price: parseUnits(confirmation.price, 18), evidence: confirmation.evidence.trim() } : undefined;
+       const result = await submitDynamicFeedPayment(provider, quote, suggested, state => {
+         latest = state;
+         try {
+@@ -7127,16 +7140,20 @@ export function MyOrders() {
+       <Modal open={dynamicPaymentOpen} title={`确认动态喂价 · #${dynamicPaymentInput?.orderId || ''}`} onClose={() => { if (!dynamicPaymentBusy.current && !['pending', 'approval_pending'].includes(dynamicPaymentProgress.stage)) setDynamicPaymentOpen(false); }}>
+         <div className="space-y-4 max-h-[75vh] overflow-y-auto">
+           <DynamicFeedPaymentDetails quote={dynamicPaymentQuote} progress={dynamicPaymentProgress} result={dynamicPaymentProgress.result} explorer={getTargetChainConfig().blockExplorer} />
++          {!dynamicPaymentInput?.volume && <DynamicFeedChoices choices={dynamicPaymentChoices} selected={dynamicPaymentInput?.tier ?? 0} decimals={dynamicPaymentQuote?.decimals ?? 18}
++            disabled={dynamicPaymentBusy.current || !['ready', 'error'].includes(dynamicPaymentProgress.stage) || Boolean(dynamicPaymentProgress.txHash)}
++            onSelect={tier => { const input = { ...dynamicPaymentInput, tier }; setDynamicPaymentInput(input); void loadDynamicPaymentQuote(input); }} />}
+           {dynamicPaymentInput?.volume && dynamicPaymentProgress.stage === 'ready' && <>
+             <input className="nst-input" value={vbfSuggestedPrice} onChange={e => setVbfSuggestedPrice(e.target.value)} placeholder="建议成交价" />
+             <textarea className="nst-input" value={vbfEvidence} onChange={e => setVbfEvidence(e.target.value)} placeholder="成交依据" />
+           </>}
+           {dynamicPaymentProgress.stage === 'error' && !dynamicPaymentProgress.txHash && <ActionButton onClick={() => loadDynamicPaymentQuote()}>重新读取费用</ActionButton>}
+           {dynamicPaymentProgress.txHash && dynamicPaymentProgress.stage !== 'success' && <ActionButton onClick={checkDynamicPaymentReceipt}>查询交易结果（不重复提交）</ActionButton>}
+-          {dynamicPaymentProgress.stage === 'ready' && <ActionButton onClick={confirmDynamicPayment} disabled={!dynamicPaymentQuote || (dynamicPaymentInput?.volume && (!vbfSuggestedPrice || !vbfEvidence.trim()))}>确认费用并发起动态喂价</ActionButton>}
++          {dynamicPaymentProgress.stage === 'ready' && <ActionButton onClick={() => { if (dynamicPaymentQuote && !dynamicPaymentBusy.current) setDynamicPaymentConfirmation({ quote: dynamicPaymentQuote, price: vbfSuggestedPrice, evidence: vbfEvidence }); }} disabled={!dynamicPaymentQuote || (!dynamicPaymentInput?.volume && !dynamicPaymentChoices.some(choice => choice.available && choice.tier === dynamicPaymentInput?.tier)) || (dynamicPaymentInput?.volume && (!vbfSuggestedPrice || !vbfEvidence.trim()))}>确认并发起动态喂价</ActionButton>}
+           {dynamicPaymentProgress.stage === 'success' && <ActionButton onClick={() => setDynamicPaymentOpen(false)}>完成</ActionButton>}
+         </div>
+       </Modal>
++      <DynamicFeedConfirmation quote={dynamicPaymentConfirmation?.quote || null} onCancel={() => setDynamicPaymentConfirmation(null)} onConfirm={() => void confirmDynamicPayment()} />
+       {dynamicPaymentHistory.length > 0 && <SectionCard title="动态喂价费用记录（当前钱包 · 本机已核验回执）">
+         <div className="space-y-2 text-sm">{dynamicPaymentHistory.map(record => <div key={record.txHash} className="rounded-xl border border-border p-3 space-y-1">
+           <div>订单 #{record.orderId} · 实际服务费 {record.amount} USDT · 网络 Gas {record.gas} BNB</div>
+diff --git a/frontend/src/constants/orderStatus.ts b/frontend/src/constants/orderStatus.ts
+index cfe91f0d..b269c6c0 100644
+--- a/frontend/src/constants/orderStatus.ts
++++ b/frontend/src/constants/orderStatus.ts
+@@ -46,6 +46,7 @@ export const FEED_TIER = {
+     TIER_5_3: 0,
+     TIER_7_5: 1,
+     TIER_10_7: 2,
++    TIER_1_1_TEST: 3,
+ } as const;
+ 
+ /** 喂价类型枚举 */
+diff --git a/frontend/src/utils/dynamicFeedPayment.ts b/frontend/src/utils/dynamicFeedPayment.ts
+index 5d36d66d..bea7d6f4 100644
+--- a/frontend/src/utils/dynamicFeedPayment.ts
++++ b/frontend/src/utils/dynamicFeedPayment.ts
+@@ -4,15 +4,34 @@ export type FeedPaymentStage = 'reading' | 'ready' | 'preparing' | 'approval_wal
+ export interface DynamicFeedQuote {
+   orderId: number; chainId: number; payer: string; role: string; token: string; spender: string;
+   core: string; volume: boolean; tier: number; amount: bigint; decimals: number; codeHash: string; blockNumber: number;
++  totalFeeders?: number; effectiveFeeds?: number;
+ }
+ export interface FeedPaymentProgress { stage: FeedPaymentStage; txHash?: string; error?: string; result?: FeedPaymentResult }
+ export interface FeedPaymentResult { orderId: number; chainId: number; payer: string; receiver: string; amount: string; gas: string; txHash: string; requestId: string; blockNumber: number }
++export interface DynamicFeedChoice { tier: number; totalFeeders: number; effectiveFeeds: number; amount?: bigint; available: boolean; testOnly?: boolean; error?: string; configuredDifferently?: boolean; nominalLabel?: string }
++export const dynamicTierDefinitions = (chainId: number) => [
++  { tier: 0, totalFeeders: 5, effectiveFeeds: 3 }, { tier: 1, totalFeeders: 7, effectiveFeeds: 5 }, { tier: 2, totalFeeders: 10, effectiveFeeds: 7 },
++  ...(chainId === 97 ? [{ tier: 3, totalFeeders: 1, effectiveFeeds: 1, testOnly: true }] : []),
++];
++export async function readDynamicFeedChoices(provider: any, chainId: number, spender: string): Promise<DynamicFeedChoice[]> {
++  if (Number((await provider.getNetwork()).chainId) !== chainId) throw Error('钱包网络已变化，请重新读取档位。');
++  const contract = new Contract(spender, ['function tierConfigs(uint8) view returns(uint8 totalFeeders,uint8 effectiveFeeds,uint256 platformFee,uint256 feederReward,uint256 totalFee)'], provider);
++  const blockTag = Number(BigInt(await provider.send('eth_blockNumber', [])));
++  return Promise.all(dynamicTierDefinitions(chainId).map(async definition => {
++    try {
++      const config = await contract.tierConfigs(definition.tier, { blockTag });
++      const totalFeeders = Number(config.totalFeeders), effectiveFeeds = Number(config.effectiveFeeds);
++      if (totalFeeders < 1 || effectiveFeeds < 1 || effectiveFeeds > totalFeeders || BigInt(config.totalFee) <= 0n || (definition.tier === 3 && (totalFeeders !== 1 || effectiveFeeds !== 1))) throw Error('该档位链上尚未配置或人数无效');
++      return { ...definition, totalFeeders, effectiveFeeds, nominalLabel: `${definition.totalFeeders}/${definition.effectiveFeeds} 档`, configuredDifferently: totalFeeders !== definition.totalFeeders || effectiveFeeds !== definition.effectiveFeeds, available: true, amount: BigInt(config.totalFee) };
++    } catch (error: any) { return { ...definition, available: false, error: error?.message || '档位读取失败' }; }
++  }));
++}
+ const proxySlot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+ // Audited deployed VolumeBasedFeed implementation: dynamic branch has no USDT collection.
+ // Unknown upgrades must be checked again, never presented as free by a failed fee read.
+ export const VERIFIED_VOLUME_DYNAMIC_RULE = '0x714fc2508cadb2e22e84ad290fe8260f3b9e32822856cba527841a2c7ae91cf2';
+ const tokenABI = ['function decimals() view returns(uint8)', 'function balanceOf(address) view returns(uint256)', 'function allowance(address,address) view returns(uint256)', 'function approve(address,uint256) returns(bool)', 'event Transfer(address indexed from,address indexed to,uint256 value)'];
+-const feedABI = ['function usdt() view returns(address)', 'function optionsCore() view returns(address)', 'function getFeedFee(uint8) view returns(uint256)', 'function requestFeedPublic(uint256,uint8,uint8) returns(uint256)', 'event FeedRequested(uint256 indexed requestId,uint256 indexed orderId,string underlyingName,string underlyingCode,string market,string country,uint8 feedType,uint8 liquidationRule,uint8 consecutiveDays,uint8 exerciseDelay,uint256 timestamp)'];
++const feedABI = ['function tierConfigs(uint8) view returns(uint8 totalFeeders,uint8 effectiveFeeds,uint256 platformFee,uint256 feederReward,uint256 totalFee)', 'function usdt() view returns(address)', 'function optionsCore() view returns(address)', 'function getFeedFee(uint8) view returns(uint256)', 'function requestFeedPublic(uint256,uint8,uint8) returns(uint256)', 'event FeedRequested(uint256 indexed requestId,uint256 indexed orderId,string underlyingName,string underlyingCode,string market,string country,uint8 feedType,uint8 liquidationRule,uint8 consecutiveDays,uint8 exerciseDelay,uint256 timestamp)'];
+ const volumeABI = ['function usdt() view returns(address)', 'function optionsCore() view returns(address)', 'function submitSuggestedPrice(uint256,uint256,string,uint8,bool) returns(uint256)', 'event SuggestedPriceSubmitted(uint256 indexed requestId,uint256 indexed orderId,address indexed seller,uint256 suggestedPrice,string priceEvidence,uint8 feedType,uint256 timestamp)'];
+ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+ export const paymentAmount = (quote: DynamicFeedQuote) => formatUnits(quote.amount, quote.decimals);
+@@ -27,6 +46,7 @@ async function implementationHash(provider: any, address: string, block: number)
+   return keccak256(await provider.getCode(implementation, block));
+ }
+ export async function readDynamicFeedQuote(provider: any, input: Omit<DynamicFeedQuote, 'amount' | 'decimals' | 'codeHash' | 'blockNumber'>): Promise<DynamicFeedQuote> {
++  if (input.tier === 3 && (input.chainId !== 97 || input.volume)) throw Error('1人参与／1人共识仅用于 BSC Testnet 市价动态喂价。');
+   if (Number((await provider.getNetwork()).chainId) !== input.chainId) throw Error('钱包网络已变化，请重新读取费用。');
+   const blockNumber = Number(BigInt(await provider.send('eth_blockNumber', [])));
+   const contract = new Contract(input.spender, input.volume ? volumeABI : feedABI, provider);
+@@ -38,11 +58,15 @@ export async function readDynamicFeedQuote(provider: any, input: Omit<DynamicFee
+   if (!same(linkedToken, input.token) || !same(linkedCore, input.core)) throw Error('喂价合约与当前订单/USDT 配置不一致，请刷新后核对。');
+   if (input.volume && codeHash !== VERIFIED_VOLUME_DYNAMIC_RULE) throw Error('跟量成交合约已变化，动态喂价费用规则待核验，请勿提交。');
+   const amount = input.volume ? 0n : BigInt(await contract.getFeedFee(input.tier, { blockTag: blockNumber }));
+-  return { ...input, amount, decimals: Number(decimals), codeHash, blockNumber };
++  const config = input.volume ? undefined : await contract.tierConfigs(input.tier, { blockTag: blockNumber });
++  const totalFeeders = config ? Number(config.totalFeeders) : undefined, effectiveFeeds = config ? Number(config.effectiveFeeds) : undefined;
++  if (config && (!totalFeeders || !effectiveFeeds || effectiveFeeds > totalFeeders || BigInt(config.totalFee) !== amount)) throw Error('链上档位人数或费用不一致，请重新读取。');
++  return { ...input, amount, decimals: Number(decimals), codeHash, blockNumber, totalFeeders, effectiveFeeds };
+ }
+ export function assertSameQuote(previous: DynamicFeedQuote, current: DynamicFeedQuote) {
+   if (previous.amount !== current.amount || previous.decimals !== current.decimals || previous.codeHash !== current.codeHash
+-    || previous.chainId !== current.chainId || previous.orderId !== current.orderId || previous.volume !== current.volume
++    || previous.chainId !== current.chainId || previous.orderId !== current.orderId || previous.volume !== current.volume || previous.tier !== current.tier
++    || (previous.totalFeeders !== undefined && previous.totalFeeders !== current.totalFeeders) || (previous.effectiveFeeds !== undefined && previous.effectiveFeeds !== current.effectiveFeeds)
+     || !same(previous.payer, current.payer) || !same(previous.spender, current.spender) || !same(previous.token, current.token)) {
+     throw Error('动态喂价费用或钱包已变化，请重新读取并确认费用。');
+   }
+diff --git a/frontend/src/components/DynamicFeedConfirmation.tsx b/frontend/src/components/DynamicFeedConfirmation.tsx
+new file mode 100644
+index 00000000..0d5c5e21
+--- /dev/null
++++ b/frontend/src/components/DynamicFeedConfirmation.tsx
+@@ -0,0 +1,26 @@
++import {formatUnits} from 'ethers';
++import {paymentAmount, dynamicTierDefinitions, type DynamicFeedChoice, type DynamicFeedQuote} from '../utils/dynamicFeedPayment';
++import {ActionButton} from './UI';
++export function DynamicFeedChoices({choices, selected, decimals, disabled, onSelect}: {choices:DynamicFeedChoice[];selected:number;decimals:number;disabled:boolean;onSelect:(tier:number)=>void}) {
++ return <fieldset disabled={disabled} className="space-y-2"><legend className="mb-2 font-semibold">选择动态喂价共识人数</legend>
++  {choices.map(choice=><label key={choice.tier} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${selected===choice.tier?'border-primary bg-primary/10':'border-border'} ${!choice.available?'opacity-60':''}`}>
++   <input type="radio" name="dynamic-feed-tier" checked={selected===choice.tier} disabled={!choice.available} onChange={()=>onSelect(choice.tier)}/>
++   <span className="flex-1">{choice.configuredDifferently&&<small className="block text-amber-300">{choice.nominalLabel} · 当前链上测试配置</small>}<strong>{choice.totalFeeders}人参与／{choice.effectiveFeeds}人共识</strong>{choice.testOnly&&<small className="block text-amber-300">仅 BSC Testnet 测试</small>}<small className="block text-muted-foreground">{choice.available?`至少 ${choice.effectiveFeeds} 人提交有效喂价形成共识`:choice.error||'正在读取链上配置'}</small></span>
++   <strong>{choice.amount!==undefined?`${formatUnits(choice.amount,decimals)} USDT`:'待读取'}</strong>
++  </label>)}
++  <p className="text-xs text-muted-foreground">费用按链上档位读取，由发起钱包支付；另需网络 Gas。</p>
++ </fieldset>;
++}
++export function DynamicFeedConfirmation({quote,onCancel,onConfirm}: {quote:DynamicFeedQuote|null;onCancel:()=>void;onConfirm:()=>void}) {
++ if(!quote)return null;
++ const tier=dynamicTierDefinitions(quote.chainId).find(item=>item.tier===quote.tier);
++ return <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/80 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="dynamic-feed-confirm-title">
++  <div className="w-full max-w-md space-y-4 rounded-2xl border border-primary/40 bg-card p-5 shadow-xl">
++   <h2 id="dynamic-feed-confirm-title" className="text-lg font-semibold">再次确认发起动态喂价</h2>
++   <dl className="space-y-2 text-sm"><div>当前订单：#{quote.orderId}</div><div>共识人数：{quote.volume?'跟量成交验证':`${quote.totalFeeders ?? tier?.totalFeeders}人参与／${quote.effectiveFeeds ?? tier?.effectiveFeeds}人共识`}</div><div>本次服务费：<strong className="text-primary">{paymentAmount(quote)} USDT</strong></div><div className="break-all">付款方：{quote.role}（发起钱包）{quote.payer}</div></dl>
++   {quote.tier===3&&<p className="text-sm text-amber-300">1/1 为测试档位，仅 BSC Testnet 可用。</p>}
++   <p className="text-sm text-muted-foreground">继续后请求钱包确认。服务费在喂价请求交易成功上链时收取，另需网络 Gas；仅授权不扣服务费。发起成功不代表价格已回传。</p>
++   <div className="grid grid-cols-2 gap-3"><ActionButton variant="ghost" onClick={onCancel}>返回修改</ActionButton><ActionButton onClick={onConfirm}>确认，继续钱包操作</ActionButton></div>
++  </div>
++ </div>;
++}
+diff --git a/frontend/src/utils/initialFeedHistory.ts b/frontend/src/utils/initialFeedHistory.ts
+new file mode 100644
+index 00000000..f4f641c2
+--- /dev/null
++++ b/frontend/src/utils/initialFeedHistory.ts
+@@ -0,0 +1,22 @@
++import type {OrderFundingLedger} from '../services/orderFunding';
++type PriceRecord={source:string;requestId:number;feedType:number;createdAt:number;finalPrice:any;finalized:boolean;failureReason?:string;txHash?:string;[key:string]:any};
++const raw=(value:any)=>{try{return BigInt(value?.toString()||0);}catch{return 0n;}};
++// Only verified returned-price events identify the initial price actually used by this trade.
++// matchedAt is the seller-confirmation time in LIVE; do not require returnedAt >= matchedAt.
++export function mergeTradeInitialFeed<T extends PriceRecord>(order:any, records:T[], ledger?:OrderFundingLedger):T[] {
++ const orderId=Number(order.orderId||0),strike=raw(order.strikePrice),matchedAt=Number(order.matchedAt||0);
++ if(!ledger||ledger.orderId!==orderId||strike<=0n||matchedAt<=0)return records;
++ const acceptance=ledger.events.filter(event=>event.source==='core'&&event.name==='InitialFeedRequired'&&Number(event.args.orderId)===orderId&&Number(event.args.timestamp)<=matchedAt)
++  .sort((a,b)=>b.blockNumber-a.blockNumber||b.index-a.index)[0];
++ const acceptedAt=Number(acceptance?.args.timestamp||order.createdAt||0);
++ const proof=ledger.events.filter(event=>event.source==='core'&&event.name==='InitialFeedPriceReady'&&Number(event.args.orderId)===orderId
++  &&raw(event.args.anchorPrice??event.args.price)===strike&&Number(event.args.timestamp)>=acceptedAt&&Number(event.args.timestamp)>0&&Number(event.args.timestamp)<=matchedAt)
++  .sort((a,b)=>b.blockNumber-a.blockNumber||b.index-a.index)[0];
++ if(!proof)return records;
++ const returnedAt=Number(proof.args.timestamp);
++ const existing=records.filter(record=>record.feedType===0&&record.finalized&&!record.failureReason&&raw(record.finalPrice)===strike&&record.createdAt>=acceptedAt&&record.createdAt<=returnedAt)
++  .sort((a,b)=>b.createdAt-a.createdAt)[0];
++ if(existing)return records.map(record=>record===existing?{...record,isTradeInitial:true,finalizedAt:returnedAt,txHash:proof.transactionHash}:record);
++ return [...records,{source:'core',requestId:-(proof.blockNumber*100000+proof.index+1),feedType:0,tier:0,deadline:0,createdAt:returnedAt,finalizedAt:returnedAt,totalFeeders:0,submittedCount:0,
++  finalPrice:proof.args.anchorPrice??proof.args.price,finalized:true,isTradeInitial:true,txHash:proof.transactionHash} as unknown as T];
++}
+diff --git a/test/dynamic-feed-enhancements.test.cjs b/test/dynamic-feed-enhancements.test.cjs
+new file mode 100644
+index 00000000..4aec3bd1
+--- /dev/null
++++ b/test/dynamic-feed-enhancements.test.cjs
+@@ -0,0 +1,35 @@
++const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),ethers=require('ethers');
++const prefix=process.env.FEED_SOURCE_PREFIX||'',base='.tmp-deploy/dynamic-feed-20261013/';
++const transpile=s=>ts.transpileModule(s,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
++function load(file,overrides={}){const m={exports:{}};new Function('require','module','exports',transpile(fs.readFileSync(file,'utf8')))(name=>overrides[name]||req(name),m,m.exports);return m.exports;}
++const payment=load(prefix+'frontend/src/utils/dynamicFeedPayment.ts'),history=load(prefix+'frontend/src/utils/initialFeedHistory.ts');
++const components=load(prefix+'frontend/src/components/DynamicFeedConfirmation.tsx',{'../utils/dynamicFeedPayment':payment,'./UI':{ActionButton:props=>React.createElement('button',props,props.children)}});
++const quote={orderId:216,chainId:97,payer:'0x0000000000000000000000000000000000000001',role:'卖方',token:'token',spender:'spender',core:'core',tier:3,volume:false,amount:ethers.parseEther('1'),decimals:18,codeHash:'hash',blockNumber:123};
++const render=(name,props)=>renderToStaticMarkup(React.createElement(components[name],props));
++test('only BSC Testnet offers 1/1; the original tier ids remain 0,1,2',()=>{assert.deepEqual(payment.dynamicTierDefinitions(97).map(x=>x.tier),[0,1,2,3]);assert.deepEqual(payment.dynamicTierDefinitions(56).map(x=>x.tier),[0,1,2]);assert.equal(payment.dynamicTierDefinitions(97)[3].totalFeeders,1);});
++test('tier change requires renewed confirmation even if the fee is unchanged',()=>{assert.throws(()=>payment.assertSameQuote(quote,{...quote,tier:0}),/变化/);});
++test('second confirmation displays actual fee, payer, order, 1/1 test limit and Gas',()=>{const html=render('DynamicFeedConfirmation',{quote,onCancel:()=>{},onConfirm:()=>{}});for(const text of ['再次确认发起动态喂价','216','1.0 USDT','卖方','1人参与','BSC Testnet','Gas','成功上链时','返回修改','确认，继续钱包操作'])assert.ok(html.includes(text));assert.ok(html.includes('aria-modal="true"'));});
++test('cancel and final confirm are independent callbacks; hidden dialog invokes nothing',()=>{let confirms=0,cancels=0;const props={quote,onCancel:()=>cancels++,onConfirm:()=>confirms++};const element=components.DynamicFeedConfirmation(props);const children=element.props.children.props.children;const controls=children[children.length-1].props.children;controls[0].props.onClick();assert.equal(cancels,1);assert.equal(confirms,0);controls[1].props.onClick();assert.equal(confirms,1);assert.equal(components.DynamicFeedConfirmation({...props,quote:null}),null);});
++test('real first button opens a snapshot dialog, does not call wallet/payment',()=>{
++ const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8'),ast=ts.createSourceFile('page.tsx',page,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let button;
++ function walk(n){if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='ActionButton'&&n.children.some(c=>ts.isJsxText(c)&&c.getText(ast).trim()==='确认并发起动态喂价'))button=n;ts.forEachChild(n,walk);}walk(ast);assert.ok(button);
++ const onClick=button.openingElement.attributes.properties.find(a=>a.name?.getText(ast)==='onClick').initializer.expression.getText(ast);let captured;
++ const click=new Function('dynamicPaymentQuote','dynamicPaymentBusy','setDynamicPaymentConfirmation','vbfSuggestedPrice','vbfEvidence',transpile('const fn='+onClick)+';return fn;')(quote,{current:false},x=>captured=x,'7.21','proof');click();assert.equal(captured.quote,quote);assert.equal(captured.price,'7.21');assert.ok(!onClick.includes('confirmDynamicPayment')&&!onClick.includes('submitDynamicFeedPayment'));
++ assert.ok(page.includes('!dynamicPaymentConfirmation || dynamicPaymentBusy.current'));assert.ok(page.includes('assertSameQuote(quote, dynamicPaymentQuote)'));assert.ok(page.includes('setDynamicPaymentConfirmation(null)'));assert.ok(page.includes('generation !== dynamicPaymentGeneration.current'));
++});
++const order={orderId:216,strikePrice:'680',lastFeedPrice:'721',createdAt:50,matchedAt:200};
++const event=(name,time,price,block=time)=>({name,source:'core',args:{orderId:'216',timestamp:String(time),anchorPrice:String(price||0)},blockNumber:block,index:0,transactionHash:'tx-'+time});
++const ledger=events=>({orderId:216,chainId:97,events});
++test('returned price before seller confirmation is added; not confused with latest dynamic price',()=>{const rows=history.mergeTradeInitialFeed(order,[],ledger([event('InitialFeedRequired',150),event('InitialFeedPriceReady',170,680)]));assert.equal(rows.length,1);assert.equal(rows[0].finalPrice,'680');assert.equal(rows[0].finalizedAt,170);assert.equal(rows[0].isTradeInitial,true);assert.equal(rows[0].source,'core');assert.equal(rows[0].totalFeeders,0);});
++test('existing real initial request is marked, not duplicated; actual counts retained',()=>{const initial={source:'normal',requestId:9,feedType:0,createdAt:155,finalPrice:680n,finalized:true,totalFeeders:5,submittedCount:3};const rows=history.mergeTradeInitialFeed(order,[initial],ledger([event('InitialFeedRequired',150),event('InitialFeedPriceReady',170,680)]));assert.equal(rows.length,1);assert.equal(rows[0].totalFeeders,5);assert.equal(rows[0].submittedCount,3);assert.equal(rows[0].isTradeInitial,true);assert.equal(initial.isTradeInitial,undefined);});
++test('previous refused/requoted cycle, even at same price, is excluded',()=>{const rows=history.mergeTradeInitialFeed(order,[],ledger([event('InitialFeedRequired',80),event('InitialFeedPriceReady',100,680),event('InitialFeedRequired',150)]));assert.equal(rows.length,0);});
++test('wrong order, wrong price, missing or unreturned evidence never creates initial history',()=>{for(const data of [undefined,{orderId:999,events:[event('InitialFeedPriceReady',170,680)]},ledger([event('InitialFeedPriceReady',170,650)]),ledger([event('InitialFeedPriceReady',220,680)])])assert.equal(history.mergeTradeInitialFeed(order,[],data).length,0);});
++test('latest dynamic plus trade initial are both visible by default; unknown nodes not invented',()=>{const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8');assert.ok(page.includes('index === 0 || record === tradeInitial'));assert.ok(page.includes('喂价记录（最新及成交初始）'));assert.ok(page.includes('fundingLedger={(feeRecords'));assert.ok(page.includes("record.totalFeeders > 0 ? `${record.submittedCount}/${record.totalFeeders}` : '--'"));});
++test('choices display chain fees and disable unavailable configuration',()=>{const html=render('DynamicFeedChoices',{choices:[{tier:3,totalFeeders:1,effectiveFeeds:1,amount:ethers.parseEther('1'),available:true,testOnly:true},{tier:0,totalFeeders:5,effectiveFeeds:3,available:false,error:'读取失败'}],selected:3,decimals:18,disabled:false,onSelect:()=>{}});assert.ok(html.includes('1.0 USDT')&&html.includes('读取失败'));assert.ok(html.includes('disabled=""'));});
++test('backend creates dynamic tasks from on-chain tier and leaves non-dynamic defaults/idempotency intact',async()=>{
++ const helperFile=base+'backend-stage/src/services/nst-dynamic-tier.ts';const mockContract=function(address){return address==='feed'?{feedRequests:async()=>({orderId:216,feedType:1,tier:3,totalFeeders:1}),tierConfigs:async()=>({totalFeeders:1,effectiveFeeds:1,totalFee:ethers.parseEther('1'),feederReward:ethers.parseEther('0.9')}),usdt:async()=>'token'}:{decimals:async()=>18};};
++ const helper=load(helperFile,{ethers:{...ethers,Contract:mockContract}});assert.deepEqual(await helper.readNstDynamicTier({getNetwork:async()=>({chainId:97n})},'feed',9),{requiredFeeders:1,consensusThreshold:'1/1',feeAmount:1,rewardAmount:0.9});await assert.rejects(helper.readNstDynamicTier({getNetwork:async()=>({chainId:56n})},'feed',9),/Testnet only/);
++ for(const name of ['nst-sync.service.ts','event-listener.service.ts']){const s=fs.readFileSync(base+'backend-stage/src/services/'+name,'utf8');assert.ok(s.includes("=== 'DYNAMIC' ? await readNstDynamicTier"));assert.ok(s.includes('...dynamicTier'));assert.ok(s.includes('findExistingRuntimeOrder'));}
++});
++test('baseline reproduced direct final click and missing returned-price merge',()=>{const old=fs.readFileSync(base+'original/frontend/src/pages/MyOrders.tsx','utf8');assert.ok(old.includes('onClick={confirmDynamicPayment}'));assert.ok(!old.includes('mergeTradeInitialFeed'));console.log('BASELINE_CONFIRMED first final click invokes payment directly; returned initial Feed absent from holding history when no FeedProtocol request exists');});
+diff --git a/test/FeedTestTier.test.ts b/test/FeedTestTier.test.ts
+new file mode 100644
+index 00000000..b5b492ed
+--- /dev/null
++++ b/test/FeedTestTier.test.ts
+@@ -0,0 +1,42 @@
++import {expect} from 'chai';
++import {ethers,upgrades} from 'hardhat';
++describe('BSC Testnet dynamic 1/1 tier',function(){
++ async function fixture(){
++  const [admin,buyer,seller,feeder,other]=await ethers.getSigners();
++  const token=await(await ethers.getContractFactory('MockERC20')).deploy('USDT','USDT',18);
++  const config=await upgrades.deployProxy(await ethers.getContractFactory('Config'),[admin.address],{kind:'uups'});
++  const feed=await upgrades.deployProxy(await ethers.getContractFactory('FeedProtocol'),[await config.getAddress(),await token.getAddress(),admin.address],{kind:'uups'});
++  const core=await(await ethers.getContractFactory('FeedTierCoreMock')).deploy(buyer.address,seller.address);
++  await feed.setOptionsCore(await core.getAddress());
++  await token.mint(buyer.address,ethers.parseEther('20'));await token.connect(buyer).approve(await feed.getAddress(),ethers.MaxUint256);
++  await token.mint(feeder.address,ethers.parseEther('1000'));await token.connect(feeder).approve(await feed.getAddress(),ethers.MaxUint256);await feed.connect(feeder).registerFeeder(ethers.parseEther('100'));
++  return{admin,buyer,seller,feeder,other,token,feed,core};
++ }
++ it('keeps old enum values and all three tier configurations unchanged',async()=>{
++  const {feed}=await fixture();for(const [id,total,effective,fee]of [[0,5,3,'3'],[1,7,5,'5'],[2,10,7,'8']]){
++   const c=await feed.tierConfigs(id);expect(c.totalFeeders).eq(total);expect(c.effectiveFeeds).eq(effective);expect(c.totalFee).eq(ethers.parseEther(String(fee)));
++  }
++ });
++ it('requires admin, exactly 1/1 and 1 USDT, and BSC Testnet',async()=>{
++  const {feed,other}=await fixture();const args=[3,1,1,ethers.parseEther('0.1'),ethers.parseEther('0.9'),ethers.parseEther('1')] as const;
++  await expect(feed.connect(other).setTierConfig(...args)).to.be.reverted;
++  if(Number((await ethers.provider.getNetwork()).chainId)!==97){await expect(feed.setTierConfig(...args)).revertedWithCustomError(feed,'InvalidRequest');await expect(feed.requestFeedPublic(1,1,3)).revertedWithCustomError(feed,'InvalidRequest');return;}
++  await expect(feed.setTierConfig(3,5,1,...args.slice(3))).revertedWithCustomError(feed,'InvalidRequest');
++  await expect(feed.setTierConfig(3,1,1,0,0,0)).revertedWithCustomError(feed,'InvalidRequest');await feed.setTierConfig(...args);expect(await feed.getFeedFee(3)).eq(ethers.parseEther('1'));
++ });
++ it('one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked',async function(){
++  if(Number((await ethers.provider.getNetwork()).chainId)!==97)this.skip();
++  const {feed,buyer,feeder,token,core}=await fixture();await feed.setTierConfig(3,1,1,ethers.parseEther('0.1'),ethers.parseEther('0.9'),ethers.parseEther('1'));
++  const before=await token.balanceOf(buyer.address);await feed.connect(buyer).requestFeedPublic(1,1,3);expect(before-await token.balanceOf(buyer.address)).eq(ethers.parseEther('1'));
++  const request=await feed.feedRequests(1);expect(request.tier).eq(3);expect(request.totalFeeders).eq(1);
++  await expect(feed.connect(buyer).requestFeedPublic(1,1,3)).revertedWithCustomError(feed,'ActiveFeedRequestExists');
++  await feed.connect(feeder).submitFeed(1,ethers.parseEther('7.21'));expect((await feed.feedRequests(1)).finalized).eq(true);expect((await core.getOrder(1)).lastFeedPrice).eq(ethers.parseEther('7.21'));
++  await expect(feed.submitExternalConsensus(1,ethers.parseEther('8'))).revertedWithCustomError(feed,'AlreadyFinalized');
++ });
++ it('rejects unconfigured 1/1 and non-dynamic uses',async()=>{
++  const {feed,buyer}=await fixture();await expect(feed.connect(buyer).requestFeedPublic(1,1,3)).revertedWithCustomError(feed,'InvalidRequest');
++  if(Number((await ethers.provider.getNetwork()).chainId)!==97)return;
++  await feed.setTierConfig(3,1,1,ethers.parseEther('0.1'),ethers.parseEther('0.9'),ethers.parseEther('1'));
++  for(const type of [0,2,3])await expect(feed.connect(buyer).requestFeedPublic(1,type,3)).revertedWithCustomError(feed,'InvalidRequest');
++ });
++});
+diff --git a/hardhat.config.ts b/hardhat.config.ts
+index 7fc0fc6d..eef6aa6c 100644
+--- a/hardhat.config.ts
++++ b/hardhat.config.ts
+@@ -24,6 +24,10 @@ const config: HardhatUserConfig = {
+       },
+     } }],
+     overrides: {
++      "contracts/feed/FeedProtocol.sol": {
++        version: "0.8.20",
++        settings: { optimizer: { enabled: true, runs: 1 }, viaIR: true, evmVersion: "shanghai", metadata: { bytecodeHash: "none" } },
++      },
+       // BSC Testnet PUSH0 support is verified by a read-only creation eth_call.
+       // Scope this size reduction to the settlement implementation being upgraded.
+       "contracts/core/OptionsSettlementExerciseV2.sol": {
+diff --git a/contracts/test/FeedTierCoreMock.sol b/contracts/test/FeedTierCoreMock.sol
+new file mode 100644
+index 00000000..e566d162
+--- /dev/null
++++ b/contracts/test/FeedTierCoreMock.sol
+@@ -0,0 +1,14 @@
++// SPDX-License-Identifier: MIT
++pragma solidity ^0.8.20;
++import "../libraries/NSTTypes.sol";
++contract FeedTierCoreMock {
++    Order private order;
++    constructor(address buyer, address seller) {
++        order.orderId = 1; order.buyer = buyer; order.seller = seller;
++        order.feedRule = FeedRule.NormalFeed; order.status = OrderStatus.LIVE;
++        order.notionalUSDT = 100 ether; order.currentMargin = 10 ether;
++    }
++    function getOrder(uint256) external view returns (Order memory) { return order; }
++    function onFeedRequested(uint256, FeedType) external {}
++    function processFeedCallback(uint256, FeedType, uint256 price) external { order.lastFeedPrice = price; }
++}
+diff --git a/test/dynamic-feed-payment.test.cjs b/test/dynamic-feed-payment.test.cjs
+index c0f46caf..dea2fe49 100644
+--- a/test/dynamic-feed-payment.test.cjs
++++ b/test/dynamic-feed-payment.test.cjs
+@@ -24,7 +24,7 @@ function fixture(options = {}) {
+     getSigner: async () => ({ getAddress: async () => options.account || quote.payer }) };
+   const token = { decimals: async () => 18n, balanceOf: async () => options.balance ?? ethers.parseUnits('10',18), allowance: async () => options.allowance ?? quote.amount,
+     approve: async (to, amount) => { calls.push(['approve', to, amount]); return { hash: 'approval-hash', wait: async () => { if (options.approvalTimeout) throw Error('approval timeout'); return { status:1 }; } }; } };
+-  const feed = { usdt: async () => options.token || quote.token, optionsCore: async () => quote.core, getFeedFee: async () => { fees++; if (options.readFailure) throw Error('RPC read failed'); return options.changeAfterApproval && fees > 1 ? quote.amount + 1n : options.fee ?? quote.amount; },
++  const feed = { usdt: async () => options.token || quote.token, optionsCore: async () => quote.core, tierConfigs: async () => ({totalFeeders:5,effectiveFeeds:3,totalFee:options.changeAfterApproval && fees > 1 ? quote.amount + 1n : options.fee ?? quote.amount}), getFeedFee: async () => { fees++; if (options.readFailure) throw Error('RPC read failed'); return options.changeAfterApproval && fees > 1 ? quote.amount + 1n : options.fee ?? quote.amount; },
+     requestFeedPublic: async (...args) => { calls.push(['request', ...args]); if (options.rejected) throw Object.assign(Error('rejected'), {code:'ACTION_REJECTED'}); return { hash: receipt().hash, wait: async () => { if (options.timeout) throw Error('timeout'); if (options.replacement) throw options.replacement; return receipt(); } }; },
+     submitSuggestedPrice: async (...args) => { calls.push(['volume', ...args]); return { hash: receipt().hash, wait: async () => ({ ...receipt(), logs: [log(new ethers.Interface(['event SuggestedPriceSubmitted(uint256 indexed requestId,uint256 indexed orderId,address indexed seller,uint256 suggestedPrice,string priceEvidence,uint8 feedType,uint256 timestamp)']), 'SuggestedPriceSubmitted', [77,216,quote.payer,1,'evidence',1,123],quote.spender)] }) }; }
+   };

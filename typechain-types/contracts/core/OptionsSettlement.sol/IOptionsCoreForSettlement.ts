@@ -202,6 +202,8 @@ export type OrderStructOutput = [
 export interface IOptionsCoreForSettlementInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "cancelInitialWindowTimeout"
+      | "getInitialWindowDeadlines"
       | "getOrder"
       | "updateBuyerMargin"
       | "updateOrderDividend"
@@ -215,6 +217,14 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
       | "updateOrderStrikePrice"
   ): FunctionFragment;
 
+  encodeFunctionData(
+    functionFragment: "cancelInitialWindowTimeout",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getInitialWindowDeadlines",
+    values: [BigNumberish]
+  ): string;
   encodeFunctionData(
     functionFragment: "getOrder",
     values: [BigNumberish]
@@ -260,6 +270,14 @@ export interface IOptionsCoreForSettlementInterface extends Interface {
     values: [BigNumberish, BigNumberish]
   ): string;
 
+  decodeFunctionResult(
+    functionFragment: "cancelInitialWindowTimeout",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getInitialWindowDeadlines",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "getOrder", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "updateBuyerMargin",
@@ -346,6 +364,18 @@ export interface IOptionsCoreForSettlement extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  cancelInitialWindowTimeout: TypedContractMethod<
+    [orderId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  getInitialWindowDeadlines: TypedContractMethod<
+    [orderId: BigNumberish],
+    [[bigint, bigint]],
+    "view"
+  >;
+
   getOrder: TypedContractMethod<
     [orderId: BigNumberish],
     [OrderStructOutput],
@@ -420,6 +450,12 @@ export interface IOptionsCoreForSettlement extends BaseContract {
     key: string | FunctionFragment
   ): T;
 
+  getFunction(
+    nameOrSignature: "cancelInitialWindowTimeout"
+  ): TypedContractMethod<[orderId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "getInitialWindowDeadlines"
+  ): TypedContractMethod<[orderId: BigNumberish], [[bigint, bigint]], "view">;
   getFunction(
     nameOrSignature: "getOrder"
   ): TypedContractMethod<[orderId: BigNumberish], [OrderStructOutput], "view">;

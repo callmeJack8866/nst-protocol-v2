@@ -29,17 +29,22 @@ export interface QuoteModuleInterface extends Interface {
       | "CORE_ROLE"
       | "DEFAULT_ADMIN_ROLE"
       | "acceptQuote"
+      | "advanceInitialWindow"
       | "archiveQuote"
+      | "cancelInitialWindowTimeout"
       | "cancelQuote"
       | "config"
       | "confirmTradeAfterInitialFeed"
       | "failTradeAfterInitialFeed"
+      | "getInitialWindowDeadlines"
       | "getQuoteChangedFieldsMask"
       | "getQuoteMeta"
       | "getRoleAdmin"
       | "grantRole"
       | "hasRole"
+      | "initialPriceRejectionPenaltyRateBp"
       | "initialize"
+      | "initializeInitialWindows"
       | "orderBook"
       | "proxiableUUID"
       | "rejectQuote"
@@ -59,6 +64,8 @@ export interface QuoteModuleInterface extends Interface {
     nameOrSignatureOrTopic:
       | "AdminChanged"
       | "BeaconUpgraded"
+      | "InitialPriceRejectionFeeCollected"
+      | "InitialWindowTimeout"
       | "Initialized"
       | "RoleAdminChanged"
       | "RoleGranted"
@@ -76,8 +83,16 @@ export interface QuoteModuleInterface extends Interface {
     values: [AddressLike, BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "advanceInitialWindow",
+    values: [BigNumberish, boolean]
+  ): string;
+  encodeFunctionData(
     functionFragment: "archiveQuote",
     values: [AddressLike, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "cancelInitialWindowTimeout",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "cancelQuote",
@@ -90,6 +105,10 @@ export interface QuoteModuleInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "failTradeAfterInitialFeed",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getInitialWindowDeadlines",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -113,6 +132,10 @@ export interface QuoteModuleInterface extends Interface {
     values: [BytesLike, AddressLike]
   ): string;
   encodeFunctionData(
+    functionFragment: "initialPriceRejectionPenaltyRateBp",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "initialize",
     values: [
       AddressLike,
@@ -122,6 +145,10 @@ export interface QuoteModuleInterface extends Interface {
       AddressLike,
       AddressLike
     ]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "initializeInitialWindows",
+    values?: undefined
   ): string;
   encodeFunctionData(functionFragment: "orderBook", values?: undefined): string;
   encodeFunctionData(
@@ -201,7 +228,15 @@ export interface QuoteModuleInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "advanceInitialWindow",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "archiveQuote",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "cancelInitialWindowTimeout",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -218,6 +253,10 @@ export interface QuoteModuleInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "getInitialWindowDeadlines",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "getQuoteChangedFieldsMask",
     data: BytesLike
   ): Result;
@@ -231,7 +270,15 @@ export interface QuoteModuleInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "initialPriceRejectionPenaltyRateBp",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "initializeInitialWindows",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "orderBook", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "proxiableUUID",
@@ -292,6 +339,65 @@ export namespace BeaconUpgradedEvent {
   export type OutputTuple = [beacon: string];
   export interface OutputObject {
     beacon: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitialPriceRejectionFeeCollectedEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    seller: AddressLike,
+    marginBefore: BigNumberish,
+    rateBp: BigNumberish,
+    amount: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    seller: string,
+    marginBefore: bigint,
+    rateBp: bigint,
+    amount: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    seller: string;
+    marginBefore: bigint;
+    rateBp: bigint;
+    amount: bigint;
+    timestamp: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace InitialWindowTimeoutEvent {
+  export type InputTuple = [
+    orderId: BigNumberish,
+    confirmationTimeout: boolean,
+    buyerRefund: BigNumberish,
+    sellerRefund: BigNumberish,
+    timestamp: BigNumberish
+  ];
+  export type OutputTuple = [
+    orderId: bigint,
+    confirmationTimeout: boolean,
+    buyerRefund: bigint,
+    sellerRefund: bigint,
+    timestamp: bigint
+  ];
+  export interface OutputObject {
+    orderId: bigint;
+    confirmationTimeout: boolean;
+    buyerRefund: bigint;
+    sellerRefund: bigint;
+    timestamp: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -434,8 +540,20 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
 
+  advanceInitialWindow: TypedContractMethod<
+    [orderId: BigNumberish, priceReady: boolean],
+    [void],
+    "nonpayable"
+  >;
+
   archiveQuote: TypedContractMethod<
     [actor: AddressLike, quoteId: BigNumberish],
+    [bigint],
+    "nonpayable"
+  >;
+
+  cancelInitialWindowTimeout: TypedContractMethod<
+    [orderId: BigNumberish],
     [bigint],
     "nonpayable"
   >;
@@ -466,6 +584,12 @@ export interface QuoteModule extends BaseContract {
       }
     ],
     "nonpayable"
+  >;
+
+  getInitialWindowDeadlines: TypedContractMethod<
+    [orderId: BigNumberish],
+    [[bigint, bigint]],
+    "view"
   >;
 
   getQuoteChangedFieldsMask: TypedContractMethod<
@@ -503,6 +627,8 @@ export interface QuoteModule extends BaseContract {
     "view"
   >;
 
+  initialPriceRejectionPenaltyRateBp: TypedContractMethod<[], [bigint], "view">;
+
   initialize: TypedContractMethod<
     [
       _config: AddressLike,
@@ -515,6 +641,8 @@ export interface QuoteModule extends BaseContract {
     [void],
     "nonpayable"
   >;
+
+  initializeInitialWindows: TypedContractMethod<[], [void], "nonpayable">;
 
   orderBook: TypedContractMethod<[], [string], "view">;
 
@@ -621,12 +749,22 @@ export interface QuoteModule extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "advanceInitialWindow"
+  ): TypedContractMethod<
+    [orderId: BigNumberish, priceReady: boolean],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
     nameOrSignature: "archiveQuote"
   ): TypedContractMethod<
     [actor: AddressLike, quoteId: BigNumberish],
     [bigint],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "cancelInitialWindowTimeout"
+  ): TypedContractMethod<[orderId: BigNumberish], [bigint], "nonpayable">;
   getFunction(
     nameOrSignature: "cancelQuote"
   ): TypedContractMethod<
@@ -659,6 +797,9 @@ export interface QuoteModule extends BaseContract {
     ],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "getInitialWindowDeadlines"
+  ): TypedContractMethod<[orderId: BigNumberish], [[bigint, bigint]], "view">;
   getFunction(
     nameOrSignature: "getQuoteChangedFieldsMask"
   ): TypedContractMethod<[quoteId: BigNumberish], [bigint], "view">;
@@ -696,6 +837,9 @@ export interface QuoteModule extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "initialPriceRejectionPenaltyRateBp"
+  ): TypedContractMethod<[], [bigint], "view">;
+  getFunction(
     nameOrSignature: "initialize"
   ): TypedContractMethod<
     [
@@ -709,6 +853,9 @@ export interface QuoteModule extends BaseContract {
     [void],
     "nonpayable"
   >;
+  getFunction(
+    nameOrSignature: "initializeInitialWindows"
+  ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "orderBook"
   ): TypedContractMethod<[], [string], "view">;
@@ -821,6 +968,20 @@ export interface QuoteModule extends BaseContract {
     BeaconUpgradedEvent.OutputObject
   >;
   getEvent(
+    key: "InitialPriceRejectionFeeCollected"
+  ): TypedContractEvent<
+    InitialPriceRejectionFeeCollectedEvent.InputTuple,
+    InitialPriceRejectionFeeCollectedEvent.OutputTuple,
+    InitialPriceRejectionFeeCollectedEvent.OutputObject
+  >;
+  getEvent(
+    key: "InitialWindowTimeout"
+  ): TypedContractEvent<
+    InitialWindowTimeoutEvent.InputTuple,
+    InitialWindowTimeoutEvent.OutputTuple,
+    InitialWindowTimeoutEvent.OutputObject
+  >;
+  getEvent(
     key: "Initialized"
   ): TypedContractEvent<
     InitializedEvent.InputTuple,
@@ -877,6 +1038,28 @@ export interface QuoteModule extends BaseContract {
       BeaconUpgradedEvent.InputTuple,
       BeaconUpgradedEvent.OutputTuple,
       BeaconUpgradedEvent.OutputObject
+    >;
+
+    "InitialPriceRejectionFeeCollected(uint256,address,uint256,uint256,uint256,uint256)": TypedContractEvent<
+      InitialPriceRejectionFeeCollectedEvent.InputTuple,
+      InitialPriceRejectionFeeCollectedEvent.OutputTuple,
+      InitialPriceRejectionFeeCollectedEvent.OutputObject
+    >;
+    InitialPriceRejectionFeeCollected: TypedContractEvent<
+      InitialPriceRejectionFeeCollectedEvent.InputTuple,
+      InitialPriceRejectionFeeCollectedEvent.OutputTuple,
+      InitialPriceRejectionFeeCollectedEvent.OutputObject
+    >;
+
+    "InitialWindowTimeout(uint256,bool,uint256,uint256,uint256)": TypedContractEvent<
+      InitialWindowTimeoutEvent.InputTuple,
+      InitialWindowTimeoutEvent.OutputTuple,
+      InitialWindowTimeoutEvent.OutputObject
+    >;
+    InitialWindowTimeout: TypedContractEvent<
+      InitialWindowTimeoutEvent.InputTuple,
+      InitialWindowTimeoutEvent.OutputTuple,
+      InitialWindowTimeoutEvent.OutputObject
     >;
 
     "Initialized(uint8)": TypedContractEvent<

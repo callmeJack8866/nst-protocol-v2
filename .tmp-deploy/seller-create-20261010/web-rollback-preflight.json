@@ -1,0 +1,15 @@
+{
+  "label": "web-rollback-preflight",
+  "command": "powershell.exe",
+  "args": [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    ".tmp-deploy/seller-create-20261010/rollback-web.ps1"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261010-143034\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,3 @@
+{"fixture":"ACTUAL_CHAIN_216","side":"buyer","premium":4.8,"state":"已锁定","feeExpense":1.1,"feedExpense":7.5,"netAtZeroFloating":-5.9}
+{"fixture":"ACTUAL_CHAIN_216","side":"seller","premium":4.8,"state":"待收取","feeExpense":1,"feedExpense":7.5,"netAtZeroFloating":3.8}
+ACTUAL_COMPONENT_RENDER_OK: buyer locked 51 + own fees 2; seller receivable 51 - own fee 1; feed separate; confirmed receipt controls collected status.

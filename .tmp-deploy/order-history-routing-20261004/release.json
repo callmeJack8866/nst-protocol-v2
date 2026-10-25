@@ -1,0 +1,9 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261004-150508",
+  "verified": true,
+  "entry": "/nst/assets/index-BLZmjkWb.js",
+  "sha256": "e040dd75dd1c5dde9332b4b7ee088cdda7b1fc898e8c0633a287571355b5012c",
+  "pageStatus": 200,
+  "entryStatus": 200,
+  "backendAndKeeperPidsUnchanged": true
+}

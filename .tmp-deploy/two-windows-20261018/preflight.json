@@ -1,0 +1,49 @@
+{
+  "at": "2026-10-18T07:05:07.994Z",
+  "chainId": 97,
+  "signer": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+  "nextOrderId": "230",
+  "checks": [
+    {
+      "name": "QuoteModule",
+      "proxy": "0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716",
+      "implementation": "0x8f6809CC5A5a97Fd48220e0bD12D76Ba3B4d32dD",
+      "size": 23705,
+      "storageLayoutValidated": true,
+      "implementationHash": "0xc26f3f83bc0aab7b021c10d4bc957c066ced3d7d8d83ed42c7a5ffe586d47130"
+    },
+    {
+      "name": "OptionsCore",
+      "proxy": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "implementation": "0x640A5474E856CEF81802bE5A81045C43EB16E32D",
+      "size": 24562,
+      "storageLayoutValidated": true,
+      "implementationHash": "0xd32eec0dccf3984e352603a367c107262bebe1e5d109052a53890147f43c5707"
+    },
+    {
+      "name": "OptionsSettlementExerciseV2",
+      "proxy": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+      "implementation": "0x0D9c023B4e66E18b63BFCeB048f4A96eD8b89cEF",
+      "size": 24505,
+      "storageLayoutValidated": true,
+      "implementationHash": "0x346a28539e222f81e959b49a590df438d72231375d7d8e3c62316fef7ebdcf04"
+    },
+    {
+      "name": "FeedProtocol",
+      "proxy": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "implementation": "0x641EB59DAa9699B868a61141b1d4F7a94A8311B4",
+      "size": 24445,
+      "storageLayoutValidated": true,
+      "implementationHash": "0x015d009095bee99817faff4d7ba4c269cdb93afb4cdeccc34bc38ec938dfbda5"
+    },
+    {
+      "name": "VolumeBasedFeed",
+      "proxy": "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6",
+      "implementation": "0x7fb6902c4385eC6b40B80C60Edc25f746b2C056E",
+      "size": 17581,
+      "storageLayoutValidated": true,
+      "implementationHash": "0x49b089cdc68400dbb72a0e647cbf76222d4513455859bf7bf69ff73d79fa15dd"
+    }
+  ],
+  "broadcast": false
+}

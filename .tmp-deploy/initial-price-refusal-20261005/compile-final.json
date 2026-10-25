@@ -1,0 +1,12 @@
+{
+  "label": "compile-final",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "compile"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "Generating typings for: 3 artifacts in dir: typechain-types for target: ethers-v6\nSuccessfully generated 122 typings!\nCompiled 2 Solidity files successfully (evm target: paris).\n",
+  "stderr": "",
+  "exitStatus": 0
+}

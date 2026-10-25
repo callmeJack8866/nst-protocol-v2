@@ -1,0 +1,23 @@
+const fs=require('fs'),path=require('path'),{createRequire}=require('module');
+const req=createRequire(path.resolve('frontend/package.json')),esbuild=req('esbuild');
+const {JsonRpcProvider,Contract,FetchRequest,keccak256}=require('ethers');
+const base='.tmp-deploy/dynamic-feed-fees-20261003';
+const code=esbuild.buildSync({entryPoints:['frontend/src/utils/dynamicFeedPayment.ts'],bundle:true,write:false,platform:'node',format:'cjs',external:['ethers']}).outputFiles[0].text;
+const mod={exports:{}};new Function('require','module','exports',code)(require,mod,mod.exports);
+const {readDynamicFeedQuote,paymentAmount,VERIFIED_VOLUME_DYNAMIC_RULE}=mod.exports;
+const f=new FetchRequest('https://bsc-testnet-rpc.publicnode.com');f.timeout=15000;const provider=new JsonRpcProvider(f,97,{staticNetwork:true});
+(async()=>{
+  const input={orderId:216,chainId:97,payer:'0x0000000000000000000000000000000000000001',role:'只读核验',token:'0x6ae0833E637D1d99F3FCB6204860386f6a6713C0',core:'0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB',spender:'0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498',volume:false,tier:0};
+  const normal=await readDynamicFeedQuote(provider,input), volume=await readDynamicFeedQuote(provider,{...input,volume:true,spender:'0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6'});
+  const slot=await provider.getStorage(volume.spender,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',volume.blockNumber),implementation='0x'+slot.slice(-40);
+  const live=(await provider.getCode(implementation,volume.blockNumber)).toLowerCase(),artifact=JSON.parse(fs.readFileSync('artifacts/contracts/feed/VolumeBasedFeed.sol/VolumeBasedFeed.json'));
+  const strip=s=>s.slice(0,-4-parseInt(s.slice(-4),16)*2);
+  const sourceMatch=strip(live.split(implementation.slice(2).toLowerCase()).join('0'.repeat(40)))===strip(artifact.deployedBytecode.toLowerCase());
+  if(!sourceMatch||keccak256(live)!==VERIFIED_VOLUME_DYNAMIC_RULE)throw Error('Live volume implementation source verification failed');
+  const source=fs.readFileSync('contracts/feed/VolumeBasedFeed.sol','utf8');
+  const submit=source.slice(source.indexOf('function submitSuggestedPrice('),source.indexOf('function _recordSellerFinalFeedMarginFailure('));
+  if(!submit.includes('if (feedType == FeedType.Initial)')|| (submit.match(/safeTransferFrom/g)||[]).length!==2)throw Error('Volume charge branch changed');
+  const result={normal:{...normal,amount:normal.amount.toString(),amountUSDT:paymentAmount(normal)},volume:{...volume,amount:volume.amount.toString(),amountUSDT:paymentAmount(volume)},volumeImplementation:implementation,sourceMatch:true,broadcast:false};
+  fs.writeFileSync(`${base}/live-read.json`,JSON.stringify(result,null,2));
+  console.log(`LIVE_DYNAMIC_FEE_VERIFIED normal=${paymentAmount(normal)} USDT payer=initiator; volume=${paymentAmount(volume)} USDT sourceMatch=true codeHash=${volume.codeHash}; decimals=${normal.decimals}; blocks=${normal.blockNumber}/${volume.blockNumber}; broadcast=false`);
+})().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>provider.destroy());

@@ -1,0 +1,8 @@
+Uploading F:\Unstandardized_Products\NST\.tmp-deploy\proactive-margin-20261003\frontend.tgz -> /tmp/frontend.tgz
+BACKUP=/opt/nst/app/frontend.backup-20261003-164654
+/opt/nst/app/frontend/assets/index-BCnjrEzC.js
+/opt/nst/app/frontend/assets/index-iKrUefze.css
+/opt/nst/app/frontend/index.html
+/opt/nst/app/frontend/vite.svg
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful

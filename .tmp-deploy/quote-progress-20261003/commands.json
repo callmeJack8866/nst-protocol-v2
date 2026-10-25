@@ -1,0 +1,62 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe --experimental-strip-types .tmp-deploy/quote-progress-20261003/check.mjs --baseline",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "{\"mode\":\"baseline\",\"input\":{\"order\":{\"status\":2,\"strikePrice\":65000},\"quote\":{\"quoteId\":122,\"status\":4,\"premiumRate\":500,\"expiresAt\":1790539271},\"now\":1790535817},\"output\":{\"quoteStatus\":\"暂时锁定\",\"feedStatus\":\"未开始\",\"canBuyerAct\":false,\"selected\":false,\"locked\":true}}\n(node:13688) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/.tmp-deploy/quote-progress-20261003/original/frontend/src/constants/orderStatus.ts is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to F:\\Unstandardized_Products\\NST\\.tmp-deploy\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+    "command": "E:\\nodejs\\node.exe --experimental-strip-types .tmp-deploy/quote-progress-20261003/check.mjs",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "{\"mode\":\"modified\",\"input\":{\"order\":{\"status\":2,\"strikePrice\":65000},\"quote\":{\"quoteId\":122,\"status\":4,\"premiumRate\":500,\"expiresAt\":1790539271},\"now\":1790535817},\"output\":{\"quoteStatus\":\"已取消\",\"feedStatus\":\"未开始\",\"canBuyerAct\":false,\"selected\":false,\"locked\":false}}\n"
+  },
+  {
+    "command": "E:\\nodejs\\node.exe --experimental-strip-types --test test/quote-selection-lifecycle.test.mjs test/order-progress.test.mjs test/seller-quote-lifecycle.test.mjs test/seller-order-sync.test.mjs test/my-order-tab-routing.test.mjs",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "▶ MyOrders pre-trade role routing\n  ✔ keeps every buyer RFQ phase in the buyer-only inquiry tab (1.3234ms)\n  ✔ routes public seller orders and seller quotes to the seller-only quote tab (0.3786ms)\n  ✔ stops using pre-trade tabs after the order enters holding (0.2327ms)\n  ✔ does not expose another wallet role in either pre-trade tab (0.1864ms)\n✔ MyOrders pre-trade role routing (3.8132ms)\n▶ order progress and wallet-specific next action\n  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (1.6081ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.33ms)\n  ✔ has no separate seller-confirmation deadline after a successful initial feed (1.219ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.3553ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1939ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.6873ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (1.543ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (0.3192ms)\n  ✔ covers every actual chain status for both wallets (0.5294ms)\n✔ order progress and wallet-specific next action (8.8927ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (1.7059ms)\n  ✔ keeps all active quotes actionable before selection (0.4235ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.3081ms)\n  ✔ restores an active alternative when the order returns to quoting (0.1422ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.2137ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.1613ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.1775ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.1035ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.1249ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.2268ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.1004ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.061ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.1477ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0866ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.1673ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.1466ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.1721ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.1824ms)\n  ✔ does not describe an active but expired alternative as waiting (0.1093ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.1418ms)\n✔ buyer quote selection lifecycle (7.964ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (2.4697ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.2915ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2395ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.2166ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.2133ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.2386ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (1.0892ms)\n✔ seller holding order synchronization (6.2698ms)\n▶ seller quote transaction and feed lifecycle\n  ✔ has not started feeding before the buyer chooses the quote (1.4155ms)\n  ✔ waits for Feed after the buyer chooses the quote (0.1502ms)\n  ✔ enables the seller decision only after Feed writes a valid initial price (0.1267ms)\n  ✔ marks an unselected seller quote as temporarily locked during another quote feed flow (0.134ms)\n  ✔ does not treat a matched order without a written price as feed-complete (0.1045ms)\n  ✔ keeps a rejected quote out of the feed flow (0.1356ms)\n  ✔ keeps the completed initial price visible but disables seller decisions after LIVE (0.132ms)\n  ✔ allows a cancelled, rejected, or expired seller quote to be replaced while the buyer inquiry is open (0.2677ms)\n  ✔ does not allow re-quoting an active quote or a closed buyer inquiry (0.1532ms)\n✔ seller quote transaction and feed lifecycle (4.6574ms)\nℹ tests 49\nℹ suites 5\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 421.2601\n"
+  },
+  {
+    "command": "E:\\nodejs\\node.exe E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js --prefix frontend run build",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 290 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DQ0na2Bl.css     90.26 kB │ gzip:  14.45 kB\ndist/assets/index-D6txCvTa.js   1,210.25 kB │ gzip: 357.19 kB\n✓ built in 3.81s\nBrowserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n"
+  },
+  {
+    "command": "E:\\nodejs\\node.exe E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js --prefix .tmp-deploy/quote-progress-20261003/stage/frontend run build",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 287 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DaF1RFtp.css     88.11 kB │ gzip:  14.13 kB\ndist/assets/index-cV9oglJP.js   1,204.34 kB │ gzip: 354.92 kB\n✓ built in 3.19s\nBrowserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n"
+  },
+  {
+    "command": "E:\\nodejs\\node.exe .tmp-deploy/quote-progress-20261003/render-check.cjs",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "ACTUAL_PAGE_JSX_RENDER_OK: cancelled quote 122; selected quote 123; history collapsed; accept/reject hidden; buyer/seller next action; feed countdown 09:30; no confirmation timer.\n"
+  },
+  {
+    "command": "tar -czf .tmp-deploy/quote-progress-20261003/modified.tgz shared/quoteSelectionLifecycle.mts frontend/src/pages/MyOrders.tsx frontend/src/components/OrderProgressPanel.tsx frontend/src/utils/orderProgress.ts test/quote-selection-lifecycle.test.mjs test/order-progress.test.mjs",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": ""
+  },
+  {
+    "command": "tar -tzf .tmp-deploy/quote-progress-20261003/modified.tgz",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "shared/quoteSelectionLifecycle.mts\r\nfrontend/src/pages/MyOrders.tsx\r\nfrontend/src/components/OrderProgressPanel.tsx\r\nfrontend/src/utils/orderProgress.ts\r\ntest/quote-selection-lifecycle.test.mjs\r\ntest/order-progress.test.mjs\r\n"
+  },
+  {
+    "command": "tar -czf .tmp-deploy/quote-progress-20261003/frontend.tgz -C .tmp-deploy/quote-progress-20261003/stage/frontend/dist .",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": ""
+  },
+  {
+    "command": "tar -tzf .tmp-deploy/quote-progress-20261003/frontend.tgz",
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "exitStatus": 0,
+    "output": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-cV9oglJP.js\r\n./assets/index-DaF1RFtp.css\r\n"
+  }
+]

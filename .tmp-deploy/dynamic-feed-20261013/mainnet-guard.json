@@ -1,0 +1,13 @@
+{
+  "label": "mainnet-guard",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "-e",
+    "process.env.TEST_CHAIN_ID='56';process.argv=['node','hardhat','test','--no-compile','--config','.tmp-deploy/dynamic-feed-20261013/hardhat.config.ts','test/FeedTestTier.test.ts'];require('./node_modules/hardhat/internal/cli/cli.js');"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "\n\n  BSC Testnet dynamic 1/1 tier\n    √ keeps old enum values and all three tier configurations unchanged (801ms)\n    √ requires admin, exactly 1/1 and 1 USDT, and BSC Testnet (85ms)\n    - one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked\n    √ rejects unconfigured 1/1 and non-dynamic uses (77ms)\n\n\n  3 passing (965ms)\n  1 pending\n\n",
+  "stderr": "",
+  "exit": 0
+}

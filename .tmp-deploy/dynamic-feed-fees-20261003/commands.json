@@ -1,0 +1,233 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      ".tmp-deploy/dynamic-feed-fees-20261003/live-read.cjs"
+    ],
+    "env": {},
+    "stdout": "LIVE_DYNAMIC_FEE_VERIFIED normal=3.0 USDT payer=initiator; volume=0.0 USDT sourceMatch=true codeHash=0x714fc2508cadb2e22e84ad290fe8260f3b9e32822856cba527841a2c7ae91cf2; decimals=18; blocks=134632555/134632559; broadcast=false\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-feed-payment.test.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (3.1463ms)\n✔ fee is read live, never assumed zero when RPC fails (2.8614ms)\n✔ token identity mismatch blocks quote (0.8438ms)\n✔ fee changes require new confirmation before wallet (3.6326ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (8.3327ms)\n✔ existing allowance does not request another approval (3.8625ms)\n✔ fee changes after approval stop before charging (0.975ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (1.4702ms)\n✔ broadcast timeout preserves tx hash and pending stage (2.1056ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (5.3967ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (3.4318ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (2.4843ms)\n✔ read timeout is explicit and never requests a wallet (4.549ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (166.8434ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (2.1031ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 683.3572\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-feed-payment.test.cjs"
+    ],
+    "env": {
+      "FEED_SOURCE_PREFIX": ".tmp-deploy/dynamic-feed-fees-20261003/stage/"
+    },
+    "stdout": "BASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (3.0694ms)\n✔ fee is read live, never assumed zero when RPC fails (2.4652ms)\n✔ token identity mismatch blocks quote (1.9047ms)\n✔ fee changes require new confirmation before wallet (1.0223ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (8.1456ms)\n✔ existing allowance does not request another approval (3.5626ms)\n✔ fee changes after approval stop before charging (0.7846ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (1.45ms)\n✔ broadcast timeout preserves tx hash and pending stage (2.0789ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (5.8209ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (3.3382ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (2.5629ms)\n✔ read timeout is explicit and never requests a wallet (4.5185ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (167.1274ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (2.6284ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 680.8677\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "node_modules/hardhat/internal/cli/cli.js",
+      "test",
+      "--no-compile",
+      "test/FeedProtocol.test.ts",
+      "test/VolumeBasedFeed.test.ts"
+    ],
+    "env": {},
+    "stdout": "\n\n  FeedProtocol\n    部署\nDYNAMIC_FEE_CONTRACT_OK payer=buyer fee=3.0 receiptTransfers=1 duplicateFee=0\nDYNAMIC_FEE_CONTRACT_OK payer=seller fee=3.0 receiptTransfers=1 duplicateFee=0\n      √ dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice (1546ms)\n      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested\n      √ does not charge either party when the seller has not authorized the initial feed fee\n      √ Config 地址正确\n      √ nextRequestId 初始为 1\n    喂价员注册\n      √ 满足最低质押可注册\n      √ 低于最低质押 revert\n      √ 重复注册 revert\n      √ 追加质押\n    档位配置\n      √ Tier 5-3 正确\n      √ Tier 7-5 正确\n      √ Tier 10-7 正确\n    喂价提交→聚合→Finalize→回调\n      √ 5 个喂价员提交后自动 finalize，中位数正确\n      √ 偶数个提交取平均中位数\n      √ emit FeedSubmitted 和 FeedFinalized 事件\n      √ 重复提交 revert\n      √ price=0 revert\n    喂价拒绝\n      √ 活跃喂价员可以拒绝，计入 rejectedFeeds\n      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3） (38ms)\n      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized (38ms)\n      √ reject 也计入 submittedCount (48ms)\n    finalizeFeed 安全加固\n      √ deadline 前外部调用 finalizeFeed 被拒绝\n      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝\n      √ deadline 后且满足门槛可以 finalize\n    Finalize → OptionsCore 回调\n      √ allows the official operator to settle an expired external consensus (40ms)\n      √ finalizes active feeder consensus and updates the order (42ms)\n      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE (39ms)\n    Seller final feed margin grace\n      √ records a charged failed final feed when seller margin is insufficient (55ms)\n      √ blocks buyer final feed during seller top-up grace and allows it after timeout (53ms)\n      √ blocks final feed requests while a margin-call countdown is active (52ms)\n    Feed failure rollback\n      √ marks a final feed as failed and rolls the order back to LIVE (83ms)\n      √ marks an initial feed as failed and rolls the order back to MATCHED (59ms)\n\n  VolumeBasedFeed\n    安全校验 — 买方冒充卖方\nVOLUME_DYNAMIC_FEE_CONTRACT_OK serviceFee=0 USDT; gas separate; allowance=0; both balances unchanged\n      √ dynamic suggested price collects no USDT in the current implementation (599ms)\n      √ initial feed charges buyer and seller 1.5 USDT each on suggestion submission\n      √ reverts atomically when the buyer has not authorized the initial feed fee\n      √ 买方调用 submitSuggestedPrice → revert: caller is not order seller\n      √ 第三方（stranger）调用 submitSuggestedPrice → revert: caller is not order seller\n    安全校验 — 不存在的订单\n      √ orderId=0 → revert: order does not exist\n      √ orderId=99999（从未创建）→ revert: order does not exist\n      √ NormalFeed 订单（feedRule=0）→ revert: order feedRule is not VolumeBasedFeed\n    安全校验 — 错误状态提交\n      √ 订单处于 MATCHED 状态，提交 FeedType.Final → revert: order not in correct status for final feed\n      √ 订单处于 MATCHED 状态，提交 FeedType.Dynamic → revert: order must be LIVE for dynamic feed\n      √ 订单处于 MATCHED(非 LIVE/WAITING_FINAL_FEED)，提交 FeedType.Initial 成功（合法场景）\n    安全校验 — 重复请求防护\n      √ 同一订单同一 feedType 第二次提交 → revert: pending request already exists\n      √ 不同 feedType 可以各自提交（Initial + Dynamic 不互斥）\n      √ blocks final suggested price while a margin-call countdown is active\n      √ opens seller final-feed margin grace and lets buyer submit final VBF after timeout (38ms)\n      √ Pending 请求被拒绝后，可以重新提交同一 feedType\n    喂价员操作 — approve / modify / reject\n      √ approvePrice → emit PriceApproved + 订单状态变 LIVE\n      √ modifyPrice → emit PriceModified + finalPrice 为修正价格\n      √ rejectPrice → emit PriceRejected，请求变为 Rejected\n      √ markRequestFailed records a failed initial VBF request without advancing order\n      √ markRequestFailed rolls WAITING_FINAL_FEED VBF order back to LIVE (71ms)\n      √ 非 FEEDER_ROLE 调用 approvePrice → revert\n      √ Pending 请求过期后无法 approve → revert: request expired\n      √ price=0 时 revert: price must be positive\n      √ priceEvidence 为空时 revert: evidence required\n\n\n  57 passing (4s)\n\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {},
+    "stdout": "✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (4.1398ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (0.684ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.314ms)\n✔ risk reads time out and can be retried; late completion does not become current data (3.3ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (26.2238ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (3.8154ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (2.4489ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (12.0473ms)\n✔ latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button (1.1641ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (0.4768ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 816.0336\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "env": {},
+    "stdout": "{\n  \"sourcePath\": \"frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/marginActions.test.ts",
+      "frontend/src/utils/holdingPnl.test.ts",
+      "test/margin-risk-calculation.test.mjs",
+      "test/seller-order-sync.test.mjs",
+      "test/quote-selection-lifecycle.test.mjs",
+      "test/order-progress.test.mjs"
+    ],
+    "env": {},
+    "stdout": "✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.384ms)\n✔ seller pending premium is income; buyer fees are not charged to seller (0.2851ms)\n✔ release proves buyer payment, but not seller wallet arrival (0.202ms)\n✔ confirmed premium receipt, not order status, proves seller collected it (0.1644ms)\n✔ partial release and collection expose actual components without double counting (0.1644ms)\n✔ feed and margin records are separate and never enter order PnL (1.3948ms)\n✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.2865ms)\n✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.2356ms)\n✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1885ms)\n✔ impossible premium accounting stays unverified (0.2527ms)\n✔ cancelled refund clears premium obligation while fees and penalty remain distinct (0.2592ms)\n✔ settled net uses actual wallet flows, not collateral-inclusive payout as profit (0.3318ms)\n✔ normal and margin-call sellers can add without waiting for the reader (0.8155ms)\n✔ option buyers have no margin account, including stale reader allowances (0.2173ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.2344ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.2559ms)\n▶ holding margin risk calculation\n  ✔ keeps reader basis points as raw integers instead of 18-decimal token amounts (0.6239ms)\n  ✔ calculates all thresholds from the same fixed 1,000/100/5%/1% case (0.6547ms)\n✔ holding margin risk calculation (2.1136ms)\n▶ order progress and wallet-specific next action\n  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (0.8528ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.1247ms)\n  ✔ has no separate seller-confirmation deadline after a successful initial feed (0.2146ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.1359ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1089ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.8893ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (0.1474ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (0.1178ms)\n  ✔ covers every actual chain status for both wallets (0.2621ms)\n✔ order progress and wallet-specific next action (4.0148ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (0.8344ms)\n  ✔ keeps all active quotes actionable before selection (0.1992ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.9995ms)\n  ✔ restores an active alternative when the order returns to quoting (0.1829ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.1803ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.2221ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.1464ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.0904ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.1142ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.1859ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.0796ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.0584ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.0978ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0548ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.0804ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.0816ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.0429ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.1192ms)\n  ✔ does not describe an active but expired alternative as waiting (0.1011ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.1158ms)\n✔ buyer quote selection lifecycle (5.3903ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (1.3019ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.1807ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2126ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.1411ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.1452ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.1565ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (0.2159ms)\n✔ seller holding order synchronization (3.3067ms)\nℹ tests 54\nℹ suites 4\nℹ pass 54\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 328.474\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 293 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-BRdQdgz8.css     90.29 kB │ gzip:  14.45 kB\ndist/assets/index-B9Ou-d8V.js   1,227.48 kB │ gzip: 362.97 kB\n✓ built in 3.54s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      ".tmp-deploy/dynamic-feed-fees-20261003/stage/frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 290 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.47 kB │ gzip:   0.29 kB\ndist/assets/index-lJe6P0ql.css     87.53 kB │ gzip:  14.10 kB\ndist/assets/index-DPld5Xib.js   1,221.59 kB │ gzip: 360.97 kB\n✓ built in 2.88s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-feed-payment.test.cjs"
+    ],
+    "env": {
+      "FEED_SOURCE_PREFIX": ".tmp-deploy/dynamic-feed-fees-20261003/stage/",
+      "FEED_PREVIEW_DIR": ".tmp-deploy/dynamic-feed-fees-20261003/preview"
+    },
+    "stdout": "BASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (3.3374ms)\n✔ fee is read live, never assumed zero when RPC fails (2.6202ms)\n✔ token identity mismatch blocks quote (0.5726ms)\n✔ fee changes require new confirmation before wallet (2.335ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (7.9823ms)\n✔ existing allowance does not request another approval (3.8563ms)\n✔ fee changes after approval stop before charging (0.8682ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (1.5186ms)\n✔ broadcast timeout preserves tx hash and pending stage (2.1481ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (6.5051ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (3.3506ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (2.6115ms)\n✔ read timeout is explicit and never requests a wallet (5.2833ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (174.5126ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (2.3409ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 690.7473\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/dynamic-feed-fees-20261003/patch-rehearsal",
+      ".tmp-deploy/dynamic-feed-fees-20261003/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/dynamic-feed-fees-20261003/patch-rehearsal",
+      ".tmp-deploy/dynamic-feed-fees-20261003/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/dynamic-feed-fees-20261003/frontend.tgz",
+      "-C",
+      ".tmp-deploy/dynamic-feed-fees-20261003/stage/frontend/dist",
+      "."
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/dynamic-feed-fees-20261003/frontend.tgz"
+    ],
+    "env": {},
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-DPld5Xib.js\r\n./assets/index-lJe6P0ql.css\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/dynamic-feed-fees-20261003/modified.tgz",
+      "frontend/src/pages/MyOrders.tsx",
+      "test/FeedProtocol.test.ts",
+      "test/VolumeBasedFeed.test.ts",
+      "frontend/src/utils/dynamicFeedPayment.ts",
+      "frontend/src/components/DynamicFeedPaymentDetails.tsx",
+      "test/dynamic-feed-payment.test.cjs"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/dynamic-feed-fees-20261003/modified.tgz"
+    ],
+    "env": {},
+    "stdout": "frontend/src/pages/MyOrders.tsx\r\ntest/FeedProtocol.test.ts\r\ntest/VolumeBasedFeed.test.ts\r\nfrontend/src/utils/dynamicFeedPayment.ts\r\nfrontend/src/components/DynamicFeedPaymentDetails.tsx\r\ntest/dynamic-feed-payment.test.cjs\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/dynamic-feed-fees-20261003/rollback.ps1",
+      "-Sandbox"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_VERIFIED: original dirty files restored; task additions removed; other work preserved\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/dynamic-feed-fees-20261003/rollback.ps1"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

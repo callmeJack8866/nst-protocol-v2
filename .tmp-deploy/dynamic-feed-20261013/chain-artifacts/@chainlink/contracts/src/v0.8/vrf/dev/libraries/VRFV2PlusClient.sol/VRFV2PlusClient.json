@@ -1,0 +1,24 @@
+{
+  "_format": "hh-sol-artifact-1",
+  "contractName": "VRFV2PlusClient",
+  "sourceName": "@chainlink/contracts/src/v0.8/vrf/dev/libraries/VRFV2PlusClient.sol",
+  "abi": [
+    {
+      "inputs": [],
+      "name": "EXTRA_ARGS_V1_TAG",
+      "outputs": [
+        {
+          "internalType": "bytes4",
+          "name": "",
+          "type": "bytes4"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x608080604052346018576052908161001e823930815050f35b600080fdfe6080806040526004361015601257600080fd5b60003560e01c63f7514ab414602657600080fd5b600036600319011260405763125fa26760e31b8152602090f35b600080fdfea164736f6c6343000814000a",
+  "deployedBytecode": "0x6080806040526004361015601257600080fd5b60003560e01c63f7514ab414602657600080fd5b600036600319011260405763125fa26760e31b8152602090f35b600080fdfea164736f6c6343000814000a",
+  "linkReferences": {},
+  "deployedLinkReferences": {}
+}

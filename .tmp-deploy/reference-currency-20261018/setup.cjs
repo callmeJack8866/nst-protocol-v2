@@ -1,0 +1,4 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),base=__dirname,root=path.resolve(base,'../..');
+if(fs.existsSync(path.join(base,'baseline.json')))throw Error('Baseline already exists');
+const manifest=['frontend/src/components/OrderDetailModal.tsx','test/order-detail-currency.test.cjs'].map(file=>{const source=path.join(root,file);if(!fs.existsSync(source))return{file,before:null};const bytes=fs.readFileSync(source),target=path.join(base,'original',file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);return{file,before:crypto.createHash('sha256').update(bytes).digest('hex')};});
+fs.writeFileSync(path.join(base,'baseline.json'),JSON.stringify({manifest,scope:'Reference price currency in shared order details; settlement amounts unchanged; preserve previous cancellation changes'},null,2));console.log('REFERENCE_CURRENCY_BASELINE_PRESERVED files=2');

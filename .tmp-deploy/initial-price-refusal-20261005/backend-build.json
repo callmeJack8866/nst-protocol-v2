@@ -1,0 +1,21 @@
+{
+  "label": "backend-build",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/typescript/bin/tsc",
+    ".tmp-deploy/initial-price-refusal-20261005/backend/src/services/nst-funding-parser.ts",
+    "--target",
+    "ES2022",
+    "--module",
+    "commonjs",
+    "--strict",
+    "--esModuleInterop",
+    "--skipLibCheck",
+    "--outDir",
+    ".tmp-deploy/initial-price-refusal-20261005/backend/dist"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "",
+  "stderr": "",
+  "exitStatus": 0
+}

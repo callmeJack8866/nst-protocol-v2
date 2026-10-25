@@ -1,0 +1,11 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+    "curl -fsS --max-time 15 http://127.0.0.1:3001/health"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "{\"status\":\"ok\",\"timestamp\":\"2026-10-13T15:21:09.405Z\",\"services\":{\"redis\":{\"connected\":true,\"latency\":3}}}",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,323 @@
+{
+  "date": "2026-10-05",
+  "published": false,
+  "transactionBroadcast": false,
+  "rules": {
+    "missingInitialPriceTimeoutPenaltyBp": 0,
+    "sellerExplicitPriceRejectionBp": 150,
+    "basis": "current seller locked margin",
+    "fixedInitialFeedServiceFee": "unchanged and separate",
+    "sellerConfirmationTimeout": "none",
+    "feeDestination": "Vault profit pool",
+    "rounding": "integer division in smallest USDT units"
+  },
+  "baseline": "missing-feed timeout refunded 95%; seller price rejection refunded 100%",
+  "modified": "missing-feed timeout refunds 100%; explicit seller price rejection refunds 98.5%",
+  "behaviorProof": "INITIAL_REFUSAL_FUNDS_OK margin=10 rejectionFee=0.15 refund=9.85 initialServiceBuyer=1.5 initialServiceSeller=1.5 duplicateCharge=0",
+  "commands": [
+    {
+      "label": "baseline",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SettlementFundFlow.test.ts",
+        "test/MarketplaceFlowRules.test.ts",
+        "test/MarginRiskChain.test.ts",
+        "--no-compile",
+        "--grep",
+        "Initial feed timeout|returned initial price|pending until feed"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  SettlementFundFlow\n    Initial feed timeout cancellation\n      √ does not cancel after timely price, even before seller confirmation (2138ms)\n      √ refunds buyer premium and seller margin minus penalty (462ms)\n\n  NST marketplace flow rules\n    √ restores unselected quotes when the selected seller rejects the returned initial price (511ms)\n    √ keeps an accepted public seller order pending until feed return and seller confirmation (469ms)\n\n  MarginRiskChain — 动态喂价→追保→强平\n    Initial feed timeout phase separation\n      √ protects #213-style callback at +572 and permits confirmation after +600 (593ms)\n      √ protects a successful price callback at deadline offset 599 (42ms)\n      √ protects a successful price callback at deadline offset 600\n      √ refunds a genuinely missing feed once, rejects repeats and late callbacks (39ms)\n      √ does not allow cancellation exactly at accepted + deadline\n      √ ignores a stale initial failure after a valid price callback\n\n\n  10 passing (4s)\n\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "compile-final",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "Generating typings for: 3 artifacts in dir: typechain-types for target: ethers-v6\nSuccessfully generated 122 typings!\nCompiled 2 Solidity files successfully (evm target: paris).\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "regression-final",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/MarginRiskChain.test.ts",
+        "test/SettlementFundFlow.test.ts",
+        "test/MarketplaceFlowRules.test.ts",
+        "test/FeedProtocol.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  MarginRiskChain — 动态喂价→追保→强平\n    Initial feed timeout phase separation\nINITIAL_REFUSAL_FUNDS_OK margin=10 rejectionFee=0.15 refund=9.85 initialServiceBuyer=1.5 initialServiceSeller=1.5 duplicateCharge=0\n      √ separates the existing initial Feed service fee from the 1.5% seller rejection charge (1854ms)\n      √ protects #213-style callback at +572 and permits confirmation after +600 (73ms)\n      √ protects a successful price callback at deadline offset 599 (45ms)\n      √ protects a successful price callback at deadline offset 600 (47ms)\n      √ refunds a genuinely missing feed once, rejects repeats and late callbacks (43ms)\n      √ does not allow cancellation exactly at accepted + deadline\n      √ ignores a stale initial failure after a valid price callback\n    Proactive seller margin\nREPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline\n      √ #216 replay: 6.80 to 7.21, minimum deposit credited, original timer retained, dynamic feed restores risk (62ms)\n      √ adds margin during a normal LIVE position and updates vault and risk\n      √ enforces the negotiated minimum before any transfer\n      √ keeps the original deadline after partial top-ups and insufficient Dynamic feed (58ms)\n      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE\n    minRequired 公式 — notionalUSDT * minMarginRate / 10000\n      √ triggerMarginCall 使用正确公式阻止充足保证金的订单\n      √ 旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）\n    链路A — 动态喂价后触发追保\n      √ reader uses latest valid feed PnL when calculating seller margin rate (59ms)\n      √ triggerMarginCall uses latest valid feed PnL instead of raw seller margin\n      √ 动态喂价后保证金不足 → emit DynamicFeedMarginAlert\n      √ 动态喂价后可链上触发追保 → emit MarginCallTriggered\n      √ 保证金充足时动态喂价 → 不 emit DynamicFeedMarginAlert\n    链路B — 补保证金后恢复\n      √ 追保触发后，卖方补足保证金 → 等待动态喂价确认后清零 (65ms)\n      √ 补保证金不足 → marginCallDeadline 仍有效\n    链路D — 买方追保运行时状态\n      √ buyer margin call opens below maintenance line and clears only after dynamic feed confirmation (47ms)\n      √ does not open buyer margin-call countdown at or below liquidation line\n    链路C — 超时强平\n      √ 追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED\n      √ deadline 未到 → forceLiquidateMarginCall revert\n      √ buyer-side margin-call timeout lets only the order seller start final-feed exercise (61ms)\n      √ 保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored\n\n  SettlementFundFlow\n    RFQ timeout cancellation\n      √ does not refund the creation fee after RFQ timeout (490ms)\n    Buyer RFQ publication reserve\n      √ locks the maximum premium and trading fee, then converts the fee without a second allowance (487ms)\n    Buyer RFQ cancellation\n      √ refunds only active seller quote margin when buyer cancels a quoting RFQ (453ms)\n      √ keeps the quote service fee after buyer rejection (469ms)\n      √ keeps the quote service fee and releases margin after quote expiry (470ms)\n      √ keeps the accepted quote margin locked through the initial-feed phase (457ms)\n    Initial feed timeout cancellation\n      √ does not cancel after timely price, even before seller confirmation (475ms)\n      √ refunds buyer premium and full seller margin without any timeout penalty (459ms)\n    Initial price seller rejection charge\n      √ charges 1.5% of current margin only on explicit seller rejection and preserves buyer RFQ funds (482ms)\n      √ rejects buyer or pre-price rejection without charging funds (508ms)\n      √ returns full seller margin on failed initial feed and charges no refusal fee (475ms)\n      √ does not charge on confirmation, even long after a timely price return (470ms)\n      √ rejects stale feed failures at the quote module boundary, including an older core caller (461ms)\n    Normal settlement - buyer profit capped by seller margin\n      √ pays buyer up to seller margin and releases premium to seller (507ms)\n    Normal settlement - buyer loss does not create extra liability\n      √ pays seller margin plus premium when call expires out of the money (466ms)\n    Seller default settlement\n      √ pays buyer profit from seller margin and releases fees pro rata on seller default (516ms)\n      √ refunds all fees to buyer on seller full default (607ms)\n      √ enforces seller-default caller roles (522ms)\n    Arbitration\n      √ charges fee, resolves once, and prevents repeated arbitration (516ms)\n      √ settles funds when arbitration keeps the original final price (515ms)\n    Arbitration window\n      √ rejects arbitration after the window closes (486ms)\n    Settlement confirmation\n      √ blocks early settlement after only one party confirms (523ms)\n      √ settles immediately after both parties confirm (484ms)\n      √ prevents a confirmed party from initiating arbitration while the other party can still arbitrate (524ms)\n      √ allows settlement after arbitration window expires even without confirmations (498ms)\n      √ rejects confirmation from non-parties and outside pending settlement (486ms)\n    Final feed timeout cancellation\n      √ moves stale exercise orders to pending settlement using the last feed price (458ms)\n      √ refunds buyer premium and seller margin (470ms)\n      √ emits margin records for both sides on final feed timeout (463ms)\n\n  NST marketplace flow rules\n    √ requires initial feed and seller confirmation before a buyer RFQ becomes LIVE (489ms)\n    √ restores the RFQ when the initial feed fails (451ms)\n    √ keeps alternative quotes locked until the selected trade is finally confirmed (485ms)\n    √ restores unselected quotes when the selected seller rejects the returned initial price (483ms)\n    √ keeps an accepted public seller order pending until feed return and seller confirmation (489ms)\n    √ defaults RFQ validity to 60 minutes (450ms)\n    √ stores buyer and seller negotiation terms on buyer RFQs (446ms)\n    √ stores public seller order margin-call terms separately from runtime deadlines (445ms)\n    √ applies accepted quote seller terms to the matched order (476ms)\n    √ rejects new quotes after the buyer RFQ listing window expires (467ms)\n    √ rejects a buyer quoting their own RFQ (478ms)\n    √ rejects new quotes after contract expiry even while the RFQ window is open (495ms)\n    √ caps quote validity at contract expiry and rejects late acceptance (573ms)\n    √ keeps accepted quotes tradable until RFQ expiry and rejects acceptance after expiry (499ms)\n    √ rejects the sixth active seller quote for one buyer RFQ (505ms)\n    √ rejects a second active buyer RFQ with the same class (535ms)\n    √ allows a same-class buyer RFQ after the previous one expires (499ms)\n    √ rejects a second active public seller order with the same class (482ms)\n    √ rejects a second active quote from the same seller for one buyer RFQ (458ms)\n    √ rejects quotes above the buyer overnight-rate ceiling (465ms)\n    √ keeps buyer execution rules immutable in seller quotes (476ms)\n    √ lets the buyer reject a quote and refunds the seller margin (489ms)\n    √ keeps a losing quote margin locked until final confirmation and keeps its service fee (477ms)\n    √ keeps the buyer RFQ active after all five quotes are rejected and frees quote capacity (498ms)\n    √ rejects accepting expired public seller orders (463ms)\n    √ rejects a seller accepting their own public order (450ms)\n    √ uses seller negotiation terms for margin-call trigger, deadline, and restore target (486ms)\n    √ triggers seller margin call below maintenance line before liquidation line (498ms)\n    √ does not open seller margin-call countdown at or below liquidation line (504ms)\n    √ blocks buyer exercise while seller margin call is active (500ms)\n    √ allows buyer exercise after seller margin-call timeout even before T plus N (476ms)\n    √ allows only the seller to exercise after an unresolved buyer margin-call timeout (512ms)\n    √ allows buyer exercise when seller margin reaches liquidation line even before T plus N (475ms)\n    √ liquidates after the custom seller margin-call deadline if margin is not restored (484ms)\n    √ uses seller withdrawable margin as the seller excess-withdraw floor (502ms)\n    √ lets the buyer add margin and uses buyer withdrawable margin as the buyer floor (492ms)\n\n  FeedProtocol\n    部署\nDYNAMIC_FEE_CONTRACT_OK payer=buyer fee=3.0 receiptTransfers=1 duplicateFee=0\nDYNAMIC_FEE_CONTRACT_OK payer=seller fee=3.0 receiptTransfers=1 duplicateFee=0\n      √ dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice (573ms)\n      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested\n      √ does not charge either party when the seller has not authorized the initial feed fee\n      √ Config 地址正确\n      √ nextRequestId 初始为 1\n    喂价员注册\n      √ 满足最低质押可注册\n      √ 低于最低质押 revert\n      √ 重复注册 revert\n      √ 追加质押\n    档位配置\n      √ Tier 5-3 正确\n      √ Tier 7-5 正确\n      √ Tier 10-7 正确\n    喂价提交→聚合→Finalize→回调\n      √ 5 个喂价员提交后自动 finalize，中位数正确\n      √ 偶数个提交取平均中位数\n      √ emit FeedSubmitted 和 FeedFinalized 事件\n      √ 重复提交 revert\n      √ price=0 revert\n    喂价拒绝\n      √ 活跃喂价员可以拒绝，计入 rejectedFeeds\n      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3）\n      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized\n      √ reject 也计入 submittedCount\n    finalizeFeed 安全加固\n      √ deadline 前外部调用 finalizeFeed 被拒绝\n      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝 (52ms)\n      √ deadline 后且满足门槛可以 finalize\n    Finalize → OptionsCore 回调\n      √ allows the official operator to settle an expired external consensus\n      √ finalizes active feeder consensus and updates the order (40ms)\n      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE\n    Seller final feed margin grace\n      √ records a charged failed final feed when seller margin is insufficient (51ms)\n      √ blocks buyer final feed during seller top-up grace and allows it after timeout (55ms)\n      √ blocks final feed requests while a margin-call countdown is active (46ms)\n    Feed failure rollback\n      √ marks a final feed as failed and rolls the order back to LIVE (52ms)\n      √ marks an initial feed as failed and rolls the order back to MATCHED\n\n\n  124 passing (36s)\n\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "shared-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/initial-feed-timeout.test.mjs",
+        "test/initial-feed-keeper.test.cjs",
+        "test/initial-feed-financial-rules.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (2.5012ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (12.9744ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (6.514ms)\n✔ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (9.4214ms)\n✔ receipt alone does not invent seller liability for a different sender (4.601ms)\n[2026-10-05T08:23:17.727Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:23:17.728Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-10-05T08:23:17.729Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:23:17.729Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (6.902ms)\n(node:4872) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/shared/initialFeedTimeout.ts is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to F:\\Unstandardized_Products\\NST\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n✔ chain deadline boundary and configured duration (0.738ms)\n✔ #213: price at +572 protects MATCHED at +666 and later (0.126ms)\n✔ recheck drops callback, seller-confirmed and already-cancelled candidates (0.1607ms)\nℹ tests 9\nℹ suites 0\nℹ pass 9\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2099.098\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "frontend-typecheck",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "frontend/node_modules/typescript/bin/tsc",
+        "-p",
+        "frontend/tsconfig.app.json",
+        "--noEmit"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "frontend-build",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "frontend/node_modules/vite/bin/vite.js",
+        "build",
+        "frontend"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "vite v7.3.0 building client environment for production...\ntransforming...\n✓ 307 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DYrYdeDp.css            99.89 kB │ gzip:  16.13 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-XdyVRLOZ.js          1,232.34 kB │ gzip: 366.12 kB\n✓ built in 17.32s\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exitStatus": 0
+    },
+    {
+      "label": "backend-build",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/typescript/bin/tsc",
+        ".tmp-deploy/initial-price-refusal-20261005/backend/src/services/nst-funding-parser.ts",
+        "--target",
+        "ES2022",
+        "--module",
+        "commonjs",
+        "--strict",
+        "--esModuleInterop",
+        "--skipLibCheck",
+        "--outDir",
+        ".tmp-deploy/initial-price-refusal-20261005/backend/dist"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "upgrade-preflight-final",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "run",
+        ".tmp-deploy/initial-price-refusal-20261005/validate-upgrade.ts",
+        "--network",
+        "bscTestnet",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "[\n  {\n    \"name\": \"QuoteModule\",\n    \"proxy\": \"0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716\",\n    \"implementation\": \"0xAbC9D3ec819605abe4c6DbfD1020B73067CDc801\",\n    \"runtimeBytes\": 23225,\n    \"storageLayout\": \"validated\",\n    \"broadcast\": false\n  },\n  {\n    \"name\": \"OptionsSettlementExerciseV2\",\n    \"proxy\": \"0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60\",\n    \"implementation\": \"0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662\",\n    \"runtimeBytes\": 24286,\n    \"storageLayout\": \"validated\",\n    \"broadcast\": false\n  }\n]\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "rehearsal-complete",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/initial-price-refusal-20261005/evidence.cjs",
+        "rehearse"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "PATCH_REPLAY_VERIFIED 14\nROLLBACK_VERIFIED: task baseline restored; earlier dirty changes preserved; no chain changes\r\nARCHIVE_REOPEN_AND_EXECUTION_VERIFIED fee=0.15 refund=9.85\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "label": "rollback-preflight-complete",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".tmp-deploy/initial-price-refusal-20261005/rollback.ps1"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "ROLLBACK_PREFLIGHT_OK: no workspace or chain changes\r\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "files": [
+    {
+      "file": "contracts/modules/QuoteModule.sol",
+      "before": "54a539bf7c55b32b4274367a4a9db4523f5d87be4e02611d0b18157b8cd7e404",
+      "after": "0f8c0fcf4baada3073c9b0c26fab6e9650401bf9fc4b330915c82b099bc96440"
+    },
+    {
+      "file": "contracts/core/OptionsSettlement.sol",
+      "before": "8d4b16e897f962dc2c058efbd61d375e4f4dc08e5738a0014e8d55c76fbbe074",
+      "after": "9f1c8422f46ca879023c3c25f10429f6fafce0ab7307e5772078fc97ce8134c0"
+    },
+    {
+      "file": "contracts/core/OptionsSettlementExerciseV2.sol",
+      "before": "bd8163bf8fa0c004d56adec31f1b9aee7533a5e068a9a45ee3e4c98c91c0a144",
+      "after": "cd96a39f7df309166b93ca5cebffb1a324935f28dadab86e9429af4a29d2443e"
+    },
+    {
+      "file": "scripts/keeper/initialFeedKeeper.ts",
+      "before": "8366cf28d7eb93e5eea9d32e07042042edcea9e02a2f4ebb5c1e6ec3a74c2bd6",
+      "after": "92d708ec0845340c7a1d72c41153c0727b57e4e5f5018993bb90c8b7e791f5fc"
+    },
+    {
+      "file": "scripts/keeper/utils.ts",
+      "before": "b166f37ae501b97895d473420480e1b6a6770bae59b9168aa4f738f8a069c8eb",
+      "after": "2ffa9a168144956ed6de364500214643abfabf8b605d031add9cf47d8dfacd55"
+    },
+    {
+      "file": "frontend/src/contracts/abis.ts",
+      "before": "9aa3e710919d6bd5657a53fdc04e59a9380cb5ea8c1f11df97d4810c95876821",
+      "after": "258f74ba67f2423a0bb0e19bf857b3989e0f542291d1d05e94fdbf10b9650f2b"
+    },
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "c07a960380fcd3cd4a9f3f76d928f0f05ecfc4f1d469b6556672fb8ed2f3eb9c",
+      "after": "2d2a2467a10f90a3dfac05edcef0333a24007cc3763e0e1a01c68d8aca9773d0"
+    },
+    {
+      "file": "test/SettlementFundFlow.test.ts",
+      "before": "0c293ed56bb115bee40acb5645e2e2079211e747e3b8d5cbaea1de1cd3df58d0",
+      "after": "ae5e1f765c9bd2be4f1e62f72667605b20744380455b053602d531523854f66e"
+    },
+    {
+      "file": "test/MarketplaceFlowRules.test.ts",
+      "before": "1c48db62aa7ba32722ba4a4b4fe6eab68e9206efbb1f224b4c3f7aca5df561a7",
+      "after": "6e1b945af5e28d6ccd8d066899c8270dadec7989a4e5c33cf0d675eee1dcb4b7"
+    },
+    {
+      "file": "test/MarginRiskChain.test.ts",
+      "before": "27c6eda7cb12115ed99fbec2b8e87c97d6f995ef5123999001ea6e243eda0286",
+      "after": "7c8e8c960aaaabf9d6bf54112dcfdf0301f23396b1b8d0bc1015674421f56f87"
+    },
+    {
+      "file": "test/initial-feed-keeper.test.cjs",
+      "before": "c671df5337e7b7457f8479bbc2ccb89ab4ecb530f2f81e125df109f874c2948f",
+      "after": "91e0dfcec35449dfad6231e1d0094b15840ca194fd761d75db97769dd869ce9e"
+    },
+    {
+      "file": "frontend/src/utils/initialFeedFinancialRules.ts",
+      "before": null,
+      "after": "ee737ea1a8c3d91bb8822d257642cfc2bf775bc494637f78d7589635a2771a3e"
+    },
+    {
+      "file": "test/initial-feed-financial-rules.test.cjs",
+      "before": null,
+      "after": "b8cf05be6a75e37171ed8d7b7e23174ada7f6b1c6a18b1065d3d9b09a97b0df7"
+    },
+    {
+      "file": ".tmp-deploy/initial-price-refusal-20261005/backend/src/services/nst-funding-parser.ts",
+      "before": "849546850f3300d060e9a44c23f6af3d78ab11c6be609a7e5cb246f467e7e070",
+      "after": "6eecb6973c6826adeeca92cd4f930e0672e0fcc4bd45fe865a15ef6d14c9eafd"
+    }
+  ],
+  "roles": [
+    {
+      "role": "modified.tgz",
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\modified.tgz",
+      "sha256": "b5dd1a3d040509b3fde33b3ac695aefdaa0c22af153c285cce19ff2faf2b3e46"
+    },
+    {
+      "role": "change.patch",
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\change.patch",
+      "sha256": "f635b79c9de3fd26b745b09d60296d5c1bfb02376ad8a8c81f4b4bdb55c73306"
+    },
+    {
+      "role": "rollback.ps1",
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\rollback.ps1",
+      "sha256": "e7dcafdd0948be4c2fb06b95366a94f93305ccc627ffd993dbbedef332f6407a"
+    }
+  ],
+  "failedAttempts": [
+    {
+      "label": "node-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/initial-feed-keeper.test.cjs",
+        "test/initial-feed-financial-rules.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "F:\\Unstandardized_Products\\NST\\node_modules\\ts-node\\dist-raw\\node-internal-errors.js:46\n  const err = new Error(getErrRequireEsmMessage(filename, parentPath, packageJsonPath))\n              ^\nError [ERR_REQUIRE_ESM]: Must use import to load ES Module: F:\\Unstandardized_Products\\NST\\frontend\\src\\utils\\initialFeedFinancialRules.ts\nrequire() of ES modules is not supported.\nrequire() of F:\\Unstandardized_Products\\NST\\frontend\\src\\utils\\initialFeedFinancialRules.ts from F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs is an ES module file as it is a .ts file whose nearest parent package.json contains \"type\": \"module\" which defines all .ts files in that package scope as ES modules.\nInstead change the requiring code to use import(), or remove \"type\": \"module\" from F:\\Unstandardized_Products\\NST\\frontend\\package.json.\n\n    at createErrRequireEsm (F:\\Unstandardized_Products\\NST\\node_modules\\ts-node\\dist-raw\\node-internal-errors.js:46:15)\n    at assertScriptCanLoadAsCJSImpl (F:\\Unstandardized_Products\\NST\\node_modules\\ts-node\\dist-raw\\node-internal-modules-cjs-loader.js:584:11)\n    at Object.require.extensions.<computed> [as .ts] (F:\\Unstandardized_Products\\NST\\node_modules\\ts-node\\src\\index.ts:1610:5)\n    at Module.load (node:internal/modules/cjs/loader:1481:32)\n    at Module._load (node:internal/modules/cjs/loader:1300:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)\n    at Module.require (node:internal/modules/cjs/loader:1504:12)\n    at require (node:internal/modules/helpers:152:16)\n    at Object.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs:5:75) {\n  code: 'ERR_REQUIRE_ESM'\n}\n✖ test\\initial-feed-financial-rules.test.cjs (705.2736ms)\n[2026-10-05T08:15:55.881Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:15:55.882Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-10-05T08:15:55.882Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:15:55.882Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (5.9955ms)\nℹ tests 2\nℹ suites 0\nℹ pass 1\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1881.192\n\n✖ failing tests:\n\ntest at test\\initial-feed-financial-rules.test.cjs:1:1\n✖ test\\initial-feed-financial-rules.test.cjs (705.2736ms)\n  'test failed'\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "label": "node-tests-fixed",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/initial-feed-keeper.test.cjs",
+        "test/initial-feed-financial-rules.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (2.1243ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (12.797ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (5.1567ms)\n✖ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (4.8133ms)\n✖ receipt alone does not invent seller liability for a different sender (3.2801ms)\n[2026-10-05T08:16:59.615Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:16:59.616Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-10-05T08:16:59.616Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:16:59.616Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (5.1689ms)\nℹ tests 6\nℹ suites 0\nℹ pass 4\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2561.7979\n\n✖ failing tests:\n\ntest at test\\initial-feed-financial-rules.test.cjs:76:1\n✖ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (4.8133ms)\n  TypeError: unknown function (argument=\"fragment\", value=\"rejectTradeAfterInitialFeed\", code=INVALID_ARGUMENT, version=6.16.0)\n      at makeError (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:691:21)\n      at assert (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:719:25)\n      at assertArgument (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:731:5)\n      at Interface.encodeFunctionData (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\abi\\interface.ts:878:27)\n      at refusalReceipt (F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs:73:27)\n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs:77:19)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)\n      at Test.postRun (node:internal/test_runner/test:1235:19) {\n    code: 'INVALID_ARGUMENT',\n    argument: 'fragment',\n    value: 'rejectTradeAfterInitialFeed',\n    shortMessage: 'unknown function'\n  }\n\ntest at test\\initial-feed-financial-rules.test.cjs:84:1\n✖ receipt alone does not invent seller liability for a different sender (3.2801ms)\n  TypeError: unknown function (argument=\"fragment\", value=\"rejectTradeAfterInitialFeed\", code=INVALID_ARGUMENT, version=6.16.0)\n      at makeError (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:691:21)\n      at assert (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:719:25)\n      at assertArgument (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\utils\\errors.ts:731:5)\n      at Interface.encodeFunctionData (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\abi\\interface.ts:878:27)\n      at refusalReceipt (F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs:73:27)\n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\initial-feed-financial-rules.test.cjs:85:38)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)\n      at Test.postRun (node:internal/test_runner/test:1235:19) {\n    code: 'INVALID_ARGUMENT',\n    argument: 'fragment',\n    value: 'rejectTradeAfterInitialFeed',\n    shortMessage: 'unknown function'\n  }\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "label": "rehearsal",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/initial-price-refusal-20261005/evidence.cjs",
+        "rehearse"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\evidence.cjs:94\r\n  for (const item of manifest) if (hash(fs.readFileSync(path.join(rehearsal, item.file))) !== item.after) throw Error('Patch replay mismatch');\r\n                                                                                                          ^\r\n\r\nError: Patch replay mismatch\r\n    at Object.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\evidence.cjs:94:113)\r\n    at Module._compile (node:internal/modules/cjs/loader:1761:14)\r\n    at Object..js (node:internal/modules/cjs/loader:1893:10)\r\n    at Module.load (node:internal/modules/cjs/loader:1481:32)\r\n    at Module._load (node:internal/modules/cjs/loader:1300:12)\r\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\r\n    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)\r\n    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)\r\n    at node:internal/main/run_main_module:33:47\r\n\r\nNode.js v24.11.1\r\n",
+      "exitStatus": 1
+    },
+    {
+      "label": "rollback-preflight",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".tmp-deploy/initial-price-refusal-20261005/rollback.ps1"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr\r\nogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\nAt F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-refusal-20261005\\rollback.ps1:9 char:10\r\n+     if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.To ...\r\n+          ~~~~~~~~~~~~\r\n    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : CommandNotFoundException\r\n \r\n",
+      "exitStatus": 1
+    }
+  ],
+  "notes": [
+    "Prior dirty work was preserved; the package is a task-specific increment, not a whole-workspace release.",
+    "Backend parser is a prepared copy of the prior published funding-ledger source; live backend files must be hash-checked before release.",
+    "Config.initialFeedPenaltyRate remains in storage for compatibility; new timeout paths do not read it.",
+    "Actual settlement deployment target is OptionsSettlementExerciseV2, not the oversized legacy OptionsSettlement.",
+    "No proxy upgrade, remote web upload, keeper restart or historical compensation was performed.",
+    "Rollback was applied only in an isolated copied fixture; the actual workspace rollback was preflight-only."
+  ]
+}

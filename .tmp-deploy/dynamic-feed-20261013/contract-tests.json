@@ -1,0 +1,17 @@
+{
+  "label": "contract-tests",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "--config",
+    ".tmp-deploy/dynamic-feed-20261013/hardhat.config.ts",
+    "test/FeedTestTier.test.ts",
+    "test/FeedProtocol.test.ts"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "Compiled 1 Solidity file successfully (evm target: shanghai).\n\n\n  BSC Testnet dynamic 1/1 tier\n    √ keeps old enum values and all three tier configurations unchanged (874ms)\n    √ requires admin, exactly 1/1 and 1 USDT, and BSC Testnet (87ms)\n    √ one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked (99ms)\n    √ rejects unconfigured 1/1 and non-dynamic uses (91ms)\n\n  FeedProtocol\n    部署\nDYNAMIC_FEE_CONTRACT_OK payer=buyer fee=3.0 receiptTransfers=1 duplicateFee=0\nDYNAMIC_FEE_CONTRACT_OK payer=seller fee=3.0 receiptTransfers=1 duplicateFee=0\n      √ dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice (521ms)\n      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested\n      √ does not charge either party when the seller has not authorized the initial feed fee\n      √ Config 地址正确\n      √ nextRequestId 初始为 1\n    喂价员注册\n      √ 满足最低质押可注册\n      √ 低于最低质押 revert\n      √ 重复注册 revert\n      √ 追加质押\n    档位配置\n      √ Tier 5-3 正确\n      √ Tier 7-5 正确\n      √ Tier 10-7 正确\n    喂价提交→聚合→Finalize→回调\n      √ 5 个喂价员提交后自动 finalize，中位数正确 (42ms)\n      √ 偶数个提交取平均中位数 (41ms)\n      √ emit FeedSubmitted 和 FeedFinalized 事件\n      √ 重复提交 revert\n      √ price=0 revert\n    喂价拒绝\n      √ 活跃喂价员可以拒绝，计入 rejectedFeeds\n      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3） (44ms)\n      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized\n      √ reject 也计入 submittedCount\n    finalizeFeed 安全加固\n      √ deadline 前外部调用 finalizeFeed 被拒绝\n      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝\n      √ deadline 后且满足门槛可以 finalize (45ms)\n    Finalize → OptionsCore 回调\n      √ allows the official operator to settle an expired external consensus (73ms)\n      √ finalizes active feeder consensus and updates the order (52ms)\n      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE (43ms)\n    Seller final feed margin grace\n      √ records a charged failed final feed when seller margin is insufficient (55ms)\n      √ blocks buyer final feed during seller top-up grace and allows it after timeout (66ms)\n      √ blocks final feed requests while a margin-call countdown is active (50ms)\n    Feed failure rollback\n      √ marks a final feed as failed and rolls the order back to LIVE (61ms)\n      √ marks an initial feed as failed and rolls the order back to MATCHED (43ms)\n\n\n  36 passing (3s)\n\n",
+  "stderr": "",
+  "exit": 0
+}

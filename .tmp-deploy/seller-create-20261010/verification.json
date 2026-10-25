@@ -1,0 +1,919 @@
+{
+  "date": "2026-10-10",
+  "release": {
+    "backup": "/opt/nst/app/frontend.backup-20261010-143034",
+    "verified": true,
+    "entry": "/nst/assets/index-D9Iu1ow6.js",
+    "assets": [
+      {
+        "name": "index-D9Iu1ow6.js",
+        "status": 200,
+        "sha256": "a9dfe1a3670c5c2d0ef6ff051ef0582b172b3b3bde282081d11a1112d56ccb0c"
+      },
+      {
+        "name": "index-DYrYdeDp.css",
+        "status": 200,
+        "sha256": "07835f20af56c32d29f20ff5f6e536f783579612e4ed61079358613276384bb6"
+      },
+      {
+        "name": "PhCaretDown-ddSjwcwm.js",
+        "status": 200,
+        "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+      },
+      {
+        "name": "PhCheckCircle-C_i-3asS.js",
+        "status": 200,
+        "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+      },
+      {
+        "name": "PhXCircle-DhIu27cf.js",
+        "status": 200,
+        "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+      },
+      {
+        "name": "property-CnFDNXw5.js",
+        "status": 200,
+        "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+      }
+    ],
+    "pageStatus": 200,
+    "servicesUnchanged": true,
+    "services": [
+      {
+        "name": "feedengine-backend",
+        "pid": 906,
+        "restarts": 0,
+        "status": "online"
+      },
+      {
+        "name": "nst-initial-feed-keeper",
+        "pid": 912,
+        "restarts": 0,
+        "status": "online"
+      },
+      {
+        "name": "nst-margin-keeper",
+        "pid": 918,
+        "restarts": 0,
+        "status": "online"
+      }
+    ],
+    "contractUpgrade": false,
+    "userOrderBroadcast": false
+  },
+  "commands": [
+    {
+      "label": "baseline-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/test-run.cjs",
+        ".tmp-deploy/seller-create-20261010/original/frontend/src/utils/sellerOrderTransaction.test.ts",
+        "baseline-tests.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "✔ seller order preflight precedes send; send skips estimation and waits for receipt (1.7817ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.6877ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.3111ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.4592ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (1.0232ms)\n✔ status-zero receipt is never accepted as a successful order (0.2429ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.2121ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 148.6809\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "modified-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/test-run.cjs",
+        "frontend/src/utils/sellerOrderTransaction.test.ts",
+        "modified-tests.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "✔ seller order estimates before same-budget preflight and sends only once (1.5415ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.5806ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.2316ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.4322ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (0.3366ms)\n✔ status-zero receipt is never accepted as a successful order (0.2266ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.2144ms)\n✔ wallet with 32 related orders: estimate 5049757 uses 6312197 for both preflight and send (0.2949ms)\n✔ gas ceiling and rounding are explicit; no unbounded gas workaround (0.264ms)\n✔ estimate RPC failure never falls back to a blind paid transaction (0.3647ms)\n✔ estimate above cap prevents static call and wallet request (0.2338ms)\n✔ missing estimate capability is explicit and cannot send an unchecked order (0.2379ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 118.0747\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "stage-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/test-run.cjs",
+        ".tmp-deploy/seller-create-20261010/stage/frontend/src/utils/sellerOrderTransaction.test.ts",
+        "stage-tests.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "✔ seller order estimates before same-budget preflight and sends only once (1.8119ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.6615ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.2462ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.4279ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (0.2792ms)\n✔ status-zero receipt is never accepted as a successful order (0.2698ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.2162ms)\n✔ wallet with 32 related orders: estimate 5049757 uses 6312197 for both preflight and send (0.2977ms)\n✔ gas ceiling and rounding are explicit; no unbounded gas workaround (0.281ms)\n✔ estimate RPC failure never falls back to a blind paid transaction (0.4083ms)\n✔ estimate above cap prevents static call and wallet request (0.2073ms)\n✔ missing estimate capability is explicit and cannot send an unchecked order (0.233ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 125.3299\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "typecheck",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "frontend/node_modules/typescript/bin/tsc",
+        "-p",
+        "frontend/tsconfig.app.json",
+        "--noEmit"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "stage-typecheck",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "frontend/node_modules/typescript/bin/tsc",
+        "-b",
+        ".tmp-deploy/seller-create-20261010/stage/frontend/tsconfig.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "stage-build",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "frontend/node_modules/vite/bin/vite.js",
+        "build",
+        ".tmp-deploy/seller-create-20261010/stage/frontend"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "vite v7.3.0 building client environment for production...\ntransforming...\n✓ 303 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DYrYdeDp.css            99.89 kB │ gzip:  16.13 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-D9Iu1ow6.js          1,225.63 kB │ gzip: 363.79 kB\n✓ built in 14.24s\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exit": 0
+    },
+    {
+      "label": "contract-tests-complete",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SellerOrderCreateGas.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  Seller order creation gas and index parity\nOWN_HISTORY_GAS_VERIFIED count=40 fixed5m=reverted estimate=5747682 limit=7184603 gasUsed=5631638 serviceFee=1 collateral=50\n    √ growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee (2119ms)\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (727ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (1257ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (268ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (232ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (232ms)\n    √ keeps authorization and option buyer margin rules (229ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (290ms)\n\n\n  8 passing (5s)\n\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "live-check",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/live-preflight.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "{\n  \"actor\": \"0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4\",\n  \"args\": [\n    \"Ethereum\",\n    \"ETH\",\n    \"Binance / Coinbase / OKX / Bybit / Kraken\",\n    \"全球\",\n    \"\",\n    0,\n    \"50000000000000000000\",\n    1791849600,\n    350,\n    \"5000000000000000000\",\n    100,\n    500,\n    100,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    \"0x6ae0833E637D1d99F3FCB6204860386f6a6713C0\",\n    0,\n    0,\n    3,\n    10,\n    3600,\n    43200,\n    false,\n    1,\n    0\n  ],\n  \"broadcast\": false,\n  \"estimatedGas\": \"5061583\",\n  \"preflightOrderId\": \"222\",\n  \"preflightGasLimit\": \"6326979\",\n  \"preparedGasLimit\": \"6326979\",\n  \"balanceBefore\": \"21365492493845267403489\",\n  \"balanceAfter\": \"21365492493845267403489\",\n  \"steps\": [\n    \"正在估算建单 Gas（不扣费）\",\n    \"正在校验建单参数和 Gas 上限：估算 5061583，上限 6326979；网络 Gas 按实际消耗收取\",\n    \"等待钱包确认发布报价\"\n  ],\n  \"successfulChainPreflight\": true,\n  \"transactionSendIntercepted\": true\n}\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "artifact-rehearsal",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/rehearse.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "PATCH_REPLAY_AND_ROLLBACK_VERIFIED files=4 reopenedArtifactTests=12\nLOCAL_ROLLBACK_VERIFIED: previous dirty source state restored; no live changes\r\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "rollback-preflight",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".tmp-deploy/seller-create-20261010/rollback.ps1"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "publication",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        ".tmp-deploy/seller-create-20261010/release.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "SELLER_GAS_WEB_PUBLISHED_AND_VERIFIED /nst/assets/index-D9Iu1ow6.js assets=6 servicesUnchanged=true contractUpgrade=false userOrderBroadcast=false\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "label": "web-rollback-preflight",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".tmp-deploy/seller-create-20261010/rollback-web.ps1"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261010-143034\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "roles": [
+    {
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\frontend.tgz",
+      "sha256": "211080bdfdec8199e38aa930a99e79361278e291279033d8e55cab9b8e0596e9"
+    },
+    {
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\modified.tgz",
+      "sha256": "2992214807898bdf5ca85c7165d7c1157e34cd25b5c3783e85ff2992fd2ccdfe"
+    },
+    {
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\change.patch",
+      "sha256": "fe78a7eb90625c7bbbc0fbe75ab7bc6872c3612700faa67f1ef8c31d7a33ae4b"
+    },
+    {
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\rollback-web.ps1",
+      "sha256": "09ebf49a08f4bce74402b624335e43f2e742d7af0d4a7185bed9668ad772ea3f"
+    },
+    {
+      "path": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-create-20261010\\rollback.ps1",
+      "sha256": "d8e3c2445f9c2eb4fd1e5ce34e70fc7df12792bc76d9477726ba6fd83a9891de"
+    }
+  ],
+  "files": {
+    "manifest": [
+      {
+        "file": "frontend/src/utils/sellerOrderTransaction.ts",
+        "before": "df311edc438d227c444534d931f31bb94c9eeda1a54009541e4093efbca71488",
+        "after": "0234685f0134fa12803ee8553a7d0e70831ba0ad777bfa49894e47c750d06103"
+      },
+      {
+        "file": "frontend/src/utils/sellerOrderTransaction.test.ts",
+        "before": "e3f6bbcacd22fcb7a26eef91c2f7234994b57eb45cd6812095aff7eace3898ad",
+        "after": "c831ddd22758fb45ab587ffd7ba800e9916d1d009b9bd06e91e872b768deefa4"
+      },
+      {
+        "file": "frontend/src/hooks/useContracts.ts",
+        "before": "0829647e4885fd17643be47979bfd85f7e327787d2bf2cc9bc3e74cf21ed3ee6",
+        "after": "645f8d8ea4d5a076279b672b03406f9aacd0c28ce9a6207531f7447545166905"
+      },
+      {
+        "file": "test/SellerOrderCreateGas.test.ts",
+        "original": "original/SellerOrderCreateGas.test.ts",
+        "before": "d238c27593e3a532460ce2a6a4a7be5c7ae10d0d7e2bf3103b75022cfcf6ea85",
+        "after": "aedebfde9f1f70727a519a0953d3f005e26be73a6250b73bf053bef7b0d251d3"
+      }
+    ],
+    "entry": "/nst/assets/index-D9Iu1ow6.js",
+    "packageHash": "211080bdfdec8199e38aa930a99e79361278e291279033d8e55cab9b8e0596e9",
+    "rootPackageHash": "2992214807898bdf5ca85c7165d7c1157e34cd25b5c3783e85ff2992fd2ccdfe"
+  },
+  "baseline": {
+    "network": "97",
+    "block": 135924185,
+    "timestamp": 1791612858,
+    "blockTime": "2026-10-10T06:14:18.000Z",
+    "actor": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+    "sellerModule": "0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b",
+    "implementation": "0xe1b6093626ae46c51b494c7c6eade383c46fbac0",
+    "balanceUSDT": "21365.492493845267403489",
+    "allowanceUSDT": "20611.221905609973285842",
+    "sellerOrderIds": [
+      94,
+      95,
+      96,
+      97,
+      99,
+      111,
+      110,
+      114,
+      116,
+      118,
+      132,
+      135,
+      140,
+      144,
+      148,
+      151,
+      155,
+      167,
+      171,
+      174,
+      175,
+      176,
+      177,
+      184,
+      185,
+      186,
+      201,
+      202,
+      208,
+      213,
+      215,
+      216
+    ],
+    "config": {
+      "creationFee": "1000000000000000000",
+      "minMarginRate": "1000",
+      "minExerciseDelay": "1",
+      "maxExerciseDelay": "5",
+      "maxConsecutiveDays": "10",
+      "minArbitrationWindow": "3600",
+      "maxArbitrationWindow": "172800"
+    },
+    "calls": [
+      {
+        "gas": 5000000,
+        "success": false,
+        "code": "CALL_EXCEPTION",
+        "data": null,
+        "message": "missing revert data",
+        "rpcError": {
+          "code": 3,
+          "message": "execution reverted"
+        }
+      },
+      {
+        "gas": 12000000,
+        "success": true,
+        "result": "0x00000000000000000000000000000000000000000000000000000000000000de"
+      },
+      {
+        "gas": 30000000,
+        "success": true,
+        "result": "0x00000000000000000000000000000000000000000000000000000000000000de"
+      }
+    ],
+    "broadcast": false,
+    "args": [
+      "Ethereum",
+      "ETH",
+      "Binance / Coinbase / OKX / Bybit / Kraken",
+      "全球",
+      "",
+      0,
+      "50000000000000000000",
+      1791849600,
+      350,
+      "5000000000000000000",
+      100,
+      500,
+      100,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+      0,
+      0,
+      3,
+      10,
+      3600,
+      43200,
+      false,
+      1,
+      0
+    ],
+    "estimate": "5049757",
+    "orders": [
+      {
+        "id": 94,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "OKX",
+        "name": "OKX",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785170484",
+        "expiry": "1785715200"
+      },
+      {
+        "id": 95,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x0000000000000000000000000000000000000000",
+        "status": 0,
+        "structure": 0,
+        "direction": 0,
+        "code": "BSC",
+        "name": "BSC",
+        "market": "Crypto",
+        "createdAt": "1785172196",
+        "expiry": "1785801600"
+      },
+      {
+        "id": 96,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "Doge",
+        "name": "Doge",
+        "market": "Crypto",
+        "createdAt": "1785177699",
+        "expiry": "1785801600"
+      },
+      {
+        "id": 97,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "DOGE",
+        "name": "DOGE",
+        "market": "Crypto",
+        "createdAt": "1785178516",
+        "expiry": "1785801600"
+      },
+      {
+        "id": 99,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "RUT729",
+        "name": "Real User Test",
+        "market": "TEST MARKET",
+        "createdAt": "1785313335",
+        "expiry": "1785888000"
+      },
+      {
+        "id": 111,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x0000000000000000000000000000000000000000",
+        "status": 0,
+        "structure": 0,
+        "direction": 0,
+        "code": "000001",
+        "name": "贵州茅台",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785415361",
+        "expiry": "1785974400"
+      },
+      {
+        "id": 110,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "000001",
+        "name": "贵州茅台",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785415250",
+        "expiry": "1785974400"
+      },
+      {
+        "id": 114,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x0000000000000000000000000000000000000000",
+        "status": 0,
+        "structure": 0,
+        "direction": 0,
+        "code": "BTC Test",
+        "name": "BTC TEST",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785605210",
+        "expiry": "1786233600"
+      },
+      {
+        "id": 116,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x0000000000000000000000000000000000000000",
+        "status": 0,
+        "structure": 0,
+        "direction": 0,
+        "code": "Doge",
+        "name": "Doge",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785642483",
+        "expiry": "1786233600"
+      },
+      {
+        "id": 118,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "BTC test",
+        "name": "Bitcoin test",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1785656685",
+        "expiry": "1786233600"
+      },
+      {
+        "id": 132,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x27ACB338cdA60B3C164365239b2eBc01001340D8",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "BTCe",
+        "name": "小蜜蜂",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1786012414",
+        "expiry": "1786579200"
+      },
+      {
+        "id": 135,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "Git003",
+        "name": "Git",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1786016880",
+        "expiry": "1786579200"
+      },
+      {
+        "id": 140,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "CZH0809A",
+        "name": "Codex 中文测试 0809A",
+        "market": "Codex Test Market / 测试市场",
+        "createdAt": "1786209534",
+        "expiry": "1786838400"
+      },
+      {
+        "id": 144,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "300844",
+        "name": "山水比德",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1786701047",
+        "expiry": "1818201600"
+      },
+      {
+        "id": 148,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x27ACB338cdA60B3C164365239b2eBc01001340D8",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "098",
+        "name": "订单2",
+        "market": "Binance / Coinbase / OKX / Bybit / Kraken",
+        "createdAt": "1786877945",
+        "expiry": "1787443200"
+      },
+      {
+        "id": 151,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 8,
+        "structure": 0,
+        "direction": 0,
+        "code": "600234",
+        "name": "科新发展",
+        "market": "上交所",
+        "createdAt": "1786995184",
+        "expiry": "1787616000"
+      },
+      {
+        "id": 155,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "603195",
+        "name": "公牛集团",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1787162049",
+        "expiry": "1794960000"
+      },
+      {
+        "id": 167,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x27ACB338cdA60B3C164365239b2eBc01001340D8",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "098768",
+        "name": "中国平安",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1787669104",
+        "expiry": "1788220800"
+      },
+      {
+        "id": 171,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 6,
+        "structure": 0,
+        "direction": 0,
+        "code": "600722",
+        "name": "金牛化工",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1787811392",
+        "expiry": "1795564800"
+      },
+      {
+        "id": 174,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "孙哥的妈妈",
+        "name": "孙哥的妈妈",
+        "market": "four.meme",
+        "createdAt": "1787928892",
+        "expiry": "1788480000"
+      },
+      {
+        "id": 175,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0xffeeaa2EF22A9Bdf67fA7574508E26223690F3E4",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "0x8b7934c14b3ed728ac2250f0b6807aaceb9b4444",
+        "name": "景甜人生",
+        "market": "four.meme",
+        "createdAt": "1787931554",
+        "expiry": "1788048000"
+      },
+      {
+        "id": 176,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "601609",
+        "name": "金田股份",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1787932227",
+        "expiry": "1795651200"
+      },
+      {
+        "id": 177,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "601609",
+        "name": "金田股份",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1787933118",
+        "expiry": "1795651200"
+      },
+      {
+        "id": 184,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0xffeeaa2EF22A9Bdf67fA7574508E26223690F3E4",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "920021",
+        "name": "流金科技",
+        "market": "北交所",
+        "createdAt": "1788179024",
+        "expiry": "1795910400"
+      },
+      {
+        "id": 185,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0xffeeaa2EF22A9Bdf67fA7574508E26223690F3E4",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "920021",
+        "name": "流金科技",
+        "market": "北交所",
+        "createdAt": "1788180243",
+        "expiry": "1795910400"
+      },
+      {
+        "id": 186,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "601609",
+        "name": "金田股份",
+        "market": "上交所 / 深交所 / 北交所",
+        "createdAt": "1788182356",
+        "expiry": "1795651200"
+      },
+      {
+        "id": 201,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "688170",
+        "name": "德龙激光",
+        "market": "上交所",
+        "createdAt": "1789159060",
+        "expiry": "1796947200"
+      },
+      {
+        "id": 202,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "601288",
+        "name": "农业银行 Codex0912复测B",
+        "market": "上交所",
+        "createdAt": "1789159584",
+        "expiry": "1789776000"
+      },
+      {
+        "id": 208,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "601288",
+        "name": "农业银行 Codex0916验收A",
+        "market": "上交所",
+        "createdAt": "1789536625",
+        "expiry": "1790121600"
+      },
+      {
+        "id": 213,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "601288",
+        "name": "农业银行 Codex0927验收A",
+        "market": "上交所",
+        "createdAt": "1790455908",
+        "expiry": "1791072000"
+      },
+      {
+        "id": 215,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 10,
+        "structure": 0,
+        "direction": 0,
+        "code": "600519",
+        "name": "贵州茅台",
+        "market": "上交所",
+        "createdAt": "1790535671",
+        "expiry": "1791158400"
+      },
+      {
+        "id": 216,
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "status": 4,
+        "structure": 0,
+        "direction": 0,
+        "code": "601288",
+        "name": "农业银行 Codex0928动态验收A",
+        "market": "上交所",
+        "createdAt": "1790540806",
+        "expiry": "1791158400"
+      }
+    ]
+  },
+  "modified": {
+    "actor": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+    "args": [
+      "Ethereum",
+      "ETH",
+      "Binance / Coinbase / OKX / Bybit / Kraken",
+      "全球",
+      "",
+      0,
+      "50000000000000000000",
+      1791849600,
+      350,
+      "5000000000000000000",
+      100,
+      500,
+      100,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+      0,
+      0,
+      3,
+      10,
+      3600,
+      43200,
+      false,
+      1,
+      0
+    ],
+    "broadcast": false,
+    "estimatedGas": "5061583",
+    "preflightOrderId": "222",
+    "preflightGasLimit": "6326979",
+    "preparedGasLimit": "6326979",
+    "balanceBefore": "21365492493845267403489",
+    "balanceAfter": "21365492493845267403489",
+    "steps": [
+      "正在估算建单 Gas（不扣费）",
+      "正在校验建单参数和 Gas 上限：估算 5061583，上限 6326979；网络 Gas 按实际消耗收取",
+      "等待钱包确认发布报价"
+    ],
+    "successfulChainPreflight": true,
+    "transactionSendIntercepted": true
+  },
+  "failedLocalExperiments": [
+    {
+      "label": "contract-tests",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SellerOrderCreateGas.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (477ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840414 after=840414 used=799799\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (954ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (229ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (220ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (209ms)\n    √ keeps authorization and option buyer margin rules (252ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (289ms)\n\n\n  7 passing (5s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     ProviderError: transaction gas limit (19298659) is greater than the cap (16777216)\n      at EdrProviderWrapper.request (F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\src\\internal\\hardhat-network\\provider\\provider.ts:464:19)\n      at async HardhatEthersProvider.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\@nomicfoundation\\hardhat-ethers\\src\\internal\\hardhat-ethers-provider.ts:246:27)\n      at async createSellerOrder.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\contract\\contract.ts:325:16)\n      at async Context.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\SellerOrderCreateGas.test.ts:54:22)\n\n\n\n",
+      "stderr": "",
+      "exit": 1
+    },
+    {
+      "label": "contract-tests-fixed",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SellerOrderCreateGas.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (551ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (1049ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (225ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (208ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (194ms)\n    √ keeps authorization and option buyer margin rules (185ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (232ms)\n\n\n  7 passing (4s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     AssertionError: Expected transaction to be reverted\n      at async Context.<anonymous> (test\\SellerOrderCreateGas.test.ts:53:5)\n\n\n\n",
+      "stderr": "",
+      "exit": 1
+    },
+    {
+      "label": "contract-tests-final",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SellerOrderCreateGas.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (448ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (1178ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (227ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (218ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (201ms)\n    √ keeps authorization and option buyer margin rules (215ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (212ms)\n\n\n  7 passing (4s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     ProviderError: transaction gas limit (16894914) is greater than the cap (16777216)\n      at EdrProviderWrapper.request (F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\src\\internal\\hardhat-network\\provider\\provider.ts:464:19)\n      at async HardhatEthersProvider.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\@nomicfoundation\\hardhat-ethers\\src\\internal\\hardhat-ethers-provider.ts:246:27)\n      at async createSellerOrder.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\contract\\contract.ts:325:16)\n      at async Context.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\SellerOrderCreateGas.test.ts:54:22)\n\n\n\n",
+      "stderr": "",
+      "exit": 1
+    },
+    {
+      "label": "contract-tests-passed",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "node_modules/hardhat/internal/cli/cli.js",
+        "test",
+        "test/SellerOrderCreateGas.test.ts",
+        "--no-compile"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "\n\n  Seller order creation gas and index parity\n    1) growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee\nBASELINE_SELLER_GAS globalOrders=51 5m=reverted 16m=passed noBroadcast=true\n    √ baseline global scan exceeds 5m after unrelated order growth (442ms)\nMODIFIED_SELLER_GAS globalOrders=219 before=840427 after=840427 used=799811\n    √ modified scan stays below 5m with 219 unrelated orders; exact 51 USDT debit and 50 margin (926ms)\n    √ rejects active duplicate with no debit; allows distinct direction, structure and asset (202ms)\n    √ cancellation releases margin and permits repost; expiry and matched records do not block (207ms)\n    √ does not early-break on nonchronological accepted RFQ index entries (199ms)\n    √ keeps authorization and option buyer margin rules (246ms)\nLOCAL_CHAIN_UPGRADE_ROLLBACK_VERIFIED existing order/funds/dependencies preserved\n    √ rehearses implementation upgrade and rollback while preserving orders, balances and dependencies (219ms)\n\n\n  7 passing (4s)\n  1 failing\n\n  1) Seller order creation gas and index parity\n       growing seller history fails fixed 5m but estimated budget completes with exact collateral and fee:\n     ProviderError: transaction gas limit (16894914) is greater than the cap (16777216)\n      at EdrProviderWrapper.request (F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\src\\internal\\hardhat-network\\provider\\provider.ts:464:19)\n      at async HardhatEthersProvider.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\@nomicfoundation\\hardhat-ethers\\src\\internal\\hardhat-ethers-provider.ts:246:27)\n      at async createSellerOrder.estimateGas (F:\\Unstandardized_Products\\NST\\node_modules\\ethers\\src.ts\\contract\\contract.ts:325:16)\n      at async Context.<anonymous> (F:\\Unstandardized_Products\\NST\\test\\SellerOrderCreateGas.test.ts:57:22)\n\n\n\n",
+      "stderr": "",
+      "exit": 1
+    }
+  ],
+  "notes": [
+    "No contract or finance rule changed.",
+    "Live calldata covers screenshot key parameters; unshown form fields were filled from existing defaults.",
+    "Real wallet publication remains user acceptance; no signed user transaction was broadcast.",
+    "Isolated static frontend is used; unpublished finance changes and unrelated working changes are excluded.",
+    "EDR local pressure fixture uses bounded static-call search; live BSC estimateGas uses production 15m ceiling."
+  ]
+}

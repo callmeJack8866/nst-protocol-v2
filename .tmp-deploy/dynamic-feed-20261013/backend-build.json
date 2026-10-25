@@ -1,0 +1,12 @@
+{
+  "label": "backend-build",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/dynamic-feed-20261013/backend-build.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "BACKEND_RUNTIME_SCOPE_VERIFIED exactly additive dynamic-only tier read; existing runtime byte-equivalent after stripping additions\n",
+  "stderr": "",
+  "exit": 0
+}

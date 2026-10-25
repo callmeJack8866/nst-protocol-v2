@@ -1,0 +1,361 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 8b76fb9e..4c87eca0 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -41,6 +41,8 @@ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+ import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
++import { CancellationResultCard } from '../components/CancellationResultCard';
++import { parseCancellationResult, readPaidCancellationServiceFee, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+ import { getFeedEngineOrderProfiles, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+@@ -4190,6 +4192,16 @@ export function MyOrders() {
+   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
+   const [seatTopUpsByOrder, setSeatTopUpsByOrder] = useState<Record<number, any>>({});
+   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
++  const [cancelResult, setCancelResult] = useState<CancellationOutcome | null>(null);
++  const [cancelTermsOpen, setCancelTermsOpen] = useState(false);
++  const cancelSubmitInFlight = useRef(false);
++  const cancellationReadVersion = useRef(0);
++  const cancellationSession = useRef('');
++  cancellationSession.current = `${chainId}:${account?.toLowerCase()}`;
++  useEffect(() => {
++    cancellationReadVersion.current += 1;
++    setCancelResult(null); setCancelTermsOpen(false); setCancelTarget(null);
++  }, [account, chainId, provider]);
+   const [confirmSettlementTarget, setConfirmSettlementTarget] = useState<any | null>(null);
+ 
+   const [marginModalOpen, setMarginModalOpen] = useState(false);
+@@ -5546,10 +5558,55 @@ export function MyOrders() {
+     setArbitrationEvidence('');
+   };
+ 
+-  const handleCancelOrder = async () => {
+-    if (!cancelTarget) return;
++  const verifyCancellationResult = async (result: CancellationOutcome) => {
++    const version = ++cancellationReadVersion.current;
++    const session = `${result.context.chainId}:${result.context.wallet.toLowerCase()}`;
++    const current = () => version === cancellationReadVersion.current && cancellationSession.current === session;
++    if (!current()) return;
++    setCancelResult({ ...result, loading: true, feeError: undefined });
++    const update = (patch: Partial<CancellationOutcome>) => {
++      if (current()) setCancelResult(previous => previous?.receipt.hash === result.receipt.hash ? { ...previous, ...patch } : previous);
++    };
++    // Independent evidence reads: a missing fee index must not hide the refund.
++    const decimals = withFeedReadTimeout((async () => {
++      if (Number((await readProvider.getNetwork()).chainId) !== result.context.chainId) throw Error('网络已变化，请重新核验');
++      return Number(await new Contract(result.context.token, ['function decimals() view returns(uint8)'], readProvider).decimals());
++    })(), 8_000).then(value => {
++      if (!Number.isInteger(value) || value < 0 || value > 36) throw Error('USDT 精度读取异常');
++      update({ decimals: value, ...(result.refund ? { refundError: undefined } : {}) });
++    }).catch(error => update({ refundError: error.message || 'USDT 精度待核验' }));
++    const fees = withFeedReadTimeout((async () => {
++      const indexed = await getOrderFunding(result.context.orderId, result.context.chainId, AbortSignal.timeout(4_000)).catch(() => undefined);
++      return readPaidCancellationServiceFee(readProvider, result.context, indexed);
++    })(), 10_000).then(serviceFee => update({ serviceFee })).catch(error => update({ feeError: error.message || '原服务费金额待核验' }));
++    await Promise.all([decimals, fees]);
++    update({ loading: false });
++  };
++
++  const showCancellationResult = (receipt: any, terms: any, kind: CancellationContext['kind'], latest: any, wallet: string, cancelledChain: number) => {
++    if (!receipt || receipt.status !== 1) throw Error('取消交易尚未确认成功，请先查看钱包交易状态');
++    if (cancellationSession.current !== `${cancelledChain}:${wallet.toLowerCase()}`) return;
++    const addresses = getContractAddresses(cancelledChain);
++    const context: CancellationContext = {
++      orderId: Number(terms.orderId), quoteId: kind === 'quote' ? Number(terms.quoteId) : undefined,
++      kind, chainId: cancelledChain, wallet, core: addresses.OptionsCore, vault: addresses.VaultManager, token: addresses.USDT,
++      expectedMargin: BigInt((kind === 'quote' ? latest.marginAmount : kind === 'seller-order' ? latest.currentMargin : latest.buyerCurrentMargin) ?? -1),
++      premiumReserve: kind === 'buyer-rfq' ? BigInt(latest.buyerPremiumReserve ?? -1) : 0n,
++      createdAt: Number(latest.createdAt || 0),
++    };
++    const result: CancellationOutcome = { context, terms: { ...terms }, receipt, loading: true };
++    try { result.refund = parseCancellationResult(receipt, context); }
++    catch (error: any) { result.refundError = error.message || '保证金退款待核验'; }
++    setCancelResult(result); setCancelTermsOpen(false);
++    void verifyCancellationResult(result);
++  };
++
++  const handleCancelOrder = async () => {
++    if (!cancelTarget || cancelSubmitInFlight.current || !account || !chainId) return;
+     const { order, isSellerOrder } = cancelTarget;
+     const orderId = Number(order.orderId);
++    const wallet = account, cancelledChain = chainId;
++    cancelSubmitInFlight.current = true;
+ 
+     try {
+       setWorkingOrderId(orderId);
+@@ -5568,7 +5625,8 @@ export function MyOrders() {
+           refreshOrders();
+           return;
+         }
+-        await cancelQuote(quoteId);
++        const receipt = await cancelQuote(quoteId);
++        showCancellationResult(receipt, { ...order, ...latestQuote, createdAt: order.createdAt, quoteCreatedAt: latestQuote.createdAt, sellerQuotePending: true }, 'quote', latestQuote, wallet, cancelledChain);
+         showToast('success', '报价已取消');
+         setCancelTarget(null);
+         refreshOrders();
+@@ -5583,11 +5641,8 @@ export function MyOrders() {
+         return;
+       }
+ 
+-      if (isSellerOrder) {
+-        await cancelSellerOrder(orderId);
+-      } else {
+-        await cancelBuyerRFQ(orderId);
+-      }
++      const receipt = isSellerOrder ? await cancelSellerOrder(orderId) : await cancelBuyerRFQ(orderId);
++      showCancellationResult(receipt, { ...order, ...latestOrder }, isSellerOrder ? 'seller-order' : 'buyer-rfq', latestOrder, wallet, cancelledChain);
+       showToast('success', '订单已取消');
+       setCancelTarget(null);
+       refreshOrders();
+@@ -5596,6 +5651,7 @@ export function MyOrders() {
+       setCancelTarget(null);
+       refreshOrders();
+     } finally {
++      cancelSubmitInFlight.current = false;
+       setWorkingOrderId(null);
+     }
+   };
+@@ -6120,6 +6176,11 @@ export function MyOrders() {
+           </ActionButton>
+         </div>
+       </SectionCard>
++
++      {cancelResult && cancelResult.context.chainId === chainId && cancelResult.context.wallet.toLowerCase() === account?.toLowerCase() && <>
++        <CancellationResultCard result={cancelResult} onRetry={() => { void verifyCancellationResult(cancelResult); }} onShowTerms={() => setCancelTermsOpen(true)} />
++        <OrderDetailModal open={cancelTermsOpen} order={cancelResult.terms} origin={cancelResult.context.kind === 'buyer-rfq' ? 'buyer' : 'seller'} originalTermsOnly title="取消前原始条款（只读）" onClose={() => setCancelTermsOpen(false)} />
++      </>}
+ 
+       {loading && orders.length === 0 ? (
+         <SectionCard>
+diff --git a/frontend/src/services/cancellationResult.ts b/frontend/src/services/cancellationResult.ts
+new file mode 100644
+index 00000000..7b948bb2
+--- /dev/null
++++ b/frontend/src/services/cancellationResult.ts
+@@ -0,0 +1,91 @@
++import { Interface, formatUnits, toBeHex, zeroPadValue, type Provider, type TransactionReceipt } from 'ethers';
++
++const core = new Interface([
++  'event QuoteCancelled(uint256 indexed orderId,uint256 indexed quoteId,address indexed seller,uint256 timestamp)',
++  'event OrderCancelled(uint256 indexed orderId,uint256 timestamp)',
++  'event QuoteSubmitted(uint256 indexed orderId,uint256 indexed quoteId,address indexed seller,uint256 premiumRate,uint256 timestamp)',
++  'event OrderCreated(uint256 indexed orderId,address indexed creator,bool isBuyerOrder,uint256 timestamp)',
++]);
++const vault = new Interface([
++  'event MarginWithdrawn(address indexed user,address indexed token,uint256 amount,uint256 timestamp)',
++  'event FeeCollected(address indexed token,uint256 amount,string feeType,uint256 timestamp)',
++]);
++const token = new Interface(['event Transfer(address indexed from,address indexed to,uint256 value)']);
++type Receipt = Pick<TransactionReceipt, 'status' | 'hash' | 'to' | 'logs'>;
++export type CancellationContext = {
++  orderId: number; quoteId?: number; kind: 'quote' | 'seller-order' | 'buyer-rfq';
++  chainId: number; wallet: string; core: string; vault: string; token: string;
++  expectedMargin: bigint; premiumReserve: bigint; createdAt: number;
++};
++export type CancellationRefund = { margin: bigint; premium: bigint; total: bigint };
++export type CancellationServiceFee = { amount: bigint; txHash: string };
++export type CancellationOutcome = {
++  context: CancellationContext; terms: Record<string, any>; receipt: Receipt;
++  refund?: CancellationRefund; decimals?: number; serviceFee?: CancellationServiceFee;
++  loading: boolean; refundError?: string; feeError?: string;
++};
++const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
++export const isCancellationHash = (hash: string) => /^0x[0-9a-f]{64}$/i.test(hash);
++export const cancellationAmount = (value: bigint, decimals: number) => formatUnits(value, decimals).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
++function events(receipt: Receipt, address: string, iface: Interface) {
++  return receipt.logs.filter(log => same(log.address, address)).flatMap(log => {
++    try { const event = iface.parseLog(log); return event ? [event] : []; } catch { return []; }
++  });
++}
++function validate(receipt: Receipt, c: CancellationContext) {
++  if (receipt.status !== 1 || !isCancellationHash(receipt.hash) || !receipt.to || !same(receipt.to, c.core)) throw Error('取消交易尚未成功或合约不匹配');
++}
++export function parseCancellationResult(receipt: Receipt, c: CancellationContext): CancellationRefund {
++  validate(receipt, c);
++  if (c.expectedMargin < 0n || c.premiumReserve < 0n) throw Error('取消前保证金或锁定期权费记录缺失，待核验');
++  const decisions = events(receipt, c.core, core).filter(e => ['QuoteCancelled', 'OrderCancelled'].includes(e.name));
++  const event = decisions[0];
++  if (decisions.length !== 1 || Number(event.args.orderId) !== c.orderId
++    || (c.kind === 'quote' ? event.name !== 'QuoteCancelled' || Number(event.args.quoteId) !== c.quoteId || !same(event.args.seller, c.wallet) : event.name !== 'OrderCancelled')) throw Error('取消事件与订单或报价不匹配');
++  const withdrawn = events(receipt, c.vault, vault).filter(e => e.name === 'MarginWithdrawn' && same(e.args.user, c.wallet) && same(e.args.token, c.token)).reduce((n, e) => n + BigInt(e.args.amount), 0n);
++  const transferred = events(receipt, c.token, token).filter(e => same(e.args.from, c.vault) && same(e.args.to, c.wallet)).reduce((n, e) => n + BigInt(e.args.value), 0n);
++  if (events(receipt, c.vault, vault).some(e => e.name === 'FeeCollected' && same(e.args.token, c.token) && BigInt(e.args.amount) > 0n)) throw Error('取消回执存在额外扣费，待核验');
++  if (withdrawn !== transferred || transferred !== c.expectedMargin + c.premiumReserve) throw Error('保证金退款金额与转账记录不一致，待核验');
++  return { margin: c.expectedMargin, premium: c.premiumReserve, total: transferred };
++}
++function isCreation(event: any, c: CancellationContext) {
++  return Number(event.args.orderId) === c.orderId && (c.kind === 'quote'
++    ? event.name === 'QuoteSubmitted' && Number(event.args.quoteId) === c.quoteId && same(event.args.seller, c.wallet)
++    : event.name === 'OrderCreated' && same(event.args.creator, c.wallet) && Boolean(event.args.isBuyerOrder) === (c.kind === 'buyer-rfq'));
++}
++export function parsePaidCancellationServiceFee(receipt: Receipt, c: CancellationContext): CancellationServiceFee {
++  validate(receipt, c);
++  const creations = events(receipt, c.core, core).filter(e => ['OrderCreated', 'QuoteSubmitted'].includes(e.name));
++  if (creations.length !== 1 || !isCreation(creations[0], c)) throw Error('服务费交易与原报价或挂单不匹配');
++  const feeType = c.kind === 'quote' ? 'quote_service_fee' : 'creation_fee';
++  const fees = events(receipt, c.vault, vault).filter(e => e.name === 'FeeCollected' && same(e.args.token, c.token) && e.args.feeType === feeType);
++  const paid = events(receipt, c.token, token).filter(e => same(e.args.from, c.wallet) && same(e.args.to, c.vault)).reduce((n, e) => n + BigInt(e.args.value), 0n);
++  if (fees.length !== 1 || BigInt(fees[0].args.amount) <= 0n || paid < BigInt(fees[0].args.amount)) throw Error('原服务费实际扣款记录待核验');
++  return { amount: BigInt(fees[0].args.amount), txHash: receipt.hash };
++}
++// Prefer an existing validated index entry. Otherwise locate only the creation
++// timestamp's bounded 33-block window, never scan the full log history.
++export async function readPaidCancellationServiceFee(provider: Provider, c: CancellationContext, ledger?: { events: { name: string; source: string; args: Record<string, string>; transactionHash: string }[] }): Promise<CancellationServiceFee> {
++  if (Number((await provider.getNetwork()).chainId) !== c.chainId) throw Error('网络已变化，请重新核验');
++  const indexed = ledger?.events.find(e => e.source === 'core' && isCreation({ ...e, args: { ...e.args, isBuyerOrder: e.args.isBuyerOrder === 'true' } }, c));
++  let hash = indexed?.transactionHash;
++  if (!hash) {
++    if (!Number.isSafeInteger(c.createdAt) || c.createdAt <= 0) throw Error('原报价或挂单创建时间待核验');
++    const latest = await provider.getBlockNumber(); let low = 0, high = latest, reads = 0;
++    while (low < high) {
++      if (++reads > 32) throw Error('原服务费区块定位超出读取限额，请重试');
++      const mid = Math.floor((low + high) / 2), block = await provider.getBlock(mid);
++      if (!block) throw Error('原服务费区块读取失败，请重试');
++      if (block.timestamp < c.createdAt) low = mid + 1; else high = mid;
++    }
++    const name = c.kind === 'quote' ? 'QuoteSubmitted' : 'OrderCreated';
++    const topics = [core.getEvent(name)!.topicHash, zeroPadValue(toBeHex(c.orderId), 32)];
++    if (c.kind === 'quote') topics.push(zeroPadValue(toBeHex(c.quoteId!), 32));
++    const logs = await provider.getLogs({ address: c.core, fromBlock: low, toBlock: Math.min(latest, low + 32), topics });
++    hash = logs.find(log => { try { const e = core.parseLog(log); return e && isCreation(e, c) && Number(e.args.timestamp) === c.createdAt; } catch { return false; } })?.transactionHash;
++  }
++  if (!hash || !isCancellationHash(hash)) throw Error('未读取到原服务费交易，请重试核验');
++  const receipt = await provider.getTransactionReceipt(hash);
++  if (!receipt) throw Error('原服务费交易回执读取失败，请重试');
++  return parsePaidCancellationServiceFee(receipt, c);
++}
+diff --git a/frontend/src/components/CancellationResultCard.tsx b/frontend/src/components/CancellationResultCard.tsx
+new file mode 100644
+index 00000000..dc72f113
+--- /dev/null
++++ b/frontend/src/components/CancellationResultCard.tsx
+@@ -0,0 +1,27 @@
++import { getChainConfig } from '../contracts/config';
++import { cancellationAmount, isCancellationHash, type CancellationOutcome } from '../services/cancellationResult';
++import { ActionButton } from './UI';
++
++export function CancellationResultCard({ result, onRetry, onShowTerms }: {
++  result: CancellationOutcome; onRetry: () => void; onShowTerms: () => void;
++}) {
++  const { context, refund, decimals, serviceFee, receipt } = result;
++  const verified = refund !== undefined && decimals !== undefined;
++  const explorer = getChainConfig(context.chainId).blockExplorer;
++  return <section aria-label="取消结果" className="space-y-3 rounded-xl border border-primary/35 bg-primary/5 p-4">
++    <h2 className="font-semibold">{context.kind === 'quote' ? '报价已取消' : '订单已取消'} · #{context.orderId}{context.quoteId ? ` · 报价 #${context.quoteId}` : ''}</h2>
++    <p role="status" aria-live="polite" className="text-sm font-semibold">
++      {verified ? `保证金已退 ${cancellationAmount(refund.margin, decimals)} USDT` : '取消已确认，保证金退款金额待核验'}
++      {'、'}{serviceFee && decimals !== undefined ? `服务费 ${cancellationAmount(serviceFee.amount, decimals)} USDT 不退` : '原服务费金额待核验'}
++    </p>
++    {verified && refund.premium > 0n && <p className="text-sm">另退回锁定期权费 {cancellationAmount(refund.premium, decimals)} USDT；不计作保证金。</p>}
++    <p className="text-xs text-muted-foreground">金额仅在链上记录核验后展示；服务费为原报价/创建交易已收取费用，不是本次取消再次收取。网络 Gas 单独计算。</p>
++    {isCancellationHash(receipt.hash) && <a className="block break-all text-sm text-primary underline" href={`${explorer}/tx/${receipt.hash}`} target="_blank" rel="noreferrer">查看取消交易：{receipt.hash}</a>}
++    {serviceFee && <a className="block break-all text-xs text-primary underline" href={`${explorer}/tx/${serviceFee.txHash}`} target="_blank" rel="noreferrer">查看原服务费交易</a>}
++    {(result.refundError || result.feeError) && <p role="alert" className="text-xs text-amber-300">{[result.refundError, result.feeError].filter(Boolean).join('；')}。取消交易已确认，请仅重试核验，不要重复取消。</p>}
++    <div className="flex flex-wrap gap-2">
++      <ActionButton size="sm" variant="ghost" onClick={onShowTerms}>查看原始条款</ActionButton>
++      {(!verified || !serviceFee) && <ActionButton size="sm" variant="ghost" onClick={onRetry} disabled={result.loading}>{result.loading ? '正在核验资金记录...' : '重试核验退款与服务费'}</ActionButton>}
++    </div>
++  </section>;
++}
+diff --git a/test/cancellation-result.test.cjs b/test/cancellation-result.test.cjs
+new file mode 100644
+index 00000000..024b9b1a
+--- /dev/null
++++ b/test/cancellation-result.test.cjs
+@@ -0,0 +1,48 @@
++const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),ethers=require('ethers');
++const prefix=process.env.CANCELLATION_SOURCE_PREFIX||'';
++function load(file,overrides={}){const m={exports:{}};const output=ts.transpileModule(fs.readFileSync(prefix+file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;new Function('require','module','exports',output)(name=>overrides[name]||req(name),m,m.exports);return m.exports;}
++const service=load('frontend/src/services/cancellationResult.ts');
++const ui=load('frontend/src/components/CancellationResultCard.tsx',{'../services/cancellationResult':service,'../contracts/config':{getChainConfig:id=>({blockExplorer:id===97?'https://testnet.bscscan.com':'https://bscscan.com'})},'./UI':{ActionButton:props=>React.createElement('button',{onClick:props.onClick,disabled:props.disabled},props.children)}});
++const address=n=>'0x'+n.toString(16).padStart(40,'0'),hash=n=>'0x'+n.toString(16).padStart(64,'0'),unit=ethers.parseEther;
++const context={orderId:216,quoteId:12,kind:'quote',chainId:97,wallet:address(1),core:address(2),vault:address(3),token:address(4),expectedMargin:unit('10'),premiumReserve:0n,createdAt:100};
++const iface=new ethers.Interface(['event QuoteCancelled(uint256 indexed orderId,uint256 indexed quoteId,address indexed seller,uint256 timestamp)','event OrderCancelled(uint256 indexed orderId,uint256 timestamp)','event QuoteSubmitted(uint256 indexed orderId,uint256 indexed quoteId,address indexed seller,uint256 premiumRate,uint256 timestamp)','event OrderCreated(uint256 indexed orderId,address indexed creator,bool isBuyerOrder,uint256 timestamp)','event MarginWithdrawn(address indexed user,address indexed token,uint256 amount,uint256 timestamp)','event FeeCollected(address indexed token,uint256 amount,string feeType,uint256 timestamp)','event Transfer(address indexed from,address indexed to,uint256 value)']);
++const log=(address,name,args)=>({address,...iface.encodeEventLog(iface.getEvent(name),args)});
++const refundLog=(amount=unit('10'),wallet=context.wallet)=>[log(context.vault,'MarginWithdrawn',[wallet,context.token,amount,200]),log(context.token,'Transfer',[context.vault,wallet,amount])];
++const receipt={status:1,hash:hash(10),to:context.core,logs:[...refundLog(),log(context.core,'QuoteCancelled',[216,12,context.wallet,200])]};
++const original={status:1,hash:hash(11),to:context.core,logs:[log(context.token,'Transfer',[context.wallet,context.vault,unit('1')]),log(context.token,'Transfer',[context.wallet,context.vault,unit('10')]),log(context.vault,'FeeCollected',[context.token,unit('1'),'quote_service_fee',100]),log(context.core,'QuoteSubmitted',[216,12,context.wallet,500,100])]};
++const outcome={context,terms:{orderId:216,premiumRate:500},receipt,refund:service.parseCancellationResult(receipt,context),decimals:18,serviceFee:service.parsePaidCancellationServiceFee(original,context),loading:false};
++const render=result=>renderToStaticMarkup(React.createElement(ui.CancellationResultCard,{result,onRetry:()=>{},onShowTerms:()=>{}}));
++
++test('example displays verified 10 USDT refunded, original 1 USDT retained, and both exact transaction links',()=>{const html=render(outcome);for(const text of ['保证金已退 10 USDT','服务费 1 USDT 不退','https://testnet.bscscan.com/tx/'+receipt.hash,'https://testnet.bscscan.com/tx/'+original.hash,'查看原始条款'])assert.ok(html.includes(text),text);});
++test('amounts are not hardcoded and token decimals/precision are retained',()=>{const html=render({...outcome,refund:{margin:12345678n,premium:0n,total:12345678n},decimals:6,serviceFee:{amount:250000n,txHash:hash(11)}});assert.ok(html.includes('保证金已退 12.345678 USDT'));assert.ok(html.includes('服务费 0.25 USDT 不退'));assert.equal(service.cancellationAmount(0n,18),'0');});
++test('seller-order cancellation uses actual current margin, not notional or original margin',()=>{const c={...context,kind:'seller-order',quoteId:undefined,expectedMargin:unit('25')},r={...receipt,logs:[...refundLog(unit('25')),log(context.core,'OrderCancelled',[216,200])]};assert.equal(service.parseCancellationResult(r,c).margin,unit('25'));});
++test('buyer premium reserve is a separate refund, never all called margin',()=>{const c={...context,kind:'buyer-rfq',expectedMargin:unit('2'),premiumReserve:unit('51')},r={...receipt,logs:[...refundLog(unit('53')),log(context.core,'OrderCancelled',[216,200])]};const funds=service.parseCancellationResult(r,c),html=render({...outcome,context:c,refund:funds});assert.equal(funds.total,unit('53'));assert.ok(html.includes('保证金已退 2 USDT'));assert.ok(html.includes('另退回锁定期权费 51 USDT'));assert.ok(!html.includes('保证金已退 53'));});
++test('other wallets, unrelated tokens and forged emitters do not inflate refunds',()=>{const r={...receipt,logs:[...receipt.logs,...refundLog(unit('999'),address(9)),log(address(8),'Transfer',[context.vault,context.wallet,unit('999')]),log(address(9),'MarginWithdrawn',[context.wallet,context.token,unit('999'),200])]};assert.equal(service.parseCancellationResult(r,context).margin,unit('10'));});
++for(const [name,r,c]of [
++ ['failed transaction',{...receipt,status:0},context],['wrong contract',{...receipt,to:address(8)},context],['wrong order',receipt,{...context,orderId:217}],['wrong quote',receipt,{...context,quoteId:13}],['wrong wallet',receipt,{...context,wallet:address(8)}],['missing refund logs',{...receipt,logs:receipt.logs.slice(-1)},context],['missing decision',{...receipt,logs:receipt.logs.slice(0,2)},context],['ambiguous batch',{...receipt,logs:[...receipt.logs,log(context.core,'QuoteCancelled',[217,13,context.wallet,200])]},context],['unknown pre-cancel amount',receipt,{...context,expectedMargin:-1n}],['unexpected fee on cancellation',{...receipt,logs:[...receipt.logs,log(context.vault,'FeeCollected',[context.token,1n,'cancel_fee',200])]},context]
++])test('does not claim money for '+name,()=>assert.throws(()=>service.parseCancellationResult(r,c)));
++test('explicit zero-margin buyer cancellation can prove zero, missing data is not zero',()=>{const c={...context,kind:'buyer-rfq',expectedMargin:0n},r={...receipt,logs:[log(context.core,'OrderCancelled',[216,200])]};assert.equal(service.parseCancellationResult(r,c).margin,0n);assert.throws(()=>service.parseCancellationResult(r,{...c,expectedMargin:-1n}));});
++test('fee comes from the original matching quote, not another re-quote or current fee config',()=>{assert.equal(service.parsePaidCancellationServiceFee(original,context).amount,unit('1'));assert.throws(()=>service.parsePaidCancellationServiceFee(original,{...context,quoteId:13}));assert.throws(()=>service.parsePaidCancellationServiceFee({...original,logs:original.logs.filter(x=>x.address!==context.token)},context));});
++test('creation fee supports seller and buyer identity and ignores other fee types',()=>{for(const kind of ['seller-order','buyer-rfq']){const c={...context,kind},r={...original,logs:[log(context.token,'Transfer',[context.wallet,context.vault,unit('2')]),log(context.vault,'FeeCollected',[context.token,unit('2'),'creation_fee',100]),log(context.core,'OrderCreated',[216,context.wallet,kind==='buyer-rfq',100])]};assert.equal(service.parsePaidCancellationServiceFee(r,c).amount,unit('2'));assert.throws(()=>service.parsePaidCancellationServiceFee(r,{...c,kind:kind==='seller-order'?'buyer-rfq':'seller-order'}));}});
++test('unread amounts stay pending; no zero or success amount inferred from cancellation status',()=>{const html=render({...outcome,refund:undefined,serviceFee:undefined,decimals:undefined,loading:true});assert.ok(html.includes('保证金退款金额待核验'));assert.ok(html.includes('原服务费金额待核验'));assert.ok(!html.includes('保证金已退')&&!html.includes('服务费 1 USDT'));assert.ok(html.includes(receipt.hash));});
++test('retry/terms actions are readonly callbacks; no wallet or cancellation method in result component',()=>{let retry=0,terms=0;const node=ui.CancellationResultCard({result:{...outcome,serviceFee:undefined},onRetry:()=>retry++,onShowTerms:()=>terms++});const buttons=node.props.children.at(-1).props.children;buttons[0].props.onClick();buttons[1].props.onClick();assert.equal(retry,1);assert.equal(terms,1);assert.ok(!fs.readFileSync(prefix+'frontend/src/components/CancellationResultCard.tsx','utf8').includes('cancelQuote('));});
++test('mainnet links use current result network, invalid hashes are never clickable',()=>{assert.ok(render({...outcome,context:{...context,chainId:56}}).includes('https://bscscan.com/tx/'));assert.ok(!render({...outcome,receipt:{...receipt,hash:'javascript:alert(1)'}}).includes('href="https://testnet.bscscan.com/tx/javascript:'));});
++test('bounded original-tx lookup verifies creation receipt, rejects wrong network, and reuses indexed evidence',async()=>{let reads=0,filter;const provider={getNetwork:async()=>({chainId:97n}),getBlockNumber:async()=>100,getBlock:async n=>{reads++;return{timestamp:n};},getLogs:async f=>{filter=f;return[{...original.logs.at(-1),transactionHash:original.hash}]},getTransactionReceipt:async()=>original};const fee=await service.readPaidCancellationServiceFee(provider,context);assert.equal(fee.amount,unit('1'));assert.ok(reads<=32);assert.equal(filter.fromBlock,100);assert.equal(filter.toBlock,100);await assert.rejects(service.readPaidCancellationServiceFee({...provider,getNetwork:async()=>({chainId:56n})},context),/网络/);reads=0;await service.readPaidCancellationServiceFee(provider,context,{events:[{name:'QuoteSubmitted',source:'core',args:{orderId:'216',quoteId:'12',seller:context.wallet},transactionHash:original.hash}]});assert.equal(reads,0);});
++test('real cancellation handler captures all three receipts, holds original terms, guards double submits/session, and retry never cancels again',()=>{const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8');const block=page.slice(page.indexOf('const handleCancelOrder ='),page.indexOf('const handleAcceptQuote ='));assert.ok(block.includes('cancelSubmitInFlight.current'));assert.ok(block.includes('const receipt = await cancelQuote(quoteId)'));assert.ok(block.includes("'quote', latestQuote"));assert.ok(block.includes("isSellerOrder ? 'seller-order' : 'buyer-rfq'"));assert.ok(page.includes('terms: { ...terms }'));assert.ok(page.includes('cancellationSession.current === session'));assert.ok(page.includes('取消前原始条款（只读）'));const retry=page.slice(page.indexOf('const verifyCancellationResult ='),page.indexOf('const showCancellationResult ='));assert.ok(!/cancelQuote\(|cancelSellerOrder\(|cancelBuyerRFQ\(/.test(retry));});
++test('baseline reproduced: receipt discarded and only generic cancellation toast',()=>{const old=fs.readFileSync('.tmp-deploy/cancellation-result-20261018/original/frontend/src/pages/MyOrders.tsx','utf8');assert.ok(old.includes("await cancelQuote(quoteId);\n        showToast('success', '报价已取消');")||old.includes("await cancelQuote(quoteId);\r\n        showToast('success', '报价已取消');"));assert.ok(!old.includes('CancellationResultCard'));console.log('BASELINE_CONFIRMED: confirmed cancellation receipt discarded; no immediate refund/retained-fee/tx result');});
++test('cancelled terms use an opt-in readonly snapshot and do not recalculate the current fee',()=>{const source=fs.readFileSync(prefix+'frontend/src/components/OrderDetailModal.tsx','utf8');const part=source.slice(source.indexOf('{originalTermsOnly ?'),source.indexOf('</Module> : <Module'));assert.ok(part.includes('原始资金条款（非退款凭证）'));assert.ok(part.includes('不按当前配置重算'));assert.ok(!part.includes('sellerPreparedTotal')&&!part.includes('`1 ${currency}`'));assert.ok(source.includes('originalTermsOnly = false'));});
++
++// Execute the real async page verifier with deferred reads to prove that a
++// wallet switch or later result cannot be overwritten by an old response.
++function verifierHarness(){
++ const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8'),source=page.slice(page.indexOf('const verifyCancellationResult ='),page.indexOf('const showCancellationResult ='));
++ const emitted=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
++ let state=outcome,feeResolve;const version={current:0},session={current:`97:${context.wallet.toLowerCase()}`};
++ const deferred=new Promise(resolve=>feeResolve=resolve),provider={getNetwork:async()=>({chainId:97n})};
++ const run=new Function('cancellationReadVersion','cancellationSession','setCancelResult','withFeedReadTimeout','readProvider','Contract','getOrderFunding','readPaidCancellationServiceFee',emitted+';return verifyCancellationResult;')(version,session,v=>{state=typeof v==='function'?v(state):v},p=>p,provider,function(){return{decimals:async()=>18}},async()=>undefined,()=>deferred);
++ return{run,get state(){return state},session,version,feeResolve};
++}
++test('fee read completes independently; account change discards old responses',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});await Promise.resolve();h.session.current='97:another-wallet';h.feeResolve({amount:unit('9'),txHash:hash(90)});await pending;assert.equal(h.state.serviceFee,undefined);});
++test('later read supersedes earlier read without sending another wallet transaction',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});h.version.current++;h.feeResolve({amount:unit('9'),txHash:hash(90)});await pending;assert.equal(h.state.serviceFee,undefined);});
++test('successful readonly verification fills actual fee and finishes loading',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});h.feeResolve({amount:unit('2.5'),txHash:hash(91)});await pending;assert.equal(h.state.serviceFee.amount,unit('2.5'));assert.equal(h.state.loading,false);});
+diff --git a/frontend/src/components/OrderDetailModal.tsx b/frontend/src/components/OrderDetailModal.tsx
+index f1026976..8a365f54 100644
+--- a/frontend/src/components/OrderDetailModal.tsx
++++ b/frontend/src/components/OrderDetailModal.tsx
+@@ -87,6 +87,7 @@ interface OrderDetailModalProps {
+   title?: string;
+   origin?: 'buyer' | 'seller';
+   actions?: ReactNode;
++  originalTermsOnly?: boolean;
+   onClose: () => void;
+ }
+ 
+@@ -247,7 +248,7 @@ const Module = ({ index, title, children }: { index: number; title: string; chil
+   </section>
+ );
+ 
+-export function OrderDetailModal({ open, order, title, origin = 'buyer', actions, onClose }: OrderDetailModalProps) {
++export function OrderDetailModal({ open, order, title, origin = 'buyer', actions, originalTermsOnly = false, onClose }: OrderDetailModalProps) {
+   if (!open || !order) return null;
+ 
+   const currency = currencyLabel(order.settlementCurrency || order.settlementToken, 'USDT');
+@@ -391,7 +392,13 @@ export function OrderDetailModal({ open, order, title, origin = 'buyer', actions
+               <Field label="强平规则" value={liquidationRuleLabel(order.liquidationRule)} />
+             </Module>
+ 
+-            <Module index={5} title={isSellerOrder ? '报价订单确认' : '询价订单确认'}>
++            {originalTermsOnly ? <Module index={5} title="原始资金条款（非退款凭证）">
++              <Field label="名义本金" value={money(order.notionalUSDT, currency)} />
++              <Field label="约定开仓费率" value={percent(order.premiumRate)} />
++              <Field label="约定期权费" value={money(order.premiumAmount, currency)} />
++              <Field label="原始保证金" value={money(order.marginAmount ?? order.initialMargin, currency)} />
++              <Field label="实际退款及服务费" value="以取消结果中的已核验交易记录为准；不按当前配置重算。" wide />
++            </Module> : <Module index={5} title={isSellerOrder ? '报价订单确认' : '询价订单确认'}>
+               <Field label="合约结构" value={structure} />
+               <Field label="方向" value={`${isSellerOrder ? '卖出' : '买入'}${directionLabel(order.direction)}`} />
+               <Field label="名义本金" value={money(order.notionalUSDT, currency)} />
+@@ -402,7 +409,7 @@ export function OrderDetailModal({ open, order, title, origin = 'buyer', actions
+               <Field label="协议费" value={isSellerOrder ? '发布时不由卖方支付' : moneyValue(protocolFeeAmount)} />
+               <Field label={isSellerOrder ? '报价费' : '询价费'} value={`1 ${currency}`} />
+               <Field label="执行规则" value={`提前行权 T+${text(order.exerciseDelay, '1')} / ${feedRuleLabel(order.feedRule)} / ${liquidationRuleLabel(order.liquidationRule)}`} wide />
+-            </Module>
++            </Module>}
+ 
+             {actions ? <div className="pt-1">{actions}</div> : null}
+           </div>

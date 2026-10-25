@@ -1,0 +1,14 @@
+{
+  "label": "typecheck",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "frontend/node_modules/typescript/bin/tsc",
+    "-p",
+    "frontend/tsconfig.app.json",
+    "--noEmit"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "",
+  "stderr": "",
+  "exit": 0
+}

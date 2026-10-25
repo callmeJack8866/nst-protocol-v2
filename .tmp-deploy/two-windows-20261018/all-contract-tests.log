@@ -1,0 +1,34 @@
+Warning: Contract code size is 24623 bytes and exceeds 24576 bytes (a limit introduced in Spurious Dragon). This contract may not be deployable on Mainnet. Consider enabling the optimizer (with a low "runs" value!), turning off revert strings, or using libraries.
+  --> contracts/modules/QuoteModule.sol:21:1:
+   |
+21 | contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
+   | ^ (Relevant source part starts here and spans across multiple lines).
+
+
+Warning: Contract code size is 24623 bytes and exceeds 24576 bytes (a limit introduced in Spurious Dragon). This contract may not be deployable on Mainnet. Consider enabling the optimizer (with a low "runs" value!), turning off revert strings, or using libraries.
+  --> contracts/modules/QuoteModule.sol:21:1:
+   |
+21 | contract QuoteModule is Initializable, AccessControlUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
+   | ^ (Relevant source part starts here and spans across multiple lines).
+
+
+Compiled 3 Solidity files successfully (evm target: shanghai).
+An unexpected error occurred:
+
+Error [ERR_REQUIRE_ESM]: Must use import to load ES Module: F:\Unstandardized_Products\NST\frontend\src\utils\marketLifecycle.ts
+require() of ES modules is not supported.
+require() of F:\Unstandardized_Products\NST\frontend\src\utils\marketLifecycle.ts from F:\Unstandardized_Products\NST\test\MarketLifecycle.test.ts is an ES module file as it is a .ts file whose nearest parent package.json contains "type": "module" which defines all .ts files in that package scope as ES modules.
+Instead change the requiring code to use import(), or remove "type": "module" from F:\Unstandardized_Products\NST\frontend\package.json.
+
+    at createErrRequireEsm (F:\Unstandardized_Products\NST\node_modules\ts-node\dist-raw\node-internal-errors.js:46:15)
+    at assertScriptCanLoadAsCJSImpl (F:\Unstandardized_Products\NST\node_modules\ts-node\dist-raw\node-internal-modules-cjs-loader.js:584:11)
+    at Object.require.extensions.<computed> [as .ts] (F:\Unstandardized_Products\NST\node_modules\ts-node\src\index.ts:1610:5)
+    at Module.load (node:internal/modules/cjs/loader:1481:32)
+    at Module._load (node:internal/modules/cjs/loader:1300:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)
+    at Module.require (node:internal/modules/cjs/loader:1504:12)
+    at require (node:internal/modules/helpers:152:16)
+    at Object.<anonymous> (F:\Unstandardized_Products\NST\test\MarketLifecycle.test.ts:4:1) {
+  code: 'ERR_REQUIRE_ESM'
+}

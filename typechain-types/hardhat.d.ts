@@ -294,6 +294,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.OrderBook__factory>;
     getContractFactory(
+      name: "FeedTierCoreMock",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.FeedTierCoreMock__factory>;
+    getContractFactory(
       name: "IPointsManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IPointsManager__factory>;
@@ -657,6 +661,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.OrderBook>;
     getContractAt(
+      name: "FeedTierCoreMock",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.FeedTierCoreMock>;
+    getContractAt(
       name: "IPointsManager",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -953,6 +962,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.OrderBook>;
     deployContract(
+      name: "FeedTierCoreMock",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.FeedTierCoreMock>;
+    deployContract(
       name: "IPointsManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IPointsManager>;
@@ -1315,6 +1328,11 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.OrderBook>;
+    deployContract(
+      name: "FeedTierCoreMock",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.FeedTierCoreMock>;
     deployContract(
       name: "IPointsManager",
       args: any[],

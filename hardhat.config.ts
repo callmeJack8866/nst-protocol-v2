@@ -13,8 +13,7 @@ const BSCSCAN_API_KEY = process.env.BSCSCAN_API_KEY || "";
 
 const config: HardhatUserConfig = {
   solidity: {
-    version: "0.8.20",
-    settings: {
+    compilers: [{ version: "0.8.20", settings: {
       optimizer: {
         enabled: true,
         runs: 1,
@@ -22,6 +21,31 @@ const config: HardhatUserConfig = {
       viaIR: true,
       metadata: {
         bytecodeHash: "none",
+      },
+    } }],
+    overrides: {
+      "contracts/modules/QuoteModule.sol": {
+        version: "0.8.20",
+        settings: { optimizer: { enabled: true, runs: 1 }, viaIR: true, evmVersion: "shanghai", metadata: { bytecodeHash: "none" } },
+      },
+      "contracts/core/OptionsCore.sol": {
+        version: "0.8.20",
+        settings: { optimizer: { enabled: true, runs: 1 }, viaIR: true, evmVersion: "shanghai", metadata: { bytecodeHash: "none" } },
+      },
+      "contracts/feed/FeedProtocol.sol": {
+        version: "0.8.20",
+        settings: { optimizer: { enabled: true, runs: 1 }, viaIR: true, evmVersion: "shanghai", metadata: { bytecodeHash: "none" } },
+      },
+      // BSC Testnet PUSH0 support is verified by a read-only creation eth_call.
+      // Scope this size reduction to the settlement implementation being upgraded.
+      "contracts/core/OptionsSettlementExerciseV2.sol": {
+        version: "0.8.20",
+        settings: {
+          optimizer: { enabled: true, runs: 1 },
+          viaIR: true,
+          evmVersion: "shanghai",
+          metadata: { bytecodeHash: "none" },
+        },
       },
     },
   },

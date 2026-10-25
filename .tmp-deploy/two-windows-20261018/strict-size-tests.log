@@ -1,0 +1,19 @@
+
+
+  Two-window release bytecode gate
+    √ QuoteModule fits EIP-170 and deploys as immutable implementation (891ms)
+    √ OptionsCore fits EIP-170 and deploys as immutable implementation
+    √ OptionsSettlementExerciseV2 fits EIP-170 and deploys as immutable implementation
+    √ FeedProtocol fits EIP-170 and deploys as immutable implementation
+    √ VolumeBasedFeed fits EIP-170 and deploys as immutable implementation
+    √ InitialTradeCancellation fits EIP-170 and deploys as immutable implementation
+
+  BSC Testnet dynamic 1/1 tier
+    √ keeps old enum values and all three tier configurations unchanged (461ms)
+    √ requires admin, exactly 1/1 and 1 USDT, and BSC Testnet (229ms)
+    √ one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked (173ms)
+    √ rejects unconfigured 1/1 and non-dynamic uses (413ms)
+
+
+  10 passing (2s)
+

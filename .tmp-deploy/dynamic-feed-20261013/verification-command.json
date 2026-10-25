@@ -1,0 +1,12 @@
+{
+  "label": "verification-command",
+  "command": "E:/nodejs/node.exe",
+  "args": [
+    ".tmp-deploy/dynamic-feed-20261013/verification.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "FOUR_ARTIFACT_ROLES_REOPENED_VERIFIED tests=158 guard=3 webAssets=7 rollbackRehearsed=true liveWalletFeed=false\n",
+  "stderr": "",
+  "exit": 0
+}

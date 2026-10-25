@@ -1,0 +1,13 @@
+[
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/dynamic-feed-fees-20261003/rollback-web.ps1"
+    ],
+    "stdout": "UPLOAD_OK\nREMOTE_ROLLBACK_PREFLIGHT_OK /opt/nst/app/frontend.backup-20261003-204829 e1aebec43d7f19dd0550046394058b98e568c8ee57e53ffe16c0cac3aae6f696\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

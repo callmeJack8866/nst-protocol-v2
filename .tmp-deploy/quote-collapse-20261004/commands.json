@@ -1,0 +1,234 @@
+[
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/quote-collapse.test.cjs",
+      "test/quote-condition-design.test.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (7.2011ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (0.6071ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.2577ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.127ms)\n✔ seller trade information owns its collapse button and price-decision controls (1.2265ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (0.5249ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (2.0672ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (2.2538ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (5.8868ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.2803ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.2392ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.2682ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.2481ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.2897ms)\n✔ confirmed status 1: exact result and library icon (0.7983ms)\n✔ confirmed status 2: exact result and library icon (0.3003ms)\n✔ both buyer and seller share identical row frame, metrics and status (1.3175ms)\n✔ selected quote border and single four-column trade panel (3.6551ms)\n✔ page integration preserves gating, details, and conditional trade information (2.415ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (2.2625ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 418.4195\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/quote-collapse.test.cjs",
+      "test/quote-condition-design.test.cjs"
+    ],
+    "env": {
+      "QUOTE_SOURCE_PREFIX": ".tmp-deploy/quote-collapse-20261004/stage/"
+    },
+    "stdout": "BASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (7.2697ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (0.6733ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.3232ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.1311ms)\n✔ seller trade information owns its collapse button and price-decision controls (1.177ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (0.5055ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (2.1727ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (3.8409ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (5.8763ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.2395ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.233ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.2436ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.2582ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.2621ms)\n✔ confirmed status 1: exact result and library icon (0.7354ms)\n✔ confirmed status 2: exact result and library icon (0.294ms)\n✔ both buyer and seller share identical row frame, metrics and status (1.3188ms)\n✔ selected quote border and single four-column trade panel (2.6575ms)\n✔ page integration preserves gating, details, and conditional trade information (2.2598ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (1.9136ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 423.2467\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/order-history-routing.test.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_CONFIRMED: cancelled quoteStatus=4 parent=QUOTING quote=true history=false\nHISTORY_ROUTING_VERIFIED: quote=1 history=3 all=4; cancelled/expired/archived excluded from active quote\n✔ baseline reproduces cancelled seller quote still appearing in quotes, not history (72.0018ms)\n✔ cancelled quote -> history, not pre-trade, retained in all (0.3603ms)\n✔ expired quote -> history, not pre-trade, retained in all (0.0999ms)\n✔ rejected quote -> history, not pre-trade, retained in all (0.0964ms)\n✔ pending quote whose deadline passed -> history, not pre-trade, retained in all (0.1087ms)\n✔ exact quote deadline -> history, not pre-trade, retained in all (0.0954ms)\n✔ archived quote -> history, not pre-trade, retained in all (0.0963ms)\n✔ cancelled parent -> history, not pre-trade, retained in all (0.067ms)\n✔ expired parent window -> history, not pre-trade, retained in all (0.088ms)\n✔ cancelled quote while parent awaits another seller -> history, not pre-trade, retained in all (0.1451ms)\n✔ rejected quote while another seller holds -> history, not pre-trade, retained in all (0.0703ms)\n✔ active seller quote remains in quote until its exact deadline (0.0956ms)\n✔ expired and cancelled public seller orders route to history (0.142ms)\n✔ expired and cancelled buyer inquiries route to history (0.1233ms)\n✔ rejecting one quote leaves unexpired buyer RFQ in inquiry (0.127ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 2 (0.1001ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 3 (0.0486ms)\n✔ live position not archived by stale listing/quote deadline: 4 (0.0955ms)\n✔ live position not archived by stale listing/quote deadline: 5 (0.0652ms)\n✔ settled/arbitration/pending settlement retain their existing tabs (0.1153ms)\n✔ BigInt status and fresh replacement quote use their own state (0.1146ms)\n✔ selected in-flight trade cannot be hidden by stale archive metadata (0.1343ms)\n✔ list and unread badges share classification; archived history is not hidden again (2.4003ms)\nℹ tests 23\nℹ suites 0\nℹ pass 23\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 624.3055\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/order-history-routing.test.cjs"
+    ],
+    "env": {
+      "HISTORY_SOURCE_PREFIX": ".tmp-deploy/quote-collapse-20261004/stage/",
+      "HISTORY_LIVE_FILE": ".tmp-deploy/order-history-routing-20261004/live-orders.json"
+    },
+    "stdout": "BASELINE_CONFIRMED: cancelled quoteStatus=4 parent=QUOTING quote=true history=false\nLIVE_ORDER_CLASSIFIED order=206 quoteId=107 quoteStatus=4 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=108 quoteStatus=4 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=109 quoteStatus=4 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=110 quoteStatus=0 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=111 quoteStatus=4 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=112 quoteStatus=0 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=206 quoteId=113 quoteStatus=4 parent=1 quote=false history=true all=true\nLIVE_ORDER_CLASSIFIED order=217 quoteId=125 quoteStatus=4 parent=0 quote=false history=true all=true\nHISTORY_ROUTING_VERIFIED: quote=1 history=3 all=4; cancelled/expired/archived excluded from active quote\n✔ baseline reproduces cancelled seller quote still appearing in quotes, not history (75.2835ms)\n✔ cancelled quote -> history, not pre-trade, retained in all (0.3871ms)\n✔ expired quote -> history, not pre-trade, retained in all (0.1097ms)\n✔ rejected quote -> history, not pre-trade, retained in all (0.1038ms)\n✔ pending quote whose deadline passed -> history, not pre-trade, retained in all (0.096ms)\n✔ exact quote deadline -> history, not pre-trade, retained in all (0.084ms)\n✔ archived quote -> history, not pre-trade, retained in all (0.0869ms)\n✔ cancelled parent -> history, not pre-trade, retained in all (0.0676ms)\n✔ expired parent window -> history, not pre-trade, retained in all (0.0944ms)\n✔ cancelled quote while parent awaits another seller -> history, not pre-trade, retained in all (0.1526ms)\n✔ rejected quote while another seller holds -> history, not pre-trade, retained in all (0.1104ms)\n✔ active seller quote remains in quote until its exact deadline (0.1227ms)\n✔ expired and cancelled public seller orders route to history (0.1669ms)\n✔ expired and cancelled buyer inquiries route to history (0.1311ms)\n✔ rejecting one quote leaves unexpired buyer RFQ in inquiry (0.1234ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 2 (0.0918ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 3 (0.0508ms)\n✔ live position not archived by stale listing/quote deadline: 4 (0.1062ms)\n✔ live position not archived by stale listing/quote deadline: 5 (0.0717ms)\n✔ settled/arbitration/pending settlement retain their existing tabs (0.1213ms)\n✔ BigInt status and fresh replacement quote use their own state (0.1513ms)\n✔ selected in-flight trade cannot be hidden by stale archive metadata (0.0951ms)\n✔ captured #206 and #217 cancelled quote records classify from actual chain states (0.8113ms)\n✔ list and unread badges share classification; archived history is not hidden again (2.21ms)\nℹ tests 24\nℹ suites 0\nℹ pass 24\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 643.9494\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-feed-payment.test.cjs"
+    ],
+    "env": {},
+    "stdout": "BASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (2.983ms)\n✔ fee is read live, never assumed zero when RPC fails (2.5851ms)\n✔ token identity mismatch blocks quote (0.6011ms)\n✔ fee changes require new confirmation before wallet (2.4795ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (8.0432ms)\n✔ existing allowance does not request another approval (3.6997ms)\n✔ fee changes after approval stop before charging (0.9199ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (1.6046ms)\n✔ broadcast timeout preserves tx hash and pending stage (2.685ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (5.6475ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (3.5564ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (2.6173ms)\n✔ read timeout is explicit and never requests a wallet (4.8097ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (162.1335ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (2.4392ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 682.4886\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-risk-ui.test.cjs"
+    ],
+    "env": {},
+    "stdout": "✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (3.1219ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (0.7022ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.2943ms)\n✔ risk reads time out and can be retried; late completion does not become current data (3.3469ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (26.8919ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (4.0839ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (2.8286ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (7.8355ms)\n✔ latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button (4.3123ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (0.5366ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 797.0536\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "test/option-buyer-margin.test.cjs"
+    ],
+    "env": {},
+    "stdout": "{\n  \"sourcePath\": \"frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/marginActions.test.ts",
+      "frontend/src/utils/holdingPnl.test.ts",
+      "test/margin-risk-calculation.test.mjs",
+      "test/seller-order-sync.test.mjs",
+      "test/quote-selection-lifecycle.test.mjs",
+      "test/order-progress.test.mjs",
+      "test/my-order-tab-routing.test.mjs"
+    ],
+    "env": {},
+    "stdout": "✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.5224ms)\n✔ seller pending premium is income; buyer fees are not charged to seller (0.3399ms)\n✔ release proves buyer payment, but not seller wallet arrival (0.1992ms)\n✔ confirmed premium receipt, not order status, proves seller collected it (0.1862ms)\n✔ partial release and collection expose actual components without double counting (0.1739ms)\n✔ feed and margin records are separate and never enter order PnL (1.5663ms)\n✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.2657ms)\n✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.2604ms)\n✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.21ms)\n✔ impossible premium accounting stays unverified (0.1881ms)\n✔ cancelled refund clears premium obligation while fees and penalty remain distinct (0.2247ms)\n✔ settled net uses actual wallet flows, not collateral-inclusive payout as profit (0.2138ms)\n✔ normal and margin-call sellers can add without waiting for the reader (0.8236ms)\n✔ option buyers have no margin account, including stale reader allowances (0.1544ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.1568ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1368ms)\n▶ holding margin risk calculation\n  ✔ keeps reader basis points as raw integers instead of 18-decimal token amounts (0.6434ms)\n  ✔ calculates all thresholds from the same fixed 1,000/100/5%/1% case (0.2146ms)\n✔ holding margin risk calculation (1.6876ms)\n▶ MyOrders pre-trade role routing\n  ✔ keeps every buyer RFQ phase in the buyer-only inquiry tab (0.726ms)\n  ✔ routes public seller orders and seller quotes to the seller-only quote tab (0.1683ms)\n  ✔ stops using pre-trade tabs after the order enters holding (0.1502ms)\n  ✔ does not expose another wallet role in either pre-trade tab (0.1336ms)\n✔ MyOrders pre-trade role routing (2.103ms)\n▶ order progress and wallet-specific next action\n  ✔ times initial feed from on-chain buyer acceptance, not the Feed task timestamp (0.9485ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.1407ms)\n  ✔ has no separate seller-confirmation deadline after a successful initial feed (0.2257ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.1601ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.1227ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.1726ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (0.1475ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (1.0646ms)\n  ✔ covers every actual chain status for both wallets (0.3246ms)\n✔ order progress and wallet-specific next action (4.4573ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (0.9053ms)\n  ✔ keeps all active quotes actionable before selection (0.2009ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (0.1877ms)\n  ✔ restores an active alternative when the order returns to quoting (0.1139ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.1612ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.1545ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.1562ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.1061ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.1177ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.1896ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.0867ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.0612ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.0845ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.0471ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.0969ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.0926ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.0566ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.3281ms)\n  ✔ does not describe an active but expired alternative as waiting (0.119ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.1553ms)\n✔ buyer quote selection lifecycle (5.4627ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (1.2132ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.1758ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.2321ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.1807ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.1497ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.169ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (0.1782ms)\n✔ seller holding order synchronization (3.2768ms)\nℹ tests 58\nℹ suites 5\nℹ pass 58\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 364.9091\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      "frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 305 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-2vbgx2um.css            94.66 kB │ gzip:  15.47 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CcAUAymQ.js          1,227.07 kB │ gzip: 364.16 kB\n✓ built in 3.13s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "E:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+      "--prefix",
+      ".tmp-deploy/quote-collapse-20261004/stage/frontend",
+      "run",
+      "build"
+    ],
+    "env": {},
+    "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 302 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-B2EjseF1.css            91.90 kB │ gzip:  15.11 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-BH8uEP_7.js          1,221.17 kB │ gzip: 362.08 kB\n✓ built in 2.95s\n",
+    "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--check",
+      "--directory=.tmp-deploy/quote-collapse-20261004/patch-rehearsal",
+      ".tmp-deploy/quote-collapse-20261004/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "git",
+    "args": [
+      "apply",
+      "--directory=.tmp-deploy/quote-collapse-20261004/patch-rehearsal",
+      ".tmp-deploy/quote-collapse-20261004/change.patch"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/quote-collapse-20261004/frontend.tgz",
+      "-C",
+      ".tmp-deploy/quote-collapse-20261004/stage/frontend/dist",
+      "."
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/quote-collapse-20261004/frontend.tgz"
+    ],
+    "env": {},
+    "stdout": "./\r\n./assets/\r\n./index.html\r\n./vite.svg\r\n./assets/index-B2EjseF1.css\r\n./assets/index-BH8uEP_7.js\r\n./assets/PhCaretDown-ddSjwcwm.js\r\n./assets/PhCheckCircle-C_i-3asS.js\r\n./assets/PhXCircle-DhIu27cf.js\r\n./assets/property-CnFDNXw5.js\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-czf",
+      ".tmp-deploy/quote-collapse-20261004/modified.tgz",
+      "frontend/src/pages/MyOrders.tsx",
+      "frontend/src/components/QuoteConditionRow.tsx",
+      "frontend/src/components/quoteConditions.css",
+      "test/quote-condition-design.test.cjs",
+      "design-qa.md",
+      "test/quote-collapse.test.cjs"
+    ],
+    "env": {},
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-tzf",
+      ".tmp-deploy/quote-collapse-20261004/modified.tgz"
+    ],
+    "env": {},
+    "stdout": "frontend/src/pages/MyOrders.tsx\r\nfrontend/src/components/QuoteConditionRow.tsx\r\nfrontend/src/components/quoteConditions.css\r\ntest/quote-condition-design.test.cjs\r\ndesign-qa.md\r\ntest/quote-collapse.test.cjs\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/quote-collapse-20261004/rollback.ps1",
+      "-Sandbox"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_VERIFIED: original dirty files restored; task additions removed; other work preserved\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell",
+    "args": [
+      "-NoProfile",
+      "-File",
+      ".tmp-deploy/quote-collapse-20261004/rollback.ps1"
+    ],
+    "env": {},
+    "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+    "stderr": "",
+    "exit": 0
+  }
+]

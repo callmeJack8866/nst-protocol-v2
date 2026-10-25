@@ -1,0 +1,16 @@
+{
+  "label": "refusal-e2e",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "test",
+    "test/MarginRiskChain.test.ts",
+    "--no-compile",
+    "--grep",
+    "separates the existing initial Feed"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "\n\n  MarginRiskChain — 动态喂价→追保→强平\n    Initial feed timeout phase separation\nINITIAL_REFUSAL_FUNDS_OK margin=10 rejectionFee=0.15 refund=9.85 initialServiceBuyer=1.5 initialServiceSeller=1.5 duplicateCharge=0\n      √ separates the existing initial Feed service fee from the 1.5% seller rejection charge (1891ms)\n\n\n  1 passing (2s)\n\n",
+  "stderr": "",
+  "exitStatus": 0
+}

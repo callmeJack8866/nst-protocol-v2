@@ -1,0 +1,18 @@
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Initial feed timeout phase separation
+      1) ignores a stale initial failure after a valid price callback
+
+
+  0 passing (1s)
+  1 failing
+
+  1) MarginRiskChain — 动态喂价→追保→强平
+       Initial feed timeout phase separation
+         ignores a stale initial failure after a valid price callback:
+     AssertionError: Expected transaction to be reverted with custom error 'InvalidStatus', but it didn't revert
+      at async Context.<anonymous> (.tmp-deploy\initial-feed-timeout-20261003\stale-baseline.test.ts:346:13)
+
+
+

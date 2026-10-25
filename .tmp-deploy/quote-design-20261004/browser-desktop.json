@@ -1,0 +1,36 @@
+{
+  "decision": [
+    "已拒绝 · 已失效",
+    "已接受 · 已锁定"
+  ],
+  "icons": [
+    {
+      "name": "PH-CARET-DOWN",
+      "svgReady": true
+    },
+    {
+      "name": "PH-X-CIRCLE",
+      "svgReady": true
+    },
+    {
+      "name": "PH-CHECK-CIRCLE",
+      "svgReady": true
+    }
+  ],
+  "rows": [
+    {
+      "border": "1px",
+      "radius": "7px"
+    },
+    {
+      "border": "1px",
+      "radius": "7px"
+    }
+  ],
+  "scrollWidth": 850,
+  "tradePanels": 1,
+  "viewport": {
+    "height": 523,
+    "width": 865
+  }
+}

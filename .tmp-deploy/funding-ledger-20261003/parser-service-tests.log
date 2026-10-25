@@ -1,0 +1,25 @@
+✔ creation fee payer is actual order creator, not the connected viewer (9.3947ms)
+✔ seller quote fee comes from submitted quote seller, including repeated quote history (1.8231ms)
+✔ actual locked trading fee is recorded without fabricating a new wallet transfer (1.5243ms)
+✔ pool release without wallet transfer does not mean seller received premium (2.6453ms)
+✔ seat payout to a designated receiving wallet retains actual receiver and seller beneficiary (2.8543ms)
+✔ premium receipt is only 51 within 151 collateral-inclusive payout (1.816ms)
+✔ two business order ids in one receipt fail closed rather than allocate all fees twice (2.1272ms)
+✔ logs emitted by an unrelated address cannot prove premium wallet arrival (1.3723ms)
+✔ initial cancellation proves premium refund separately from seller collateral and penalty (1.7113ms)
+✔ feed fees follow actual USDT transfers; not fee tiers or number of requests (1.6866ms)
+✔ unsupported fee payer remains an explicit unresolved coverage issue (0.7839ms)
+✔ API returns syncing immediately; persisted complete coverage requires observed creation event (9.1399ms)
+NST funding order 213 sync: NETWORK_ERROR
+✔ fresh repeated refresh reads cache rather than rescanning (0.6232ms)
+NST funding order 213 sync: NETWORK_ERROR
+✔ RPC failure does not advance cursor or erase confirmed historical rows (4.7676ms)
+✔ invalid order ids and another chain fail before enqueueing (0.5019ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 379.3354

@@ -1,0 +1,17 @@
+{
+  "command": "powershell.exe",
+  "args": [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    ".tmp-deploy/cancellation-result-20261018/rollback.ps1"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "inputs": {
+    "CANCELLATION_SOURCE_PREFIX": ""
+  },
+  "stdout": "LOCAL_ROLLBACK_PREFLIGHT_OK\r\n",
+  "stderr": "",
+  "exit": 0
+}

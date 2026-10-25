@@ -1,0 +1,771 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 40f9e0ba..73c1c32f 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -2,6 +2,7 @@
+ import { useCallback, useRef } from 'react';
+ import { getMarginCountdown } from '../utils/marginCountdown';
+ import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
++import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, withRiskReadTimeout, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+@@ -1169,35 +1170,6 @@ function calculatePnL(order: any, view: 'buyer' | 'seller', feeRecords: HoldingF
+   return { floating, net, positive: net >= 0, verified: funds.verified };
+ }
+ 
+-type HoldingRiskStatus = 'normal' | 'margin_call' | 'pending_feed_confirm' | 'margin_call_timeout' | 'liquidation' | 'locked';
+-
+-type HoldingRiskSnapshot = {
+-  buyerSide: boolean;
+-  riskStatus: HoldingRiskStatus;
+-  currentMargin: any;
+-  initialMargin: any;
+-  addedMargin: any;
+-  currentMarginRateBp: any;
+-  marginCallRateBp: any;
+-  liquidationRateBp: any;
+-  marginCallDeadline: any;
+-  requiredToMarginCallLine: any;
+-  withdrawableMargin: any;
+-  canDynamicFeed: boolean;
+-  canWithdrawMargin: boolean;
+-  canAddMargin: boolean;
+-  needDynamicFeedConfirm: boolean;
+-  buttonStatus: string;
+-  lastFeedTime: any;
+-  lastFeedStatus: string;
+-  isTradingSession: boolean;
+-  premiumFeeAmount: any;
+-  releasedPremiumAmount: any;
+-  overnightRateBp: any;
+-  latestFeedFeeAmount: any;
+-  feeDetailsStatus: string;
+-};
+-
+ type HoldingSideSnapshot = {
+   side: 'buyer' | 'seller';
+   riskStatus: HoldingRiskStatus;
+@@ -1229,6 +1201,7 @@ type HoldingSideSnapshot = {
+   marginCallAmount: number;
+   liquidationAmount: number;
+   distanceToLiquidationAmount: number;
++  minimumAdditionalMarginAmount: number;
+   deadline: number;
+ };
+ 
+@@ -1238,6 +1211,7 @@ type HoldingSnapshot = {
+   status: HoldingRiskStatus;
+   statusText: string;
+   statusHint: string;
++  riskReadError?: string;
+   sellerFinalFeedGraceDeadline: number;
+   sellerFinalFeedGraceActive: boolean;
+   sellerFinalFeedGraceExpired: boolean;
+@@ -1353,58 +1327,6 @@ const emptySettlementConfirmation: SettlementConfirmationView = {
+   configured: false,
+ };
+ 
+-function readResultField(value: any, key: string, index: number) {
+-  if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+-  if (typeof value?.getValue === 'function') {
+-    try {
+-      const named = value.getValue(key);
+-      if (named !== undefined && named !== null) return named;
+-    } catch {
+-      // Older ethers Result variants may only expose tuple indexes.
+-    }
+-  }
+-  return value?.[index];
+-}
+-
+-function getHoldingRiskStatusFromCode(value: any): HoldingRiskStatus {
+-  const status = Number(value || 0);
+-  if (status === 1) return 'margin_call';
+-  if (status === 2) return 'pending_feed_confirm';
+-  if (status === 3) return 'margin_call_timeout';
+-  if (status === 4) return 'liquidation';
+-  if (status === 5) return 'locked';
+-  return 'normal';
+-}
+-
+-function normalizeRiskSnapshot(value: any): HoldingRiskSnapshot {
+-  return {
+-    buyerSide: Boolean(readResultField(value, 'buyerSide', 0)),
+-    riskStatus: getHoldingRiskStatusFromCode(readResultField(value, 'riskStatus', 1)),
+-    currentMargin: readResultField(value, 'currentMargin', 2) || 0,
+-    initialMargin: readResultField(value, 'initialMargin', 3) || 0,
+-    addedMargin: readResultField(value, 'addedMargin', 4) || 0,
+-    currentMarginRateBp: readResultField(value, 'currentMarginRateBp', 5) || 0,
+-    marginCallRateBp: readResultField(value, 'marginCallRateBp', 6) || 0,
+-    liquidationRateBp: readResultField(value, 'liquidationRateBp', 7) || 0,
+-    marginCallDeadline: readResultField(value, 'marginCallDeadline', 8) || 0,
+-    requiredToMarginCallLine: readResultField(value, 'requiredToMarginCallLine', 9) || 0,
+-    withdrawableMargin: readResultField(value, 'withdrawableMargin', 10) || 0,
+-    canDynamicFeed: Boolean(readResultField(value, 'canDynamicFeed', 11)),
+-    canWithdrawMargin: Boolean(readResultField(value, 'canWithdrawMargin', 12)),
+-    canAddMargin: Boolean(readResultField(value, 'canAddMargin', 13)),
+-    needDynamicFeedConfirm: Boolean(readResultField(value, 'needDynamicFeedConfirm', 14)),
+-    buttonStatus: String(readResultField(value, 'buttonStatus', 15) || ''),
+-    lastFeedTime: readResultField(value, 'lastFeedTime', 16) || 0,
+-    lastFeedStatus: String(readResultField(value, 'lastFeedStatus', 17) || ''),
+-    isTradingSession: Boolean(readResultField(value, 'isTradingSession', 18)),
+-    premiumFeeAmount: readResultField(value, 'premiumFeeAmount', 19) || 0,
+-    releasedPremiumAmount: readResultField(value, 'releasedPremiumAmount', 20) || 0,
+-    overnightRateBp: readResultField(value, 'overnightRateBp', 21) || 0,
+-    latestFeedFeeAmount: readResultField(value, 'latestFeedFeeAmount', 22) || 0,
+-    feeDetailsStatus: String(readResultField(value, 'feeDetailsStatus', 23) || ''),
+-  };
+-}
+-
+ function calcWithdrawnMarginFromRecords(marginRecords: HoldingMarginRecord[], side: 'buyer' | 'seller') {
+   const withdrawn = marginRecords
+     .filter((record) => {
+@@ -1611,22 +1533,8 @@ function getHoldingRiskStatus(order: any, status: number, side: 'buyer' | 'selle
+     return 'locked';
+   }
+ 
+-  const currentMargin = getRiskAdjustedMarginAmount(order, side);
+-  const marginRate = Number(side === 'buyer' ? order.buyerMaintenanceMarginRate : order.sellerMaintenanceMarginRate || order.minMarginRate || 0);
+-  const liquidationRate = Number(side === 'buyer' ? order.buyerLiquidationMarginRate : order.sellerLiquidationMarginRate || 0);
+-  const currentRate = toNumber(order.notionalUSDT) ? (toNumber(currentMargin) / toNumber(order.notionalUSDT)) * 10000 : 0;
+-  const marginCallSide = Number(order.marginCallSide || 0);
+-  const deadlineApplies = side === 'buyer'
+-    ? marginCallSide === 2
+-    : marginCallSide === 1 || (marginCallSide === 0 && Number(order.marginCallDeadline || 0) > 0);
+-  const deadline = deadlineApplies ? Number(order.marginCallDeadline || 0) : 0;
+-  const now = Math.floor(Date.now() / 1000);
+-
+-  if (liquidationRate > 0 && currentRate <= liquidationRate) return 'liquidation';
+-  if (deadline > 0 && now > deadline) return 'margin_call_timeout';
+-  if (deadline > 0 && currentRate >= marginRate) return 'pending_feed_confirm';
+-  if (marginRate > 0 && currentRate < marginRate) return 'margin_call';
+-  return 'normal';
++  // A failed Reader call is not evidence of a normal or topped-up account.
++  return hasMarginAccount(Number(order.contractStructure || 0), side) ? 'unknown' : 'normal';
+ }
+ 
+ function normalizeFeedRecord(request: any): HoldingFeedRecord {
+@@ -2090,7 +1998,9 @@ function getRiskStatusText(status: HoldingRiskStatus) {
+     case 'margin_call':
+       return '追保中';
+     case 'pending_feed_confirm':
+-      return '已追加，待动态喂价确认';
++      return '达到追保线，待动态喂价确认';
++    case 'unknown':
++      return '风险状态待核实';
+     case 'margin_call_timeout':
+       return '追保超时';
+     case 'liquidation':
+@@ -2157,7 +2067,7 @@ function buildHoldingSideSnapshot(
+     countdown: deadline > 0 ? formatCountdownToTimestamp(deadline, Math.floor(Date.now() / 1000)) : '--',
+     requiredToMarginCallLine:
+       riskStatus === 'margin_call' || riskStatus === 'margin_call_timeout'
+-        ? (riskSnapshot && riskStatus !== 'margin_call_timeout' ? formatMoney(riskSnapshot.requiredToMarginCallLine) : calcRequiredToLine(order, getRiskAdjustedMarginAmount(order, side), marginCallRate))
++        ? (riskSnapshot && riskStatus !== 'margin_call_timeout' ? formatUsdtAmount(toNumber(riskSnapshot.requiredToMarginCallLine)) : calcRequiredToLine(order, getRiskAdjustedMarginAmount(order, side), marginCallRate))
+         : riskStatus === 'pending_feed_confirm' ? '待动态喂价确认' : '--',
+     withdrawableMargin: riskStatus === 'normal' ? formatMoney(withdrawableAmount) : '$0',
+     notionalAmount: marginRiskMetrics.notionalAmount,
+@@ -2173,6 +2083,7 @@ function buildHoldingSideSnapshot(
+     marginCallAmount: marginRiskMetrics.marginCallAmount,
+     liquidationAmount: marginRiskMetrics.liquidationAmount,
+     distanceToLiquidationAmount: marginRiskMetrics.distanceToLiquidationAmount,
++    minimumAdditionalMarginAmount: toNumber(order.notionalUSDT) * Number(side === 'buyer' ? order.buyerAdditionalMarginRate || 0 : order.sellerAdditionalMarginRate || 0) / 10000,
+     deadline,
+   };
+ }
+@@ -2185,12 +2096,13 @@ function buildHoldingSnapshot(
+   feedRecords: HoldingFeedRecord[] = [],
+   marginRecords: HoldingMarginRecord[] = [],
+   feeRecords: HoldingFeeRecord[] = [],
+-  riskSnapshots?: { buyer?: HoldingRiskSnapshot; seller?: HoldingRiskSnapshot },
++  riskSnapshots?: HoldingRiskRead,
+   sellerFinalFeedGraceDeadline = 0,
+   closingFeedDeadlineSeconds = DEFAULT_CLOSING_FEED_DEADLINE_SECONDS,
+   currentTime = Math.floor(Date.now() / 1000)
+ ): HoldingSnapshot {
+   const viewerSide = getOrderSide(order, account);
++  riskSnapshots = selectCurrentRiskRead(order, riskSnapshots);
+   const viewerRiskSnapshot = viewerSide === 'buyer' ? riskSnapshots?.buyer : riskSnapshots?.seller;
+   const myRisk = viewerRiskSnapshot?.riskStatus ?? getHoldingRiskStatus(order, status, viewerSide);
+   const counterSide = viewerSide === 'buyer' ? 'seller' : 'buyer';
+@@ -2222,17 +2134,18 @@ function buildHoldingSnapshot(
+     : `追加按链上持仓状态校验；提取等待 reader 确认`;
+ 
+   const hint =
+-    myRisk === 'margin_call'
++    riskSnapshots.error ? '风险数据读取未完成，请重新读取；暂不推断正常或已补款。'
++    : myRisk === 'margin_call'
+       ? '已触发追保线，请在倒计时内追加保证金，并发起动态喂价确认。'
+       : myRisk === 'pending_feed_confirm'
+-        ? '保证金已追加，但风险状态尚未更新，请发起动态喂价重新计算。'
++        ? '风险保证金已达到追保线，请发起动态喂价确认；原倒计时保持不变。'
+         : myRisk === 'margin_call_timeout'
+           ? '追保倒计时已结束，追加和提取保证金已关闭，对方可选择进入行权流程。'
+           : myRisk === 'liquidation'
+             ? '当前保证金率触发强平线，追加和提取保证金已关闭，对方可选择进入行权流程。'
+             : isLocked
+               ? '订单已进入行权、待结算、仲裁或结算状态，保证金操作已关闭。'
+-              : '保证金状态正常。';
++              : myRisk === 'unknown' ? '风险数据读取未完成，请重试；暂不推断正常或已补款。' : '保证金状态正常。';
+   const mySideSnapshot = buildHoldingSideSnapshot(order, viewerSide, '我方', myRisk, viewerRiskSnapshot, marginRecords);
+   const counterSideSnapshot = buildHoldingSideSnapshot(order, counterSide, '对方', counterRisk, counterRiskSnapshot, marginRecords);
+   const latestFeed = getLatestFeedRecord(feedRecords);
+@@ -2255,6 +2168,7 @@ function buildHoldingSnapshot(
+     status: myRisk,
+     statusText: riskStatusText,
+     statusHint: hint,
++    riskReadError: riskSnapshots.error,
+     sellerFinalFeedGraceDeadline,
+     sellerFinalFeedGraceActive: finalGraceActive,
+     sellerFinalFeedGraceExpired: finalGraceExpired,
+@@ -2457,6 +2371,16 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
+       </div>
+     );
+   }
++  if (snapshot.riskStatus === 'unknown') {
++    return (
++      <div className="rounded-lg border border-orange-400/30 bg-orange-400/5 p-4">
++        <div className="font-semibold">{snapshot.identityLabel}保证金（{snapshot.roleLabel}）</div>
++        <div className="mt-3 text-orange-200">风险状态待核实</div>
++        <SnapshotLine label="已锁定保证金（订单记录）" value={formatUsdtAmount(snapshot.currentMarginAmount)} />
++        <p className="mt-2 text-xs text-muted-foreground">尚未取得有效的链上风险比率，不显示正常或已补款状态。</p>
++      </div>
++    );
++  }
+   const warning = snapshot.riskStatus === 'margin_call' || snapshot.riskStatus === 'margin_call_timeout';
+   const valueTone = warning ? 'text-orange-300' : snapshot.riskStatus === 'liquidation' ? 'text-rose-300' : 'text-emerald-300';
+   return (
+@@ -2465,9 +2389,9 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
+         <div className="text-base font-semibold text-foreground">{snapshot.identityLabel}保证金（{snapshot.roleLabel}）</div>
+         <span className={`rounded-md px-2 py-1 text-xs font-semibold ${warning ? 'bg-orange-400/15 text-orange-300' : 'bg-emerald-400/15 text-emerald-300'}`}>{snapshot.riskStatusText}</span>
+       </div>
+-      <div className="text-xs text-muted-foreground">当前保证金</div>
++      <div className="text-xs text-muted-foreground">已锁定保证金</div>
+       <div className="mt-1 text-2xl font-bold text-foreground">{formatUsdtAmount(snapshot.currentMarginAmount)}</div>
+-      <div className="mt-3 text-xs text-muted-foreground">当前保证金率</div>
++      <div className="mt-3 text-xs text-muted-foreground">风险保证金率（已计入浮动盈亏）</div>
+       <div className={`mt-1 text-2xl font-bold ${valueTone}`}>{formatPercentFromBp(snapshot.currentMarginRateBp)}</div>
+       <MarginRiskScale snapshot={snapshot} />
+       <div className="mt-4 border-t border-border/70 pt-2">
+@@ -2478,6 +2402,8 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
+       <SnapshotLine label="追保线" value={`${formatUsdtAmount(snapshot.marginCallAmount)}（${snapshot.marginCallRate}）`} />
+       <SnapshotLine label="当前追保状态" value={snapshot.riskStatusText} highlight={warning} />
+       <SnapshotLine label="当前追保额度" value={snapshot.requiredToMarginCallLine} />
++      <SnapshotLine label="单次最低追加" value={snapshot.minimumAdditionalMarginAmount > 0 ? formatUsdtAmount(snapshot.minimumAdditionalMarginAmount) : '大于 0 USDT'} />
++      <p className="py-2 text-xs text-muted-foreground">补款按订单最低值执行，不设剩余差额例外；动态喂价确认前保留原追保倒计时。</p>
+       <SnapshotLine label="强平线" value={`${formatUsdtAmount(snapshot.liquidationAmount)}（${snapshot.liquidationRate}）`} />
+       <SnapshotLine label="当前强平状态" value={snapshot.riskStatus === 'liquidation' ? '已触发' : '未触发'} highlight={snapshot.riskStatus === 'liquidation'} />
+       <SnapshotLine label="距离强平线差额" value={formatUsdtAmount(snapshot.distanceToLiquidationAmount)} />
+@@ -2499,9 +2425,9 @@ function MarginCallProgress({ snapshot, currentTime, contractStructure }: { snap
+               <span className="font-semibold">{side.identityLabel}（{side.roleLabel}）追保倒计时</span>
+               <span className={timer.expired ? 'text-rose-400' : 'text-muted-foreground'}>{timer.expired ? '已超时' : side.riskStatusText}</span>
+             </div>
+-            <div role="timer" className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${timer.expired ? 'text-rose-400' : timer.active ? 'text-orange-300' : 'text-muted-foreground'}`}>{timer.text}</div>
++            <div role="timer" className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${timer.expired ? 'text-rose-400' : timer.active ? 'text-orange-300' : 'text-muted-foreground'}`}>{side.riskStatus === 'unknown' ? '待核实' : timer.text}</div>
+             {timer.active && side.deadline >= 1_000_000_000 && <div className="mt-2 text-xs text-muted-foreground">截止：{formatFullDateTime(side.deadline)}（UTC+8）</div>}
+-            {timer.active && <p className="mt-2 text-xs text-muted-foreground">{timer.expired ? '追保期限已过，请按订单当前状态处理；倒计时结束不代表已自动清仓。' : side.riskStatus === 'pending_feed_confirm' ? '已追加保证金，等待动态喂价确认风险状态。' : '请在期限内补足保证金，操作结果以链上状态为准。'}</p>}
++            {timer.active && <p className="mt-2 text-xs text-muted-foreground">{timer.expired ? '追保期限已过，请按订单当前状态处理；倒计时结束不代表已自动清仓。' : side.riskStatus === 'pending_feed_confirm' ? '已达到追保线，等待动态喂价确认风险状态；原倒计时保持不变。' : '请在期限内补足保证金，操作结果以链上状态为准。'}</p>}
+           </section>
+         );
+       })}
+@@ -3819,6 +3745,7 @@ function HoldingOrderPanels({
+   onInitialFeed,
+   onDynamicFeed,
+   onOpenMargin,
++  onRetryRisk,
+   onBuyerReasonChange,
+   onSellerReasonChange,
+   onExercise,
+@@ -3838,6 +3765,7 @@ function HoldingOrderPanels({
+   onInitialFeed: () => void;
+   onDynamicFeed: () => void;
+   onOpenMargin: (action: 'add' | 'withdraw', side: 'buyer' | 'seller') => void;
++  onRetryRisk: () => void;
+   onBuyerReasonChange: (value: string) => void;
+   onSellerReasonChange: (value: string) => void;
+   onExercise: (bypassExerciseDelay?: boolean) => void;
+@@ -3849,6 +3777,8 @@ function HoldingOrderPanels({
+   const [showAllFeedRecords, setShowAllFeedRecords] = useState(false);
+   const viewerSide = snapshot.mySide.side;
+   const exerciseLockedByMargin =
++    snapshot.mySide.riskStatus === 'unknown' ||
++    snapshot.counterSide.riskStatus === 'unknown' ||
+     snapshot.mySide.riskStatus === 'margin_call' ||
+     snapshot.mySide.riskStatus === 'pending_feed_confirm' ||
+     snapshot.counterSide.riskStatus === 'margin_call' ||
+@@ -3897,6 +3827,12 @@ function HoldingOrderPanels({
+               : awaitingSellerConfirmation
+                 ? 'Feed 已回传锚定标的价格，等待卖方确认或拒绝。'
+                 : '等待初始喂价请求。';
++  const riskReadNotice = snapshot.riskReadError ? (
++    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-400/30 bg-orange-400/10 px-3 py-3 text-sm text-orange-200">
++      <div><div className="font-semibold">风险数据读取未完成</div><div className="mt-1 text-xs">{snapshot.riskReadError}</div></div>
++      <ActionButton size="sm" variant="ghost" onClick={onRetryRisk} disabled={busy}>重新读取风险</ActionButton>
++    </div>
++  ) : null;
+   const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => ['margin_call', 'margin_call_timeout', 'pending_feed_confirm'].includes(side.riskStatus));
+   const marginAlertText = activeMarginCallSide
+     ? activeMarginCallSide.riskStatus === 'pending_feed_confirm'
+@@ -3910,7 +3846,7 @@ function HoldingOrderPanels({
+           <div className="flex items-center gap-3">
+             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(false)}>返回</ActionButton>
+             <div className="text-xl font-semibold text-foreground">保证金总览</div>
+-            <span className="rounded-md bg-orange-400/15 px-2 py-1 text-xs font-semibold text-orange-300">{snapshot.counterSide.riskStatus === 'margin_call' ? '对方追保' : snapshot.statusText}</span>
++            <span className="rounded-md bg-orange-400/15 px-2 py-1 text-xs font-semibold text-orange-300">{snapshot.riskReadError ? '风险状态待核实' : snapshot.counterSide.riskStatus === 'margin_call' ? '对方追保' : snapshot.statusText}</span>
+           </div>
+           <div className="flex gap-2">
+             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(false)}>合约详情</ActionButton>
+@@ -3926,6 +3862,7 @@ function HoldingOrderPanels({
+           <HoldingMarginColumn snapshot={snapshot.mySide} contractStructure={Number(order.contractStructure || 0)} />
+           <HoldingMarginColumn snapshot={snapshot.counterSide} contractStructure={Number(order.contractStructure || 0)} />
+         </div>
++        {riskReadNotice}
+         <MarginCallProgress snapshot={snapshot} currentTime={currentTime} contractStructure={Number(order.contractStructure || 0)} />
+       </div>
+     );
+@@ -3999,6 +3936,7 @@ function HoldingOrderPanels({
+       </div>
+ 
+       <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
++        {riskReadNotice}
+         <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+           <div>
+             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+@@ -4249,7 +4187,7 @@ export function MyOrders() {
+     setSelectedHoldingOrderId(null);
+   }, [location.key, location.state]);
+   const [feedEngineArbitrationCasesByOrder, setFeedEngineArbitrationCasesByOrder] = useState<Record<number, NstArbitrationCaseStatus | null>>({});
+-  const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, { buyer?: HoldingRiskSnapshot; seller?: HoldingRiskSnapshot }>>({});
++  const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, HoldingRiskRead>>({});
+   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
+   const [seatTopUpsByOrder, setSeatTopUpsByOrder] = useState<Record<number, any>>({});
+   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
+@@ -4263,7 +4201,7 @@ export function MyOrders() {
+   const marginSubmitInFlight = useRef(false);
+   const riskReadVersion = useRef(0);
+   const confirmedMarginBlock = useRef(0);
+-  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; }, [account, chainId]);
++  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; setRiskSnapshotsByOrder({}); }, [account, chainId]);
+   const [readOrderVersions, setReadOrderVersions] = useState<Record<string, string>>({});
+   const activeOrdersAccountRef = useRef('');
+   const baseOrdersReadyAccountRef = useRef('');
+@@ -4590,6 +4528,9 @@ export function MyOrders() {
+       .sort((a, b) => a - b)
+       .join(',');
+   }, [sourceOrders]);
++  const holdingRiskDataKey = useMemo(() => sourceOrders
++    .filter(order => needsActiveHoldingReads(getStatusValue(order)))
++    .map(order => getHoldingRiskReadKey(order)).sort().join('~'), [sourceOrders]);
+ 
+   const fundingOrderIdsKey = useMemo(() => {
+     const ids = [...new Set(filterOrders(sourceOrders, statusFilter, currentTime, account)
+@@ -4897,7 +4838,7 @@ export function MyOrders() {
+     let cancelled = false;
+ 
+     const loadRiskSnapshots = async () => {
+-      const readVersion = riskReadVersion.current;
++      const readVersion = ++riskReadVersion.current;
+       if (!isConnected || !chainId || !activeHoldingOrderIdsKey) {
+         setRiskSnapshotsByOrder({});
+         return;
+@@ -4912,29 +4853,42 @@ export function MyOrders() {
+       const addresses = getContractAddresses(chainId);
+       const readerAddress = (addresses as any).MarginRiskReader;
+       if (!readerAddress) {
+-        setRiskSnapshotsByOrder({});
++        setRiskSnapshotsByOrder(Object.fromEntries(orderIds.map(id => [id, { error: '未配置链上风险 Reader，请检查网络配置后重试。' }])));
+         return;
+       }
+ 
+       try {
+         const reader = new Contract(readerAddress, MarginRiskReaderABI, readProvider);
+-        const blockTag = Math.max(await readProvider.getBlockNumber(), confirmedMarginBlock.current);
+-        const results = await Promise.allSettled(
++        const latestBlock = await withRiskReadTimeout(readProvider.send('eth_blockNumber', []));
++        const blockTag = Math.max(Number(BigInt(latestBlock)), confirmedMarginBlock.current);
++        const results = await Promise.all(
+           Array.from(new Set(orderIds)).map(async (orderId) => {
+-            const [buyer, seller] = await Promise.all([
++            try {
++            const [freshOrder, buyer, seller] = await withRiskReadTimeout(Promise.all([
++              getOrder(orderId, blockTag),
+               reader.getMarginRiskSnapshot(orderId, true, { blockTag }),
+               reader.getMarginRiskSnapshot(orderId, false, { blockTag }),
+-            ]);
+-            return [orderId, { buyer: normalizeRiskSnapshot(buyer), seller: normalizeRiskSnapshot(seller) }] as const;
++            ]));
++            return { orderId, freshOrder, read: { buyer: normalizeRiskSnapshot(buyer, true), seller: normalizeRiskSnapshot(seller, false), orderKey: getHoldingRiskReadKey(freshOrder), blockNumber: blockTag } as HoldingRiskRead };
++            } catch (error: any) {
++              console.warn('Risk snapshot read failed for order', orderId, error?.code || error?.shortMessage || error?.message);
++              return { orderId, freshOrder: null, read: { error: `链上风险读取失败（${error?.code || 'READ_FAILED'}），请重新读取；不据此推断已补款或正常。` } as HoldingRiskRead };
++            }
+           })
+         );
+-        const entries = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+         if (!cancelled && readVersion === riskReadVersion.current) {
+-          setRiskSnapshotsByOrder((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
++          const fresh = new Map(results.filter(result => result.freshOrder).map(result => [result.orderId, result.freshOrder]));
++          const update = (previous: any[]) => previous.map(order => fresh.has(Number(order.orderId))
++            ? mergeAuthoritativeOrderSnapshot(order, fresh.get(Number(order.orderId))) : order);
++          setBuyerOrders(update);
++          setSellerOrders(update);
++          setRiskSnapshotsByOrder(Object.fromEntries(results.map(result => [result.orderId, result.read])));
+         }
+       } catch (err) {
+         console.error('Failed to load holding risk snapshots:', err);
+-        // Preserve the latest successful snapshot when a refresh RPC read fails.
++        if (!cancelled && readVersion === riskReadVersion.current) {
++          setRiskSnapshotsByOrder(Object.fromEntries(orderIds.map(id => [id, { error: '链上风险读取失败，请重新读取；旧数据不作为当前风险状态。' }])));
++        }
+       }
+     };
+ 
+@@ -4942,7 +4896,7 @@ export function MyOrders() {
+     return () => {
+       cancelled = true;
+     };
+-  }, [activeHoldingOrderIdsKey, chainId, isConnected, readProvider, refreshKey]);
++  }, [activeHoldingOrderIdsKey, holdingRiskDataKey, chainId, getOrder, isConnected, readProvider, refreshKey]);
+ 
+   useEffect(() => {
+     const pending = Object.entries(pendingDynamicFeeds);
+@@ -5745,10 +5699,13 @@ export function MyOrders() {
+               reader.getMarginRiskSnapshot(marginOrderId, false, { blockTag: receipt.blockNumber }),
+             ]);
+             if (activeOrdersAccountRef.current === accountKey) {
+-              setRiskSnapshotsByOrder((previous) => ({ ...previous, [marginOrderId]: { buyer: normalizeRiskSnapshot(buyer), seller: normalizeRiskSnapshot(seller) } }));
++              setRiskSnapshotsByOrder((previous) => ({ ...previous, [marginOrderId]: { buyer: normalizeRiskSnapshot(buyer, true), seller: normalizeRiskSnapshot(seller, false), orderKey: getHoldingRiskReadKey(freshOrder), blockNumber: receipt.blockNumber } }));
+             }
+           }
+         } catch (syncError) {
++          if (activeOrdersAccountRef.current === accountKey) {
++            setRiskSnapshotsByOrder((previous) => ({ ...previous, [marginOrderId]: { error: '保证金操作已上链，风险读取失败；请重新读取，无需重复补款。' } }));
++          }
+           console.warn('Margin transaction confirmed; state synchronization will retry:', syncError);
+           showToast('warning', '保证金操作已上链，最新状态同步中；无需重复提交。');
+         }
+@@ -6891,6 +6848,7 @@ export function MyOrders() {
+                       onInitialFeed={() => handleInitialFeed(order)}
+                       onDynamicFeed={() => handleDynamicFeed(order)}
+                       onOpenMargin={(action, side) => openMarginModal(orderId, action, side)}
++                      onRetryRisk={refreshOrders}
+                       onBuyerReasonChange={(value) => setBuyerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
+                       onSellerReasonChange={(value) => setSellerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
+                       onExercise={(bypassExerciseDelay) => handleExercise(order, bypassExerciseDelay)}
+diff --git a/frontend/src/contracts/abis.ts b/frontend/src/contracts/abis.ts
+index 3021efbf..74660cc5 100644
+--- a/frontend/src/contracts/abis.ts
++++ b/frontend/src/contracts/abis.ts
+@@ -159,7 +159,7 @@ export const SettlementConfirmationABI = [
+ ] as const;
+ 
+ export const MarginRiskReaderABI = [
+-  'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus)',
++  'function getMarginRiskSnapshot(uint256 orderId, bool buyerSide) view returns (tuple(bool buyerSide, uint8 riskStatus, uint256 currentMargin, uint256 initialMargin, uint256 addedMargin, uint256 currentMarginRateBp, uint256 marginCallRateBp, uint256 liquidationRateBp, uint256 marginCallDeadline, uint256 requiredToMarginCallLine, uint256 withdrawableMargin, bool canDynamicFeed, bool canWithdrawMargin, bool canAddMargin, bool needDynamicFeedConfirm, string buttonStatus, uint256 lastFeedTime, string lastFeedStatus, bool isTradingSession, uint256 premiumFeeAmount, uint256 releasedPremiumAmount, uint256 overnightRateBp, uint256 latestFeedFeeAmount, string feeDetailsStatus))',
+ ] as const;
+ 
+ export const MarginCallManagerABI = [
+diff --git a/test/MarginRiskChain.test.ts b/test/MarginRiskChain.test.ts
+index 6e31ab0b..f48079b9 100644
+--- a/test/MarginRiskChain.test.ts
++++ b/test/MarginRiskChain.test.ts
+@@ -191,7 +191,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+      */
+     async function createMatchedOrder(
+         oc: any, buyer: any, seller: any,
+-        notional = 10_000, marginRate = 3000, minMarginRate = 1000, additionalRate = 0
++        notional = 10_000, marginRate = 3000, minMarginRate = 1000, additionalRate = 0, maintenanceRate = 0
+     ) {
+         const exp = (await time.latest()) + 86400 * 30;
+         await oc.connect(buyer).createBuyerRFQ(
+@@ -205,7 +205,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             0,
+             0, 0, 0, 0,
+             minMarginRate,      // minMarginRate
+-            0, 7200, 0, 0, 0,
++            0, 7200, maintenanceRate, maintenanceRate > 0 ? 100 : 0, 0,
+             currentUsdtAddress,
+             0,
+             0, ethers.ZeroAddress, // sellerType, designatedSeller
+@@ -351,6 +351,44 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+     });
+ 
+     describe("Proactive seller margin", function () {
++        it("#216 replay: 6.80 to 7.21, minimum deposit credited, original timer retained, dynamic feed restores risk", async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 100, 1000, 1000, 300, 500);
++            await makeOrderLive(f.optionsCore, f.admin, id, 6.8);
++            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
++            await f.marginCallManager.triggerMarginCall(id, false);
++            const original = await f.optionsCore.getOrder(id);
++            const risk = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
++            expect(original.currentMargin).to.equal(UNITS(10));
++            expect(risk.currentMarginRateBp).to.equal(397);
++            expect(risk.riskStatus).to.equal(1);
++            expect(risk.addedMargin).to.equal(0);
++            expect(risk.needDynamicFeedConfirm).to.equal(false);
++            expect(risk.canAddMargin).to.equal(true);
++            const deficit = UNITS(5) - (UNITS(10) - (UNITS('7.21') - UNITS('6.8')) * UNITS(100) / UNITS('6.8'));
++            expect(risk.requiredToMarginCallLine).to.equal(deficit);
++            const balance = await f.usdt.balanceOf(f.seller.address);
++            const vaultBalance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, deficit)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.emit(f.optionsSettlement, 'MarginChanged');
++            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - UNITS(3));
++            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + UNITS(3));
++            let order = await f.optionsCore.getOrder(id);
++            expect(order.currentMargin).to.equal(UNITS(13));
++            expect(order.marginCallDeadline).to.equal(original.marginCallDeadline);
++            let updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
++            expect(updated.riskStatus).to.equal(2);
++            expect(updated.currentMarginRateBp).to.equal(697);
++            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
++            order = await f.optionsCore.getOrder(id);
++            updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
++            expect(order.marginCallDeadline).to.equal(0);
++            expect(updated.riskStatus).to.equal(0);
++            expect(updated.currentMarginRateBp).to.equal(697);
++            expect(updated.canAddMargin).to.equal(true);
++            expect(updated.needDynamicFeedConfirm).to.equal(false);
++            console.log('REPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline');
++        });
+         it("adds margin during a normal LIVE position and updates vault and risk", async function () {
+             const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
+             const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 300);
+diff --git a/test/option-buyer-margin.test.cjs b/test/option-buyer-margin.test.cjs
+index 168c6514..9df5f3e4 100644
+--- a/test/option-buyer-margin.test.cjs
++++ b/test/option-buyer-margin.test.cjs
+@@ -48,17 +48,17 @@ for (const viewer of ['buyer', 'seller']) {
+     const timerCount = (timers.match(/role="timer"/g) || []).length;
+     if (!baseline) {
+       assert.equal(buyerNotice, structure === 0);
+-      assert.equal(buyerHtml.includes('当前保证金'), structure !== 0);
++      assert.equal(buyerHtml.includes('已锁定保证金'), structure !== 0);
+       assert.equal(buyerHtml.includes('当前点'), structure !== 0);
+       assert.equal(buyerHtml.includes('追保线'), structure !== 0);
+-      assert.ok(sellerHtml.includes('10.00 USDT') && sellerHtml.includes('当前保证金') && sellerHtml.includes('当前点'));
++      assert.ok(sellerHtml.includes('10.00 USDT') && sellerHtml.includes('已锁定保证金') && sellerHtml.includes('当前点'));
+       assert.equal(timerCount, structure === 0 ? 1 : 2);
+       if (structure === 0) assert.ok(!timers.includes('（买方）追保倒计时'));
+       const calledSeller = { ...seller, riskStatus: 'margin_call', riskStatusText: '追保中', deadline: 670 };
+       const active = render('MarginCallProgress', { snapshot: { mySide: buyer, counterSide: calledSeller }, currentTime: 100, contractStructure: structure });
+       assert.ok(active.includes('09:30') && active.includes('请在期限内补足保证金'));
+     }
+-    results.push({ viewer, structure, buyerNotice, buyerMarginRows: buyerHtml.includes('当前保证金'), timerCount });
++    results.push({ viewer, structure, buyerNotice, buyerMarginRows: buyerHtml.includes('已锁定保证金') || buyerHtml.includes('当前保证金'), timerCount });
+   }
+ }
+ if (!baseline) {
+diff --git a/frontend/src/utils/holdingRiskSnapshot.ts b/frontend/src/utils/holdingRiskSnapshot.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/holdingRiskSnapshot.ts
+@@ -0,0 +1,59 @@
++export type HoldingRiskStatus = 'normal' | 'margin_call' | 'pending_feed_confirm' | 'margin_call_timeout' | 'liquidation' | 'locked' | 'unknown';
++
++const riskCodes: HoldingRiskStatus[] = ['normal', 'margin_call', 'pending_feed_confirm', 'margin_call_timeout', 'liquidation', 'locked'];
++const fields = ['buyerSide', 'riskStatus', 'currentMargin', 'initialMargin', 'addedMargin', 'currentMarginRateBp', 'marginCallRateBp', 'liquidationRateBp', 'marginCallDeadline', 'requiredToMarginCallLine', 'withdrawableMargin', 'canDynamicFeed', 'canWithdrawMargin', 'canAddMargin', 'needDynamicFeedConfirm', 'buttonStatus', 'lastFeedTime', 'lastFeedStatus', 'isTradingSession', 'premiumFeeAmount', 'releasedPremiumAmount', 'overnightRateBp', 'latestFeedFeeAmount', 'feeDetailsStatus'] as const;
++const booleanFields = new Set(['buyerSide', 'canDynamicFeed', 'canWithdrawMargin', 'canAddMargin', 'needDynamicFeedConfirm', 'isTradingSession']);
++const stringFields = new Set(['buttonStatus', 'lastFeedStatus', 'feeDetailsStatus']);
++
++export function normalizeRiskSnapshot(input: any, expectedBuyerSide?: boolean) {
++  // ethers Contract returns the single tuple directly; decodeFunctionResult wraps it once.
++  const value = input && typeof input[0] === 'object' ? input[0] : input;
++  const result: Record<string, any> = {};
++  for (const [index, field] of fields.entries()) {
++    const item = value?.[field] ?? value?.[index];
++    if (booleanFields.has(field)) {
++      if (typeof item !== 'boolean') throw new Error(`风险接口字段异常：${field}`);
++    } else if (stringFields.has(field)) {
++      if (typeof item !== 'string') throw new Error(`风险接口字段异常：${field}`);
++    } else if (typeof item !== 'bigint' || item < 0n) {
++      throw new Error(`风险接口字段异常：${field}`);
++    }
++    result[field] = item;
++  }
++  if (expectedBuyerSide !== undefined && result.buyerSide !== expectedBuyerSide) throw new Error('风险接口买卖方身份不匹配');
++  const status = riskCodes[Number(result.riskStatus)];
++  if (!status) throw new Error('风险接口状态码异常');
++  return { ...result, riskStatus: status } as {
++    buyerSide: boolean; riskStatus: HoldingRiskStatus;
++    currentMargin: bigint; initialMargin: bigint; addedMargin: bigint; currentMarginRateBp: bigint;
++    marginCallRateBp: bigint; liquidationRateBp: bigint; marginCallDeadline: bigint;
++    requiredToMarginCallLine: bigint; withdrawableMargin: bigint;
++    canDynamicFeed: boolean; canWithdrawMargin: boolean; canAddMargin: boolean; needDynamicFeedConfirm: boolean;
++    buttonStatus: string; lastFeedTime: bigint; lastFeedStatus: string; isTradingSession: boolean;
++    premiumFeeAmount: bigint; releasedPremiumAmount: bigint; overnightRateBp: bigint; latestFeedFeeAmount: bigint; feeDetailsStatus: string;
++  };
++}
++
++export type HoldingRiskSnapshot = ReturnType<typeof normalizeRiskSnapshot>;
++export type HoldingRiskRead = { buyer?: HoldingRiskSnapshot; seller?: HoldingRiskSnapshot; orderKey?: string; blockNumber?: number; error?: string };
++
++export async function withRiskReadTimeout<T>(operation: Promise<T>, timeoutMs = 15_000): Promise<T> {
++  let timer: ReturnType<typeof setTimeout> | undefined;
++  try {
++    return await Promise.race([operation, new Promise<never>((_, reject) => {
++      timer = setTimeout(() => reject(Object.assign(new Error('链上风险读取超时，请重试。'), { code: 'RISK_READ_TIMEOUT' })), timeoutMs);
++    })]);
++  } finally {
++    if (timer !== undefined) clearTimeout(timer);
++  }
++}
++
++export function getHoldingRiskReadKey(order: any) {
++  return ['orderId', 'status', 'contractStructure', 'direction', 'notionalUSDT', 'strikePrice', 'lastFeedPrice', 'dividendAdjustment', 'dividendAmount', 'currentMargin', 'buyerCurrentMargin', 'initialMargin', 'buyerInitialMargin', 'marginCallDeadline', 'marginCallSide', 'sellerMaintenanceMarginRate', 'buyerMaintenanceMarginRate', 'sellerLiquidationMarginRate', 'buyerLiquidationMarginRate', 'minMarginRate'].map(field => String(order?.[field] ?? '')).join('|');
++}
++
++export function selectCurrentRiskRead(order: any, read?: HoldingRiskRead): HoldingRiskRead {
++  if (read?.error) return { error: read.error };
++  if (!read || read.orderKey !== getHoldingRiskReadKey(order)) return { error: '正在读取与最新价格及保证金一致的链上风险状态，请稍后或重试。' };
++  return read;
++}
+diff --git a/test/dynamic-risk-ui.test.cjs b/test/dynamic-risk-ui.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/dynamic-risk-ui.test.cjs
+@@ -0,0 +1,142 @@
++const fs = require('fs'), path = require('path');
++const assert = require('node:assert/strict');
++const test = require('node:test');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const React = req('react'), ts = req('typescript'), esbuild = req('esbuild');
++const { renderToStaticMarkup } = req('react-dom/server');
++const { Interface, parseUnits, formatUnits } = require('ethers');
++const sourcePath = process.env.RISK_PAGE_PATH || 'frontend/src/pages/MyOrders.tsx';
++const prefix = sourcePath.includes('/stage/') ? '.tmp-deploy/dynamic-risk-20261003/stage/' : '';
++function load(entry) {
++  const js = esbuild.buildSync({ entryPoints: [entry], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['react', 'react/jsx-runtime'] }).outputFiles[0].text;
++  const mod = { exports: {} }; new Function('require', 'module', 'exports', js)(req, mod, mod.exports); return mod.exports;
++}
++const utils = load(`${prefix}frontend/src/utils/holdingRiskSnapshot.ts`);
++const actions = load(`${prefix}frontend/src/utils/marginActions.ts`);
++const metrics = load(`${prefix}frontend/src/utils/marginRisk.ts`);
++const pnl = load(`${prefix}shared/positionPnl.mts`);
++const countdown = load(`${prefix}frontend/src/utils/marginCountdown.ts`);
++const { ORDER_STATUS } = load(`${prefix}frontend/src/constants/orderStatus.ts`);
++const { MarginRiskReaderABI } = load(`${prefix}frontend/src/contracts/abis.ts`);
++const interfaceGood = new Interface(MarginRiskReaderABI);
++const contractInterface = new Interface(JSON.parse(fs.readFileSync('artifacts/contracts/readers/MarginRiskReader.sol/MarginRiskReader.json', 'utf8')).abi);
++const raw = JSON.parse(fs.readFileSync('.tmp-deploy/dynamic-risk-20261003/raw-risk.json', 'utf8'));
++const U = number => parseUnits(String(number), 18);
++const order = { orderId: 216, status: 4, contractStructure: 0, direction: 0, buyer: '0x0000000000000000000000000000000000000001', seller: '0x0000000000000000000000000000000000000002',
++  notionalUSDT: U(100), strikePrice: U('6.8'), lastFeedPrice: U('7.21'), currentMargin: U(10), initialMargin: U(10), buyerCurrentMargin: 0n, buyerInitialMargin: 0n,
++  sellerAdditionalMarginRate: 300n, sellerMaintenanceMarginRate: 500n, sellerLiquidationMarginRate: 100n, minMarginRate: 1000n, marginCallDeadline: 1791037200, marginCallSide: 1 };
++const buyer = utils.normalizeRiskSnapshot(interfaceGood.decodeFunctionResult('getMarginRiskSnapshot', raw.buyer), true);
++const decodedSeller = utils.normalizeRiskSnapshot(interfaceGood.decodeFunctionResult('getMarginRiskSnapshot', raw.seller), false);
++const seller = { ...decodedSeller, riskStatus: 'margin_call', currentMarginRateBp: 397n, marginCallRateBp: 500n, marginCallDeadline: BigInt(order.marginCallDeadline),
++  requiredToMarginCallLine: U(5) - (U(10) - (U('7.21') - U('6.8')) * U(100) / U('6.8')), canAddMargin: true, needDynamicFeedConfirm: false };
++const read = { buyer, seller, orderKey: utils.getHoldingRiskReadKey(order), blockNumber: 134626896 };
++const source = fs.readFileSync(sourcePath, 'utf8');
++const ast = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++const names = ['toNumber', 'formatMoney', 'formatUsdtAmount', 'getOrderSide', 'getRiskAdjustedMarginAmount', 'getHoldingRiskStatus', 'getRiskStatusText', 'buildHoldingSideSnapshot', 'buildHoldingSnapshot', 'SnapshotLine', 'MarginRiskScale', 'HoldingMarginColumn', 'MarginCallProgress', 'HoldingOrderPanels'];
++const code = names.map(name => {
++  const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
++  assert.ok(node, `Actual source function ${name}`); return node.getText(ast);
++}).join('\n');
++const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ORDER_STATUS,
++  ZERO_ADDRESS: '0x0000000000000000000000000000000000000000', DEFAULT_CLOSING_FEED_DEADLINE_SECONDS: 600, AUTO_PENDING_SETTLEMENT_SECONDS: 86400, FEED_TYPE: { FINAL: 2 },
++  formatPercentFromBp: bp => `${(Number(bp || 0) / 100).toFixed(2)}%`,
++  formatBooleanStatus: enabled => enabled ? '可用' : '不可用',
++  calcWithdrawable: () => '0', calcAddedMargin: (current, initial) => current > initial ? current - initial : 0n,
++  calcWithdrawnMarginFromRecords: () => '0', calcEstimatedMarginRateAfterWithdraw: () => '--', calcRequiredToLine: () => '--',
++  getLatestFeedRecord: () => undefined, getLatestSuccessfulFeedRecord: () => undefined,
++  getDirectionLabel: () => '看涨 Call', formatShortAddress: value => value,
++  formatFeedPrice: value => `${formatUnits(value, 18)} CNY`, getEffectiveFeedPrice: value => Number(formatUnits(value.lastFeedPrice, 18)),
++  formatDate: () => '--', formatFullDateTime: () => '2026/10/03 22:20:00', getReaderFeedStatusText: () => '已完成',
++  getFeedStatusText: () => '已完成', getFeedTradingSessionText: () => '是',
++  getConfiguredMarginCallDuration: () => 7200, formatHoursFromSeconds: () => '2 小时',
++  formatCountdownToTimestamp: () => '01:00:00', getSettlementCurrencyLabel: () => 'USDT',
++  getExerciseReady: () => false, getExerciseCountdownText: () => '--',
++  getFeedRuleLabel: () => '正常喂价', buildFeedRows: () => [], buildMarginRecordRows: () => [], buildFeeRows: () => [], buildSettlementRows: () => [],
++  getStatusValue: value => Number(value.status), getInitialFeedLifecycle: () => ({ state: 'idle' }),
++  ...load(`${prefix}frontend/src/components/UI.tsx`), ExerciseStatusPerspectives: () => null, HoldingFeeDetailsTable: () => null, HoldingValuationTable: () => null,
++};
++const js = ts.transpileModule(code, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
++const components = new Function(...Object.keys(deps), `${js};return {buildHoldingSnapshot, HoldingOrderPanels, HoldingMarginColumn, getHoldingRiskStatus};`)(...Object.values(deps));
++const snapshots = {};
++function build(viewer, data = read, current = order) {
++  const floating = pnl.calculatePositionPnl({ side: viewer, notionalAmount: 100, strikePrice: 6.8, marketPrice: 7.21, direction: 0, premiumAmount: 0 }).floating;
++  return components.buildHoldingSnapshot(current, current[viewer], 4, { floating, net: floating, verified: true }, [], [], [], data, 0, 600, 1791033600);
++}
++function html(snapshot, current = order) {
++  const noop = () => {};
++  return renderToStaticMarkup(React.createElement(components.HoldingOrderPanels, { order: current, snapshot, feedRecords: [], feeRecords: [], currentTime: 1791033600,
++    busy: false, dynamicFeedPending: false, onInitialFeed: noop, onDynamicFeed: noop, onOpenMargin: noop, onRetryRisk: noop,
++    onBuyerReasonChange: noop, onSellerReasonChange: noop, onExercise: noop, onSellerExerciseRequest: noop, onSellerExerciseFeed: noop, onTimeoutFinalFeed: noop }));
++}
++test('frontend ABI exactly matches the contract tuple and decodes real #216 response', () => {
++  assert.equal(interfaceGood.getFunction('getMarginRiskSnapshot').format('full'), contractInterface.getFunction('getMarginRiskSnapshot').format('full'));
++  assert.equal(decodedSeller.currentMargin, U(10)); assert.equal(decodedSeller.currentMarginRateBp, 0n); assert.equal(decodedSeller.riskStatus, 'liquidation');
++  const old = fs.readFileSync('.tmp-deploy/dynamic-risk-20261003/original/abis.stage.ts', 'utf8').match(/'(function getMarginRiskSnapshot[^']+)'/)[1];
++  assert.throws(() => new Interface([old]).decodeFunctionResult('getMarginRiskSnapshot', raw.seller), /BAD_DATA|invalid length|deferred error/);
++});
++test('malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal', () => {
++  assert.throws(() => utils.normalizeRiskSnapshot({}), /字段异常/);
++  assert.throws(() => utils.normalizeRiskSnapshot({ ...decodedSeller, riskStatus: 9n }), /状态码异常/);
++  assert.throws(() => utils.normalizeRiskSnapshot(interfaceGood.decodeFunctionResult('getMarginRiskSnapshot', raw.seller), true), /身份不匹配/);
++});
++test('price, margin, status and deadline changes invalidate stale reader data', () => {
++  for (const [field, value] of [['lastFeedPrice', U(8)], ['currentMargin', U(13)], ['status', 5], ['marginCallDeadline', 0]]) {
++    assert.ok(utils.selectCurrentRiskRead({ ...order, [field]: value }, read).error);
++  }
++  assert.equal(utils.selectCurrentRiskRead(order, read), read);
++  assert.equal(utils.selectCurrentRiskRead(order, { ...read, error: 'BAD_DATA' }).seller, undefined);
++});
++test('risk reads time out and can be retried; late completion does not become current data', async () => {
++  let finish;
++  const delayed = new Promise(resolve => { finish = resolve; });
++  await assert.rejects(utils.withRiskReadTimeout(delayed, 2), { code: 'RISK_READ_TIMEOUT' });
++  finish('stale');
++  assert.equal(await utils.withRiskReadTimeout(Promise.resolve('fresh'), 100), 'fresh');
++});
++for (const viewer of ['buyer', 'seller']) test(`${viewer}: locked 10, risk 3.97%, zero additions, deficit and minimum distinct`, () => {
++  const snapshot = build(viewer); snapshots[viewer] = snapshot;
++  const sell = [snapshot.mySide, snapshot.counterSide].find(s => s.side === 'seller');
++  assert.equal(sell.currentMarginAmount, 10); assert.equal(sell.currentMarginRateBp, 397); assert.equal(sell.addedMarginAmount, 0);
++  assert.equal(sell.minimumAdditionalMarginAmount, 3); assert.equal(sell.riskStatus, 'margin_call');
++  assert.equal(snapshot.canAddMargin, viewer === 'seller');
++  const output = html(snapshot);
++  assert.ok(output.includes('3.97%') && output.includes('追保中') && output.includes('1.03 USDT') && output.includes('3.00 USDT'));
++  assert.ok(!output.includes('已追加，待动态喂价确认'));
++  const button = output.match(/<button[^>]*>追加保证金<\/button>/)?.[0];
++  if (viewer === 'seller') assert.ok(button && !button.includes('disabled')); else assert.equal(button, undefined);
++  assert.ok(output.includes('期权买方无需缴纳保证金'));
++});
++test('reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage', () => {
++  const failed = build('seller', { error: '链上风险读取失败（BAD_DATA）' });
++  assert.equal(failed.mySide.riskStatus, 'unknown'); assert.equal(failed.canAddMargin, false);
++  const output = html(failed);
++  assert.ok(output.includes('BAD_DATA') && output.includes('重新读取风险') && output.includes('风险状态待核实'));
++  assert.ok(!output.includes('已追加') && !output.includes('10.00%') && !output.includes('保证金状态正常'));
++});
++test('successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred', () => {
++  const updated = { ...order, currentMargin: U(13) };
++  const freshRead = { ...read, seller: { ...seller, currentMargin: U(13), addedMargin: U(3), currentMarginRateBp: 697n, riskStatus: 'pending_feed_confirm', requiredToMarginCallLine: 0n, needDynamicFeedConfirm: true }, orderKey: utils.getHoldingRiskReadKey(updated) };
++  const snapshot = build('seller', freshRead, updated);
++  assert.equal(snapshot.riskReadError, undefined); assert.equal(snapshot.canAddMargin, true); assert.equal(snapshot.mySide.deadline, order.marginCallDeadline);
++  assert.ok(html(snapshot, updated).includes('6.97%'));
++  assert.ok(!html(snapshot, updated).includes('已追加，待动态喂价确认'));
++});
++test('latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button', () => {
++  const updated = { ...order, lastFeedPrice: U(8), marginCallDeadline: 0, marginCallSide: 0 };
++  const snapshot = build('seller', { buyer, seller: decodedSeller, orderKey: utils.getHoldingRiskReadKey(updated) }, updated);
++  assert.equal(snapshot.mySide.riskStatus, 'liquidation'); assert.equal(snapshot.canAddMargin, false);
++});
++test('read hook records per-order failures, pins order and both readers to one block, and wires retry', () => {
++  assert.ok(source.includes('getOrder(orderId, blockTag)') && source.includes('normalizeRiskSnapshot(buyer, true)'));
++  assert.ok(source.includes('orderKey: getHoldingRiskReadKey(freshOrder)') && source.includes('holdingRiskDataKey'));
++  assert.ok(source.includes('onRetryRisk={refreshOrders}') && source.includes('error: `链上风险读取失败'));
++});
++if (process.env.RISK_PREVIEW_DIR) {
++  const assets = '.tmp-deploy/dynamic-risk-20261003/stage/frontend/dist/assets';
++  const css = fs.readdirSync(assets).filter(f => f.endsWith('.css')).map(f => fs.readFileSync(path.join(assets, f), 'utf8')).join('\n');
++  for (const viewer of ['buyer', 'seller']) {
++    const body = html(build(viewer));
++    fs.writeFileSync(`${process.env.RISK_PREVIEW_DIR}/${viewer}-preview.html`, `<!DOCTYPE html><html class="dark" lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${viewer === 'buyer' ? '买方' : '卖方'}动态喂价风险复现</title><style>${css}</style></head><body class="bg-background text-foreground"><main class="mx-auto max-w-5xl space-y-4 p-4"><h1 class="text-xl font-semibold">#216 · 7.21 CNY 阶段复现（组件测试数据）</h1>${body}</main></body></html>`);
++  }
++}

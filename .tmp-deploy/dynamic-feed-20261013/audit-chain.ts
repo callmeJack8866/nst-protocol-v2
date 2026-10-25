@@ -1,0 +1,35 @@
+import {ethers,network} from 'hardhat';
+import fs from 'fs';
+import path from 'path';
+async function main(){
+ const base=__dirname,prior=JSON.parse(fs.readFileSync(path.join(base,'chain-release.json'),'utf8'));
+ const req=new ethers.FetchRequest((network.config as any).url);req.timeout=20000;
+ const p=new ethers.JsonRpcProvider(req,97,{staticNetwork:true,cacheTimeout:-1});
+ const block=await p.getBlockNumber(),tag=ethers.toQuantity(block);
+ const slot=await p.send('eth_getStorageAt',[prior.proxy,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',tag]);
+ const impl=ethers.getAddress('0x'+slot.slice(-40)),code=await p.getCode(impl,block);
+ const artifact=JSON.parse(fs.readFileSync(path.join(base,'chain-artifacts/chain/contracts/feed/FeedProtocol.sol/FeedProtocol.json'),'utf8'));
+ const normalize=(c:string,address:string)=>c.toLowerCase().split(address.toLowerCase().slice(2)).join('0'.repeat(40));
+ if(normalize(code,impl)!==normalize(artifact.deployedBytecode,ethers.ZeroAddress))throw Error('Live runtime does not match compiled implementation');
+ const manifest=JSON.parse(fs.readFileSync(path.resolve('.openzeppelin/bsc-testnet.json'),'utf8'));
+ const deployment=Object.values(manifest.impls).find((x:any)=>x.address.toLowerCase()===impl.toLowerCase()) as any;
+ if(!deployment?.txHash)throw Error('Implementation transaction missing');
+ const deployed=await p.getTransactionReceipt(deployment.txHash);if(!deployed||deployed.status!==1)throw Error('Implementation receipt missing/failed');
+ const logs=await p.getLogs({address:prior.proxy,fromBlock:deployed.blockNumber,toBlock:Math.min(block,deployed.blockNumber+500),topics:[ethers.id('Upgraded(address)')]});
+ const found=logs.filter(x=>x.topics[1]?.slice(-40).toLowerCase()===impl.slice(2).toLowerCase()).at(-1);
+ if(!found)throw Error('No matching Upgraded event near implementation deployment');
+ const tx=await p.getTransaction(found.transactionHash),receipt=await p.getTransactionReceipt(found.transactionHash);
+ if(!tx||!receipt||receipt.status!==1||tx.from.toLowerCase()!==prior.signer.toLowerCase())throw Error('Upgrade receipt/signer mismatch');
+ const iface=new ethers.Interface(['function upgradeToAndCall(address,bytes)','function setTierConfig(uint8,uint8,uint8,uint256,uint256,uint256)']);
+ const parsed=iface.parseTransaction({data:tx.data});if(parsed?.name!=='upgradeToAndCall'||parsed.args[0].toLowerCase()!==impl.toLowerCase())throw Error('Unexpected upgrade calldata');
+ const configCall=iface.parseTransaction({data:parsed.args[1]});if(configCall?.name!=='setTierConfig'||configCall.args.map(String).join(',')!=='3,1,1,100000000000000000,900000000000000000,1000000000000000000')throw Error('Unexpected tier configuration calldata');
+ const beforeSlot=await p.send('eth_getStorageAt',[prior.proxy,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',ethers.toQuantity(receipt.blockNumber-1)]);
+ const oldImplementation=ethers.getAddress('0x'+beforeSlot.slice(-40));
+ const feed=new ethers.Contract(prior.proxy,artifact.abi,p),configs=[];for(let tier=0;tier<4;tier++)configs.push((await feed.tierConfigs(tier,{blockTag:block})).map(String));
+ if(JSON.stringify(configs.slice(0,3))!==JSON.stringify(prior.before))throw Error('Original tiers changed');
+ if(configs[3].join(',')!==configCall.args.slice(1).map(String).join(','))throw Error('Current test tier mismatch');
+ const result={verified:true,block,proxy:prior.proxy,implementation:impl,oldImplementation,implementationDeployment:deployment.txHash,txHash:tx.hash,receiptStatus:receipt.status,upgradeBlock:receipt.blockNumber,runtimeSize:(code.length-2)/2,runtimeMatchesCompiled:true,configs,oldTiersUnchanged:true,nextRequestId:String(await feed.nextRequestId({blockTag:block})),previousReadWasCached:prior.implementation!==impl,userOrderBroadcast:false};
+ fs.writeFileSync(path.join(base,'chain-audit.json'),JSON.stringify(result,null,2));
+ console.log('CHAIN_UPGRADE_RECEIPT_VERIFIED '+tx.hash+' old='+oldImplementation+' new='+impl+' runtimeMatches=true fee=1USDT oldTiersUnchanged=true');p.destroy();
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});

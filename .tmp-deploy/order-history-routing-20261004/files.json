@@ -1,0 +1,20 @@
+{
+  "changedStageFiles": [
+    "frontend/src/pages/MyOrders.tsx"
+  ],
+  "changed": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "backup": "MyOrders.root.tsx",
+      "originalHash": "2a449c3c7136da407554847828487e2ec86b995d3cd2e8b0531451215f5e7456",
+      "modifiedHash": "fb29d16f53e052277d35641f032d6f90c0088eb47328e8cbf232efe9933fa0d4"
+    }
+  ],
+  "additions": [
+    {
+      "file": "test/order-history-routing.test.cjs",
+      "modifiedHash": "457eac54fa1d14d76c87140b3f364f1988004070495efb5fdd6cce7c88f5c3d4"
+    }
+  ],
+  "packageHash": "8f649c58b5957ecbea7445d983b76afc0d9ab2bc666da20cc875c0c2bdad2939"
+}

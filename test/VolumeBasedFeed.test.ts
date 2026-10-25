@@ -10,6 +10,7 @@
  * 以及正常流程：approve / modifyPrice / rejectPrice 基础覆盖
  */
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 
@@ -67,7 +68,7 @@ describe("VolumeBasedFeed", function () {
         ], { kind: "uups" });
         await sellerOrderModule.waitForDeployment();
 
-        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
         const quoteModule = await upgrades.deployProxy(QuoteModule, [
             await config.getAddress(),
             await orderBook.getAddress(),
@@ -77,6 +78,7 @@ describe("VolumeBasedFeed", function () {
             admin.address,
         ], { kind: "uups" });
         await quoteModule.waitForDeployment();
+        await quoteModule.initializeInitialWindows();
 
         const FeedModule = await ethers.getContractFactory("FeedModule");
         const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
@@ -221,6 +223,23 @@ describe("VolumeBasedFeed", function () {
     // 1. 买方冒充卖方提交 → revert
     // ======================================================================
     describe("安全校验 — 买方冒充卖方", function () {
+        it("dynamic suggested price collects no USDT in the current implementation", async function () {
+            const { vbf, optionsCore, usdt, buyer, seller, feeder } = await loadFixture(deployVBFFixture);
+            const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
+            await vbf.connect(seller).submitSuggestedPrice(orderId, ethers.parseUnits('600',18), 'initial', 0, true);
+            const requestId = Number(await vbf.nextRequestId()) - 1;
+            await vbf.connect(feeder).approvePrice(requestId);
+            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
+            await usdt.connect(seller).approve(await vbf.getAddress(), 0);
+            const sellerBefore = await usdt.balanceOf(seller.address), buyerBefore = await usdt.balanceOf(buyer.address), receivedBefore = await usdt.balanceOf(await vbf.getAddress());
+            const receipt = await (await vbf.connect(seller).submitSuggestedPrice(orderId, ethers.parseUnits('601',18), 'dynamic', 1, false)).wait();
+            expect(await usdt.balanceOf(seller.address)).to.equal(sellerBefore);
+            expect(await usdt.balanceOf(buyer.address)).to.equal(buyerBefore);
+            expect(await usdt.balanceOf(await vbf.getAddress())).to.equal(receivedBefore);
+            expect(receipt!.logs.filter(log => log.address.toLowerCase() === currentUsdtAddress.toLowerCase())).to.have.length(0);
+            console.log('VOLUME_DYNAMIC_FEE_CONTRACT_OK serviceFee=0 USDT; gas separate; allowance=0; both balances unchanged');
+        });
+
         it("initial feed charges buyer and seller 1.5 USDT each on suggestion submission", async function () {
             const { vbf, optionsCore, usdt, buyer, seller } = await loadFixture(deployVBFFixture);
             const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
@@ -529,8 +548,8 @@ describe("VolumeBasedFeed", function () {
             expect(await vbf.sellerFinalFeedGraceDeadline(orderId)).to.equal(0);
         });
 
-        it("Pending 请求被拒绝后，可以重新提交同一 feedType", async function () {
-            const { vbf, optionsCore, buyer, seller, feeder } = await loadFixture(deployVBFFixture);
+        it("新初始请求被拒绝后不重复创建、扣费或重置十分钟", async function () {
+            const { vbf, optionsCore, buyer, seller, feeder, usdt } = await loadFixture(deployVBFFixture);
 
             const orderId = await createMatchedVBFOrderViaRFQ(optionsCore, buyer, seller);
 
@@ -543,12 +562,15 @@ describe("VolumeBasedFeed", function () {
             // 喂价员拒绝（Pending → Rejected）
             await vbf.connect(feeder).rejectPrice(reqId1, 4, "价格不合理"); // RejectReason.PRICE_UNREASONABLE=4
 
-            // 现在没有 Pending 请求了，可以重新提交
+            const balances = [await usdt.balanceOf(buyer.address), await usdt.balanceOf(seller.address)];
+            const deadlines = await optionsCore.getInitialWindowDeadlines(orderId);
             await expect(
                 vbf.connect(seller).submitSuggestedPrice(
                     orderId, ethers.parseUnits("595", 18), "修正后的建议价格", 0, true
                 )
-            ).to.emit(vbf, "SuggestedPriceSubmitted");
+            ).to.be.reverted;
+            expect(await optionsCore.getInitialWindowDeadlines(orderId)).to.deep.equal(deadlines);
+            expect([await usdt.balanceOf(buyer.address), await usdt.balanceOf(seller.address)]).to.deep.equal(balances);
         });
     });
 
@@ -568,12 +590,17 @@ describe("VolumeBasedFeed", function () {
         it("approvePrice → emit PriceApproved + 订单状态变 LIVE", async function () {
             const { vbf, optionsCore, buyer, seller, feeder } = await loadFixture(deployVBFFixture);
             const { orderId, reqId } = await submitAndGetReqId(vbf, optionsCore, buyer, seller);
+            const initial = await vbf.getRequest(reqId);
+            expect(initial.deadline - initial.submittedAt).to.equal(600);
+            expect((await optionsCore.getInitialWindowDeadlines(orderId))[0]).to.equal(initial.deadline);
 
             await expect(vbf.connect(feeder).approvePrice(reqId))
                 .to.emit(vbf, "PriceApproved");
 
             // 回调成功：订单应变为 LIVE
             let order = await optionsCore.getOrder(orderId);
+            const current = await time.latest();
+            expect((await optionsCore.getInitialWindowDeadlines(orderId))[1]).to.equal(BigInt(current + 600));
             expect(order.status).to.equal(2); // MATCHED, waiting for seller confirmation
             await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
             order = await optionsCore.getOrder(orderId);
@@ -623,7 +650,7 @@ describe("VolumeBasedFeed", function () {
             expect(req.verifiedBy).to.equal(admin.address);
 
             const order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(0); // RFQ reopens after failed initial feed
+            expect(order.status).to.equal(10); // New initial failure cancels and unlocks funds.
         });
 
         it("markRequestFailed rolls WAITING_FINAL_FEED VBF order back to LIVE", async function () {

@@ -19,6 +19,8 @@ import "./Config.sol";
  * @notice OptionsCore 鏆撮湶缁?Settlement 鍚堢害鐨勮鍐欐帴鍙?
  */
 interface IOptionsCoreForSettlement {
+    function getInitialWindowDeadlines(uint256 orderId) external view returns (uint256, uint256);
+    function cancelInitialWindowTimeout(uint256 orderId) external;
     function getOrder(uint256 orderId) external view returns (Order memory);
     
     // 鍐欏叆鎺ュ彛锛堢敱 OptionsCore 鏂板锛屼粎 SETTLEMENT_ROLE 鍙皟鐢級
@@ -49,6 +51,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
     // ==================== Custom Errors ====================
     error AmountMustBePositive();
+    error AdditionalMarginBelowMinimum();
     error ArbitrationWindowClosed();
     error CannotInitiateArbitration();
     error CannotWithdrawBelowInitialMargin();
@@ -519,6 +522,9 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         if (msg.sender != order.seller) revert NotSeller();
         if (order.status != OrderStatus.LIVE) revert OrderNotLive();
 
+        uint256 minimumAmount = (order.notionalUSDT * order.sellerAdditionalMarginRate + 9999) / 10000;
+        if (amount < minimumAmount) revert AdditionalMarginBelowMinimum();
+
         uint256 oldMargin = order.currentMargin;
         uint256 newMargin = order.currentMargin + amount;
         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
@@ -742,9 +748,20 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
     /**
      * @notice 鍒濆鍠備环瓒呮椂鍙栨秷璁㈠崟 (搂8.2, 搂15.2)
      */
+    function initialFeedTimeoutPenaltyRateBp() external pure returns (uint256) {
+        return 0;
+    }
+
     function cancelOrderDueToFeedTimeout(uint256 orderId) external override nonReentrant whenNotPaused {
+        (uint256 feedDeadline, ) = optionsCore.getInitialWindowDeadlines(orderId);
+        if (feedDeadline != 0) {
+            optionsCore.cancelInitialWindowTimeout(orderId);
+            return;
+        }
         Order memory order = optionsCore.getOrder(orderId);
         if (order.status != OrderStatus.MATCHED && order.status != OrderStatus.WAITING_INITIAL_FEED) revert OrderNotAwaitingInitialFeed();
+        // A returned initial price starts seller confirmation, not feed timeout.
+        if (order.strikePrice != 0) revert OrderNotAwaitingInitialFeed();
         if (order.matchedAt <= 0) revert OrderNotMatchedYet();
         if (!(block.timestamp > order.matchedAt + config.initialFeedDeadline())) revert InitialFeedDeadlineNotReached();
 
@@ -752,18 +769,14 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
         optionsCore.updateOrderStatus(orderId, OrderStatus.CANCELLED);
         optionsCore.updateOrderSettledAt(orderId, block.timestamp);
 
-        uint256 penaltyRate = config.initialFeedPenaltyRate();
-        uint256 penaltyAmount = (order.currentMargin * penaltyRate) / 10000;
-        uint256 sellerRefund = order.currentMargin - penaltyAmount;
+        // Missing initial price is not a seller rejection; refund all margin.
+        uint256 sellerRefund = order.currentMargin;
 
         _refundPremiumToBuyer(orderId, order);
         if (order.buyerCurrentMargin > 0) {
             vaultManager.withdrawMargin(order.buyer, address(usdt), order.buyerCurrentMargin);
         }
         // 杩濈害閲戜粠鍗栨柟浣欓杞叆鍒╂鼎姹?
-        if (penaltyAmount > 0) {
-            vaultManager.penaltyToTreasury(order.seller, address(usdt), penaltyAmount);
-        }
         // 鍗栨柟鍓╀綑淇濊瘉閲戞彁鐜?
         if (sellerRefund > 0) {
             _transferToSeller(order, sellerRefund, "ift");
@@ -774,7 +787,7 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         emit OrderCancelled(orderId, "ift", block.timestamp);
         emit OrderStatusChanged(orderId, oldStatus, OrderStatus.CANCELLED, "ift", block.timestamp);
-        _emitMarginCloseRecords(orderId, order, "pen", "binit");
+        _emitMarginCloseRecords(orderId, order, "ift", "binit");
     }
 
     /**

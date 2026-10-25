@@ -1,0 +1,10 @@
+import React,{useState} from '../../frontend/node_modules/react';
+import {createRoot} from '../../frontend/node_modules/react-dom/client';
+import {parseEther} from '../../frontend/node_modules/ethers';
+import {CancellationResultCard} from '../../frontend/src/components/CancellationResultCard';
+import OrderDetailModal from '../../frontend/src/components/OrderDetailModal';
+import type {CancellationOutcome} from '../../frontend/src/services/cancellationResult';
+const address=(n:number)=>'0x'+n.toString(16).padStart(40,'0');
+const result:CancellationOutcome={context:{orderId:216,quoteId:12,kind:'quote',chainId:97,wallet:address(1),core:address(2),vault:address(3),token:address(4),expectedMargin:parseEther('10'),premiumReserve:0n,createdAt:1791900000},terms:{orderId:216,quoteId:12,sellerQuotePending:true,underlyingName:'贵州茅台',underlyingCode:'600519',market:'上交所',country:'中国大陆',contractStructure:0,direction:0,notionalUSDT:parseEther('100'),marginAmount:parseEther('10'),initialMargin:parseEther('10'),premiumRate:500,premiumAmount:parseEther('5'),minMarginRate:1000,createdAt:1791900000,expiryTimestamp:1792504800},receipt:{status:1,hash:'0x'+'1'.repeat(64),to:address(2),logs:[]},refund:{margin:parseEther('10'),premium:0n,total:parseEther('10')},serviceFee:{amount:parseEther('1'),txHash:'0x'+'2'.repeat(64)},decimals:18,loading:false};
+function Preview(){const[open,setOpen]=useState(false);return <main className="mx-auto max-w-4xl space-y-5 p-6"><h1 className="text-2xl font-semibold">我的订单 · 取消结果</h1><p className="text-xs text-amber-300">示例数据，仅验证界面；不连接钱包、不发送交易。</p><CancellationResultCard result={result} onRetry={()=>{}} onShowTerms={()=>setOpen(true)}/><OrderDetailModal open={open} order={result.terms} origin="seller" originalTermsOnly title="取消前原始条款（只读）" onClose={()=>setOpen(false)}/></main>};
+createRoot(document.getElementById('root')!).render(<Preview/>);

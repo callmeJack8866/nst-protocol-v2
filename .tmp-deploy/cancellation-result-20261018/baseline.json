@@ -1,0 +1,25 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "7a6ba552e075505644eda85c59406f47979a5b650d21e2d894b8dbe8c76e2225"
+    },
+    {
+      "file": "frontend/src/services/cancellationResult.ts",
+      "before": null
+    },
+    {
+      "file": "frontend/src/components/CancellationResultCard.tsx",
+      "before": null
+    },
+    {
+      "file": "test/cancellation-result.test.cjs",
+      "before": null
+    },
+    {
+      "file": "frontend/src/components/OrderDetailModal.tsx",
+      "before": "f7c6e1578d58f13b266a29fdb3e73c219509e492664748cccbe560ecca087a0b"
+    }
+  ],
+  "scope": "Cancellation result display only; no contract economics, backend or deployment changes"
+}

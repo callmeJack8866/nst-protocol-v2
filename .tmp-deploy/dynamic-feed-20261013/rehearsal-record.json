@@ -1,0 +1,86 @@
+[
+  {
+    "command": "git",
+    "args": [
+      "-c",
+      "core.autocrlf=false",
+      "apply",
+      "--no-index",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\change.patch"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\rehearsal-1791904787875",
+    "inputs": {
+      "FEED_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "powershell.exe",
+    "args": [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\rollback.ps1",
+      "-Workspace",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\rehearsal-1791904787875",
+      "-Apply"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "FEED_SOURCE_PREFIX": ""
+    },
+    "stdout": "LOCAL_ROLLBACK_VERIFIED: exact previous dirty source state restored\r\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-xzf",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\modified.tgz",
+      "-C",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\artifact-reopen-1791904788830"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "FEED_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "E:\\nodejs\\node.exe",
+    "args": [
+      "--test",
+      "test/dynamic-feed-payment.test.cjs",
+      "test/dynamic-feed-enhancements.test.cjs"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "FEED_SOURCE_PREFIX": "F:/Unstandardized_Products/NST/.tmp-deploy/dynamic-feed-20261013/artifact-reopen-1791904788830/"
+    },
+    "stdout": "BASELINE_CONFIRMED first final click invokes payment directly; returned initial Feed absent from holding history when no FeedProtocol request exists\n✔ only BSC Testnet offers 1/1; the original tier ids remain 0,1,2 (1.6111ms)\n✔ tier change requires renewed confirmation even if the fee is unchanged (0.4874ms)\n✔ second confirmation displays actual fee, payer, order, 1/1 test limit and Gas (6.7757ms)\n✔ cancel and final confirm are independent callbacks; hidden dialog invokes nothing (0.3466ms)\n✔ real first button opens a snapshot dialog, does not call wallet/payment (116.0528ms)\n✔ returned price before seller confirmation is added; not confused with latest dynamic price (0.4195ms)\n✔ existing real initial request is marked, not duplicated; actual counts retained (0.2095ms)\n✔ previous refused/requoted cycle, even at same price, is excluded (0.1342ms)\n✔ wrong order, wrong price, missing or unreturned evidence never creates initial history (0.1967ms)\n✔ latest dynamic plus trade initial are both visible by default; unknown nodes not invented (2.1966ms)\n✔ choices display chain fees and disable unavailable configuration (1.7371ms)\n✔ backend creates dynamic tasks from on-chain tier and leaves non-dynamic defaults/idempotency intact (10.2167ms)\n✔ baseline reproduced direct final click and missing returned-price merge (2.4643ms)\nBASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (5.0625ms)\n✔ fee is read live, never assumed zero when RPC fails (2.8293ms)\n✔ token identity mismatch blocks quote (0.7881ms)\n✔ fee changes require new confirmation before wallet (1.1408ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (9.9015ms)\n✔ existing allowance does not request another approval (4.9026ms)\n✔ fee changes after approval stop before charging (0.8987ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (1.7229ms)\n✔ broadcast timeout preserves tx hash and pending stage (2.7002ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (6.7032ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (4.2218ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (2.7398ms)\n✔ read timeout is explicit and never requests a wallet (4.8263ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (219.7367ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (2.3281ms)\nℹ tests 28\nℹ suites 0\nℹ pass 28\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 795.0468\n",
+    "stderr": "",
+    "exit": 0
+  },
+  {
+    "command": "tar",
+    "args": [
+      "-xzf",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\frontend.tgz",
+      "-C",
+      "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-20261013\\frontend-reopen-1791904789756"
+    ],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "inputs": {
+      "FEED_SOURCE_PREFIX": ""
+    },
+    "stdout": "",
+    "stderr": "",
+    "exit": 0
+  }
+]

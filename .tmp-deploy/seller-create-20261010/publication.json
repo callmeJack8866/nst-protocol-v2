@@ -1,0 +1,11 @@
+{
+  "label": "publication",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/seller-create-20261010/release.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "SELLER_GAS_WEB_PUBLISHED_AND_VERIFIED /nst/assets/index-D9Iu1ow6.js assets=6 servicesUnchanged=true contractUpgrade=false userOrderBroadcast=false\n",
+  "stderr": "",
+  "exit": 0
+}

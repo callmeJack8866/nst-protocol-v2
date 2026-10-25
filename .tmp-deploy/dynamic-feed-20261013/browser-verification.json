@@ -1,0 +1,14 @@
+{
+  "previewUrl": "http://127.0.0.1:43414/",
+  "fixtureData": true,
+  "actualComponents": ["DynamicFeedChoices", "DynamicFeedConfirmation", "DynamicFeedPaymentDetails"],
+  "actions": [
+    {"action": "click 确认并发起动态喂价", "result": "再次确认发起动态喂价 dialog; fee 1.0 USDT; payer seller; 1/1 BSC Testnet; Gas explained; simulated wallet requests 0"},
+    {"action": "click 返回修改", "result": "dialog closed; simulated wallet requests 0"},
+    {"action": "reopen then click 确认，继续钱包操作", "result": "dialog closed; simulated wallet requests 1"}
+  ],
+  "consoleErrorsOrWarnings": [],
+  "screenshot": "second-confirmation-final.png",
+  "liveBrowser": {"url":"http://165.154.40.91/nst/orders", "verified":false, "attempts":3, "result":"Browser automation calls timed out during tab observation; HTTP page and all seven assets verified separately. No root cause inferred."},
+  "realWalletFeedTransaction": false
+}

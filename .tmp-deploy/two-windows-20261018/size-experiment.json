@@ -1,0 +1,17 @@
+[
+  {
+    "name": "QuoteModule",
+    "bytes": 25167,
+    "baseline": 25105
+  },
+  {
+    "name": "OptionsCore",
+    "bytes": 24629,
+    "baseline": 24583
+  },
+  {
+    "name": "FeedProtocol",
+    "bytes": 24813,
+    "baseline": 24758
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "chainId": 97,
+  "proxy": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+  "implementation": "0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662",
+  "runtimeBytes": 24518,
+  "codeHash": "0x3a93d933f05d713f0cd441530ff627e93c35380e771c0ca95eaf7eb0203eeb72",
+  "signer": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+  "refs": {
+    "optionsCore": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "config": "0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D",
+    "vaultManager": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+    "usdt": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+    "settlementConfirmation": "0x2fE559CFd8Ea1DCA9A35653B9D5b5247393fF36e",
+    "paused": false
+  }
+}
+Upgrade reconciled from on-chain event and successful receipt; no new transaction sent.
+{
+  "implementation": "0xb86dD54C0B13CD293c8AB85b5B8775c6687bb662",
+  "txHash": "0xfc0beea5e7880584197c04756a25c9202b6577668c59ed4a83d1a6d482c7977e",
+  "blockNumber": 134600270,
+  "status": 1,
+  "runtimeBytes": 24518,
+  "codeHash": "0x3a93d933f05d713f0cd441530ff627e93c35380e771c0ca95eaf7eb0203eeb72"
+}

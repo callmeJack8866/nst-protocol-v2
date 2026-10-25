@@ -1,0 +1,138 @@
+✖ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (0.9287ms)
+✖ seller pending premium is income; buyer fees are not charged to seller (0.1362ms)
+✖ release proves buyer payment, but not seller wallet arrival (0.124ms)
+✖ confirmed premium receipt, not order status, proves seller collected it (0.1205ms)
+✖ partial release and collection expose actual components without double counting (0.1499ms)
+✖ feed and margin records are separate and never enter order PnL (0.1306ms)
+✖ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.1211ms)
+✖ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.1352ms)
+✖ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1486ms)
+✖ impossible premium accounting stays unverified (0.1814ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 0
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.8948
+
+✖ failing tests:
+
+test at frontend\src\utils\holdingPnl.test.ts:14:1
+✖ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (0.9287ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:15:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.start (node:internal/test_runner/test:1003:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+
+test at frontend\src\utils\holdingPnl.test.ts:22:1
+✖ seller pending premium is income; buyer fees are not charged to seller (0.1362ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:23:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+test at frontend\src\utils\holdingPnl.test.ts:31:1
+✖ release proves buyer payment, but not seller wallet arrival (0.124ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:33:16)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:36:1
+✖ confirmed premium receipt, not order status, proves seller collected it (0.1205ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:37:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:43:1
+✖ partial release and collection expose actual components without double counting (0.1499ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:44:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:52:1
+✖ feed and margin records are separate and never enter order PnL (0.1306ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:53:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:62:1
+✖ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.1211ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:63:16)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:69:1
+✖ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.1352ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:70:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:74:1
+✖ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1486ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:75:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+
+test at frontend\src\utils\holdingPnl.test.ts:80:1
+✖ impossible premium accounting stays unverified (0.1814ms)
+  TypeError: Cannot read properties of undefined (reading 'reduce')
+      at calculateHoldingFeeBreakdown (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.ts:12:28)
+      at TestContext.<anonymous> (file:///F:/Unstandardized_Products/NST/frontend/src/utils/holdingPnl.test.ts:81:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)

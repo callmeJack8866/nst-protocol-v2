@@ -26,7 +26,14 @@ const BSC_TESTNET_USDT = "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0";
 const BSC_MAINNET_USDT = "0x55d398326f99059fF775485246999027B3197955";
 
 async function deployUUPS(name: string, args: unknown[]) {
-  const factory = await ethers.getContractFactory(name);
+  let libraries: Record<string, string> | undefined;
+  if (name === 'QuoteModule') {
+    const library = await (await ethers.getContractFactory('InitialTradeCancellation')).deploy();
+    await library.waitForDeployment();
+    libraries = {InitialTradeCancellation: await library.getAddress()};
+    console.log(`InitialTradeCancellation: ${libraries.InitialTradeCancellation}`);
+  }
+  const factory = await ethers.getContractFactory(name, libraries ? {libraries} : {});
   const contract = await upgrades.deployProxy(factory, args, {
     initializer: "initialize",
     kind: "uups",
@@ -127,6 +134,8 @@ async function main() {
     deployer.address,
   ]);
   const quoteModuleAddress = await quoteModule.getAddress();
+  // Fresh deployment has no historical orders to grandfather.
+  await (await quoteModule.initializeInitialWindows()).wait();
 
   const feedModule = await deployUUPS("FeedModule", [
     orderBookAddress,

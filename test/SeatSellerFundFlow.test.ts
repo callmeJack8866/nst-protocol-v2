@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { time } from "@nomicfoundation/hardhat-network-helpers";
 
@@ -60,7 +61,7 @@ describe("SeatSellerFundFlow", function () {
     ], { kind: "uups" });
     await sellerOrderModule.waitForDeployment();
 
-    const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
     const quoteModule = await upgrades.deployProxy(QuoteModule, [
       await config.getAddress(),
       await orderBook.getAddress(),

@@ -1,0 +1,44 @@
+{
+  "changedStageFiles": [
+    "frontend/src/contracts/abis.ts",
+    "frontend/src/pages/MyOrders.tsx",
+    "frontend/src/utils/holdingRiskSnapshot.ts"
+  ],
+  "changed": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "backup": "MyOrders.root.tsx",
+      "originalHash": "9a85d8e23f40488569e48b4510e87ecd2f0a9c1f3a39f020d25257ff7e525db8",
+      "modifiedHash": "fdff0700378f29436b3247e8677a0c2a0538fa2bb6a6518285382aaf299862de"
+    },
+    {
+      "file": "frontend/src/contracts/abis.ts",
+      "backup": "abis.root.ts",
+      "originalHash": "347606c9363847b15df32579fc74ece3217fe4cf677a2523a7ba1c7588f39644",
+      "modifiedHash": "9aa3e710919d6bd5657a53fdc04e59a9380cb5ea8c1f11df97d4810c95876821"
+    },
+    {
+      "file": "test/MarginRiskChain.test.ts",
+      "backup": "MarginRiskChain.test.ts",
+      "originalHash": "27249dbbd1bb838d861c9958d31feeb5b32ea8e2dba6922e4af59c48eb3fe16f",
+      "modifiedHash": "27c6eda7cb12115ed99fbec2b8e87c97d6f995ef5123999001ea6e243eda0286"
+    },
+    {
+      "file": "test/option-buyer-margin.test.cjs",
+      "backup": "option-buyer-margin.test.cjs",
+      "originalHash": "eaa37ab412c204c81f733573d6385ac3297e22308f440a45dd99a68379899e58",
+      "modifiedHash": "82ba4ebdefe772c7c7c900170a17ef7b29584895ca402abd2d2ac0a9ddb46c6c"
+    }
+  ],
+  "additions": [
+    {
+      "file": "frontend/src/utils/holdingRiskSnapshot.ts",
+      "modifiedHash": "ae4c9cebfdf434a9e2380594cc28f3215d3514b1625e1f42ff6256ff8e750874"
+    },
+    {
+      "file": "test/dynamic-risk-ui.test.cjs",
+      "modifiedHash": "cab29bbd0d9d5df5ffff84d00ff16e7fae7018cdcb2047c1a279708bf8183529"
+    }
+  ],
+  "packageHash": "ee2f22e7ef3f461e6aa27af8f59222a82ee3ba88346d61dfe1ca29f39143faa8"
+}

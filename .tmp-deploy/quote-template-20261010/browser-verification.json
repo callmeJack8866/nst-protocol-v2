@@ -1,0 +1,37 @@
+{
+  "method": "CUA real browser observations and saved screenshots",
+  "viewports": [
+    {"width": 865, "height": 521, "view": "buyer reference comparison"},
+    {"width": 864, "height": 518, "view": "seller reference comparison"},
+    {"width": 768, "height": 800, "scrollWidth": 768, "metricLabelHeight": 15},
+    {"width": 390, "height": 900, "scrollWidth": 390}
+  ],
+  "observedOutputs": {
+    "pendingBadges": ["", ""],
+    "pendingTradePanelCount": 0,
+    "afterDecisionsBadges": ["已拒绝 · 已失效", "已接受 · 已锁定"],
+    "afterDecisionsCapacity": "1/5",
+    "afterDecisionsTradePanelCount": 1,
+    "masterCollapsed": true,
+    "summaryStillVisible": true,
+    "ownCollapsed": true,
+    "tradeStillVisible": true,
+    "tradeCollapsed": true,
+    "rejectFeedback": "预览操作：seller-reject",
+    "detailsFeedback": "预览操作：quote-0"
+  },
+  "console": {
+    "freshPreviewWarningsErrors": [],
+    "livePageWarningsErrorsAtLoad": [],
+    "earlierObservationError": "2026-10-10T07:09:11.071Z MutationObserver observe parameter is not Node; unknown origin; not reproduced in fresh tab"
+  },
+  "live": {
+    "url": "http://165.154.40.91/nst/orders",
+    "script": "http://165.154.40.91/nst/assets/index-BSekCspd.js",
+    "walletSession": false,
+    "visibleText": "请先连接钱包"
+  },
+  "handoff": {"url": "http://127.0.0.1:43410/?view=buyer", "viewportOverrideReset": true, "previewTabMarkedDeliverable": true},
+  "screenshots": ["buyer-comparison-final.png", "seller-comparison-final.png", "seller-collapsed.png", "buyer-tablet-final.png", "buyer-mobile.png", "seller-mobile.png", "live-page.png"],
+  "userOrderBroadcast": false
+}

@@ -1,0 +1,12 @@
+{
+  "label": "baseline-probe",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/quote-template-20261010/baseline-probe.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "BASELINE_CONFIRMED: inquiry default collapsed; added progress panel present; selected quote excluded from displayed active capacity; seller parameter comparison expanded by default.\n",
+  "stderr": "",
+  "exit": 0
+}

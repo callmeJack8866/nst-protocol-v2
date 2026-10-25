@@ -4,6 +4,7 @@
  * 覆盖：注册、质押、喂价提交、中位数聚合、finalize 回调、拒绝、档位配置
  */
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import type { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
@@ -12,7 +13,7 @@ describe("FeedProtocol", function () {
     let currentUsdtAddress = ethers.ZeroAddress;
 
     // ==================== Fixture ====================
-    async function deployFeedProtocolFixture() {
+    async function deployFeedProtocolFixture(enableWindows = true) {
         const [owner, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin] =
             await ethers.getSigners();
 
@@ -63,7 +64,7 @@ describe("FeedProtocol", function () {
         ], { kind: "uups" });
         await sellerOrderModule.waitForDeployment();
 
-        const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
         const quoteModule = await upgrades.deployProxy(QuoteModule, [
             await config.getAddress(),
             await orderBook.getAddress(),
@@ -73,6 +74,7 @@ describe("FeedProtocol", function () {
             admin.address,
         ], { kind: "uups" });
         await quoteModule.waitForDeployment();
+        if (enableWindows) await quoteModule.connect(admin).initializeInitialWindows();
 
         const FeedModule = await ethers.getContractFactory("FeedModule");
         const feedModule = await upgrades.deployProxy(FeedModule, [await orderBook.getAddress(), admin.address], { kind: "uups" });
@@ -132,7 +134,7 @@ describe("FeedProtocol", function () {
         await usdt.connect(seller).approve(fp, AMOUNT);
 
         return {
-            feedProtocol, config, usdt, optionsCore, vaultManager, marginCallManager,
+            feedProtocol, config, usdt, optionsCore, quoteModule, vaultManager, marginCallManager,
             owner, feeder1, feeder2, feeder3, feeder4, feeder5,
             buyer, seller, admin,
         };
@@ -156,6 +158,8 @@ describe("FeedProtocol", function () {
         sellerMaintenanceMarginRate = 0
     ) {
         const exp = (await time.latest()) + 86400 * 30;
+        // A JS global is not rewound by loadFixture snapshots after a legacy fixture.
+        const taskToken = await (await ethers.getContractAt('QuoteModule', await oc.quoteModule())).usdt();
         await oc.connect(buyer).createBuyerRFQ(
             "Gold", "XAU", "CN", "CN", "2000.00", 0,
             ethers.parseUnits("10000", 18), exp,
@@ -164,7 +168,7 @@ describe("FeedProtocol", function () {
             0, 0, 0, 0,
             minMarginRate,
             0, 7200, 0, 0, 0,
-            currentUsdtAddress,
+            taskToken,
             0, 0, ethers.ZeroAddress, 86400, 7200, false, 1, 0, 0, 0, 0
         );
         const oid = Number(await oc.nextOrderId()) - 1;
@@ -200,6 +204,44 @@ describe("FeedProtocol", function () {
     // 部署
     // ======================================================================
     describe("部署", function () {
+        it("protocol-only initial creation starts the same deadline and rejects duplicate fees", async function () {
+            const {feedProtocol,optionsCore,usdt,buyer,seller,admin} = await loadFixture(deployFeedProtocolFixture);
+            const id = await createMatchedOrder(optionsCore,buyer,seller);
+            await feedProtocol.connect(admin).grantRole(await feedProtocol.PROTOCOL_ROLE(),buyer.address);
+            await feedProtocol.connect(buyer).createFeedRequest(id,0,0);
+            const request = await feedProtocol.getFeedRequest(1);
+            expect(request.deadline-request.createdAt).to.equal(600);
+            expect((await optionsCore.getInitialWindowDeadlines(id))[0]).to.equal(request.deadline);
+            const balance = await usdt.balanceOf(buyer.address);
+            await expect(feedProtocol.connect(buyer).createFeedRequest(id,0,0)).to.be.reverted;
+            expect(await usdt.balanceOf(buyer.address)).to.equal(balance);
+            await time.increaseTo(Number(request.deadline));
+            await expect(feedProtocol.connect(admin).submitExternalConsensus(1,100)).to.be.reverted;
+            await optionsCore.cancelInitialWindowTimeout(id);
+            expect((await optionsCore.getOrder(id)).status).to.equal(10);
+        });
+        it("dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice", async function () {
+            for (const sellerInitiates of [false, true]) {
+                const { feedProtocol, optionsCore, usdt, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5 } = await loadFixture(deployFeedProtocolFixture);
+                const orderId = await makeOrderLiveThroughInitialFeed(feedProtocol, optionsCore, buyer, seller, [feeder1, feeder2, feeder3, feeder4, feeder5]);
+                const initiator = sellerInitiates ? seller : buyer;
+                const other = sellerInitiates ? buyer : seller;
+                const receiver = await feedProtocol.getAddress();
+                const fee = await feedProtocol.getFeedFee(0);
+                const before = await usdt.balanceOf(initiator.address), otherBefore = await usdt.balanceOf(other.address), receivedBefore = await usdt.balanceOf(receiver);
+                const tx = await feedProtocol.connect(initiator).requestFeedPublic(orderId, 1, 0);
+                const receipt = await tx.wait();
+                expect(await usdt.balanceOf(initiator.address)).to.equal(before - fee);
+                expect(await usdt.balanceOf(other.address)).to.equal(otherBefore);
+                expect(await usdt.balanceOf(receiver)).to.equal(receivedBefore + fee);
+                const transfers = receipt!.logs.filter(log => log.address.toLowerCase() === (currentUsdtAddress.toLowerCase())).map(log => usdt.interface.parseLog(log)).filter(event => event?.name === 'Transfer' && event.args.from === initiator.address && event.args.to === receiver);
+                expect(transfers.reduce((sum, event) => sum + event!.args.value, 0n)).to.equal(fee);
+                await expect(feedProtocol.connect(initiator).requestFeedPublic(orderId, 1, 0)).to.be.reverted;
+                expect(await usdt.balanceOf(initiator.address)).to.equal(before - fee);
+                console.log(`DYNAMIC_FEE_CONTRACT_OK payer=${sellerInitiates ? 'seller' : 'buyer'} fee=${ethers.formatUnits(fee,18)} receiptTransfers=1 duplicateFee=0`);
+            }
+        });
+
         it("charges buyer and seller 1.5 USDT each exactly once when initial feed is requested", async function () {
             const { feedProtocol, optionsCore, usdt, buyer, seller, feeder1, feeder2, feeder3, feeder4, feeder5 } = await loadFixture(deployFeedProtocolFixture);
             await registerFeeders(feedProtocol, [feeder1, feeder2, feeder3, feeder4, feeder5]);
@@ -341,13 +383,16 @@ describe("FeedProtocol", function () {
             expect(request.requester).to.equal(buyer.address);
         });
 
-        it("偶数个提交取平均中位数", async function () {
+        it("历史订单保留偶数个提交取平均中位数及原截止规则", async function () {
             const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
-                await loadFixture(deployFeedProtocolFixture);
+                await deployFeedProtocolFixture(false);
 
             const feeders = [feeder1, feeder2, feeder3, feeder4, feeder5];
             await registerFeeders(feedProtocol, feeders);
             const orderId = await createMatchedOrder(optionsCore, buyer, seller);
+
+            const quoteModule = await ethers.getContractAt('QuoteModule', await optionsCore.quoteModule());
+            await quoteModule.connect(admin).initializeInitialWindows();
 
             await feedProtocol.connect(buyer).requestFeedPublic(orderId, 0, 0);
             const reqId = Number(await feedProtocol.nextRequestId()) - 1;
@@ -582,7 +627,7 @@ describe("FeedProtocol", function () {
             ).to.be.revertedWithCustomError(feedProtocol, "InsufficientValidFeedsForTier");
         });
 
-        it("deadline 后且满足门槛可以 finalize", async function () {
+        it("新初始请求即使满足门槛也禁止截止后回传", async function () {
             const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller } =
                 await loadFixture(deployFeedProtocolFixture);
 
@@ -602,12 +647,12 @@ describe("FeedProtocol", function () {
             const request = await feedProtocol.getFeedRequest(reqId);
             await time.increaseTo(Number(request.deadline) + 1);
 
-            // 外部调用 finalizeFeed → 应成功
+            // Initial requests must reach NST before the deadline, not merely collect prices.
             await expect(feedProtocol.finalizeFeed(reqId))
-                .to.emit(feedProtocol, "FeedFinalized");
+                .to.be.reverted;
 
             const finalized = await feedProtocol.getFeedRequest(reqId);
-            expect(finalized.finalized).to.equal(true);
+            expect(finalized.finalized).to.equal(false);
         });
     });
 
@@ -615,7 +660,7 @@ describe("FeedProtocol", function () {
     // Finalize 回调 OptionsCore
     // ======================================================================
     describe("Finalize → OptionsCore 回调", function () {
-        it("allows the official operator to settle an expired external consensus", async function () {
+        it("rejects expired initial external consensus even from the official operator", async function () {
             const {
                 feedProtocol,
                 optionsCore,
@@ -638,17 +683,13 @@ describe("FeedProtocol", function () {
 
             const finalPrice = ethers.parseUnits("2050", 18);
             await expect(feedProtocol.connect(admin).submitExternalConsensus(requestId, finalPrice))
-                .to.emit(feedProtocol, "FeedFinalized");
+                .to.be.reverted;
 
             const finalized = await feedProtocol.getFeedRequest(requestId);
-            let order = await optionsCore.getOrder(orderId);
-            expect(finalized.finalized).to.equal(true);
-            expect(finalized.finalPrice).to.equal(finalPrice);
-            expect(order.status).to.equal(2);
-            await optionsCore.connect(seller).confirmTradeAfterInitialFeed(orderId);
-            order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(4);
-            expect(order.lastFeedPrice).to.equal(finalPrice);
+            expect(finalized.finalized).to.equal(false);
+            expect((await optionsCore.getOrder(orderId)).strikePrice).to.equal(0);
+            await optionsCore.cancelInitialWindowTimeout(orderId);
+            expect((await optionsCore.getOrder(orderId)).status).to.equal(10);
         });
 
         it("finalizes active feeder consensus and updates the order", async function () {
@@ -828,7 +869,7 @@ describe("FeedProtocol", function () {
             expect(order.finalFeedRequestedAt).to.equal(0);
         });
 
-        it("marks an initial feed as failed and rolls the order back to MATCHED", async function () {
+        it("marks a new initial feed failed and cancels instead of relocking the RFQ", async function () {
             const { feedProtocol, optionsCore, feeder1, feeder2, feeder3, feeder4, feeder5, buyer, seller, admin } =
                 await loadFixture(deployFeedProtocolFixture);
 
@@ -847,7 +888,7 @@ describe("FeedProtocol", function () {
             expect(await feedProtocol.feedRequestFailureReason(requestId)).to.equal("non_trading_session");
 
             order = await optionsCore.getOrder(orderId);
-            expect(order.status).to.equal(0); // RFQ reopens after failed initial feed
+            expect(order.status).to.equal(10);
         });
     });
 });

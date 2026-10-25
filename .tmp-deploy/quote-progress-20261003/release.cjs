@@ -1,0 +1,45 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+const base = '.tmp-deploy/quote-progress-20261003';
+const remote = '.tmp-deploy/funding-ledger-20261003/remote.cjs';
+function run(label, args) {
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  const text = (result.stdout || '') + (result.stderr || '');
+  fs.writeFileSync(`${base}/${label}.log`, text);
+  if (result.status !== 0) throw Error(`${label}: ${result.status} ${text.slice(-1200)}`);
+  return text;
+}
+const previous = fs.existsSync(`${base}/release.json`) ? JSON.parse(fs.readFileSync(`${base}/release.json`, 'utf8')) : null;
+const baselineEntry = previous?.verified ? path.basename(previous.entry) : 'index-CIRhY8V6.js';
+const baselineHash = previous?.verified ? previous.sha256 : 'f40fcf8f235e8098ed57602e65eb07af8a7151a39054e96f1f389e2a64bd9bc5';
+if (!/^index-[\w-]+\.js$/.test(baselineEntry)) throw Error('Unexpected previous entry');
+const before = run('remote-before', [remote, `pm2 list; sha256sum /opt/nst/app/frontend/assets/${baselineEntry}`]);
+if (!before.includes(baselineHash)) throw Error('Live frontend changed since baseline');
+const deployment = run('frontend-deploy', ['.tmp-deploy/upload-frontend-from-server-doc.js', `${base}/frontend.tgz`]);
+const backup = deployment.match(/BACKUP=(\/opt\/nst\/app\/frontend\.backup-\d{8}-\d{6})/)?.[1];
+if (!backup) throw Error('No backup evidence returned');
+console.log(`BACKUP=${backup}`);
+const originalBackup = previous?.backup || backup;
+fs.writeFileSync(`${base}/release.json`, JSON.stringify({ backup: originalBackup, previousBackup: backup, deployed: true, verified: false }, null, 2));
+(async () => {
+  const origin = 'http://165.154.40.91';
+  const response = await fetch(`${origin}/nst/?verify=quote-progress-20261003`, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw Error(`Page HTTP ${response.status}`);
+  const html = await response.text();
+  const entry = html.match(/src="([^"]+\.js)"/)?.[1];
+  if (!entry || !entry.startsWith('/nst/assets/index-')) throw Error('Missing deployed entry');
+  const script = await fetch(origin + entry, { signal: AbortSignal.timeout(15000) });
+  if (!script.ok) throw Error(`Entry HTTP ${script.status}`);
+  const bytes = Buffer.from(await script.arrayBuffer());
+  const expected = fs.readFileSync(path.join(base, 'stage/frontend/dist/assets', path.basename(entry)));
+  if (!bytes.equals(expected)) throw Error('Served bundle differs from verified stage build');
+  const text = bytes.toString('utf8');
+  for (const label of ['订单交易进度', '等待已选报价处理', '不设独立确认倒计时', '历史报价']) if (!text.includes(label)) throw Error(`Missing label ${label}`);
+  const after = run('remote-after', [remote, 'pm2 list']);
+  for (const pid of ['612257', '920', '388644']) if (!before.includes(pid) || !after.includes(pid)) throw Error(`Unrelated service PID changed: ${pid}`);
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  fs.writeFileSync(`${base}/release.json`, JSON.stringify({ backup: originalBackup, previousBackup: backup, deployed: true, verified: true, pageStatus: response.status, entry, entryStatus: script.status, sha256: hash, backendAndKeeperPidsUnchanged: true }, null, 2));
+  console.log(`LIVE_WEB_VERIFIED entry=${entry} SHA256=${hash} HTTP=200 backend/keepers unchanged`);
+})().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\funding-ledger-20261003\\remote.cjs",
+    "sha256sum /opt/feedengine/app/feed-engine-backend/dist/services/nst-sync.service.js /opt/feedengine/app/feed-engine-backend/src/services/nst-sync.service.ts /opt/feedengine/app/feed-engine-backend/dist/services/event-listener.service.js /opt/feedengine/app/feed-engine-backend/src/services/event-listener.service.ts"
+  ],
+  "stdout": "ddb91b209a796ecc1a0ac0250fd863f32cdad4ac466d2bf3e0f3413afadf99ec  /opt/feedengine/app/feed-engine-backend/dist/services/nst-sync.service.js\n950a248d6612045b44eac68c0ad07b486a85984f45cf7c02429d509bbd330260  /opt/feedengine/app/feed-engine-backend/src/services/nst-sync.service.ts\n47de47e74e2dfe0819ae0954faf80d7ed3345be4bc3b527f7e65b789753a5d27  /opt/feedengine/app/feed-engine-backend/dist/services/event-listener.service.js\n0b329b62732cb38e46dae4a19434058108dbb2a6edd14c40aedc9d554ac50c28  /opt/feedengine/app/feed-engine-backend/src/services/event-listener.service.ts\n",
+  "stderr": "",
+  "exit": 0
+}

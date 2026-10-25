@@ -1,0 +1,377 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 5f1b2f8c..42e3e229 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -34,7 +34,7 @@ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetails';
+ import { readDynamicFeedQuote, submitDynamicFeedPayment, parseDynamicFeedPayment, withFeedReadTimeout, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+-import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon } from '../components/QuoteConditionRow';
++import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle } from '../components/QuoteConditionRow';
+ import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+@@ -4169,6 +4169,7 @@ export function MyOrders() {
+   const [expandedPublicSellerQuoteIds, setExpandedPublicSellerQuoteIds] = useState<Record<number, boolean>>({});
+   const [expandedQuoteChangeIds, setExpandedQuoteChangeIds] = useState<Record<string, boolean>>({});
+   const [expandedSellerQuoteIds, setExpandedSellerQuoteIds] = useState<Record<number, boolean>>({});
++  const [collapsedQuoteCardIds, setCollapsedQuoteCardIds] = useState<Record<string, boolean>>({});
+   const [sellerQuoteDetailOpenIds, setSellerQuoteDetailOpenIds] = useState<Record<number, boolean>>({});
+   const [expiredSellerQuoteRefreshKeys, setExpiredSellerQuoteRefreshKeys] = useState<Set<string>>(() => new Set());
+   const [buyerExerciseReasonByOrder, setBuyerExerciseReasonByOrder] = useState<Record<number, string>>({});
+@@ -6194,7 +6195,16 @@ export function MyOrders() {
+             const isBuyerInquiryOrder = !isSellerOrder && getPreTradeOrderTab(order, account) === 'inquiry';
+             const buyerInquiryExpanded = isBuyerInquiryOrder ? Boolean(expandedBuyerInquiryIds[orderId]) : false;
+             const isPublicSellerQuoteCard = isSellerOrder && !order.sellerQuotePending && statusFilter === 'quote';
+-            const publicSellerQuoteExpanded = isPublicSellerQuoteCard && Boolean(expandedPublicSellerQuoteIds[orderId]);
++            const publicSellerQuoteExpanded = isPublicSellerQuoteCard && expandedPublicSellerQuoteIds[orderId] !== false;
++            const quoteCardKey = `${chainId || TARGET_CHAIN_ID}:${(account || '').toLowerCase()}:${orderId}`;
++            const quoteCardExpanded = !collapsedQuoteCardIds[quoteCardKey];
++            const quotingCard = Boolean(order.sellerQuotePending || isPublicSellerQuoteCard);
++            const quoteSummaryItems = [
++              { label: '方向', value: `卖出${getDirectionLabel(order)}` },
++              { label: '名义本金', value: formatMoney(order.notionalUSDT) },
++              { label: '报价时间', value: formatFullDateTime(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt) },
++              { label: '到期时间', value: formatFullDateTime(order.expiryTimestamp) },
++            ];
+             const initialFeedReady = hasInitialFeed(status);
+             const awaitingInitialFeed = status === ORDER_STATUS.WAITING_INITIAL_FEED;
+             const awaitingSellerConfirmation = status === ORDER_STATUS.MATCHED;
+@@ -6205,7 +6215,7 @@ export function MyOrders() {
+               isSellerOrder && (Number(order.premiumRate || 0) > 0 || Number(order.premiumAmount || 0) > 0);
+             const sellerQuoteLabel = order.sellerQuotePending ? '针对买方报价' : '公开市场报价';
+             const sellerQuoteExpanded = order.sellerQuotePending
+-              ? Boolean(expandedSellerQuoteIds[orderId])
++              ? expandedSellerQuoteIds[orderId] !== false
+               : false;
+             const sellerQuoteDetailsOpen = Boolean(sellerQuoteDetailOpenIds[orderId]);
+             const quoteCapacity = order.sellerQuotePending
+@@ -6327,7 +6337,7 @@ export function MyOrders() {
+                           </button>
+                         </div>
+                       </div>
+-                      <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
++                      <div hidden={!quoteCardExpanded} data-quote-header-summary className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
+                         <span className="text-emerald-300">我的报价</span>
+                         <span className="font-semibold text-foreground">{formatPercentFromBp(order.premiumRate)}</span>
+                         <span className="text-muted-foreground">/</span>
+@@ -6435,7 +6445,7 @@ export function MyOrders() {
+                           <button type="button" className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${openOrderExpired && canCancelOrder ? 'border-primary/50 bg-primary text-primary-foreground shadow-[0_0_18px_rgba(16,185,129,0.22)]' : 'cursor-not-allowed border-border bg-secondary/40 text-muted-foreground opacity-60'}`} disabled={!openOrderExpired || !canCancelOrder || busy} onClick={(event) => { event.stopPropagation(); requestCancelOrder(order, true); }}>归档历史</button>
+                         </div>
+                       </div>
+-                      {showSellerQuoteSummary ? (
++                      {showSellerQuoteSummary && (!quotingCard || quoteCardExpanded) ? (
+                         <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-3 py-2 text-xs shadow-[0_0_18px_rgba(52,211,153,0.12)]">
+                           <span className="text-emerald-300">{sellerQuoteLabel}</span>
+                           <span className="font-semibold text-foreground">{formatPercentFromBp(order.premiumRate)}</span>
+@@ -6499,28 +6509,13 @@ export function MyOrders() {
+                     </div>
+                   )
+                 }
+-                action={null}
++                action={quotingCard ? <QuoteCardToggle expanded={quoteCardExpanded} onToggle={() => setCollapsedQuoteCardIds((prev) => ({ ...prev, [quoteCardKey]: !prev[quoteCardKey] }))} /> : null}
+               >
+                 <div className="space-y-4">
+-                  <OrderProgressPanel order={order} side={isSellerOrder ? 'seller' : 'buyer'} now={currentTime} initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} />
++                  {!quotingCard ? <OrderProgressPanel order={order} side={isSellerOrder ? 'seller' : 'buyer'} now={currentTime} initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} /> : null}
+                   {order.sellerQuotePending ? (
+-                    <>
+-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+-                        {[
+-                          { label: '方向', value: getDirectionLabel(order) },
+-                          { label: '名义本金', value: formatMoney(order.notionalUSDT) },
+-                          { label: '当前阶段', value: activeSellerQuoteExpired ? '报价已过期' : sellerQuoteLifecycle.tradeStatus },
+-                          { label: '报价时间', value: formatDate(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt) },
+-                          { label: '到期时间', value: formatDate(order.expiryTimestamp) },
+-                          { label: '报价有效期', value: order.quoteExpiresAt ? formatDate(order.quoteExpiresAt) : '--' },
+-                        ].map((item) => (
+-                          <div key={item.label} className="rounded-xl border border-border bg-secondary/20 p-3">
+-                            <div className="text-xs text-muted-foreground">{item.label}</div>
+-                            <div className="mt-2 text-sm font-semibold text-foreground">{item.value}</div>
+-                          </div>
+-                        ))}
+-                      </div>
+-
++                    <QuoteCardDetails expanded={quoteCardExpanded} items={quoteSummaryItems}>
++                  <OrderProgressPanel order={order} side={isSellerOrder ? 'seller' : 'buyer'} now={currentTime} initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} />
+                       <button type="button" className="quote-module-bar" aria-expanded={sellerQuoteExpanded}
+                         onClick={() => setExpandedSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
+                         <span>我的报价</span><small>{sellerQuoteExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+@@ -6532,14 +6527,10 @@ export function MyOrders() {
+                         title={`我的报价 · 报价${order.quoteId || '--'}`}
+                         timestamp={formatFullDateTime(order.quoteCreatedAt || order.quoteSubmittedAt || order.createdAt)}
+                         status={Number(order.quoteStatus ?? 0)}
+-                        items={getSubmittedSellerQuoteSummaryItems(order).filter((item) => item.label !== '结算币种')}
++                        items={getSubmittedSellerQuoteSummaryItems(order)}
+                         actions={<button type="button" onClick={() => setSellerQuoteDetailOpenIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>{sellerQuoteDetailsOpen ? '收起参数详情' : '查看更改参数'}</button>}
+                       />
+-                      {Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo
+-                        seller="我的报价" status="已接受并锁定" feedStatus={sellerQuoteLifecycle.feedStatus}
+-                        price={sellerQuoteLifecycle.initialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
+-                        currency={feedQuoteCurrency}
+-                      /> : null}
++
+ 
+                       <div className="rounded-xl border border-border/80 bg-secondary/15">
+                         <div className="border-b border-border/70 px-4 py-2.5 text-sm font-semibold text-foreground">参数对比</div>
+@@ -6594,6 +6585,13 @@ export function MyOrders() {
+                         </div>
+                       ) : null}
+ 
++                        </>
++                      ) : null}
++                      {Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo collapsible
++                        seller="我的报价" status="已接受并锁定" feedStatus={sellerQuoteLifecycle.feedStatus}
++                        price={sellerQuoteLifecycle.initialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
++                        currency={feedQuoteCurrency}
++                      >
+                       {awaitingInitialFeed ? (
+                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-400/25 bg-cyan-400/5 px-3 py-2 text-xs">
+                           <span className="text-muted-foreground">初始喂价发起时买卖双方各扣 1.5 USDT；单独结算，不计入净盈亏。</span>
+@@ -6616,9 +6614,9 @@ export function MyOrders() {
+                           拒绝这个价格成交
+                         </ActionButton>
+                       </div>
+-                        </>
+-                      ) : null}
+-                    </>
++                      </QuoteTradeInfo> : null}
++                    </QuoteCardDetails>
++
+                   ) : isBuyerInquiryOrder ? (
+                     <>
+                       <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+@@ -6703,7 +6701,8 @@ export function MyOrders() {
+                       ) : null}
+                     </>
+                   ) : isPublicSellerQuoteCard ? (
+-                    <>
++                    <QuoteCardDetails expanded={quoteCardExpanded} items={quoteSummaryItems}>
++                  <OrderProgressPanel order={order} side={isSellerOrder ? 'seller' : 'buyer'} now={currentTime} initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} />
+                       <button type="button" className="quote-module-bar" aria-expanded={publicSellerQuoteExpanded}
+                         onClick={() => setExpandedPublicSellerQuoteIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))}>
+                         <span>我的公开报价</span><small>{publicSellerQuoteExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+@@ -6711,16 +6710,8 @@ export function MyOrders() {
+                       {publicSellerQuoteExpanded ? (
+                         <QuoteConditionRow title="我的公开报价"
+                           timestamp={formatFullDateTime(order.createdAt)} status={0}
+-                          items={getSubmittedSellerQuoteSummaryItems(order).filter((item) => item.label !== '结算币种' && item.label !== '已更改')} actions={null}>
+-                          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+-                            <SellerQuotePair label="方向" value={getDirectionLabel(order)} />
+-                            <SellerQuotePair label="名义本金" value={formatMoney(order.notionalUSDT)} />
+-                            <SellerQuotePair label="当前阶段" value={phaseLabel} />
+-                            <SellerQuotePair label="结算币种" value={getSettlementCurrencyLabel(order)} />
+-                            <SellerQuotePair label="到期时间" value={formatDate(order.expiryTimestamp)} />
+-                            <SellerQuotePair label="报价有效期" value={rfqDeadline ? formatDate(rfqDeadline) : '--'} />
+-                          </div>
+-                        </QuoteConditionRow>
++                          items={getSubmittedSellerQuoteSummaryItems(order).filter((item) => item.label !== '已更改')} actions={null} />
++
+                       ) : null}
+                       {(status === ORDER_STATUS.RFQ_CREATED || status === ORDER_STATUS.CANCELLED || openOrderExpired) ? (
+                         <div className="grid gap-2 sm:grid-cols-2">
+@@ -6734,7 +6725,7 @@ export function MyOrders() {
+                           )}
+                         </div>
+                       ) : null}
+-                    </>
++                    </QuoteCardDetails>
+                   ) : (
+                     <>
+                   {!holdingSnapshot && !isSellerOrder && acceptedBuyerQuote && status >= ORDER_STATUS.LIVE && status < ORDER_STATUS.CANCELLED ? (
+diff --git a/frontend/src/components/QuoteConditionRow.tsx b/frontend/src/components/QuoteConditionRow.tsx
+index de0807a9..af38273f 100644
+--- a/frontend/src/components/QuoteConditionRow.tsx
++++ b/frontend/src/components/QuoteConditionRow.tsx
+@@ -1,4 +1,4 @@
+-import { createElement, useEffect, type ReactNode } from 'react';
++import { createElement, useEffect, useState, type ReactNode } from 'react';
+ import './quoteConditions.css';
+ 
+ export function QuoteIcon({ name }: { name: 'check' | 'reject' | 'caret' }) {
+@@ -41,15 +41,36 @@ export function QuoteConditionRow({ title, timestamp, status, items, actions, ch
+   </article>;
+ }
+ 
+-export function QuoteTradeInfo({ seller, status, feedStatus, price, currency }: {
+-  seller: string; status: string; feedStatus: string; price: string; currency: string;
++export function QuoteTradeInfo({ seller, status, feedStatus, price, currency, collapsible = false, children }: {
++  seller: string; status: string; feedStatus: string; price: string; currency: string; collapsible?: boolean; children?: ReactNode;
+ }) {
++  const [expanded, setExpanded] = useState(true);
+   return <section className="quote-trade-info" aria-label="成交信息">
+-    <header><h4>成交信息</h4><span>{seller}</span></header>
++    {collapsible ? <button type="button" className="quote-module-bar quote-trade-toggle" aria-label={expanded ? '收起成交信息' : '展开成交信息'} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
++      <span className="quote-trade-title">成交信息<span>{seller}</span></span><span className={expanded ? 'quote-caret is-open' : 'quote-caret'}><QuoteIcon name="caret" /></span>
++    </button> : <header><h4>成交信息</h4><span>{seller}</span></header>}
++    <div className="quote-trade-content" hidden={collapsible && !expanded}>
+     <div className="quote-trade-grid">{[
+       { label: '报价状态', value: status }, { label: '喂价状态', value: feedStatus },
+       { label: '初始成交价格', value: price || '--' }, { label: '计价币种', value: currency || '--' },
+     ].map(item => <div key={item.label}><span>{item.label}</span><strong className={item.label === '报价状态' ? 'quote-accepted' : undefined}>{item.value}</strong></div>)}</div>
++    {children ? <div className="quote-trade-actions">{children}</div> : null}
++    </div>
++  </section>;
++}
++
++export function QuoteCardToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
++  return <button type="button" className="quote-card-toggle" aria-label={expanded ? '收起报价模块' : '展开报价模块'} aria-expanded={expanded} onClick={(event) => { event.stopPropagation(); onToggle(); }}>
++    <span className={expanded ? 'quote-caret is-open' : 'quote-caret'}><QuoteIcon name="caret" /></span>
++  </button>;
++}
++
++export function QuoteCardDetails({ expanded, items, children }: {
++  expanded: boolean; items: { label: string; value: ReactNode }[]; children: ReactNode;
++}) {
++  return <section className="quote-card-details" aria-label="报价订单模块">
++    <div className="quote-card-summary">{items.map(item => <div key={item.label}><span>{item.label}</span><strong>{item.value}</strong></div>)}</div>
++    <div className="quote-card-expanded" hidden={!expanded}>{children}</div>
+   </section>;
+ }
+ 
+diff --git a/frontend/src/components/quoteConditions.css b/frontend/src/components/quoteConditions.css
+index 93e2415c..9d2e73ea 100644
+--- a/frontend/src/components/quoteConditions.css
++++ b/frontend/src/components/quoteConditions.css
+@@ -34,5 +34,24 @@
+ .quote-history { border: 1px solid #2d444e; border-radius: 7px; padding: 8px; }
+ .quote-history summary { cursor: pointer; padding: 4px; color: #b4c0c2; font-size: 12px; }
+ .quote-history > div { display: grid; gap: 8px; padding-top: 8px; }
++.quote-card-details { display: grid; gap: 8px; }
++.quote-card-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #32464c; border-radius: 7px; padding: 9px 12px; background: #0c1b21; }
++.quote-card-summary > div { min-width: 0; padding: 0 14px; border-right: 1px solid #32464c; }
++.quote-card-summary > div:first-child { padding-left: 6px; }
++.quote-card-summary > div:last-child { border-right: 0; }
++.quote-card-summary span { display: block; font-size: 11px; line-height: 18px; color: #b4c0c2; }
++.quote-card-summary strong { display: block; font-size: 14px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
++.quote-card-expanded { display: grid; gap: 8px; }
++.quote-card-expanded[hidden], .quote-trade-content[hidden] { display: none; }
++.quote-order-card [data-quote-header-summary][hidden] { display: none; }
++.quote-order-card > div:first-child { align-items: flex-start; }
++.quote-card-toggle { display: flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; border: 1px solid #91a6a4; border-radius: 6px; color: #dfefeb; background: #0b161b; padding: 0 !important; }
++.quote-caret { display: inline-flex; transition: transform .15s ease; }
++.quote-caret.is-open { transform: rotate(180deg); }
++.quote-trade-info .quote-trade-toggle { border: 0; border-radius: 0; }
++.quote-trade-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
++.quote-trade-title > span { font-size: 11px; font-weight: 400; border: 1px solid #34695c; border-radius: 5px; padding: 2px 12px; background: #183e39; }
++.quote-trade-actions { padding: 0 12px 12px; }
++@media (max-width: 560px) { .quote-card-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; } .quote-card-summary > div:nth-child(2) { border-right: 0; } }
+ @media (max-width: 800px) { .quote-condition-content { flex-wrap: wrap; gap: 8px; } .quote-condition-metrics { flex-basis: 100%; } .quote-condition-actions { flex: 1; flex-wrap: wrap; } .quote-decision { flex-basis: 128px; } }
+ @media (max-width: 560px) { .quote-condition-row { padding: 10px; } .quote-condition-metrics > div { padding: 0 8px; } .quote-condition-actions button { min-height: 40px; } .quote-decision { flex-basis: 100%; } .quote-trade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .quote-module-bar { gap: 8px; } .quote-module-bar small { font-size: 10px; gap: 4px; } }
+diff --git a/test/quote-condition-design.test.cjs b/test/quote-condition-design.test.cjs
+index 71e3a785..04922969 100644
+--- a/test/quote-condition-design.test.cjs
++++ b/test/quote-condition-design.test.cjs
+@@ -9,7 +9,7 @@ const source = fs.readFileSync(file, 'utf8');
+ const raw = source.replace(/^import .*;$/gm, '');
+ const js = ts.transpileModule(raw, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+ const moduleExports = {};
+-new Function('exports', 'React', 'createElement', 'useEffect', js)(moduleExports, React, React.createElement, () => {});
++new Function('exports', 'React', 'createElement', 'useEffect', 'useState', js)(moduleExports, React, React.createElement, () => {}, React.useState);
+ const render = (name, props) => renderToStaticMarkup(React.createElement(moduleExports[name], props));
+ for (const status of [0, 3, 4, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
+   const html = render('QuoteDecisionStatus', { status });
+diff --git a/design-qa.md b/design-qa.md
+index be6c51ce..af253e03 100644
+--- a/design-qa.md
++++ b/design-qa.md
+@@ -55,3 +55,43 @@ Scope: inquiry and quoting modules only. Prior holding-details QA above is prese
+ - No real wallet signature/USDT transfer was submitted. Browser acceptance covers real rendered shared components with explicit mocked state, not a completed connected-wallet transaction.
+ 
+ Scoped quote-module final result: passed
++
++---
++
++# Seller quote collapse QA — 2026-10-04
++
++Scope: add the requested master collapse and independent quote/trade folds; do not redesign unrelated order metadata, transaction progress, currencies or eligibility rules.
++
++## Source and rendered evidence
++
++- Expanded reference: C:/Users/MT/AppData/Local/Temp/codex-clipboard-2374337c-6a19-4fde-a097-62aded5d1858.png (864 x 518).
++- Collapsed reference: C:/Users/MT/AppData/Local/Temp/codex-clipboard-0b17d243-154e-42ab-8f29-9fe93a3bf027.png (864 x 147, card-only crop).
++- Actual shared production components in an interactive mock fixture: http://127.0.0.1:43405.
++- Desktop viewport 864 x 518 CSS px; screenshot content 849 x 518 due to browser scrollbar. No bitmap resampling; comparison uses app/card regions at CSS density 1.
++- Evidence under F:/Unstandardized_Products/NST/.tmp-deploy/quote-collapse-20261004/: expanded.png, collapsed.png, collapsed-card.png, independent-panels.png, mobile.png, browser.json.
++- Expanded reference/render and collapsed reference/card crop inspected in the same comparison call. Actual root card headers/progress contain existing extra metadata; fixture uses a representative compact header. This is not claimed as full authenticated-page pixel equivalence.
++
++## Required surfaces and interaction checks
++
++- Fonts: retained existing Inter/Chinese fallbacks; summary labels 11px, values 14px semibold; readable at mobile width and no clipped controls.
++- Spacing/layout: common thin borders and 7px radius; persistent four-column direction/notional/quote time/expiry summary, two columns on mobile. Master toggle stays in the header next to existing actions.
++- Colors/tokens: retained last release's dark blue-green/mint palette; screenshot cyan tint is not used to recolor unrelated app controls. CNY stays CNY per the confirmed price-unit rule, not the screenshot's RMB label.
++- Assets/icons: existing Phosphor caret icon, rotated according to open/closed state; no generated/custom illustration required.
++- Copy: clear expanded/collapsed accessible button labels; no change to actual funds or quotation status records. Seller price-confirmation/rejection controls remain in the trade panel.
++- Master collapsed: only header/actions and four summary fields visible; detail and trade bounding-box heights are zero and price-confirmation controls are absent from the accessibility tree.
++- Inner quote/trade can fold independently. Closing trade hides its transaction buttons. Master close/reopen retains the trade panel's previously closed state because children stay mounted beneath a hidden wrapper.
++- Keyboard semantics: button controls with aria-expanded and explicit labels; master stops click bubbling and only invokes its supplied UI callback once.
++- Mobile 390 x 844: scrollWidth 375 <= viewport 390, no horizontal overflow.
++- Console warnings/errors captured: none.
++
++## Comparison history
++
++- Initial fixture metadata wrapped into an extra desktop row, increasing header density; removed unnecessary whole-header width reservation while preserving title/action separation. Recaptured expanded.png and collapsed-card.png at the same desktop viewport.
++- The requested fold boundary and retained summary match the two reference states. Existing lifecycle progress, parameter comparison, metadata, CNY unit and role permissions are intentionally preserved in production; no screenshot-driven chain-state modifications.
++- P3: exact header metadata wrapping and mock-vs-real string lengths may differ. No actionable P0/P1/P2 collapse/interaction issue remains.
++
++## Remaining test gap
++
++- Browser interaction uses real production view components with explicit mock data. No connected-wallet signing, cancellation, archival or transfer was submitted; this QA does not constitute real-wallet business acceptance.
++
++Scoped quote-collapse final result: passed
+diff --git a/test/quote-collapse.test.cjs b/test/quote-collapse.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/quote-collapse.test.cjs
+@@ -0,0 +1,51 @@
++const fs = require('fs'), path = require('path'), assert = require('node:assert/strict');
++const { test } = require('node:test'), { createRequire } = require('module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const React = req('react'), ts = req('typescript'), { renderToStaticMarkup } = req('react-dom/server');
++const prefix = process.env.QUOTE_SOURCE_PREFIX || '';
++const source = fs.readFileSync(path.join(prefix, 'frontend/src/components/QuoteConditionRow.tsx'), 'utf8');
++const js = ts.transpileModule(source.replace(/^import .*;$/gm, ''), { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
++const components = {};
++new Function('exports', 'React', 'createElement', 'useEffect', 'useState', js)(components, React, React.createElement, () => {}, React.useState);
++const items = ['方向', '名义本金', '报价时间', '到期时间'].map(label => ({ label, value: '实际订单字段' }));
++const render = (name, props) => renderToStaticMarkup(React.createElement(components[name], props));
++for (const expanded of [true, false]) test(`master expanded=${expanded}: four-field summary persists; details visibility follows flag`, () => {
++  const html = render('QuoteCardDetails', { expanded, items, children: React.createElement('button', null, '接受这个价格成交') });
++  for (const item of items) assert.ok(html.includes(item.label));
++  assert.equal(html.includes('class="quote-card-expanded" hidden=""'), !expanded);
++  assert.ok(html.includes('接受这个价格成交')); // mounted but hidden to retain inner state; browser checks actual visibility
++});
++for (const expanded of [true, false]) test(`master toggle expanded=${expanded}: label, accessibility, one callback and no bubbling`, () => {
++  let calls = 0, stops = 0;
++  const button = components.QuoteCardToggle({ expanded, onToggle: () => calls++ });
++  assert.equal(button.props['aria-expanded'], expanded);
++  assert.equal(button.props['aria-label'], expanded ? '收起报价模块' : '展开报价模块');
++  button.props.onClick({ stopPropagation: () => stops++ });
++  assert.equal(calls, 1); assert.equal(stops, 1);
++});
++test('seller trade information owns its collapse button and price-decision controls', () => {
++  const html = render('QuoteTradeInfo', { seller: '我的报价', status: '已接受并锁定', feedStatus: '待我方确认', price: '6.8 CNY', currency: 'CNY', collapsible: true, children: React.createElement('button', null, '接受这个价格成交') });
++  assert.ok(html.includes('aria-label="收起成交信息"') && html.includes('aria-expanded="true"'));
++  assert.ok(html.includes('quote-trade-content') && html.includes('quote-trade-actions'));
++  assert.ok(html.includes('6.8 CNY') && html.includes('接受这个价格成交'));
++  assert.equal((html.match(/aria-label="成交信息"/g) || []).length, 1);
++});
++test('buyer trade panel keeps existing non-collapsible behavior', () => {
++  const html = render('QuoteTradeInfo', { seller: '卖方A', status: '已接受', feedStatus: '等待喂价', price: '', currency: 'CNY' });
++  assert.ok(!html.includes('收起成交信息') && !html.includes('hidden='));
++});
++test('real page wiring covers submitted and public seller quote cards with account/chain scoped state', () => {
++  const page = fs.readFileSync(path.join(prefix, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
++  assert.equal((page.match(/<QuoteCardDetails expanded=\{quoteCardExpanded\} items=\{quoteSummaryItems\}>/g) || []).length, 2);
++  assert.ok(page.includes('action={quotingCard ? <QuoteCardToggle'));
++  assert.ok(page.includes("${chainId || TARGET_CHAIN_ID}:${(account || '').toLowerCase()}:${orderId}"));
++  assert.ok(page.includes('!quotingCard ? <OrderProgressPanel'));
++  assert.ok(page.includes('QuoteTradeInfo collapsible'));
++  assert.ok(page.includes('disabled={busy || !sellerQuoteLifecycle.sellerDecisionReady}'));
++});
++test('baseline lacked master collapse and always rendered six summary tiles', () => {
++  const baseline = fs.readFileSync('.tmp-deploy/quote-collapse-20261004/original/MyOrders.root.tsx', 'utf8');
++  assert.ok(!baseline.includes('collapsedQuoteCardIds') && !baseline.includes('QuoteCardDetails'));
++  assert.ok(baseline.includes("{ label: '当前阶段', value: activeSellerQuoteExpired") && baseline.includes("{ label: '报价有效期', value: order.quoteExpiresAt"));
++  console.log('BASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields');
++});

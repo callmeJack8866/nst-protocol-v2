@@ -1,0 +1,60 @@
+[
+  {
+    "name": "baseline",
+    "command": [
+      "E:\\nodejs\\node.exe",
+      "-e",
+      "const fs=require('fs');const p=fs.readFileSync('.tmp-deploy/funding-ledger-20261003/original/frontend/src/pages/MyOrders.tsx','utf8');if(!p.includes('recordsComplete: false')||!p.includes('const allFeeEvents: any[] = []'))process.exit(1);console.log('BASELINE_CONFIRMED: identity model present; fee reader is empty arrays; recordsComplete=false; actual funding history not connected.');"
+    ],
+    "exitCode": 0,
+    "stdout": "BASELINE_CONFIRMED: identity model present; fee reader is empty arrays; recordsComplete=false; actual funding history not connected.\n",
+    "stderr": ""
+  },
+  {
+    "name": "parser-service-tests",
+    "command": [
+      "E:\\nodejs\\node.exe",
+      "--test",
+      ".tmp-deploy/funding-ledger-20261003/parser.test.cjs",
+      ".tmp-deploy/funding-ledger-20261003/service.test.cjs"
+    ],
+    "exitCode": 0,
+    "stdout": "✔ creation fee payer is actual order creator, not the connected viewer (9.3947ms)\n✔ seller quote fee comes from submitted quote seller, including repeated quote history (1.8231ms)\n✔ actual locked trading fee is recorded without fabricating a new wallet transfer (1.5243ms)\n✔ pool release without wallet transfer does not mean seller received premium (2.6453ms)\n✔ seat payout to a designated receiving wallet retains actual receiver and seller beneficiary (2.8543ms)\n✔ premium receipt is only 51 within 151 collateral-inclusive payout (1.816ms)\n✔ two business order ids in one receipt fail closed rather than allocate all fees twice (2.1272ms)\n✔ logs emitted by an unrelated address cannot prove premium wallet arrival (1.3723ms)\n✔ initial cancellation proves premium refund separately from seller collateral and penalty (1.7113ms)\n✔ feed fees follow actual USDT transfers; not fee tiers or number of requests (1.6866ms)\n✔ unsupported fee payer remains an explicit unresolved coverage issue (0.7839ms)\n✔ API returns syncing immediately; persisted complete coverage requires observed creation event (9.1399ms)\nNST funding order 213 sync: NETWORK_ERROR\n✔ fresh repeated refresh reads cache rather than rescanning (0.6232ms)\nNST funding order 213 sync: NETWORK_ERROR\n✔ RPC failure does not advance cursor or erase confirmed historical rows (4.7676ms)\n✔ invalid order ids and another chain fail before enqueueing (0.5019ms)\nℹ tests 15\nℹ suites 0\nℹ pass 15\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 379.3354\n",
+    "stderr": ""
+  },
+  {
+    "name": "funding-margin-tests",
+    "command": [
+      "E:\\nodejs\\node.exe",
+      "--experimental-strip-types",
+      "--test",
+      "frontend/src/utils/holdingPnl.test.ts",
+      "frontend/src/utils/marginActions.test.ts",
+      "frontend/src/utils/marginCountdown.test.ts"
+    ],
+    "exitCode": 0,
+    "stdout": "✔ 51 premium and 2 actual fees are separate: buyer expense 53, not premium 53 (1.1561ms)\n✔ seller pending premium is income; buyer fees are not charged to seller (0.1987ms)\n✔ release proves buyer payment, but not seller wallet arrival (0.1428ms)\n✔ confirmed premium receipt, not order status, proves seller collected it (0.141ms)\n✔ partial release and collection expose actual components without double counting (0.1432ms)\n✔ feed and margin records are separate and never enter order PnL (0.2889ms)\n✔ missing historical fees and missing premium fields stay unverified, not fake zero/paid (0.2162ms)\n✔ unconfirmed or wrong-wallet records and duplicate logs do not alter totals (0.2316ms)\n✔ seller default uses only remaining locked plus actual released premium, not original nominal fee (0.1361ms)\n✔ impossible premium accounting stays unverified (0.1784ms)\n✔ cancelled refund clears premium obligation while fees and penalty remain distinct (0.21ms)\n✔ settled net uses actual wallet flows, not collateral-inclusive payout as profit (0.2028ms)\n✔ normal and margin-call sellers can add without waiting for the reader (0.6671ms)\n✔ option buyers have no margin account, including stale reader allowances (0.1245ms)\n✔ pre-trade, settlement, liquidation and timed-out margins stay closed (0.1409ms)\n✔ minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception (0.1314ms)\n✔ countdown ticks from a timestamp and clamps at zero (1.1663ms)\n✔ normal, missing deadline and pending-feed states stay distinct (0.1254ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 220.3302\n",
+    "stderr": ""
+  },
+  {
+    "name": "component-render",
+    "command": [
+      "E:\\nodejs\\node.exe",
+      "--experimental-strip-types",
+      ".tmp-deploy/funding-ledger-20261003/render-check.mjs"
+    ],
+    "exitCode": 0,
+    "stdout": "{\"fixture\":\"ACTUAL_CHAIN_216\",\"side\":\"buyer\",\"premium\":4.8,\"state\":\"已锁定\",\"feeExpense\":1.1,\"feedExpense\":7.5,\"netAtZeroFloating\":-5.9}\n{\"fixture\":\"ACTUAL_CHAIN_216\",\"side\":\"seller\",\"premium\":4.8,\"state\":\"待收取\",\"feeExpense\":1,\"feedExpense\":7.5,\"netAtZeroFloating\":3.8}\nACTUAL_COMPONENT_RENDER_OK: buyer locked 51 + own fees 2; seller receivable 51 - own fee 1; feed separate; confirmed receipt controls collected status.\n",
+    "stderr": ""
+  },
+  {
+    "name": "controller-scope",
+    "command": [
+      "E:\\nodejs\\node.exe",
+      ".tmp-deploy/funding-ledger-20261003/compile.cjs"
+    ],
+    "exitCode": 0,
+    "stdout": "CONTROLLER_SCOPE_OK: existing routes byte-equivalent after stripping additive funding route; generated JS verified\n",
+    "stderr": ""
+  }
+]

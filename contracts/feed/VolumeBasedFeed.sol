@@ -297,6 +297,7 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
         if (_hasPendingRequest(orderId, feedType)) revert PendingRequestAlreadyExistsForThisOrderAndFeedType();
 
         if (feedType == FeedType.Initial) {
+            optionsCore.onFeedRequested(orderId, feedType);
             uint256 amountPerParty = 1.5 ether;
             usdt.safeTransferFrom(order.buyer, address(this), amountPerParty);
             usdt.safeTransferFrom(order.seller, address(this), amountPerParty);
@@ -319,7 +320,7 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
             suggestedPrice: suggestedPrice,
             priceEvidence: priceEvidence,
             submittedAt: block.timestamp,
-            deadline: block.timestamp + verificationTimeout,
+            deadline: block.timestamp + (feedType == FeedType.Initial ? 10 minutes : verificationTimeout),
             isVerified: false,
             verifiedBy: address(0),
             finalPrice: 0,
@@ -663,7 +664,7 @@ contract VolumeBasedFeed is Initializable, AccessControlUpgradeable, ReentrancyG
 
         // �?同步订单状态（MATCHED �?WAITING_INITIAL_FEED 等）
         //    不再 try/catch 静默吞掉 �?失败则整�?approve/modify 回滚
-        optionsCore.onFeedRequested(request.orderId, request.feedType);
+        if (request.feedType != FeedType.Initial) optionsCore.onFeedRequested(request.orderId, request.feedType);
 
         // �?写入最终价格并推进状态（WAITING_INITIAL_FEED �?LIVE 等）
         //    同样不再 try/catch �?失败则回�?

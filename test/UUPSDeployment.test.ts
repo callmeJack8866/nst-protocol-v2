@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { getQuoteModuleFactory } from './quoteModuleFactory';
 import { ethers, upgrades } from "hardhat";
 
 describe("UUPS deployment", function () {
@@ -41,7 +42,7 @@ describe("UUPS deployment", function () {
     );
     await sellerOrderModule.waitForDeployment();
 
-    const QuoteModule = await ethers.getContractFactory("QuoteModule");
+    const QuoteModule = await getQuoteModuleFactory();
     const quoteModule = await upgrades.deployProxy(
       QuoteModule,
       [await config.getAddress(), await orderBook.getAddress(), await vaultManager.getAddress(), ethers.ZeroAddress, await usdt.getAddress(), admin.address],

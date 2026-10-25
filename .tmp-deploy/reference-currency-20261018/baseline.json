@@ -1,0 +1,13 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/components/OrderDetailModal.tsx",
+      "before": "6574bf463d959c51d5c30b5d5402c081a7b7d2f26c7db063b9c4514edab79970"
+    },
+    {
+      "file": "test/order-detail-currency.test.cjs",
+      "before": null
+    }
+  ],
+  "scope": "Reference price currency in shared order details; settlement amounts unchanged; preserve previous cancellation changes"
+}

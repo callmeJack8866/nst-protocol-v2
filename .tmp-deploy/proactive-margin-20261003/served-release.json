@@ -1,0 +1,20 @@
+{
+  "url": "http://165.154.40.91/nst/",
+  "files": {
+    "index.html": {
+      "status": 200,
+      "sha256": "36c8f271784942801a5fd568f3ae7e88be731be5bed07a91bbed43058064ce2d",
+      "bytes": 467
+    },
+    "assets/index-BCnjrEzC.js": {
+      "status": 200,
+      "sha256": "20d977f99b06aedbf53b83c8561b241bab378983701131a6c2d0c07bcc44d025",
+      "bytes": 1189904
+    },
+    "assets/index-iKrUefze.css": {
+      "status": 200,
+      "sha256": "54b50732468dc8bfb855dce61185db07c2291c0ca77812a99bd5c361c5cad851",
+      "bytes": 90231
+    }
+  }
+}

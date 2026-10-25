@@ -1,0 +1,19 @@
+{
+  "label": "chain-preflight-command",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "node_modules/hardhat/internal/cli/cli.js",
+    "run",
+    "--no-compile",
+    "--network",
+    "bscTestnet",
+    "--config",
+    ".tmp-deploy/dynamic-feed-20261013/hardhat.config.ts",
+    ".tmp-deploy/dynamic-feed-20261013/upgrade-feed.ts"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "sourcePrefix": "",
+  "stdout": "FEED_UPGRADE_PREFLIGHT_OK size=24558 layout=true chain=97 old=0xe77A1391A8b376405E12Ff7363f76e9D171FeFe8\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -10,6 +10,7 @@ import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/o
 import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+import { minimumAdditionalMargin } from '../utils/marginActions';
 
 const readResultField = (value: any, key: string, index: number) => {
     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
@@ -108,11 +109,17 @@ const withAssetCategory = (order: unknown, assetCategory: unknown): any => {
     return { ...indexedFields, ...namedFields, assetCategory: String(assetCategory || '') };
 };
 
-const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number) => {
+const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number, blockTag?: number) => {
+    const overrides = blockTag === undefined ? {} : { blockTag };
+    const withInitialWindows = async (order: ReturnType<typeof withAssetCategory>) => {
+        if (Number(order.status) !== 2 && Number(order.status) !== 3) return order;
+        const [initialFeedExpiresAt, sellerConfirmationExpiresAt] = await readOptionsCore.getInitialWindowDeadlines(orderId, overrides);
+        return { ...order, initialFeedExpiresAt, sellerConfirmationExpiresAt };
+    };
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
-            const result = await readOptionsCore.getOrderWithAssetCategory(orderId);
-            return withAssetCategory(result.order ?? result[0], result.assetCategory ?? result[1]);
+            const result = await readOptionsCore.getOrderWithAssetCategory(orderId, overrides);
+            return await withInitialWindows(withAssetCategory(result.order ?? result[0], result.assetCategory ?? result[1]));
         } catch (err) {
             if (!isTransientRpcReadError(err) || attempt === 2) break;
             await new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
@@ -123,8 +130,8 @@ const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: nu
     // base order instead of failing the entire active-order refresh.
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
-            const order = await readOptionsCore.getOrder(orderId);
-            return withAssetCategory(order, '');
+            const order = await readOptionsCore.getOrder(orderId, overrides);
+            return await withInitialWindows(withAssetCategory(order, ''));
         } catch (err) {
             if (!isTransientRpcReadError(err) || attempt === 2) throw err;
             await new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
@@ -307,6 +314,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
 
 const getReadableContractError = (err: any) => {
     const text = errorText(err);
+    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额低于成交订单的单次最低追加要求，请按名义本金与成交比例补足本次金额。';
     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
     if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
@@ -332,7 +340,7 @@ const getReadableContractError = (err: any) => {
 // RFQ path. A successful static preflight plus an explicit limit avoids that
 // RPC-only failure while still surfacing real contract reverts before sending.
 const BUYER_RFQ_CREATE_GAS_LIMIT = 5_000_000n;
-const SELLER_ORDER_CREATE_GAS_LIMIT = 5_000_000n;
+const SELLER_ORDER_CREATE_GAS_FLOOR = 5_000_000n;
 const QUOTE_SUBMIT_GAS_LIMIT = 1_500_000n;
 
 const buyerRfqAssetKey = (code: string, name: string) => (code.trim() || name.trim()).toLowerCase();
@@ -694,10 +702,11 @@ export function useOptions() {
         arbitrationWindow: number;
         marginCallDeadline?: number;
         dividendAdjustment: boolean;
-    }) => {
+    }, onProgress?: (message: string) => void) => {
         setLoading(true);
         setError(null);
         try {
+            onProgress?.('正在检查钱包网络和资金');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             // 动态获取 USDT 精度（可能是 6 或 18）
             const decimals = await activeUsdt.decimals();
@@ -714,27 +723,29 @@ export function useOptions() {
                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
 
+            onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
+            onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
 
-            // 先让合约校验参数，再跳过部分节点不稳定的 eth_estimateGas。
-            // 静态调用失败时不发送交易；真实交易仍由链上最终确认。
+            // Estimate with a bounded ceiling, add headroom, then use exactly
+            // the same selected budget for static preflight and the real send.
             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
-            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_LIMIT);
+            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
         } catch (err) {
             const message = getReadableContractError(err);
             setError(message);
-            throw new Error(message);
+            throw Object.assign(new Error(message), { cause: err, txHash: (err as { txHash?: string }).txHash });
         } finally {
             setLoading(false);
         }
     }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
-    const getOrder = useCallback(async (orderId: number) => {
+    const getOrder = useCallback(async (orderId: number, blockTag?: number) => {
         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
         if (!readOptionsCore) throw new Error('Contract not initialized');
-        return readOrderWithAssetCategory(readOptionsCore, orderId);
+        return readOrderWithAssetCategory(readOptionsCore, orderId, blockTag);
     }, [optionsCore]);
 
     const getBuyerOrders = useCallback(async () => {
@@ -1510,8 +1521,11 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const decimals = await usdt.decimals();
+            const [decimals, order] = await Promise.all([usdt.decimals(), optionsCore.getOrder(orderId)]);
             const amount = parseUnits(amountUSDT, decimals);
+            const minimum = minimumAdditionalMargin(BigInt(order.notionalUSDT), BigInt(order.sellerAdditionalMarginRate));
+            if (amount <= 0n) throw new Error('请输入大于 0 的追加金额。');
+            if (amount < minimum) throw new Error(`本次追加至少 ${formatUnits(minimum, decimals)} USDT；按成交订单最低追加比例执行，不设剩余差额例外。`);
 
             const vaultAddr = getVaultManagerAddress();
 

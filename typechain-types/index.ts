@@ -144,6 +144,8 @@ export type { SettlementConfirmation } from "./contracts/settlement/SettlementCo
 export { SettlementConfirmation__factory } from "./factories/contracts/settlement/SettlementConfirmation__factory";
 export type { OrderBook } from "./contracts/storage/OrderBook";
 export { OrderBook__factory } from "./factories/contracts/storage/OrderBook__factory";
+export type { FeedTierCoreMock } from "./contracts/test/FeedTierCoreMock";
+export { FeedTierCoreMock__factory } from "./factories/contracts/test/FeedTierCoreMock__factory";
 export type { IPointsManager } from "./contracts/vault/VaultManager.sol/IPointsManager";
 export { IPointsManager__factory } from "./factories/contracts/vault/VaultManager.sol/IPointsManager__factory";
 export type { VaultManager } from "./contracts/vault/VaultManager.sol/VaultManager";

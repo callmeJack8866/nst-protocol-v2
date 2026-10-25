@@ -1,0 +1,69 @@
+Compiled 1 Solidity file successfully (evm target: shanghai).
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Proactive seller margin
+      √ adds margin during a normal LIVE position and updates vault and risk (1705ms)
+      √ enforces the negotiated minimum before any transfer (46ms)
+      √ keeps the original deadline after partial top-ups and insufficient Dynamic feed (77ms)
+      √ allows positive deposits for zero-rate orders, but only from the seller in LIVE (43ms)
+    minRequired 公式 — notionalUSDT * minMarginRate / 10000
+      √ triggerMarginCall 使用正确公式阻止充足保证金的订单 (58ms)
+      √ 旧公式 initialMargin*minMarginRate 会产生错误结果（纯数学回归验证）
+    链路A — 动态喂价后触发追保
+      √ reader uses latest valid feed PnL when calculating seller margin rate (44ms)
+      √ triggerMarginCall uses latest valid feed PnL instead of raw seller margin
+      √ 动态喂价后保证金不足 → emit DynamicFeedMarginAlert
+      √ 动态喂价后可链上触发追保 → emit MarginCallTriggered (39ms)
+      √ 保证金充足时动态喂价 → 不 emit DynamicFeedMarginAlert
+    链路B — 补保证金后恢复
+      √ 追保触发后，卖方补足保证金 → 等待动态喂价确认后清零 (77ms)
+      √ 补保证金不足 → marginCallDeadline 仍有效 (39ms)
+    链路D — 买方追保运行时状态
+      √ buyer margin call opens below maintenance line and clears only after dynamic feed confirmation (64ms)
+      √ does not open buyer margin-call countdown at or below liquidation line
+    链路C — 超时强平
+      √ 追保超时 → forceLiquidateMarginCall → 订单 LIQUIDATED (41ms)
+      √ deadline 未到 → forceLiquidateMarginCall revert (62ms)
+      √ buyer-side margin-call timeout lets only the order seller start final-feed exercise (44ms)
+      √ 保证金被补足但未动态喂价确认 → forceLiquidateMarginCall revert: margin restored
+
+  SettlementFundFlow
+    RFQ timeout cancellation
+      √ does not refund the creation fee after RFQ timeout (558ms)
+    Buyer RFQ publication reserve
+      √ locks the maximum premium and trading fee, then converts the fee without a second allowance (542ms)
+    Buyer RFQ cancellation
+      √ refunds only active seller quote margin when buyer cancels a quoting RFQ (460ms)
+      √ keeps the quote service fee after buyer rejection (454ms)
+      √ keeps the quote service fee and releases margin after quote expiry (579ms)
+      √ keeps the accepted quote margin locked through the initial-feed phase (469ms)
+    Initial feed timeout cancellation
+      √ refunds buyer premium and seller margin minus penalty (472ms)
+    Normal settlement - buyer profit capped by seller margin
+      √ pays buyer up to seller margin and releases premium to seller (509ms)
+    Normal settlement - buyer loss does not create extra liability
+      √ pays seller margin plus premium when call expires out of the money (484ms)
+    Seller default settlement
+      √ pays buyer profit from seller margin and releases fees pro rata on seller default (472ms)
+      √ refunds all fees to buyer on seller full default (466ms)
+      √ enforces seller-default caller roles (464ms)
+    Arbitration
+      √ charges fee, resolves once, and prevents repeated arbitration (497ms)
+      √ settles funds when arbitration keeps the original final price (467ms)
+    Arbitration window
+      √ rejects arbitration after the window closes (473ms)
+    Settlement confirmation
+      √ blocks early settlement after only one party confirms (486ms)
+      √ settles immediately after both parties confirm (482ms)
+      √ prevents a confirmed party from initiating arbitration while the other party can still arbitrate (486ms)
+      √ allows settlement after arbitration window expires even without confirmations (483ms)
+      √ rejects confirmation from non-parties and outside pending settlement (487ms)
+    Final feed timeout cancellation
+      √ moves stale exercise orders to pending settlement using the last feed price (466ms)
+      √ refunds buyer premium and seller margin (473ms)
+      √ emits margin records for both sides on final feed timeout (521ms)
+
+
+  42 passing (14s)
+

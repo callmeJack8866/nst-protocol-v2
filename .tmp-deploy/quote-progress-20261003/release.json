@@ -1,0 +1,11 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261003-194051",
+  "previousBackup": "/opt/nst/app/frontend.backup-20261003-194356",
+  "deployed": true,
+  "verified": true,
+  "pageStatus": 200,
+  "entry": "/nst/assets/index-cV9oglJP.js",
+  "entryStatus": 200,
+  "sha256": "4cbb907026016895ddd1e946b64accb7de4016f046b787c985ad2fd69aa9e792",
+  "backendAndKeeperPidsUnchanged": true
+}

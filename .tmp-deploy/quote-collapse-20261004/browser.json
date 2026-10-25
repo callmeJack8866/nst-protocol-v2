@@ -1,0 +1,23 @@
+{
+  "collapsed": {
+    "detailsVisible": false,
+    "scrollWidth": 849,
+    "summary": [
+      "方向",
+      "名义本金",
+      "报价时间",
+      "到期时间"
+    ],
+    "summaryHeight": 60,
+    "tradeVisible": false,
+    "viewport": 864
+  },
+  "tradeDecisionHidden": true,
+  "independentPanel": true,
+  "innerStateRetained": true,
+  "mobile": {
+    "scrollWidth": 375,
+    "viewport": 390
+  },
+  "console": []
+}

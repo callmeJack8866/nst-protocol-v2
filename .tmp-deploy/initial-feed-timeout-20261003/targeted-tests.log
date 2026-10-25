@@ -1,0 +1,19 @@
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Initial feed timeout phase separation
+      √ protects #213-style callback at +572 and permits confirmation after +600 (1470ms)
+      √ protects a successful price callback at deadline offset 599
+      √ protects a successful price callback at deadline offset 600
+      √ refunds a genuinely missing feed once, rejects repeats and late callbacks
+      √ does not allow cancellation exactly at accepted + deadline
+      √ ignores a stale initial failure after a valid price callback
+
+  SettlementFundFlow
+    Initial feed timeout cancellation
+      √ does not cancel after timely price, even before seller confirmation (490ms)
+      √ refunds buyer premium and seller margin minus penalty (441ms)
+
+
+  8 passing (3s)
+

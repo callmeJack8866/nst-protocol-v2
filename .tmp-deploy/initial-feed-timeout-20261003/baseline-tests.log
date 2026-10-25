@@ -1,0 +1,45 @@
+
+
+  MarginRiskChain — 动态喂价→追保→强平
+    Initial feed timeout phase separation
+      1) protects #213-style callback at +572 and permits confirmation after +600
+      2) protects a successful price callback at deadline offset 599
+      3) protects a successful price callback at deadline offset 600
+      √ refunds a genuinely missing feed once, rejects repeats and late callbacks (49ms)
+      √ does not allow cancellation exactly at accepted + deadline
+
+  SettlementFundFlow
+    Initial feed timeout cancellation
+      4) does not cancel after timely price, even before seller confirmation
+      √ refunds buyer premium and seller margin minus penalty (493ms)
+
+
+  3 passing (3s)
+  4 failing
+
+  1) MarginRiskChain — 动态喂价→追保→强平
+       Initial feed timeout phase separation
+         protects #213-style callback at +572 and permits confirmation after +600:
+     AssertionError: Expected transaction to be reverted with custom error 'OrderNotAwaitingInitialFeed', but it didn't revert
+      at async Context.<anonymous> (test\MarginRiskChain.test.ts:292:13)
+
+  2) MarginRiskChain — 动态喂价→追保→强平
+       Initial feed timeout phase separation
+         protects a successful price callback at deadline offset 599:
+     AssertionError: Expected transaction to be reverted with custom error 'OrderNotAwaitingInitialFeed', but it didn't revert
+      at async Context.<anonymous> (test\MarginRiskChain.test.ts:307:17)
+
+  3) MarginRiskChain — 动态喂价→追保→强平
+       Initial feed timeout phase separation
+         protects a successful price callback at deadline offset 600:
+     AssertionError: Expected transaction to be reverted with custom error 'OrderNotAwaitingInitialFeed', but it didn't revert
+      at async Context.<anonymous> (test\MarginRiskChain.test.ts:307:17)
+
+  4) SettlementFundFlow
+       Initial feed timeout cancellation
+         does not cancel after timely price, even before seller confirmation:
+     AssertionError: Expected transaction to be reverted with custom error 'OrderNotAwaitingInitialFeed', but it didn't revert
+      at async Context.<anonymous> (test\SettlementFundFlow.test.ts:318:7)
+
+
+

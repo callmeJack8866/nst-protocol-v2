@@ -1,0 +1,46 @@
+{
+  "changedStageFiles": [
+    "frontend/src/components/QuoteConditionRow.tsx",
+    "frontend/src/components/quoteConditions.css",
+    "frontend/src/pages/MyOrders.tsx"
+  ],
+  "changed": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "backup": "MyOrders.root.tsx",
+      "originalHash": "fd2d9d74fd236a859f03561ca4324619fa5bea5d02df4cc91e50e07eb1035081",
+      "modifiedHash": "c07a960380fcd3cd4a9f3f76d928f0f05ecfc4f1d469b6556672fb8ed2f3eb9c"
+    },
+    {
+      "file": "frontend/src/components/QuoteConditionRow.tsx",
+      "backup": "QuoteConditionRow.tsx",
+      "originalHash": "aea21ab05a286f752bab669a3652e2b152111949318a35fd3f8cd854e71b0fb7",
+      "modifiedHash": "43ea5146cb5dca0882870aa7d5a63397ea60b5e6d5854e2492d26829a41ee637"
+    },
+    {
+      "file": "frontend/src/components/quoteConditions.css",
+      "backup": "quoteConditions.css",
+      "originalHash": "c5ef86ba36446fae9c6f3ee6d75c51aec2f302a13f9d759c90d5c8d1521eb350",
+      "modifiedHash": "70949e214e44be010ffbf04f947c62b3784b6b2b56ccb0c90c100e57107b1f64"
+    },
+    {
+      "file": "test/quote-condition-design.test.cjs",
+      "backup": "quote-condition-design.test.cjs",
+      "originalHash": "df5cd438a983ebf08cdfb3b3f56436dcaf1223b7714f736a580e64450db4e118",
+      "modifiedHash": "c5cfddb9a00034c19916dea31edc6805490243f43723c824e876d90434f5baaa"
+    },
+    {
+      "file": "design-qa.md",
+      "backup": "design-qa.md",
+      "originalHash": "929ac6aaec77ece68f8d2f53c2abce8f9721cac1e6c7b8e7c1c9dbf3f8267c0d",
+      "modifiedHash": "feef40c717b8a8eeddaaf4d70df1ff1fc4ff5a6b86e754d06f57abf086422755"
+    }
+  ],
+  "additions": [
+    {
+      "file": "test/quote-collapse.test.cjs",
+      "modifiedHash": "cdea45dd894725365cf42b617bc105d8913cabcdf32d9eceeec71d7840d43afe"
+    }
+  ],
+  "packageHash": "812ab8aa58d859848a6b797bfab54972c3b729ff98da21f31381063d099adaee"
+}

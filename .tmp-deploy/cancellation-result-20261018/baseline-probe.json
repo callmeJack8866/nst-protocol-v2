@@ -1,0 +1,13 @@
+{
+  "command": "E:/nodejs/node.exe",
+  "args": [
+    ".tmp-deploy/cancellation-result-20261018/baseline-probe.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "inputs": {
+    "CANCELLATION_SOURCE_PREFIX": ""
+  },
+  "stdout": "{\"baseline\":true,\"input\":{\"orderId\":216,\"quoteId\":12,\"receipt\":{\"status\":1,\"hash\":\"0x1111111111111111111111111111111111111111111111111111111111111111\",\"logs\":[\"refund 10 USDT\"]}},\"literalOutput\":[\"cancelQuote receipt status=1 refund=10 USDT\",\"success:报价已取消\"],\"refundAndFeeResultVisible\":false}\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,13 @@
+{
+  "command": "E:/nodejs/node.exe",
+  "args": [
+    ".tmp-deploy/cancellation-result-20261018/pack.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "inputs": {
+    "CANCELLATION_SOURCE_PREFIX": ""
+  },
+  "stdout": "CANCELLATION_PATCH_PACKAGE_VERIFIED files=5\n",
+  "stderr": "",
+  "exit": 0
+}

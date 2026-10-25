@@ -1,0 +1,14 @@
+{
+  "label": "shared-tests",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    "--test",
+    "test/initial-feed-timeout.test.mjs",
+    "test/initial-feed-keeper.test.cjs",
+    "test/initial-feed-financial-rules.test.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (2.5012ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (12.9744ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (6.514ms)\n✔ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (9.4214ms)\n✔ receipt alone does not invent seller liability for a different sender (4.601ms)\n[2026-10-05T08:23:17.727Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:23:17.728Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-10-05T08:23:17.729Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-10-05T08:23:17.729Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (6.902ms)\n(node:4872) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/shared/initialFeedTimeout.ts is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to F:\\Unstandardized_Products\\NST\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n✔ chain deadline boundary and configured duration (0.738ms)\n✔ #213: price at +572 protects MATCHED at +666 and later (0.126ms)\n✔ recheck drops callback, seller-confirmed and already-cancelled candidates (0.1607ms)\nℹ tests 9\nℹ suites 0\nℹ pass 9\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2099.098\n",
+  "stderr": "",
+  "exitStatus": 0
+}

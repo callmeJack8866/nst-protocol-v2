@@ -1,0 +1,23 @@
+[2026-10-03T09:35:40.786Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...
+[2026-10-03T09:35:40.786Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }
+[2026-10-03T09:35:40.787Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...
+[2026-10-03T09:35:40.787Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }
+✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (5.9398ms)
+(node:24588) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/shared/initialFeedTimeout.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to F:\Unstandardized_Products\NST\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ chain deadline boundary and configured duration (0.7312ms)
+✔ #213: price at +572 protects MATCHED at +666 and later (0.1421ms)
+✔ recheck drops callback, seller-confirmed and already-cancelled candidates (0.1689ms)
+✔ receipt amounts: buyer 4.8, seller 9.5, penalty 0.5; unrelated token ignored (8.4233ms)
+✔ no amount claim for mismatched order, failed receipt, different contract or missing event (1.7456ms)
+✔ on-demand block lookup is bounded and includes cancellation exactly at chain head (2.0434ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1568.246

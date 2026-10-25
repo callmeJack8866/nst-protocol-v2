@@ -1,0 +1,6 @@
+{
+  "command": "pm2 jlist | node -e 'const fs=require(\"fs\");console.log(JSON.stringify(JSON.parse(fs.readFileSync(0,\"utf8\")).map(x=>({name:x.name,cwd:x.pm2_env.pm_cwd,script:x.pm2_env.pm_exec_path,pid:x.pid,restarts:x.pm2_env.restart_time,status:x.pm2_env.status}))))'",
+  "stdout": "[{\"name\":\"feedengine-backend\",\"cwd\":\"/opt/feedengine/app/feed-engine-backend\",\"script\":\"/opt/feedengine/app/feed-engine-backend/dist/index.js\",\"pid\":906,\"restarts\":0,\"status\":\"online\"},{\"name\":\"nst-initial-feed-keeper\",\"cwd\":\"/home/ubuntu/nst-initial-feed-keeper\",\"script\":\"/home/ubuntu/nst-initial-feed-keeper/runInitialFeedKeeper.js\",\"pid\":912,\"restarts\":0,\"status\":\"online\"},{\"name\":\"nst-margin-keeper\",\"cwd\":\"/home/ubuntu/nst-margin-keeper\",\"script\":\"/home/ubuntu/nst-margin-keeper/margin-service.cjs\",\"pid\":918,\"restarts\":0,\"status\":\"online\"}]\n",
+  "stderr": "",
+  "exit": 0
+}

@@ -1,0 +1,16 @@
+{
+  "command": "npm.cmd",
+  "args": [
+    "--prefix",
+    "frontend",
+    "run",
+    "build"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "inputs": {
+    "CANCELLATION_SOURCE_PREFIX": ""
+  },
+  "stdout": "",
+  "stderr": "",
+  "exit": null
+}

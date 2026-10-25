@@ -41,6 +41,7 @@ export interface OptionsSettlementInterface extends Interface {
       | "getSeatSettlementTopUp"
       | "grantRole"
       | "hasRole"
+      | "initialFeedTimeoutPenaltyRateBp"
       | "initialize"
       | "initiateArbitration"
       | "optionsCore"
@@ -150,6 +151,10 @@ export interface OptionsSettlementInterface extends Interface {
   encodeFunctionData(
     functionFragment: "hasRole",
     values: [BytesLike, AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "initialFeedTimeoutPenaltyRateBp",
+    values?: undefined
   ): string;
   encodeFunctionData(
     functionFragment: "initialize",
@@ -296,6 +301,10 @@ export interface OptionsSettlementInterface extends Interface {
   ): Result;
   decodeFunctionResult(functionFragment: "grantRole", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "hasRole", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "initialFeedTimeoutPenaltyRateBp",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "initialize", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "initiateArbitration",
@@ -953,6 +962,8 @@ export interface OptionsSettlement extends BaseContract {
     "view"
   >;
 
+  initialFeedTimeoutPenaltyRateBp: TypedContractMethod<[], [bigint], "view">;
+
   initialize: TypedContractMethod<
     [
       _optionsCore: AddressLike,
@@ -1158,6 +1169,9 @@ export interface OptionsSettlement extends BaseContract {
     [boolean],
     "view"
   >;
+  getFunction(
+    nameOrSignature: "initialFeedTimeoutPenaltyRateBp"
+  ): TypedContractMethod<[], [bigint], "view">;
   getFunction(
     nameOrSignature: "initialize"
   ): TypedContractMethod<

@@ -1,0 +1,13 @@
+{
+  "label": "modified-tests",
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/seller-create-20261010/test-run.cjs",
+    "frontend/src/utils/sellerOrderTransaction.test.ts",
+    "modified-tests.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "stdout": "✔ seller order estimates before same-budget preflight and sends only once (1.5415ms)\n✔ contract preflight failure does not open the wallet or send a transaction (0.5806ms)\n✔ same-budget preflight prevents unlimited-success / bounded-send OOG mismatch (0.2316ms)\n✔ receipt failure preserves hash and labels exhausted gas rather than claiming success (0.4322ms)\n✔ wallet rejection has no broadcast hash; progress uses actual stages (0.3366ms)\n✔ status-zero receipt is never accepted as a successful order (0.2266ms)\n✔ known contract error selector survives the stage wrapper for readable business errors (0.2144ms)\n✔ wallet with 32 related orders: estimate 5049757 uses 6312197 for both preflight and send (0.2949ms)\n✔ gas ceiling and rounding are explicit; no unbounded gas workaround (0.264ms)\n✔ estimate RPC failure never falls back to a blind paid transaction (0.3647ms)\n✔ estimate above cap prevents static call and wallet request (0.2338ms)\n✔ missing estimate capability is explicit and cannot send an unchecked order (0.2379ms)\nℹ tests 12\nℹ suites 0\nℹ pass 12\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 118.0747\n",
+  "stderr": "",
+  "exit": 0
+}

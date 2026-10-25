@@ -1,0 +1,9 @@
+{
+  "backup": "/opt/nst/app/frontend.backup-20261003-202310",
+  "verified": true,
+  "entry": "/nst/assets/index-BtLcuTsL.js",
+  "sha256": "e1aebec43d7f19dd0550046394058b98e568c8ee57e53ffe16c0cac3aae6f696",
+  "pageStatus": 200,
+  "entryStatus": 200,
+  "backendAndKeeperPidsUnchanged": true
+}

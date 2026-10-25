@@ -1,0 +1,10 @@
+{
+  "command": "E:\\nodejs\\node.exe",
+  "args": [
+    ".tmp-deploy/upload-frontend-from-server-doc.js",
+    ".tmp-deploy/dynamic-risk-20261003/frontend.tgz"
+  ],
+  "stdout": "Uploading F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-risk-20261003\\frontend.tgz -> /tmp/frontend.tgz\nBACKUP=/opt/nst/app/frontend.backup-20261003-202310\n/opt/nst/app/frontend/assets/index-BtLcuTsL.js\n/opt/nst/app/frontend/assets/index-DaF1RFtp.css\n/opt/nst/app/frontend/index.html\n/opt/nst/app/frontend/vite.svg\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "exit": 0
+}

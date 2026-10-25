@@ -77,7 +77,8 @@ enum FeedType {
 enum FeedTier {
     Tier_5_3,   // 5个喂价员，取3个有效
     Tier_7_5,   // 7个喂价员，取5个有效
-    Tier_10_7   // 10个喂价员，取7个有效
+    Tier_10_7,  // 10个喂价员，取7个有效
+    Tier_1_1_Test // BSC Testnet dynamic-feed testing only; append to preserve existing enum values
 }
 
 /**
