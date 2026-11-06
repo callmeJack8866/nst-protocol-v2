@@ -84,6 +84,6 @@ test('Feed source/time come from verified returned event, not request initiation
 test('geometry uses same row frames, spacing and responsive wrap without redesigning colors',()=>{
  const css=read('frontend/src/components/quoteConditions.css');
  assert.ok(css.includes('.quote-order-card .space-y-2 { display: grid; gap: 6px; }'));
- assert.ok(css.includes('@media (max-width: 560px)')&&css.includes('.quote-template-actions { position: static'));
+ assert.ok(css.includes('@media (max-width: 560px)')&&css.includes('.quote-template-actions { grid-area: auto / 1'));
  assert.ok(css.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
 });

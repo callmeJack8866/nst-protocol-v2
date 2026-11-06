@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process'),file=path.join(__dirname,'verification.json'),v=JSON.parse(fs.readFileSync(file)),old=v.records.findLast(x=>x.label==='disabled API and worker process smoke');
+const r=spawnSync(process.execPath,[path.join(__dirname,'smoke.cjs')],{cwd:old.cwd,env:{...process.env,...old.inputs},encoding:'utf8',timeout:30000,windowsHide:true});
+old.supersededBy=v.records.length;v.records.push({label:old.label,command:'node .tmp-deploy/trade-alerts-20261025/smoke.cjs',cwd:path.resolve(__dirname,'../..'),inputs:old.inputs,exitStatus:r.status,signal:r.signal,stdout:r.stdout||'',stderr:r.stderr||'',correction:'Close test-only child IPC channel after graceful SIGTERM so successful children exit.'});
+fs.writeFileSync(file,JSON.stringify(v,null,2));console.log(r.stdout,r.stderr,'SMOKE_EXIT='+r.status);process.exitCode=r.status===0?0:1;

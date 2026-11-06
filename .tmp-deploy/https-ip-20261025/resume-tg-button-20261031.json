@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "resume-tg-button.sh",
+  "scriptSha256": "7fcb969ccec982cb696db0fe0ecbaaa57564f9ced8c5f4fcb1b3462eadb1202d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-tg-button.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nTG_BUTTON_RESUMED frontend only\n",
+  "stderr": ""
+}

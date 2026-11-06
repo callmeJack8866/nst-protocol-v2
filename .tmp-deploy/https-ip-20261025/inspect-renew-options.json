@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.657,
+  "script": "inspect-renew-options.sh",
+  "scriptSha256": "d91d563ef08a270e3b1ed568913d16ebf90dd2e25722409a5d8e49512e9f7328",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-renew-options.sh",
+  "assets": [],
+  "exitStatus": 0,
+  "stdout": "/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:668:    apply_random_sleep = not sys.stdin.isatty() and config.random_sleep_on_renew\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:702:                    if apply_random_sleep:\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:708:                        apply_random_sleep = False\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/tests/main_test.py:2555:        args = [subcommand, '-a', 'standalone', '-i', 'null', '--no-random-sleep-on-renew',\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/cli/__init__.py:435:        \"renew\", \"--no-random-sleep-on-renew\", action=\"store_false\",\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/cli/__init__.py:436:        default=flag_default(\"random_sleep_on_renew\"), dest=\"random_sleep_on_renew\",\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/constants.py:82:    random_sleep_on_renew=True,\nNONINTERACTIVE_NO_RANDOM_SLEEP_FLAG_ACCEPTED\n",
+  "stderr": ""
+}

@@ -1,0 +1,30 @@
+{
+  "orderId": 232,
+  "chainId": 97,
+  "status": 10,
+  "records": [
+    {
+      "kind": "result",
+      "recipient": "self",
+      "state": "active",
+      "title": "订单已取消",
+      "action": "查看实际处理结果及资金记录",
+      "responsible": "买卖双方",
+      "deadline": null,
+      "deliveries": [
+        {
+          "kind": "email",
+          "phase": "initial",
+          "state": "sent",
+          "errorCode": null
+        },
+        {
+          "kind": "telegram",
+          "phase": "initial",
+          "state": "sent",
+          "errorCode": null
+        }
+      ]
+    }
+  ]
+}

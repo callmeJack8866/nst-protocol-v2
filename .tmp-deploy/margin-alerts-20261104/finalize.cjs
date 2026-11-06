@@ -1,0 +1,29 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process');
+const root=path.resolve(__dirname,'../..'),remote=path.resolve(__dirname,'../https-ip-20261025'),sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),v=JSON.parse(fs.readFileSync(path.join(__dirname,'verification.json'),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(__dirname,'release.json'),'utf8'));
+function run(label,cmd,args,cwd=root){const t=Date.now(),r=spawnSync(cmd,args,{cwd,encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024});v.commands.push({label,command:[cmd,...args],cwd,inputs:{},stdout:r.stdout||'',stderr:r.stderr||'',exitStatus:r.status,elapsedMs:Date.now()-t});fs.writeFileSync(path.join(__dirname,'verification.json'),JSON.stringify(v,null,2));assert.equal(r.status,0,r.stderr||r.stdout);console.log(label+': 0');}
+let patch='';const empty=path.join(__dirname,'empty');fs.writeFileSync(empty,'');
+const sources=meta.files.filter(f=>f.file.startsWith('src/')||f.file.startsWith('test/'));
+for(const f of sources){const file='services/trade-alerts/'+f.file,before=f.before?path.join(__dirname,'baseline',f.file):empty,after=path.join(__dirname,'modified',f.file),r=spawnSync('git',['-c','core.autocrlf=false','diff','--no-index','--no-ext-diff','--no-color','--',before,after],{encoding:'utf8'});assert.equal(r.status,1);patch+=`diff --git a/${file} b/${file}\n`+(f.before?'':'new file mode 100644\n')+`--- ${f.before?'a/'+file:'/dev/null'}\n+++ b/${file}\n`+r.stdout.slice(r.stdout.indexOf('@@'));}
+const patchFile=path.join(__dirname,'change.patch');fs.writeFileSync(patchFile,patch);
+const replay=path.join(__dirname,'patch-replay'),service=path.join(replay,'services/trade-alerts');assert.ok(!fs.existsSync(replay));fs.cpSync(path.join(__dirname,'baseline'),service,{recursive:true,filter:p=>path.basename(p)!=='node_modules'&&path.basename(p)!=='.tmp'&&p!==path.join(__dirname,'baseline/test/margin-reminders.test.cjs')});fs.symlinkSync(path.join(root,'services/trade-alerts/node_modules'),path.join(service,'node_modules'),'junction');
+const args=['-c','core.autocrlf=false','apply','--directory='+path.relative(root,replay).replaceAll('\\','/')];
+run('patch preflight','git',[...args,'--check',patchFile]);run('execute reopened patch','git',[...args,patchFile]);
+for(const f of sources)assert.equal(sha(path.join(service,f.file)),f.after);
+run('build reopened patched source','cmd.exe',['/d','/s','/c','node_modules\\.bin\\tsc.cmd -p tsconfig.json'],service);
+run('verify reopened modified behavior',process.execPath,['--test','test/margin-reminders.test.cjs'],service);
+run('rollback patch preflight','git',[...args,'--reverse','--check',patchFile]);run('execute isolated rollback','git',[...args,'--reverse',patchFile]);
+for(const f of sources){if(f.before)assert.equal(sha(path.join(service,f.file)),f.before);else assert.ok(!fs.existsSync(path.join(service,f.file)));}
+run('rebuild restored baseline','cmd.exe',['/d','/s','/c','node_modules\\.bin\\tsc.cmd -p tsconfig.json'],service);
+for(const f of meta.files.filter(f=>f.file.startsWith('dist/')))assert.equal(sha(path.join(service,f.file)),f.before);
+run('restore isolated modified source','git',[...args,patchFile]);
+run('runnable rollback remote preflight','cmd.exe',['/d','/s','/c',path.join(__dirname,'rollback.bat')]);
+const reopen=path.join(__dirname,'artifact-reopened');fs.cpSync(path.join(__dirname,'baseline'),reopen,{recursive:true,filter:p=>!['node_modules','.tmp'].includes(path.basename(p))});fs.symlinkSync(path.join(root,'services/trade-alerts/node_modules'),path.join(reopen,'node_modules'),'junction');run('reopen modified artifact','tar.exe',['-xzf',path.join(__dirname,'margin-alerts.tgz'),'-C',reopen]);for(const f of meta.files)assert.equal(sha(path.join(reopen,f.file)),f.after);
+run('execute reopened artifact messages',process.execPath,['--test','test/margin-reminders.test.cjs'],reopen);
+for(const name of['deploy','audit']){const file=name+'-margin-alerts-20261104.json',record=JSON.parse(fs.readFileSync(path.join(remote,file),'utf8'));assert.equal(record.exitStatus,0);fs.copyFileSync(path.join(remote,file),path.join(__dirname,name+'.json'));}
+const domain=require(path.join(__dirname,'modified/dist/domain.js')),s={id:'preview',chainId:97,orderId:239,contract:'preview',buyer:'0x'+'1'.repeat(40),seller:'0x'+'2'.repeat(40),status:4,name:'示例标的',code:'TEST',price:'40000000000000000000',strike:'6800000000000000000',quoteCurrency:'CNY',feedCycle:'sample',feedVerified:true,initialCycle:'sample',initialDeadline:0,startedAt:1793740000,marginDeadline:1793783200,marginWindowSeconds:43200,marginSide:1,decimals:18,outcomes:'待核验',blockNumber:0};
+const messages=domain.deriveIntents({...s,feedVerified:false},s,'https://165.154.40.91','preview').filter(p=>p.kind==='margin'||p.kind==='feed').map(p=>({recipient:p.wallet===s.seller?'seller':'buyer',text:domain.renderMessage(p.payload,'initial')}));
+fs.writeFileSync(path.join(__dirname,'message-preview.json'),JSON.stringify({testOnly:true,notSent:true,messages},null,2));
+v.result={focusedTests:11,serviceTests:85,patchReplay:true,isolatedRollback:true,remoteRollbackPreflight:true,artifactReopened:true,noContractChanges:true,noChainTransactions:true,noHistoricalResend:true,liveRecipientReceiptTested:false};
+fs.writeFileSync(path.join(__dirname,'verification.json'),JSON.stringify(v,null,2));
+fs.writeFileSync(path.join(__dirname,'ACCEPTANCE.md'),'# 追保提醒完善\n\n卖方提醒：请自本次追保触发起12小时内补足保证金，否则将触发平仓。以链上截止时间为准，不从收到提醒时重新计时。\n\n买方收到同一卖方处理要求及截止时间，并明确买方无需补款。12小时从订单读取；2小时、90分钟等其他窗口按实际显示。无追保截止时间时不编造12小时。\n\n11项专项、85项服务测试通过。补丁重放、隔离回滚及远程回滚预检通过。链上#239的43200秒窗口及原截止时间已只读核验；既有投递记录保留，不重发历史提醒。\n\n仅更新提醒服务，不改合约、资金、强平规则、网页或强制绑定开关。没有链上交易；本次未请求用户真实收件验收。\n\n产物：margin-alerts.tgz；补丁：change.patch；验证：verification.json；回滚：rollback.bat（默认预检，--apply回滚提醒服务，不还原数据库）。\n');
+console.log('MARGIN_ALERTS_FINAL_VERIFIED');

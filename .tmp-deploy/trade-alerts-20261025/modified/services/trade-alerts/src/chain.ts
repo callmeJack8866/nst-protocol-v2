@@ -1,0 +1,123 @@
+import { Contract, Interface, JsonRpcProvider, isAddress, formatUnits } from 'ethers';
+import type { PrismaClient } from '@prisma/client';
+import type { Config } from './config';
+import type { Jobs } from './jobs';
+import type { Snapshot } from './domain';
+import abi from './generated/abi.json';
+import { hash } from './crypto';
+const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
+export class ChainReader {
+  provider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;
+  constructor(public db:PrismaClient,public config:Config){
+    this.provider=new JsonRpcProvider(config.chain.rpc,config.chain.id,{staticNetwork:true,cacheTimeout:-1});
+    this.core=new Contract(config.chain.core,abi.core,this.provider);this.feed=new Contract(config.chain.feed,abi.feed,this.provider);
+    this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.provider):null;
+  }
+  async finalizedBlock(){const block=await this.provider.getBlockNumber()-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}
+  async read(orderId:number,blockTag?:number):Promise<Snapshot>{
+    if(Number(await this.provider.send('eth_chainId',[]))!==this.config.chain.id)throw Error('RPC_CHAIN_MISMATCH');
+    const height=blockTag??await this.finalizedBlock(),overrides={blockTag:height};
+    const [raw,block]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height)]);if(!block)throw Error('BLOCK_MISSING');
+    const order=raw.toObject(),id=`${this.config.chain.id}:${this.config.chain.core.toLowerCase()}:${orderId}`;
+    if(Number(order.orderId)!==orderId)throw Error('ORDER_STATE_MISMATCH');
+    const [old,category,windows]=await Promise.all([this.db.orderSnapshot.findUnique({where:{id}}),this.core.getOrderAssetCategory(orderId,overrides).catch(()=>''),this.readWindows(orderId,height)]);
+    const prior=old?JSON.parse(old.data) as Snapshot:null;
+    const quotes=await this.core.getQuotes(orderId,overrides);
+    const quoteSellers=Array.from(quotes).map((q:any)=>String(q.seller).toLowerCase());
+    const cancelledQuotes=Array.from(quotes).filter((q:any)=>Number(q.status)===4).map((q:any)=>({quoteId:Number(q.quoteId),wallet:String(q.seller).toLowerCase()}));
+    const acceptedQuoteId=Math.max(0,...Array.from(quotes).filter((q:any)=>Number(q.status)===1).map((q:any)=>Number(q.quoteId)));
+    let risk:any=null;if(this.risk)risk=await this.risk.getMarginRiskSnapshot(orderId,false,overrides); // never silently claim normal on risk read failure
+    let feedCycle=prior?.price===String(order.lastFeedPrice)?prior.feedCycle:'';
+    if([4,5,6,7].includes(Number(order.status))){
+      const ids=await this.feed.getOrderFeedRequests(orderId,overrides);
+      for(const requestId of Array.from(ids).slice(-20).reverse()){
+        const request=await this.feed.getFeedRequest(requestId,overrides);
+        if(request.finalized&&[1,2].includes(Number(request.feedType))&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){feedCycle=`normal:${requestId}`;break;}
+      }
+      if(this.config.chain.volume&&isAddress(this.config.chain.volume)){
+        const volume=new Contract(this.config.chain.volume,abi.volume,this.provider),ids=await volume.getOrderVolumeRequests(orderId,overrides);
+        const candidates=Array.from(ids).slice(-10).reverse();for(const requestId of candidates){const request=await volume.getRequest(requestId,overrides);if(Number(request.status)===5&&Number(request.feedType)!==0&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){if(!feedCycle||Number(request.submittedAt)>Number(risk?.lastFeedTime||0))feedCycle=`volume:${requestId}`;break;}}
+      }
+    }
+    const market=String(order.market||''),quoteCurrency=/上交所|深交所|北交所/.test(market)||category==='A股'?'CNY':'--';
+    // Monetary amounts are read from chain, never inferred from a notification.
+    const settlementToken=String(order.settlementToken),tokenAddress=isAddress(settlementToken)&&!/^0x0{40}$/i.test(settlementToken)?settlementToken:null;
+    if(!tokenAddress)throw Error('ORDER_SETTLEMENT_TOKEN_UNKNOWN');
+    const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.provider).decimals(overrides));
+    const marginDeadline=Number(order.marginCallDeadline||0),initialDeadline=windows?Number(windows[1]):0;
+    let finalDeadline=0;
+    if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
+      const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.provider);
+      const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.provider);
+      // Current NST final-feed timeout is expiry + the on-chain configured window, not request time.
+      finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
+    }
+    const startedAt=Number(order.matchedAt||order.createdAt||block.timestamp);
+    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height} as Snapshot;
+  }
+  async readWindows(orderId:number,height:number){
+    try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+    catch(error:any){
+      if(error.code!=='CALL_EXCEPTION')throw error;
+      const slot=await this.provider.getStorage(this.config.chain.core,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',height);
+      const implementation=BigInt(slot)===0n?this.config.chain.core:'0x'+slot.slice(-40),code=await this.provider.getCode(implementation,height),selector=this.core.interface.getFunction('getInitialWindowDeadlines')!.selector.slice(2);
+      if(code==='0x'||code.toLowerCase().includes(selector.toLowerCase()))throw Error('INITIAL_WINDOW_READ_FAILED');
+      return null;
+    }
+  }
+}
+export class Indexer {
+  bootPosition=1;bootFingerprint='';
+  reconcileCursor='';
+  constructor(public db:PrismaClient,public reader:ChainReader,public jobs:Jobs){}
+  async tick(){
+    const config=this.reader.config,provider=this.reader.provider,height=await this.reader.finalizedBlock(),cursorId=`nst:${config.chain.id}:${config.chain.core.toLowerCase()}`;
+    let cursor=await this.db.chainCursor.findUnique({where:{id:cursorId}});
+    if(cursor){const actual=await provider.getBlock(cursor.blockNumber);if(actual?.hash!==cursor.blockHash){
+      const rewind=Math.max(config.chain.startBlock!,cursor.blockNumber-32),events=await this.db.chainEvent.findMany({where:{blockNumber:{gte:rewind},canonical:true}});
+      await this.db.$transaction(async tx=>{await tx.chainEvent.updateMany({where:{id:{in:events.map(e=>e.id)}},data:{canonical:false}});await tx.task.updateMany({where:{sourceEventId:{in:events.map(e=>e.id)}},data:{state:'orphaned'}});for(const snapshotId of new Set(events.map(e=>e.snapshotId))){const previous=await tx.chainEvent.findFirst({where:{snapshotId,canonical:true,blockNumber:{lt:rewind}},orderBy:{blockNumber:'desc'}});if(previous)await tx.orderSnapshot.updateMany({where:{id:snapshotId},data:{data:previous.data,blockNumber:previous.blockNumber}});else await tx.orderSnapshot.deleteMany({where:{id:snapshotId}});}await tx.chainCursor.delete({where:{id:cursorId}});});
+      const block=await provider.getBlock(Math.max(0,rewind-1));if(!block?.hash)throw Error('REORG_BLOCK_UNAVAILABLE');cursor={id:cursorId,blockNumber:block.number,blockHash:block.hash};this.bootFingerprint='';
+    }}
+    const from=Math.max(config.chain.startBlock!,cursor?cursor.blockNumber+1:config.chain.startBlock!),to=Math.min(height,from+config.chain.batch-1);
+    if(from<=to){
+      const entries=[{address:config.chain.core,iface:new Interface(abi.core)},{address:config.chain.settlement,iface:new Interface(abi.settlement)},{address:config.chain.feed,iface:new Interface(abi.feed)},...(isAddress(config.chain.volume)?[{address:config.chain.volume,iface:new Interface(abi.volume)}]:[])];
+      const logs=(await provider.getLogs({address:entries.map(e=>e.address),fromBlock:from,toBlock:to})).sort((a,b)=>a.blockNumber-b.blockNumber||a.index-b.index);
+      const failures=new Set<string>();
+      for(const log of logs){const entry=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;try{const p=entry.iface.parseLog(log);if(p&&['CallbackFailed','FeedRequestStatusSyncFailed'].includes(p.name))failures.add(log.transactionHash);}catch{}}
+      const groups=new Map<string,{orderId:number;block:number;hash:string;ids:string[];outcomes:{label:string;buyer:string;seller:string}[];exerciseRequested?:boolean;feedProof?:{cycle:string;price:string}}>();
+      for(const log of logs){const source=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;let parsed;try{parsed=source.iface.parseLog(log);}catch{continue;}if(!parsed)continue;let orderId=Number(parsed.args.orderId||0);
+        if(!orderId&&parsed.name==='FeedFinalized'){orderId=Number((await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber})).orderId);}
+        if(!orderId)continue;const key=`${log.blockNumber}:${orderId}`,group=groups.get(key)||{orderId,block:log.blockNumber,hash:log.blockHash,ids:[],outcomes:[]};group.ids.push(`${log.transactionHash}:${log.index}`);
+        // Only explicit order-bound transfer/accounting events are evidence of funds.
+        if(parsed.name==='OrderSettled')group.outcomes.push({label:'结算记录',buyer:String(parsed.args.buyerPayout),seller:String(parsed.args.sellerPayout)});
+        if(parsed.name==='TradeRejectedAfterInitialFeed')group.outcomes.push({label:'取消退款记录（服务费另计）',buyer:String(parsed.args.buyerRefund),seller:String(parsed.args.sellerRefund)});
+        if(parsed.name==='OrderStatusChanged'&&parsed.args.reason==='ex'&&Number(parsed.args.newStatus)===5)group.exerciseRequested=true;
+        if(!failures.has(log.transactionHash)&&parsed.name==='FeedFinalized'&&source.address.toLowerCase()===config.chain.feed.toLowerCase()){
+          const request=await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber});if([1,2].includes(Number(request.feedType))&&request.finalized)group.feedProof={cycle:`normal:${parsed.args.requestId}`,price:String(request.finalPrice)};
+        }
+        if(!failures.has(log.transactionHash)&&['PriceApproved','PriceModified'].includes(parsed.name)&&source.address.toLowerCase()===config.chain.volume.toLowerCase()){
+          const volume=new Contract(config.chain.volume,abi.volume,provider),request=await volume.getRequest(parsed.args.requestId,{blockTag:log.blockNumber});if(Number(request.status)===5&&Number(request.feedType)!==0)group.feedProof={cycle:`volume:${parsed.args.requestId}`,price:String(request.finalPrice)};
+        }
+        groups.set(key,group);
+      }
+      for(const group of groups.values()){const snapshot=await this.reader.read(group.orderId,group.block);if(group.exerciseRequested)snapshot.exerciseRequested=true;if(group.feedProof&&group.feedProof.price===snapshot.price){snapshot.feedCycle=group.feedProof.cycle;snapshot.feedVerified=true;}if(group.outcomes.length)snapshot.outcomes=group.outcomes.map(o=>`${o.label}：买方 ${formatUnits(o.buyer,snapshot.decimals)} USDT，卖方 ${formatUnits(o.seller,snapshot.decimals)} USDT；不等同于当前钱包到账`).join('；');await this.jobs.record(snapshot,`${cursorId}:${hash(group.ids.join('|'))}`,group.hash);}
+      const block=await provider.getBlock(to);if(!block?.hash)throw Error('CHAIN_BLOCK_UNAVAILABLE');await this.db.chainCursor.upsert({where:{id:cursorId},create:{id:cursorId,blockNumber:to,blockHash:block.hash},update:{blockNumber:to,blockHash:block.hash}});
+    }
+    await this.bootstrap(height);
+    await this.reconcile(height);
+  }
+  async reconcile(height:number){
+    const rows=await this.db.orderSnapshot.findMany({where:{id:{gt:this.reconcileCursor}},orderBy:{id:'asc'},take:10});this.reconcileCursor=rows.at(-1)?.id||'';
+    for(const row of rows){const before=JSON.parse(row.data) as Snapshot;if(![2,3,4,5,6,7].includes(before.status))continue;const next=await this.reader.read(row.orderId,height);const stable=(s:Snapshot)=>json({...s,blockNumber:0,feedVerified:false,outcomes:'实际资金情况待核验'});if(stable(next)===stable(before))continue;const block=await this.reader.provider.getBlock(height);await this.jobs.record(next,`${next.id}:state:${hash(stable(next))}`,block!.hash!);}
+  }
+  async bootstrap(height:number){
+    const channels=await this.db.channel.findMany({where:{state:'active'},select:{wallet:true,version:true}});if(!channels.length)return;
+    const fingerprint=hash(json(channels));if(fingerprint!==this.bootFingerprint){this.bootFingerprint=fingerprint;this.bootPosition=1;}
+    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));
+    for(let i=0;i<10&&this.bootPosition<end;i++,this.bootPosition++){
+      const raw=await this.reader.core.getOrder(this.bootPosition,{blockTag:height});if(!wallets.has(String(raw.buyer).toLowerCase())&&!wallets.has(String(raw.seller).toLowerCase()))continue;
+      const snapshot=await this.reader.read(this.bootPosition,height);if(![2,4,5].includes(snapshot.status))continue;
+      const block=await this.reader.provider.getBlock(height);await this.jobs.record(snapshot,`${snapshot.id}:bootstrap:${snapshot.initialCycle}:${snapshot.marginDeadline}:${snapshot.status}`,block!.hash!,true);
+    }
+  }
+}

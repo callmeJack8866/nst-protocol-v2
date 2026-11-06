@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.5,
+  "script": "verify-renew.sh",
+  "scriptSha256": "87c9d4260357c0f79289436a463c1a4fd06937f4e7d4991a6cb240ee1048350a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-renew.sh",
+  "assets": [],
+  "exitStatus": 143,
+  "stdout": "\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nProcessing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n",
+  "stderr": "Saving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\nTerminated\n"
+}

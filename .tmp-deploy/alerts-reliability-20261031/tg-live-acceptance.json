@@ -1,0 +1,16 @@
+{
+  "received": true,
+  "confirmed": true,
+  "replayBlocked": true,
+  "channels": [
+    {
+      "kind": "email",
+      "state": "active"
+    },
+    {
+      "kind": "telegram",
+      "state": "active"
+    }
+  ],
+  "testWalletOnly": true
+}

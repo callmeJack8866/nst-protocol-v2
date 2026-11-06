@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "resume-alerts-reliability.sh",
+  "scriptSha256": "366ed3243b69ee278319c99cca9c0cdaa7edcfbf6b942a619ef4463118a1763d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-alerts-reliability.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nRELIABILITY_RESUMED DB/cursors retained\n",
+  "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.625,
+  "script": "activate.sh",
+  "scriptSha256": "e079269ad22188d572833950acc4757ac4954cd1be60db18301c4a56afa8a5b1",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-activate.sh",
+  "assets": [
+    "feedengine-https.conf",
+    "reload-nginx.sh",
+    "nst-ip-cert-renew.service",
+    "nst-ip-cert-renew.timer"
+  ],
+  "exitStatus": 0,
+  "stdout": "IP 165.154.40.91 does match certificate\nCertificate will not expire\nHTTPS_STATUS=200 TLS_VERIFY=0\nHTTP_RETAINED=200\n/opt/nst/app/frontend/index.html: OK\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nFRONTEND_AND_OTHER_SITE_UNCHANGED\nNEXT                        LEFT LAST PASSED UNIT                    ACTIVATES\nMon 2026-10-26 08:20:25 HKT  11h -         - nst-ip-cert-renew.timer nst-ip-cert-renew.service\n\n1 timers listed.\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\nCreated symlink /etc/systemd/system/timers.target.wants/nst-ip-cert-renew.timer → /etc/systemd/system/nst-ip-cert-renew.timer.\n"
+}

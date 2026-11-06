@@ -3,6 +3,7 @@ import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
 import { prepareQuoteStep } from '../utils/quoteTransaction';
 import type { QuoteProgress } from '../utils/quoteTransaction';
 import { useWalletContext } from '../context/WalletContext';
+import { requireTradingChannel } from '../services/tradeAlerts';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
 import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
@@ -10,7 +11,8 @@ import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/o
 import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
-import { minimumAdditionalMargin } from '../utils/marginActions';
+import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+import { assertPublicationParams } from '../utils/publicationValidation';
 
 const readResultField = (value: any, key: string, index: number) => {
     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
@@ -159,41 +161,33 @@ const readOrdersInBatches = async (readOptionsCore: Contract, totalOrders: numbe
     return orders;
 };
 
-const mapInBatches = async <T, R>(
-    items: T[],
-    batchSize: number,
-    mapper: (item: T) => Promise<R>,
+const readSellerQuotedOrderIds = async (
+    readOptionsCore: Contract,
+    sellerAddress: string,
+    onBatch: (orderIds: number[]) => Promise<void>,
+    isCurrent: () => boolean,
 ) => {
-    const results: R[] = [];
-    for (let start = 0; start < items.length; start += batchSize) {
-        results.push(...await Promise.all(items.slice(start, start + batchSize).map(mapper)));
-    }
-    return results;
-};
-
-const readSellerQuotedOrderIds = async (readOptionsCore: Contract, sellerAddress: string) => {
     const orderBookAddress = await readOptionsCore.orderBook();
+    if (!isCurrent()) return;
     const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, targetReadProvider);
     const nextQuoteId = Number(await orderBook.nextQuoteId());
-    const quoteIds = Array.from(
-        { length: Math.max(0, nextQuoteId - 1) },
-        (_, index) => nextQuoteId - index - 1,
-    );
-    const quotes = await mapInBatches(
-        quoteIds,
-        QUOTE_INDEX_READ_BATCH_SIZE,
-        async (quoteId) => {
+    // Resolve this wallet's newest quotes before reading older global entries.
+    for (let end = nextQuoteId - 1; end > 0 && isCurrent(); end -= QUOTE_INDEX_READ_BATCH_SIZE) {
+        const ids = Array.from({ length: Math.min(end, QUOTE_INDEX_READ_BATCH_SIZE) }, (_, index) => end - index);
+        const quotes = await Promise.all(ids.map(async (quoteId) => {
             try {
                 return await orderBook.getQuote(quoteId);
             } catch {
                 return null;
             }
-        },
-    );
-    return selectSellerQuotedOrderIds(
-        quotes.filter((quote): quote is Record<string, unknown> => quote !== null),
-        sellerAddress,
-    );
+        }));
+        if (!isCurrent()) return;
+        const orderIds = selectSellerQuotedOrderIds(
+            quotes.filter((quote): quote is Record<string, unknown> => quote !== null),
+            sellerAddress,
+        );
+        if (orderIds.length > 0) await onBatch(orderIds);
+    }
 };
 
 const formatTokenAmount = (value: bigint, decimals: number | bigint) => {
@@ -314,7 +308,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
 
 const getReadableContractError = (err: any) => {
     const text = errorText(err);
-    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额低于成交订单的单次最低追加要求，请按名义本金与成交比例补足本次金额。';
+    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额未同时满足订单单次最低值及恢复初始风险保证金率，请重新计算本次补足金额。';
     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
     if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
@@ -558,6 +552,8 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
+            assertPublicationParams(params);
+            await requireTradingChannel(account, chainId, provider, 'createBuyerRFQ');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
             // 动态获取 USDT 精度（可能是 6 或 18）
@@ -577,6 +573,7 @@ export function useOptions() {
                 const has = formatTokenAmount(balance, decimals);
                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
             }
+            assertPublicationParams(params);
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             const rfqParams = {
@@ -616,7 +613,9 @@ export function useOptions() {
                 feedRule: params.feedRule,
             };
 
+            assertPublicationParams(params);
             await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
+            assertPublicationParams(params);
             const tx = await activeOptionsCore.createBuyerRFQWithAssetCategory(rfqParams, params.assetCategory, {
                 gasLimit: BUYER_RFQ_CREATE_GAS_LIMIT,
             });
@@ -707,6 +706,8 @@ export function useOptions() {
         setError(null);
         try {
             onProgress?.('正在检查钱包网络和资金');
+            assertPublicationParams(params);
+            await requireTradingChannel(account, chainId, provider, 'createSellerOrder');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             // 动态获取 USDT 精度（可能是 6 或 18）
             const decimals = await activeUsdt.decimals();
@@ -724,14 +725,17 @@ export function useOptions() {
             }
 
             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
+            assertPublicationParams(params);
             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
 
             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
+            assertPublicationParams(params);
             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
 
             // Estimate with a bounded ceiling, add headroom, then use exactly
             // the same selected budget for static preflight and the real send.
             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+            assertPublicationParams(params);
             return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
         } catch (err) {
             const message = getReadableContractError(err);
@@ -975,6 +979,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
+            await requireTradingChannel(account, chainId, provider, 'acceptSellerOrder');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             const order = await activeOptionsCore.getOrder(params.orderId);
             if (String(order.seller || '').toLowerCase() === String(account || '').toLowerCase()) {
@@ -1038,6 +1043,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
+            await requireTradingChannel(account, chainId, provider, 'submitQuote');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             const order = await activeOptionsCore.getOrder(params.orderId);
             if (String(order.buyer || '').toLowerCase() === String(account || '').toLowerCase()) {
@@ -1149,31 +1155,16 @@ export function useOptions() {
         }
     }, [optionsCore]);
 
-    const getSellerQuotedOrders = useCallback(async (candidateOrderIds?: number[]) => {
+    const getSellerQuotedOrders = useCallback(async (
+        candidateOrderIds: Promise<number[]>,
+        onBatch: (orders: Record<string, unknown>[]) => void,
+        isCurrent: () => boolean,
+    ) => {
         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
-        if (!readOptionsCore || !account) return [];
+        if (!readOptionsCore || !account || !isCurrent()) return;
         try {
             const sellerAddress = account.toLowerCase();
-            const candidateIds = candidateOrderIds?.map(Number).filter(Boolean) ?? [];
-            let indexedQuoteOrderIds: number[] = [];
-            try {
-                indexedQuoteOrderIds = await readSellerQuotedOrderIds(readOptionsCore, sellerAddress);
-            } catch (err) {
-                console.warn('Fetch seller quote index error, falling back to order scan:', err);
-            }
-
-            let orderIds = Array.from(new Set([...candidateIds, ...indexedQuoteOrderIds])).sort((a, b) => b - a);
-            if (orderIds.length === 0) {
-                const totalOrders = Number(await readOptionsCore.nextOrderId());
-                orderIds = Array.from(
-                    { length: Math.max(0, totalOrders - 1) },
-                    (_, index) => totalOrders - index - 1,
-                );
-            }
-            const quotedOrders = await mapInBatches(
-                orderIds,
-                Math.min(4, ORDER_READ_BATCH_SIZE),
-                async (orderId) => {
+            const readQuotedOrder = async (orderId: number) => {
                 try {
 	                    const quotes = await readQuotesSafely(readOptionsCore, orderId);
 	                    const ownQuote = selectLatestSellerQuote(quotes, sellerAddress);
@@ -1277,9 +1268,43 @@ export function useOptions() {
 	                    // Skip orders that cannot be read.
                         return null;
                 }
-            });
+            };
 
-            return quotedOrders.filter((order) => order !== null);
+            const seen = new Set<number>();
+            const publishQuotedOrders = async (orderIds: number[]) => {
+                const unread = [...new Set(orderIds)].filter((id) => !seen.has(id));
+                for (let start = 0; start < unread.length && isCurrent(); start += 4) {
+                    const batch = unread.slice(start, start + 4);
+                    const results = await Promise.all(batch.map(readQuotedOrder));
+                    if (!isCurrent()) return;
+                    const orders = results.filter((order) => order !== null);
+                    // A failed read can still be recovered by a later quote/candidate.
+                    orders.forEach((order) => seen.add(order.orderId));
+                    if (orders.length > 0) onBatch(orders);
+                }
+            };
+
+            let foundIndexedQuotes = false;
+            try {
+                await readSellerQuotedOrderIds(readOptionsCore, sellerAddress, async (ids) => {
+                    foundIndexedQuotes = true;
+                    await publishQuotedOrders(ids);
+                }, isCurrent);
+            } catch (err) {
+                console.warn('Fetch seller quote index error, falling back to order scan:', err);
+            }
+            if (!isCurrent()) return;
+            const candidateIds = await candidateOrderIds;
+            if (!isCurrent()) return;
+            if (candidateIds.length > 0) {
+                await publishQuotedOrders(candidateIds);
+            } else if (!foundIndexedQuotes) {
+                const totalOrders = Number(await readOptionsCore.nextOrderId());
+                await publishQuotedOrders(Array.from(
+                    { length: Math.max(0, totalOrders - 1) },
+                    (_, index) => totalOrders - index - 1,
+                ));
+            }
         } catch (err) {
             console.error('Fetch seller quoted orders error:', err);
             throw err;
@@ -1522,10 +1547,12 @@ export function useOptions() {
         setError(null);
         try {
             const [decimals, order] = await Promise.all([usdt.decimals(), optionsCore.getOrder(orderId)]);
+            if (Number(order.status) !== 4) throw new Error('订单已不在持仓状态，请刷新后查看，当前不追加保证金。');
+            if (!account || String(order.seller).toLowerCase() !== account.toLowerCase()) throw new Error('请切换到该订单的卖方钱包追加保证金。');
             const amount = parseUnits(amountUSDT, decimals);
-            const minimum = minimumAdditionalMargin(BigInt(order.notionalUSDT), BigInt(order.sellerAdditionalMarginRate));
             if (amount <= 0n) throw new Error('请输入大于 0 的追加金额。');
-            if (amount < minimum) throw new Error(`本次追加至少 ${formatUnits(minimum, decimals)} USDT；按成交订单最低追加比例执行，不设剩余差额例外。`);
+            const target = getSellerMarginTarget(order);
+            if (amount < target.required) throw new Error(`按最新链上价格，本次追加至少 ${formatUnits(target.required, decimals)} USDT；追加后风险保证金率须恢复至初始水平，且满足订单单次最低值。请重新计算补足金额。`);
 
             const vaultAddr = getVaultManagerAddress();
 
@@ -1533,6 +1560,7 @@ export function useOptions() {
             await ensureReusableTokenAllowance(usdt, account as string, vaultAddr, amount);
 
             // Call addMargin
+            await optionsSettlement.addMargin.staticCall(orderId, amount);
             const tx = await optionsSettlement.addMargin(orderId, amount);
             const receipt = await tx.wait();
             return receipt;

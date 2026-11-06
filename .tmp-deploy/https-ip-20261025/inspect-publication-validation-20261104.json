@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.843,
+  "script": "inspect-publication-validation.sh",
+  "scriptSha256": "ea6af030e68a27865ae06cd59ed56194fb163dda351dd767d9904d0f556207bb",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-publication-validation.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "frontend-before-publication-validation-20261104.tgz",
+      "sha256": "dc45513ce52177b226e058adf54391d16e18ad5e6fd8309e125a496b78fc80ac"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "14f2de10ee18002e2a9badf288d3c9e3a660293a9d8d95784e43e04adbd6bc53  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+  "stderr": ""
+}

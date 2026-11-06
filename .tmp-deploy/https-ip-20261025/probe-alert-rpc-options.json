@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "probe-alert-rpc-options.sh",
+  "scriptSha256": "b796a4a033fe7b013a81c6997fcb4b0cb9f5af2012f63f53752dcbeb0adba787",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-rpc-options.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"endpoint\":\"https://data-seed-prebsc-1-s1.bnbchain.org:8545\",\"http\":200,\"chainId\":97,\"milliseconds\":325}\n{\"endpoint\":\"https://bsc-testnet-dataseed.bnbchain.org\",\"http\":200,\"chainId\":97,\"milliseconds\":377}\n",
+  "stderr": ""
+}

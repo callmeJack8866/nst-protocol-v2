@@ -1,0 +1,72 @@
+{
+  "manifest": [
+    {
+      "file": "services/trade-alerts/src/worker.ts",
+      "before": "9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6"
+    },
+    {
+      "file": "services/trade-alerts/src/bindings.ts",
+      "before": "3ebca0db53398b8e4a0a66ca077026114ae6dca53409ad488caa63c60fd86bb0"
+    },
+    {
+      "file": "services/trade-alerts/src/transports.ts",
+      "before": "ccd5d2bd94bc041dde9f4cd6530e7adcce900eacfe2d62c80b13a7f17d8810ea"
+    },
+    {
+      "file": "services/trade-alerts/src/chain.ts",
+      "before": "db67d2f32b9cddaaa1f12521655042955f091985645e17afb53f9fa1a4d59b91"
+    },
+    {
+      "file": "services/trade-alerts/src/config.ts",
+      "before": "828c3d737cb6ba8488c4b2cf50210d1b1d7c62a3e8e048f4783a53fd00296fda"
+    },
+    {
+      "file": "services/trade-alerts/src/api.ts",
+      "before": "8db633c7037022edfa9c710f620946672374da604eaed529e76c3b35322b79d2"
+    },
+    {
+      "file": "services/trade-alerts/README.md",
+      "before": "eab3424ac30291596d33eddc083b38775fa6f7e94622b29c4212ad2f70765adf"
+    },
+    {
+      "file": "services/trade-alerts/.env.example",
+      "before": "08c309f37a89acd9706de9bb06c2d2e9032f15a081ebd78e89e418c9db8c9418"
+    },
+    {
+      "file": "services/trade-alerts/test/service.test.cjs",
+      "before": "016551bff43e8cd29a481b0a2704ea01b0f717e1584eda8207e685d04aa8071a"
+    },
+    {
+      "file": "services/trade-alerts/test/transports.test.cjs",
+      "before": "59bbb28aa488e2e5fbd7e37b9e59aca525904cecaa460dd27479e8c2b763da2e"
+    },
+    {
+      "file": "services/trade-alerts/test/indexer.test.cjs",
+      "before": "884ada7bec19459433f8435bc01666435a40f1a3926324efc6561840882eaa17"
+    },
+    {
+      "file": "services/trade-alerts/test/api.test.cjs",
+      "before": "2a15d691d04462105af270978249f4fdec637fb50a072d90e723df20bb16713c"
+    },
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": "65bd6c1d43713cb873518f5b19185ccc38670f06b921b50fb987552306808b88"
+    },
+    {
+      "file": "test/email-resend-cooldown.test.cjs",
+      "before": "cf84b10b748cc284a0a54cc20dad8846f05af9e57dbc431746ab1fa810bdffa3"
+    },
+    {
+      "file": "test/tg-binding-button.test.cjs",
+      "before": "b9f775c38c7eb0bc48dd6c5a381a0ed91c012da1b27e15c3301f0e5073ec0dc6"
+    },
+    {
+      "file": "services/trade-alerts/src/jobs.ts",
+      "before": "a03817130a617e2ea2b09c8fc5316683bc83a223fd17a5296a191d48f75567a4"
+    },
+    {
+      "file": "services/trade-alerts/src/domain.ts",
+      "before": "9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848"
+    }
+  ]
+}

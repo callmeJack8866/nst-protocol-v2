@@ -1,0 +1,6 @@
+{
+  "name": "nst-trade-alerts", "version": "1.0.0", "private": true,
+  "scripts": { "generate": "prisma generate", "migrate": "prisma migrate deploy", "sync:abi": "node scripts/sync-abi.cjs", "build": "npm run sync:abi && tsc -p tsconfig.json", "start:api": "node dist/api.js", "start:worker": "node dist/worker.js", "test": "node --test test/*.test.cjs" },
+  "dependencies": { "@prisma/client": "5.22.0", "dotenv": "^16.4.7", "ethers": "^6.16.0", "express": "4.22.1", "nodemailer": "^7.0.10" },
+  "devDependencies": { "@types/express": "^4.17.21", "@types/node": "^24.10.1", "@types/nodemailer": "^7.0.4", "prisma": "5.22.0", "typescript": "~5.9.3" }
+}

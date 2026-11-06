@@ -1,0 +1,16 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "deploy-alerts-reliability-v2.sh",
+  "scriptSha256": "e060adb1c9054c8f645beaa9c6d221abfa24d12b47785d290c0a9c8ef6b2e33b",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-alerts-reliability-v2.sh",
+  "assets": [
+    "alerts-reliability-service.tgz",
+    "alerts-reliability-service.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": ".env.example: OK\ndist/api.js: OK\ndist/bindings.js: OK\ndist/chain.js: OK\ndist/config.js: OK\ndist/crypto.js: OK\ndist/domain.js: OK\ndist/generated/abi.json: OK\ndist/jobs.js: OK\ndist/store.js: OK\ndist/transports.js: OK\ndist/worker.js: OK\npackage-lock.json: OK\npackage.json: OK\nprisma/migrations/202610250001_init/migration.sql: OK\nprisma/migrations/migration_lock.toml: OK\nprisma/schema.prisma: OK\nREADME.md: OK\nscripts/backup.cjs: OK\nscripts/generate-keys.cjs: OK\nscripts/sync-abi.cjs: OK\nsrc/api.ts: OK\nsrc/bindings.ts: OK\nsrc/chain.ts: OK\nsrc/config.ts: OK\nsrc/crypto.ts: OK\nsrc/domain.ts: OK\nsrc/generated/abi.json: OK\nsrc/jobs.ts: OK\nsrc/store.ts: OK\nsrc/transports.ts: OK\nsrc/worker.ts: OK\ntest/api.test.cjs: OK\ntest/indexer.test.cjs: OK\ntest/service.test.cjs: OK\ntest/transports.test.cjs: OK\ntest/worker.test.cjs: OK\ntsconfig.json: OK\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-10-31T05-39-58-084Z.db bytes=208896\n{\"status\":\"ok\",\"enabled\":true,\"required\":false,\"ready\":true}\nRELIABILITY_V2_SERVICE_ONLY_DEPLOYED web/config/DB retained\n",
+  "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

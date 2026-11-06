@@ -1,0 +1,10 @@
+{
+  "id": "TG-20261025130312-d63472",
+  "startedAt": "2026-10-25T13:03:12.964Z",
+  "botUsername": "NSTTEST1bot",
+  "required": false,
+  "delivery": "not_attempted",
+  "recipientConfirmed": false,
+  "errorCode": "TG_PREFLIGHT_FAILED",
+  "finishedAt": "2026-10-25T13:03:15.641Z"
+}

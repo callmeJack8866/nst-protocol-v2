@@ -1,0 +1,7 @@
+{
+  "readOnly": true,
+  "requestId": 1824,
+  "exitStatus": 1,
+  "code": "CALL_EXCEPTION",
+  "reason": "missing revert data"
+}

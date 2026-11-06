@@ -1,0 +1,5 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),root=path.resolve(__dirname,'../..');
+if(fs.existsSync(path.join(__dirname,'baseline.json')))throw Error('Baseline exists; resume');
+const files=['frontend/src/App.tsx','frontend/src/hooks/useContracts.ts','frontend/src/pages/UserProfile.tsx','frontend/src/pages/MyOrders.tsx','frontend/src/pages/CreateBuyerRFQ.tsx','frontend/src/pages/CreateSellerOrder.tsx','frontend/src/pages/SubmitQuotePage.tsx','frontend/vite.config.ts'];
+const manifest=files.map(file=>{const bytes=fs.readFileSync(path.join(root,file)),target=path.join(__dirname,'original',file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);return{file,before:crypto.createHash('sha256').update(bytes).digest('hex')};});
+fs.writeFileSync(path.join(__dirname,'baseline.json'),JSON.stringify({manifest,scope:'Standalone NST alerts V1; no contract/FeedEngine/economic changes; no live delivery or mandatory binding before acceptance'},null,2));console.log('ALERTS_BASELINE_PRESERVED files='+files.length);

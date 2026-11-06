@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.015,
+  "script": "probe-alerts-provider-routing.sh",
+  "scriptSha256": "c584534bfe2923ce9298ce8c4365d2e7fa3414bb7a46927a7a4c447da54fbfc2",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alerts-provider-routing.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"configured\":\"bsc-testnet-rpc.publicnode.com\",\"actual\":\"bsc-testnet-rpc.publicnode.com\",\"interval\":1000}\n{\"ethersLogs\":true,\"count\":0,\"elapsedMs\":239}\n",
+  "stderr": ""
+}

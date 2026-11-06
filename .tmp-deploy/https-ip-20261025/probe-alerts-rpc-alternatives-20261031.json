@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "probe-alerts-rpc-alternatives.sh",
+  "scriptSha256": "27aefd15315d434efdea4c471157a67d3e5717a7e243baf5d910b83f85c026ad",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alerts-rpc-alternatives.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"label\":\"blast\",\"eth_chainId\":{\"http\":403,\"success\":false,\"error\":\"Blast API is no longer available. Please update your integration to use Alchemy's API inst\"},\"eth_getLogs\":{\"http\":403,\"success\":false,\"value\":null,\"error\":\"Blast API is no longer available. Please update your integration to use Alchemy's API inst\"},\"eth_call\":{\"http\":403,\"success\":false,\"value\":null,\"error\":\"Blast API is no longer available. Please update your integration to use Alchemy's API inst\"}}\n{\"label\":\"publicnode\",\"eth_chainId\":{\"http\":200,\"success\":true,\"value\":\"0x61\"},\"eth_getLogs\":{\"http\":200,\"success\":true,\"value\":0},\"eth_call\":{\"http\":200,\"success\":true,\"value\":4418}}\n{\"label\":\"bnb-alt\",\"eth_chainId\":{\"http\":200,\"success\":true,\"value\":\"0x61\"},\"eth_getLogs\":{\"http\":200,\"success\":false,\"value\":null,\"error\":\"limit exceeded\"},\"eth_call\":{\"http\":200,\"success\":false,\"value\":null,\"error\":\"missing trie node\"}}\n{\"label\":\"bnb-pre\",\"eth_chainId\":{\"failed\":true},\"eth_getLogs\":{\"failed\":true},\"eth_call\":{\"failed\":true}}\n{\"label\":\"onfinality\",\"eth_chainId\":{\"http\":200,\"success\":true,\"value\":\"0x61\"},\"eth_getLogs\":{\"http\":200,\"success\":true,\"value\":0},\"eth_call\":{\"http\":429,\"success\":false,\"value\":null,\"error\":\"Too Many Requests, Please apply an OnFinality API key or contact us to receive a higher ra\"}}\n{\"label\":\"blockpi\",\"eth_chainId\":{\"http\":503,\"success\":false,\"error\":\"Apikey not found\"},\"eth_getLogs\":{\"http\":503,\"success\":false,\"value\":null,\"error\":\"Apikey not found\"},\"eth_call\":{\"http\":503,\"success\":false,\"value\":null,\"error\":\"Apikey not found\"}}\n",
+  "stderr": ""
+}

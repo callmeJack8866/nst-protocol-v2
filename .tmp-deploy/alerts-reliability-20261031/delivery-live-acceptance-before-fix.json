@@ -1,0 +1,31 @@
+{
+  "backgroundTasks": [
+    {
+      "kind": "email",
+      "rows": [
+        {
+          "state": "sent",
+          "attempts": 1
+        },
+        {
+          "state": "sent",
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "kind": "telegram",
+      "rows": [
+        {
+          "state": "sent",
+          "attempts": 1
+        },
+        {
+          "state": "sent",
+          "attempts": 1
+        }
+      ]
+    }
+  ],
+  "allSent": false
+}

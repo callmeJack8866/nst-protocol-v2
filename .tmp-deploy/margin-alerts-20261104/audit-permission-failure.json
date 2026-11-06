@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.922,
+  "script": "audit-margin-alerts.sh",
+  "scriptSha256": "cbd13741d2bfb64e28ccd412fe39581d541c112a48f23793fc638d62fcd3476c",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-audit-margin-alerts.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 1,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\nsrc/jobs.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ndist/jobs.js: OK\ntest/margin-reminders.test.cjs: OK\n/etc/nst-alerts/alerts.env: OK\n/opt/nst/app/frontend/index.html: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n",
+  "stderr": "{\"stage\":\"margin-alert-audit\",\"code\":\"EACCES\"}\n"
+}

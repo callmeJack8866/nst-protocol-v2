@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "rollback-publication-validation.sh",
+  "scriptSha256": "6807519850b65f4bf1e86d9b69308b96eed61cc76d273f5e7db3777d57fa571f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-publication-validation.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nPUBLICATION_VALIDATION_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

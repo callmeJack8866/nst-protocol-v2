@@ -2,7 +2,9 @@
 import { useCallback, useRef } from 'react';
 import { getMarginCountdown } from '../utils/marginCountdown';
 import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
-import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, withRiskReadTimeout, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
+import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+import { createRpcHoldingRiskReader } from '../utils/holdingRiskReader';
+import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
 import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
 import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
 import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
@@ -36,11 +38,12 @@ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetai
 import { readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment, parseDynamicFeedPayment, assertSameQuote, withFeedReadTimeout, type DynamicFeedChoice, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
 import { DynamicFeedChoices, DynamicFeedConfirmation } from '../components/DynamicFeedConfirmation';
 import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
-import { QuoteOrderHeading } from '../components/QuoteOrderHeading';
+import { QuoteOrderHeading, QuoteOrderTag } from '../components/QuoteOrderHeading';
 import { OrderProgressPanel } from '../components/OrderProgressPanel';
 import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
-import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
 import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+import { OrderAlertsPanel } from '../components/TradeAlerts';
 import { CancellationResultCard } from '../components/CancellationResultCard';
 import { parseCancellationResult, readPaidCancellationServiceFee, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
 import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
@@ -2126,9 +2129,7 @@ function buildHoldingSnapshot(
   const canWithdraw = hasMarginAccount(Number(order.contractStructure || 0), viewerSide)
     && hasViewerRiskSnapshot && Boolean(viewerRiskSnapshot?.canWithdrawMargin);
   const canAdd = canAddPositionMargin(status, Number(order.contractStructure || 0), viewerSide, myRisk);
-  const buttonStatusText = hasViewerRiskSnapshot
-    ? viewerRiskSnapshot?.buttonStatus || `动态喂价 ${formatBooleanStatus(canDynamicFeed)} / 提取保证金 ${formatBooleanStatus(canWithdraw)} / 追加保证金 ${formatBooleanStatus(canAdd)}`
-    : `追加按链上持仓状态校验；提取等待 reader 确认`;
+  const buttonStatusText = `动态喂价 ${formatBooleanStatus(canDynamicFeed)} / 提取保证金 ${formatBooleanStatus(canWithdraw)} / 追加保证金 ${formatBooleanStatus(canAdd)}；追加前核验链上持仓及卖方身份`;
 
   const hint =
     riskSnapshots.error ? '风险数据读取未完成，请重新读取；暂不推断正常或已补款。'
@@ -2137,9 +2138,9 @@ function buildHoldingSnapshot(
       : myRisk === 'pending_feed_confirm'
         ? '风险保证金已达到追保线，请发起动态喂价确认；原倒计时保持不变。'
         : myRisk === 'margin_call_timeout'
-          ? '追保倒计时已结束，追加和提取保证金已关闭，对方可选择进入行权流程。'
+          ? '追保期限已过，存在平仓风险；卖方仍可在合约保持持仓状态时追加，但补款不重置期限或自动解除追保。'
           : myRisk === 'liquidation'
-            ? '当前保证金率触发强平线，追加和提取保证金已关闭，对方可选择进入行权流程。'
+            ? '已触发强平风险；卖方可在合约仍为持仓状态时追加保证金，原截止时间和强平规则不变。'
             : isLocked
               ? '订单已进入行权、待结算、仲裁或结算状态，保证金操作已关闭。'
               : myRisk === 'unknown' ? '风险数据读取未完成，请重试；暂不推断正常或已补款。' : '保证金状态正常。';
@@ -2381,10 +2382,10 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
   const warning = snapshot.riskStatus === 'margin_call' || snapshot.riskStatus === 'margin_call_timeout';
   const valueTone = warning ? 'text-orange-300' : snapshot.riskStatus === 'liquidation' ? 'text-rose-300' : 'text-emerald-300';
   return (
-    <div className="rounded-lg border border-border bg-secondary/20 p-4">
+    <div className={`rounded-lg border p-4 ${snapshot.riskStatus === 'liquidation' ? 'border-rose-400/60 bg-rose-500/10' : 'border-border bg-secondary/20'}`}>
       <div className="mb-3 flex items-center justify-between">
         <div className="text-base font-semibold text-foreground">{snapshot.identityLabel}保证金（{snapshot.roleLabel}）</div>
-        <span className={`rounded-md px-2 py-1 text-xs font-semibold ${warning ? 'bg-orange-400/15 text-orange-300' : 'bg-emerald-400/15 text-emerald-300'}`}>{snapshot.riskStatusText}</span>
+        <span className={`rounded-md px-2 py-1 text-xs font-semibold ${snapshot.riskStatus === 'liquidation' ? 'border border-rose-400/60 bg-rose-500/20 text-rose-200' : warning ? 'bg-orange-400/15 text-orange-300' : 'bg-emerald-400/15 text-emerald-300'}`}>{snapshot.riskStatusText}</span>
       </div>
       <div className="text-xs text-muted-foreground">已锁定保证金</div>
       <div className="mt-1 text-2xl font-bold text-foreground">{formatUsdtAmount(snapshot.currentMarginAmount)}</div>
@@ -2410,19 +2411,55 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
   );
 }
 
+function MarginOverviewAlert({ snapshot, currentTime, contractStructure }: { snapshot: HoldingSnapshot; currentTime: number; contractStructure: number }) {
+  const sides = [snapshot.mySide, snapshot.counterSide].filter(side => hasMarginAccount(contractStructure, side.side)
+    && ['liquidation', 'margin_call', 'margin_call_timeout', 'pending_feed_confirm'].includes(side.riskStatus));
+  if (!sides.length) return null;
+  return (
+    <div className="space-y-3" aria-label="保证金风险警示">
+      {sides.map(side => {
+        const danger = side.riskStatus === 'liquidation';
+        const timer = getMarginCountdown(side.riskStatus, side.deadline, currentTime);
+        const hasDeadline = Number.isFinite(side.deadline) && side.deadline >= 1_000_000_000;
+        return (
+          <section key={side.side} role="alert" className={`rounded-xl border-2 p-4 ${danger ? 'border-rose-400/70 bg-rose-500/15 text-rose-100' : 'border-orange-400/60 bg-orange-400/10 text-orange-100'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-base font-bold sm:text-lg"><span aria-hidden="true">⚠</span>{side.roleLabel}{danger ? '已触发强平线' : side.riskStatus === 'pending_feed_confirm' ? '待动态喂价确认追保解除' : '保证金不足，追保中'}</div>
+                <p className="mt-2 text-sm leading-6">{danger
+                  ? '已达到强平风险条件，具体处置以链上状态及合约规则为准。'
+                  : side.riskStatus === 'pending_feed_confirm' ? '保证金已达到追保线，需动态喂价确认后解除追保。' : '请在原追保截止时间前补足保证金，否则将触发平仓。'}</p>
+              </div>
+              {hasDeadline ? (
+                <div className={`w-full rounded-lg border px-4 py-3 sm:w-auto ${danger ? 'border-rose-400/50 bg-rose-950/35' : 'border-orange-400/40 bg-orange-950/20'}`}>
+                  <div className="text-sm font-semibold">{timer.expired ? '原追保期限已超时' : '剩余补款时间（原追保期限）'}</div>
+                  <div role="timer" aria-label={`${side.roleLabel}剩余补款时间`} className="mt-1 font-mono text-3xl font-bold tabular-nums sm:text-4xl">{timer.text}</div>
+                  <div className="mt-1 text-xs">截止：{formatFullDateTime(side.deadline)}（UTC+8）</div>
+                </div>
+              ) : <div className="text-sm font-semibold">{danger ? '链上未设置补款截止时间，请按强平规则处理' : '追保截止时间同步中'}</div>}
+            </div>
+            <p className="mt-3 text-xs leading-5 opacity-90">{hasDeadline ? '倒计时沿用链上原截止时间，刷新、补款和再次喂价均不重新计时；不代表新增强平宽限期。倒计时结束不代表已自动平仓。' : '不创建额外的12小时倒计时，不改变合约强平规则。'}</p>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function MarginCallProgress({ snapshot, currentTime, contractStructure }: { snapshot: HoldingSnapshot; currentTime: number; contractStructure: number }) {
   const marginSides = [snapshot.mySide, snapshot.counterSide].filter(side => hasMarginAccount(contractStructure, side.side));
   return (
     <div className={`grid gap-3 ${marginSides.length > 1 ? 'sm:grid-cols-2' : ''}`} aria-label="追保倒计时">
       {marginSides.map(side => {
         const timer = getMarginCountdown(side.riskStatus, side.deadline, currentTime);
+        const danger = side.riskStatus === 'liquidation';
         return (
-          <section key={side.side} className={`rounded-xl border p-4 ${timer.active ? 'border-orange-400/40 bg-orange-400/10' : 'border-border bg-secondary/15'}`}>
+          <section key={side.side} className={`rounded-xl border p-4 ${danger ? 'border-rose-400/60 bg-rose-500/10' : timer.active ? 'border-orange-400/40 bg-orange-400/10' : 'border-border bg-secondary/15'}`}>
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold">{side.identityLabel}（{side.roleLabel}）追保倒计时</span>
               <span className={timer.expired ? 'text-rose-400' : 'text-muted-foreground'}>{timer.expired ? '已超时' : side.riskStatusText}</span>
             </div>
-            <div role="timer" className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${timer.expired ? 'text-rose-400' : timer.active ? 'text-orange-300' : 'text-muted-foreground'}`}>{side.riskStatus === 'unknown' ? '待核实' : timer.text}</div>
+            <div role="timer" className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${timer.expired || danger ? 'text-rose-300' : timer.active ? 'text-orange-300' : 'text-muted-foreground'}`}>{side.riskStatus === 'unknown' ? '待核实' : timer.text}</div>
             {timer.active && side.deadline >= 1_000_000_000 && <div className="mt-2 text-xs text-muted-foreground">截止：{formatFullDateTime(side.deadline)}（UTC+8）</div>}
             {timer.active && <p className="mt-2 text-xs text-muted-foreground">{timer.expired ? '追保期限已过，请按订单当前状态处理；倒计时结束不代表已自动清仓。' : side.riskStatus === 'pending_feed_confirm' ? '已达到追保线，等待动态喂价确认风险状态；原倒计时保持不变。' : '请在期限内补足保证金，操作结果以链上状态为准。'}</p>}
           </section>
@@ -3741,6 +3778,7 @@ function HoldingOrderPanels({
   selectedSellerReason,
   currentTime,
   busy,
+  riskRefreshing = false,
   dynamicFeedPending,
   onInitialFeed,
   onDynamicFeed,
@@ -3761,6 +3799,7 @@ function HoldingOrderPanels({
   selectedSellerReason: ExerciseReasonOption;
   currentTime: number;
   busy: boolean;
+  riskRefreshing?: boolean;
   dynamicFeedPending: boolean;
   onInitialFeed: () => void;
   onDynamicFeed: () => void;
@@ -3832,12 +3871,17 @@ function HoldingOrderPanels({
   const riskReadNotice = snapshot.riskReadError ? (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-400/30 bg-orange-400/10 px-3 py-3 text-sm text-orange-200">
       <div><div className="font-semibold">风险数据读取未完成</div><div className="mt-1 text-xs">{snapshot.riskReadError}</div></div>
-      <ActionButton size="sm" variant="ghost" onClick={onRetryRisk} disabled={busy}>重新读取风险</ActionButton>
+      <ActionButton size="sm" variant="ghost" onClick={onRetryRisk} disabled={busy || riskRefreshing}>{riskRefreshing ? '正在重读风险...' : '重新读取风险'}</ActionButton>
     </div>
   ) : null;
-  const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => ['margin_call', 'margin_call_timeout', 'pending_feed_confirm'].includes(side.riskStatus));
+  const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => side.riskStatus === 'liquidation')
+    || [snapshot.mySide, snapshot.counterSide].find((side) => ['margin_call', 'margin_call_timeout', 'pending_feed_confirm'].includes(side.riskStatus));
+  const marginDanger = activeMarginCallSide?.riskStatus === 'liquidation';
+  const marginBadgeText = activeMarginCallSide ? `${activeMarginCallSide.roleLabel}${marginDanger ? '已触发强平线' : '追保中'}` : '';
   const marginAlertText = activeMarginCallSide
-    ? activeMarginCallSide.riskStatus === 'pending_feed_confirm'
+    ? marginDanger
+      ? `${activeMarginCallSide.roleLabel}已触发强平线，具体处置以链上状态及合约规则为准；下方显示原追保截止时间。`
+      : activeMarginCallSide.riskStatus === 'pending_feed_confirm'
       ? `${activeMarginCallSide.identityLabel}保证金已达到追保线，等待动态喂价确认；原追保倒计时保持不变。`
       : `${activeMarginCallSide.identityLabel}当前追保状态：追保中，当前追保额度 ${activeMarginCallSide.requiredToMarginCallLine}，需追加 ${activeMarginCallSide.requiredToMarginCallLine} 方可恢复至追保线。`
     : snapshot.statusHint;
@@ -3845,10 +3889,10 @@ function HoldingOrderPanels({
     return (
       <div className="space-y-4 rounded-xl border border-border bg-card/60 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(false)}>返回</ActionButton>
             <div className="text-xl font-semibold text-foreground">保证金总览</div>
-            <span className="rounded-md bg-orange-400/15 px-2 py-1 text-xs font-semibold text-orange-300">{snapshot.riskReadError ? '风险状态待核实' : snapshot.counterSide.riskStatus === 'margin_call' ? '对方追保' : snapshot.statusText}</span>
+            <span className={`rounded-md border px-3 py-1 text-sm font-bold ${marginDanger ? 'border-rose-400/60 bg-rose-500/20 text-rose-200' : 'border-orange-400/30 bg-orange-400/15 text-orange-300'}`}>{snapshot.riskReadError ? '风险状态待核实' : marginBadgeText || snapshot.statusText}</span>
           </div>
           <div className="flex gap-2">
             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(false)}>合约详情</ActionButton>
@@ -3860,6 +3904,7 @@ function HoldingOrderPanels({
             {marginAlertText}
           </div>
         ) : null}
+        <MarginOverviewAlert snapshot={snapshot} currentTime={currentTime} contractStructure={Number(order.contractStructure || 0)} />
         <div className="grid grid-cols-2 gap-3">
           <HoldingMarginColumn snapshot={snapshot.mySide} contractStructure={Number(order.contractStructure || 0)} />
           <HoldingMarginColumn snapshot={snapshot.counterSide} contractStructure={Number(order.contractStructure || 0)} />
@@ -3937,15 +3982,15 @@ function HoldingOrderPanels({
         )}
       </div>
 
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+      <div className={`rounded-xl border p-4 ${marginDanger ? 'border-rose-400/60 bg-rose-500/5' : 'border-primary/20 bg-primary/5'}`}>
         {riskReadNotice}
         <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
               保证金总览
-              {activeMarginCallSide ? <span className="rounded-md bg-orange-400/15 px-2 py-1 text-xs text-orange-300">{activeMarginCallSide.identityLabel}追保</span> : null}
+              {activeMarginCallSide ? <span className={`rounded-md border px-3 py-1 text-sm font-bold ${marginDanger ? 'border-rose-400/60 bg-rose-500/20 text-rose-200' : 'border-orange-400/30 bg-orange-400/15 text-orange-300'}`}>{marginBadgeText}</span> : null}
             </div>
-            <div className={`mt-1 text-xs ${activeMarginCallSide ? 'text-orange-200' : 'text-muted-foreground'}`}>{marginAlertText}</div>
+            <div className={`mt-1 text-xs ${marginDanger ? 'text-rose-200' : activeMarginCallSide ? 'text-orange-200' : 'text-muted-foreground'}`}>{marginAlertText}</div>
           </div>
           <div className={`grid grid-cols-2 gap-2 ${viewerHasMarginAccount ? 'sm:grid-cols-4' : ''}`}>
             <ActionButton size="sm" variant="ghost" onClick={() => setMarginDetailOpen(true)}>保证金详情</ActionButton>
@@ -3974,6 +4019,7 @@ function HoldingOrderPanels({
             </ActionButton></> : null}
           </div>
         </div>
+        <MarginOverviewAlert snapshot={snapshot} currentTime={currentTime} contractStructure={Number(order.contractStructure || 0)} />
         <div className="grid grid-cols-2 gap-3">
           <HoldingMarginColumn snapshot={snapshot.mySide} contractStructure={Number(order.contractStructure || 0)} />
           <HoldingMarginColumn snapshot={snapshot.counterSide} contractStructure={Number(order.contractStructure || 0)} />
@@ -4111,6 +4157,10 @@ export function MyOrders() {
     ),
     [targetChain.chainId, targetChain.rpcUrl]
   );
+  const holdingRiskReader = useMemo(() => {
+    const addresses = getContractAddresses(targetChain.chainId);
+    return createRpcHoldingRiskReader(targetChain.chainId, [targetChain.rpcUrl, ...targetChain.rpcFallbackUrls], addresses.OptionsCore, addresses.MarginRiskReader);
+  }, [targetChain.chainId, targetChain.rpcUrl]);
 
   const {
     getBuyerOrders,
@@ -4191,6 +4241,9 @@ export function MyOrders() {
   }, [location.key, location.state]);
   const [feedEngineArbitrationCasesByOrder, setFeedEngineArbitrationCasesByOrder] = useState<Record<number, NstArbitrationCaseStatus | null>>({});
   const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, HoldingRiskRead>>({});
+  const [riskRefreshingByOrder, setRiskRefreshingByOrder] = useState<Record<number, boolean>>({});
+  const riskRetryVersions = useRef<Record<number, number>>({});
+  const riskRetryInFlight = useRef(new Set<string>());
   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
   const [seatTopUpsByOrder, setSeatTopUpsByOrder] = useState<Record<number, any>>({});
   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
@@ -4211,10 +4264,15 @@ export function MyOrders() {
   const [marginSide, setMarginSide] = useState<'buyer' | 'seller'>('seller');
   const [marginOrderId, setMarginOrderId] = useState<number | null>(null);
   const [marginAmount, setMarginAmount] = useState('');
+  const [marginTarget, setMarginTarget] = useState<ReturnType<typeof getSellerMarginTarget> | null>(null);
+  const [marginTargetLoading, setMarginTargetLoading] = useState(false);
+  const [marginTargetError, setMarginTargetError] = useState('');
+  const marginTargetVersion = useRef(0);
+  useEffect(() => { marginTargetVersion.current++; setMarginTarget(null); setMarginTargetError(''); setMarginTargetLoading(false); setMarginModalOpen(false); }, [account, chainId]);
   const marginSubmitInFlight = useRef(false);
   const riskReadVersion = useRef(0);
   const confirmedMarginBlock = useRef(0);
-  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; setRiskSnapshotsByOrder({}); }, [account, chainId]);
+  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; riskRetryVersions.current = {}; setRiskRefreshingByOrder({}); setRiskSnapshotsByOrder({}); }, [account, chainId]);
   const [readOrderVersions, setReadOrderVersions] = useState<Record<string, string>>({});
   const activeOrdersAccountRef = useRef('');
   const baseOrdersReadyAccountRef = useRef('');
@@ -4370,16 +4428,24 @@ export function MyOrders() {
         setLoading(true);
       }
 
-      const readOrdersSafely = async (ids: number[], side: 'buyer' | 'seller') => {
+      const readOrdersSafely = async (
+        ids: number[],
+        side: 'buyer' | 'seller',
+        onBatch?: (batch: any[]) => void,
+      ) => {
         const failedIds: number[] = [];
         const orders: any[] = [];
-        for (let start = 0; start < ids.length; start += SELLER_ORDER_READ_BATCH_SIZE) {
+        for (let start = 0; start < ids.length && isCurrentRequest(); start += SELLER_ORDER_READ_BATCH_SIZE) {
           const batchIds = ids.slice(start, start + SELLER_ORDER_READ_BATCH_SIZE);
           const results = await Promise.allSettled(batchIds.map((id) => getOrder(Number(id))));
+          if (!isCurrentRequest()) break;
+          const batch: any[] = [];
           results.forEach((result, index) => {
-            if (result.status === 'fulfilled') orders.push(result.value);
+            if (result.status === 'fulfilled') batch.push(result.value);
             else failedIds.push(Number(batchIds[index]));
           });
+          orders.push(...batch);
+          if (batch.length > 0) onBatch?.(batch);
         }
         if (failedIds.length > 0) console.warn(`Skipped unreadable ${side} orders:`, failedIds);
         return orders;
@@ -4450,24 +4516,40 @@ export function MyOrders() {
       };
 
       const loadSellerBase = async () => {
-        const sellerIds = await getSellerOrders();
-        const sellerData = await readOrdersSafely(sellerIds, 'seller');
-        const sellerQuotedData = await getSellerQuotedOrders(sellerIds);
+        let sellerIndexError: unknown;
+        const newestSellerIds = getSellerOrders().then((ids) => [...new Set([...ids].reverse())]).catch((err: unknown) => {
+          sellerIndexError = err;
+          return [];
+        });
         if (!isCurrentRequest()) return;
 
-        const sellerById = new Map<number, any>();
-        sellerData.forEach((order) => {
-          const plainOrder = toPlainOrder(order);
-          const orderId = getOrderId(plainOrder);
-          if (orderId && !sellerById.has(orderId)) sellerById.set(orderId, plainOrder);
-        });
-        const directSellerOrders = Array.from(sellerById.values())
-          .filter((order) => !isLegacyActiveInquiryOrQuote(order));
-        const quotedOrders = sellerQuotedData
-          .map((rawOrder) => toPlainOrder(rawOrder))
-          .filter((order) => !isLegacyActiveInquiryOrQuote(order));
-        const stableSellerOrders = mergeSellerOrderSnapshots(directSellerOrders, quotedOrders);
-        setSellerOrders((previous) => mergeSellerOrderSnapshots(previous, stableSellerOrders));
+        const directById = new Map<number, any>();
+        const quotedById = new Map<number, any>();
+        const publish = (batch: unknown[], byId: Map<number, any>) => {
+          if (!isCurrentRequest()) return;
+          const changedIds = batch.map(toPlainOrder)
+            .filter((order) => !isLegacyActiveInquiryOrQuote(order))
+            .map((order) => {
+              const orderId = getOrderId(order);
+              if (orderId) byId.set(orderId, order);
+              return orderId;
+            }).filter(Boolean);
+          // Preserve the existing merge priority even when the reads finish in
+          // the opposite order. Reconcile only records touched by this batch.
+          const direct = changedIds.flatMap((id) => directById.has(id) ? [directById.get(id)] : []);
+          const quoted = changedIds.flatMap((id) => quotedById.has(id) ? [quotedById.get(id)] : []);
+          if (direct.length === 0 && quoted.length === 0) return;
+          const fresh = mergeSellerOrderSnapshots(direct, quoted);
+          setSellerOrders((previous) => mergeSellerOrderSnapshots(previous, fresh));
+        };
+
+        const results = await Promise.allSettled([
+          getSellerQuotedOrders(newestSellerIds, (batch) => publish(batch, quotedById), isCurrentRequest),
+          newestSellerIds.then((ids) => readOrdersSafely(ids, 'seller', (batch) => publish(batch, directById))),
+        ]);
+        if (results[0].status === 'rejected') throw results[0].reason;
+        if (results[1].status === 'rejected') throw results[1].reason;
+        if (sellerIndexError) throw sellerIndexError;
       };
 
       const baseResults = await Promise.allSettled([loadBuyerBase(), loadSellerBase()]);
@@ -4482,6 +4564,9 @@ export function MyOrders() {
     };
 
     void load();
+    return () => {
+      if (ordersLoadGenerationRef.current === generation) ++ordersLoadGenerationRef.current;
+    };
   }, [account, chainId, getBuyerOrders, getOrder, getQuotesForOrder, getSellerOrders, getSellerQuotedOrders, isConnected, refreshKey, targetChain.chainId]);
 
   const sourceOrders = useMemo(() => {
@@ -4875,11 +4960,36 @@ export function MyOrders() {
     };
   }, [activeHoldingOrderIdsKey, chainId, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, readProvider, refreshKey]);
 
+  const retryOrderRisk = async (orderId: number) => {
+    const session = activeOrdersAccountRef.current, key = `${session}:${orderId}`;
+    if (!isConnected || !chainId || riskRetryInFlight.current.has(key)) return;
+    riskRetryInFlight.current.add(key);
+    const version = (riskRetryVersions.current[orderId] || 0) + 1;
+    riskRetryVersions.current[orderId] = version;
+    setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: true }));
+    try {
+      const { freshOrder, read } = await holdingRiskReader.read(orderId, confirmedMarginBlock.current, true);
+      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
+      const update = (previous: any[]) => previous.map(order => Number(order.orderId) === orderId ? mergeAuthoritativeOrderSnapshot(order, freshOrder) : order);
+      setBuyerOrders(update); setSellerOrders(update);
+      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: read }));
+      showToast('success', `订单 #${orderId} 风险状态已重读`);
+    } catch (error: any) {
+      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
+      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: { error: `风险重读失败（${error?.code || 'READ_FAILED'}），请重试；不影响卖方按链上持仓状态核验追加。` } }));
+      showToast('error', '风险重读未成功，请稍后重试；资金流水状态不作为保证金风险依据。');
+    } finally {
+      riskRetryInFlight.current.delete(key);
+      if (activeOrdersAccountRef.current === session && riskRetryVersions.current[orderId] === version) setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: false }));
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
 
     const loadRiskSnapshots = async () => {
       const readVersion = ++riskReadVersion.current;
+      const retryVersions = { ...riskRetryVersions.current };
       if (!isConnected || !chainId || !activeHoldingOrderIdsKey) {
         setRiskSnapshotsByOrder({});
         return;
@@ -4891,26 +5001,12 @@ export function MyOrders() {
         return;
       }
 
-      const addresses = getContractAddresses(chainId);
-      const readerAddress = (addresses as any).MarginRiskReader;
-      if (!readerAddress) {
-        setRiskSnapshotsByOrder(Object.fromEntries(orderIds.map(id => [id, { error: '未配置链上风险 Reader，请检查网络配置后重试。' }])));
-        return;
-      }
-
       try {
-        const reader = new Contract(readerAddress, MarginRiskReaderABI, readProvider);
-        const latestBlock = await withRiskReadTimeout(readProvider.send('eth_blockNumber', []));
-        const blockTag = Math.max(Number(BigInt(latestBlock)), confirmedMarginBlock.current);
         const results = await Promise.all(
           Array.from(new Set(orderIds)).map(async (orderId) => {
             try {
-            const [freshOrder, buyer, seller] = await withRiskReadTimeout(Promise.all([
-              getOrder(orderId, blockTag),
-              reader.getMarginRiskSnapshot(orderId, true, { blockTag }),
-              reader.getMarginRiskSnapshot(orderId, false, { blockTag }),
-            ]));
-            return { orderId, freshOrder, read: { buyer: normalizeRiskSnapshot(buyer, true), seller: normalizeRiskSnapshot(seller, false), orderKey: getHoldingRiskReadKey(freshOrder), blockNumber: blockTag } as HoldingRiskRead };
+            const result = await holdingRiskReader.read(orderId, confirmedMarginBlock.current);
+            return { orderId, ...result };
             } catch (error: any) {
               console.warn('Risk snapshot read failed for order', orderId, error?.code || error?.shortMessage || error?.message);
               return { orderId, freshOrder: null, read: { error: `链上风险读取失败（${error?.code || 'READ_FAILED'}），请重新读取；不据此推断已补款或正常。` } as HoldingRiskRead };
@@ -4918,12 +5014,13 @@ export function MyOrders() {
           })
         );
         if (!cancelled && readVersion === riskReadVersion.current) {
-          const fresh = new Map(results.filter(result => result.freshOrder).map(result => [result.orderId, result.freshOrder]));
+          const currentResults = results.filter(result => (retryVersions[result.orderId] || 0) === (riskRetryVersions.current[result.orderId] || 0));
+          const fresh = new Map(currentResults.filter(result => result.freshOrder).map(result => [result.orderId, result.freshOrder]));
           const update = (previous: any[]) => previous.map(order => fresh.has(Number(order.orderId))
             ? mergeAuthoritativeOrderSnapshot(order, fresh.get(Number(order.orderId))) : order);
           setBuyerOrders(update);
           setSellerOrders(update);
-          setRiskSnapshotsByOrder(Object.fromEntries(results.map(result => [result.orderId, result.read])));
+          setRiskSnapshotsByOrder(previous => ({ ...previous, ...Object.fromEntries(currentResults.map(result => [result.orderId, result.read])) }));
         }
       } catch (err) {
         console.error('Failed to load holding risk snapshots:', err);
@@ -4937,7 +5034,7 @@ export function MyOrders() {
     return () => {
       cancelled = true;
     };
-  }, [activeHoldingOrderIdsKey, holdingRiskDataKey, chainId, getOrder, isConnected, readProvider, refreshKey]);
+  }, [activeHoldingOrderIdsKey, holdingRiskDataKey, chainId, holdingRiskReader, isConnected, refreshKey]);
 
   useEffect(() => {
     const pending = Object.entries(pendingDynamicFeeds);
@@ -5033,13 +5130,19 @@ export function MyOrders() {
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 8_000);
         const ledgers: OrderFundingLedger[] = [];
+        let rateLimited = false;
         try {
           for (let offset = 0; offset < marginOrderIds.length; offset += 3) {
             const batch = await Promise.all(marginOrderIds.slice(offset, offset + 3).map(async id => {
-              try { return await getOrderFunding(id, chainId, controller.signal); }
-              catch (error) { console.warn(`资金流水 #${id} 暂未更新`, error); return undefined; }
+              try { return await getOrderFunding(id, chainId, controller.signal, 30_000); }
+              catch (error: any) {
+                if (error?.code === 'FUNDING_RATE_LIMIT') { if (!rateLimited) console.warn('资金流水限流，已暂停本轮请求；风险重读及追加核验独立进行。'); rateLimited = true; }
+                else if (!controller.signal.aborted) console.warn(`资金流水 #${id} 暂未更新`, error);
+                return undefined;
+              }
             }));
             ledgers.push(...batch.filter((ledger): ledger is OrderFundingLedger => Boolean(ledger)));
+            if (rateLimited || controller.signal.aborted) break;
           }
         } finally { window.clearTimeout(timeout); }
         if (cancelled || ledgers.length === 0) return;
@@ -5805,7 +5908,7 @@ export function MyOrders() {
     }
   };
 
-  const openMarginModal = (orderId: number, action: 'add' | 'withdraw', side: 'buyer' | 'seller') => {
+  const openMarginModal = async (orderId: number, action: 'add' | 'withdraw', side: 'buyer' | 'seller') => {
     const order = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === orderId);
     if (!order || !hasMarginAccount(Number(order.contractStructure || 0), side)) return;
     if (getOrderSide(order, account) !== side || getStatusValue(order) !== ORDER_STATUS.LIVE) return;
@@ -5813,14 +5916,35 @@ export function MyOrders() {
     setMarginAction(action);
     setMarginSide(side);
     setMarginAmount('');
+    setMarginTarget(null); setMarginTargetError('');
+    const version = ++marginTargetVersion.current;
+    const session = activeOrdersAccountRef.current;
     setMarginModalOpen(true);
+    if (action !== 'add' || side !== 'seller') { setMarginTargetLoading(false); return; }
+    setMarginTargetLoading(true);
+    try {
+      const { freshOrder, read } = await holdingRiskReader.read(orderId, confirmedMarginBlock.current, true);
+      if (version !== marginTargetVersion.current || session !== activeOrdersAccountRef.current) return;
+      if (getStatusValue(freshOrder) !== ORDER_STATUS.LIVE || getOrderSide(freshOrder, account) !== 'seller') throw new Error('订单状态或卖方钱包已变化，请重新核对。');
+      const target = getSellerMarginTarget(freshOrder);
+      setMarginTarget(target); setMarginAmount(formatUnits(target.required, 18));
+      const update = (previous: any[]) => previous.map(item => Number(item.orderId) === orderId ? mergeAuthoritativeOrderSnapshot(item, freshOrder) : item);
+      setBuyerOrders(update); setSellerOrders(update);
+      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: read }));
+    } catch (error: any) {
+      if (version === marginTargetVersion.current && session === activeOrdersAccountRef.current) setMarginTargetError(error?.message || '补足金额读取失败，请重新计算。');
+    } finally {
+      if (version === marginTargetVersion.current && session === activeOrdersAccountRef.current) setMarginTargetLoading(false);
+    }
   };
 
   const marginOrder = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === marginOrderId);
   const marginMinimum = marginSide === 'seller' && marginOrder
     ? toNumber(marginOrder.notionalUSDT) * Number(marginOrder.sellerAdditionalMarginRate || 0) / 10000 : 0;
-  const marginAmountValid = /^\d+(\.\d*)?$/.test(marginAmount) && Number(marginAmount) > 0
-    && (marginAction !== 'add' || marginSide !== 'seller' || Number(marginAmount) >= marginMinimum);
+  let marginAmountWei = 0n;
+  try { if (/^\d+(\.\d*)?$/.test(marginAmount)) marginAmountWei = parseUnits(marginAmount, 18); } catch { /* Invalid precision is not submittable. */ }
+  const sellerTopUp = marginAction === 'add' && marginSide === 'seller';
+  const marginAmountValid = marginAmountWei > 0n && (!sellerTopUp || Boolean(marginTarget && !marginTargetLoading && !marginTargetError && marginAmountWei >= marginTarget.required));
 
   const handleMarginSubmit = async () => {
     if (!marginOrderId || !marginAmountValid || marginSubmitInFlight.current || !marginOrder
@@ -5847,6 +5971,7 @@ export function MyOrders() {
         showToast('success', '超额保证金已提取');
       }
       setMarginModalOpen(false);
+      invalidateOrderFunding(marginOrderId, chainId || targetChain.chainId);
       if (receipt?.blockNumber && activeOrdersAccountRef.current === accountKey) {
         confirmedMarginBlock.current = Math.max(confirmedMarginBlock.current, receipt.blockNumber);
         riskReadVersion.current += 1;
@@ -6116,6 +6241,26 @@ export function MyOrders() {
     }
   };
 
+  const alertLink = useMemo(() => {
+    const search = new URLSearchParams(location.search), id = Number(search.get('orderId')), linkChain = Number(search.get('chainId'));
+    return Number.isSafeInteger(id) && id > 0 && [56,97].includes(linkChain) ? { orderId:id, chainId:linkChain, task:search.get('task')||'' } : null;
+  }, [location.search]);
+  const alertFocused = useRef('');
+  useEffect(() => {
+    if (!alertLink || alertLink.chainId !== chainId || !account) return;
+    const key = `${account.toLowerCase()}:${alertLink.chainId}:${alertLink.orderId}`;
+    if (alertFocused.current === key) return;
+    const own = sourceOrders.find(order => Number(order.orderId) === alertLink.orderId);
+    if (!own) return;
+    setStatusFilter(Number(own.status) === ORDER_STATUS.LIVE ? 'live' : 'all');
+    setSelectedHoldingOrderId(alertLink.orderId);
+    const frame = requestAnimationFrame(() => {
+      const node = document.querySelector(`.alert-order-${alertLink.orderId}`) || document.getElementById(`holding-order-${alertLink.orderId}`);
+      if (node) { node.scrollIntoView({block:'start',behavior:'smooth'}); alertFocused.current = key; }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [alertLink, account, chainId, sourceOrders, statusFilter]);
+
   if (!isConnected) {
     return (
       <div className="mx-auto max-w-4xl">
@@ -6164,6 +6309,8 @@ export function MyOrders() {
         </div>
       </div>
 
+      {alertLink && <div role="status" className="rounded-xl border border-primary/30 p-3 text-sm">{alertLink.chainId !== chainId ? `此提醒属于链 ${alertLink.chainId}，请先切换对应网络。` : !sourceOrders.some(order => Number(order.orderId) === alertLink.orderId) ? `正在定位订单 #${alertLink.orderId}；若当前钱包无此订单，请切换至交易相关钱包后刷新。` : `已定位订单 #${alertLink.orderId}。请核对最新链上状态，再手动确认需要的操作；不会自动签名或转账。`}</div>}
+      {(alertLink?.chainId === chainId || statusFilter === 'live') && (alertLink?.orderId || effectiveSelectedHoldingOrderId) ? <OrderAlertsPanel orderId={alertLink?.orderId || effectiveSelectedHoldingOrderId!} chainId={chainId || TARGET_CHAIN_ID} /> : null}
       <SectionCard className="my-orders-filter-card">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="my-orders-scroll-hint" aria-hidden="true">← 左右滑动 · 查看更多状态 →</div>
@@ -6184,7 +6331,7 @@ export function MyOrders() {
         <OrderDetailModal open={cancelTermsOpen} order={cancelResult.terms} origin={cancelResult.context.kind === 'buyer-rfq' ? 'buyer' : 'seller'} originalTermsOnly title="取消前原始条款（只读）" onClose={() => setCancelTermsOpen(false)} />
       </>}
 
-      {loading && orders.length === 0 ? (
+      {(loading || manualRefreshing) && orders.length === 0 ? (
         <SectionCard>
           <div className="py-10 text-center text-sm text-muted-foreground">正在同步链上订单...</div>
         </SectionCard>
@@ -6265,6 +6412,8 @@ export function MyOrders() {
             const quoteCardKey = `${chainId || TARGET_CHAIN_ID}:${(account || '').toLowerCase()}:${orderId}`;
             const quoteCardExpanded = !collapsedQuoteCardIds[quoteCardKey];
             const quotingCard = Boolean(order.sellerQuotePending || isPublicSellerQuoteCard);
+            const shortDirectionLabel = getDirectionLabel(order).replace(' Call', '').replace(' Put', '');
+            const directionTone = shortDirectionLabel === '看涨' ? 'call' : 'put';
             const quoteSummaryItems = [
               { label: '方向', value: `卖出${getDirectionLabel(order)}` },
               { label: '名义本金', value: formatMoney(order.notionalUSDT) },
@@ -6346,18 +6495,17 @@ export function MyOrders() {
             return (
               <SectionCard
                 key={orderId}
-                className={`overflow-hidden ${order.sellerQuotePending || isBuyerInquiryOrder || isPublicSellerQuoteCard ? 'quote-order-card' : ''} ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
+                className={`alert-order-${orderId} overflow-hidden ${order.sellerQuotePending || isBuyerInquiryOrder || isPublicSellerQuoteCard ? 'quote-order-card' : ''} ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
                 title={
                   order.sellerQuotePending ? (
-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">
+                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><QuoteOrderTag tone="seller">
                               {getMyOrderTypeLabel(order, false)}
-                            </span>
-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
-                            <span className="text-muted-foreground">｜</span>
-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
-                            <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
+                            </QuoteOrderTag>
+                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
+                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
+                            <QuoteOrderTag tone="status">
                               {activeSellerQuoteExpired ? '已过期' : (Number(order.quoteStatus ?? 0) <= 1 ? '报价中' : sellerQuoteStatusLabel)}
-                            </span>
+                            </QuoteOrderTag>
                             
                             <span className="text-rose-400">倒计时 {Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}</span></>}
  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
@@ -6395,15 +6543,14 @@ export function MyOrders() {
                             归档历史
                           </button><QuoteCardToggle expanded={quoteCardExpanded} onToggle={() => setCollapsedQuoteCardIds((prev) => ({ ...prev, [quoteCardKey]: !prev[quoteCardKey] }))} /></>} />
                   ) : isBuyerInquiryOrder ? (
-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><span className="rounded-full border border-sky-400/35 bg-sky-400/10 px-2 py-1 text-sky-300">
+                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><QuoteOrderTag tone="buyer">
                               {getMyOrderTypeLabel(order, false)}
-                            </span>
-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
-                            <span className="text-muted-foreground">｜</span>
-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
-                            <span title={buyerInquiryStatusLabel} className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
+                            </QuoteOrderTag>
+                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
+                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
+                            <QuoteOrderTag tone="status" title={buyerInquiryStatusLabel}>
                               {openOrderExpired ? '已过期' : '询价中'}
-                            </span>
+                            </QuoteOrderTag>
                             <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
                             <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span></>}
  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
@@ -6449,10 +6596,9 @@ export function MyOrders() {
                             归档历史
                           </button></>} />
                   ) : isPublicSellerQuoteCard ? (
-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, true)}</>} tags={<><span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">{getMyOrderTypeLabel(order, true)}</span>
-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
-                            <span className="text-muted-foreground">｜</span>
-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
+                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, true)}</>} tags={<><QuoteOrderTag tone="seller">{getMyOrderTypeLabel(order, true)}</QuoteOrderTag>
+                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
+                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
                             <StatusBadge status={statusBadgeValue} customLabel={statusBadgeLabel} />
                             {rfqDeadline ? <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span> : null}</>}
  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
@@ -6780,6 +6926,7 @@ export function MyOrders() {
                   </div>}
 
                   {status === ORDER_STATUS.CANCELLED && !order.sellerQuotePending ? <OrderCancellationDetails key={`${chainId}-${orderId}`} order={order} chainId={chainId || TARGET_CHAIN_ID} provider={readProvider} /> : null}
+                  <OrderAlertsPanel orderId={orderId} chainId={chainId || TARGET_CHAIN_ID} />
                   {[ORDER_STATUS.SETTLED, ORDER_STATUS.PENDING_SETTLEMENT, ORDER_STATUS.ARBITRATION].some(value => value === status) ? (
                     <>
                       <HoldingFeeDetailsTable order={order} side={orderSide} feedRecords={feedRecordsByOrder[orderId] || []} feeRecords={feeRecordsByOrder[orderId] || []} />
@@ -6836,7 +6983,8 @@ export function MyOrders() {
                       onInitialFeed={() => handleInitialFeed(order)}
                       onDynamicFeed={() => handleDynamicFeed(order)}
                       onOpenMargin={(action, side) => openMarginModal(orderId, action, side)}
-                      onRetryRisk={refreshOrders}
+                      riskRefreshing={Boolean(riskRefreshingByOrder[orderId])}
+                      onRetryRisk={() => void retryOrderRisk(orderId)}
                       onBuyerReasonChange={(value) => setBuyerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
                       onSellerReasonChange={(value) => setSellerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
                       onExercise={(bypassExerciseDelay) => handleExercise(order, bypassExerciseDelay)}
@@ -7131,10 +7279,18 @@ export function MyOrders() {
           {marginAction === 'add' && marginSide === 'seller' ? (
             <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
               <div>单次最低追加：{marginMinimum > 0 ? `${marginMinimum.toLocaleString(undefined, { maximumFractionDigits: 18 })} USDT（名义本金 × ${formatPercentFromBp(marginOrder?.sellerAdditionalMarginRate)}）` : '大于 0 USDT'}</div>
-              <div className="mt-2 text-xs text-muted-foreground">正常持仓也可主动追加。按成交订单最低值执行，不设剩余差额例外；追保期间补款不重置倒计时，补足后仍需动态喂价确认。</div>
+              {marginTargetLoading ? <div className="mt-2 text-primary" role="status">正在按最新链上价格计算补足金额...</div> : marginTarget ? <>
+                <div className="mt-2">恢复目标：初始风险保证金率 {marginTarget.notional > 0n ? (Number(marginTarget.initial * 1000000n / marginTarget.notional) / 10000).toFixed(2) : '0.00'}%</div>
+                <div className="mt-2 font-semibold text-primary">本次至少追加 {formatUnits(marginTarget.required, 18)} USDT</div>
+                <div className="mt-1 text-xs text-muted-foreground">含浮亏差额；取恢复初始率所需金额与订单单次最低值中的较高值。</div>
+                {marginAmountWei > 0n && marginAmountWei < marginTarget.required ? <div className="mt-2 text-destructive" role="alert">当前金额不足以满足本次补足要求，请至少追加 {formatUnits(marginTarget.required, 18)} USDT。</div> : null}
+              </> : null}
+              {marginTargetError ? <div className="mt-2 text-destructive" role="alert">{marginTargetError}</div> : null}
+              <div className="mt-2"><ActionButton size="sm" variant="ghost" disabled={marginTargetLoading || workingOrderId === marginOrderId} onClick={() => marginOrderId && void openMarginModal(marginOrderId, 'add', 'seller')}>重新计算补足金额</ActionButton></div>
+              <div className="mt-2 text-xs text-muted-foreground">追加后风险保证金率须大于等于初始率，且符合单次最低追加额，不设差额例外。补款不重置追保倒计时；追保解除仍需动态喂价确认。</div>
             </div>
           ) : null}
-          <input className="nst-input" value={marginAmount} disabled={workingOrderId === marginOrderId} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
+          <input className="nst-input" value={marginAmount} disabled={workingOrderId === marginOrderId || marginTargetLoading} onChange={(e) => setMarginAmount(e.target.value)} placeholder={sellerTopUp ? '默认补足至初始风险保证金率，可增加金额' : '输入 USDT 金额'} />
           <div className="grid grid-cols-2 gap-3">
             <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)} disabled={workingOrderId === marginOrderId}>
               取消

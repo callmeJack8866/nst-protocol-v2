@@ -1,0 +1,73 @@
+{
+  "scope": "Only accepted trade-alerts frontend integration",
+  "files": [
+    {
+      "file": "frontend/.env.alerts.example",
+      "before": null,
+      "after": "02fae602a7f01f4a228ba8abc7e4fc517edd15c93300b603747bbaf05795a6c0"
+    },
+    {
+      "file": "frontend/src/App.tsx",
+      "before": "0444c1a985d3066760e68dd90953f0033238739c0fd0accd77abb16f4db3b8e0",
+      "after": "a8a466cb083138a7f0bad636c6afb7ab66ae3861614a2c0cc6970f54b348cb83"
+    },
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": null,
+      "after": "4febee3bcab57e2f7d4f4b1740d5349d5b88535088364ea507c2329c1d6eb1e1"
+    },
+    {
+      "file": "frontend/src/hooks/useAlertDraft.ts",
+      "before": null,
+      "after": "87e4ca2dc2d724fbdc0f3b3a4276d0e7b680324deb96d78913fc9d4bdfb68e95"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "0bfaf219617bdb0d89706996e27724cd28e96bb9594ce71121d3d7e0041b4a8c",
+      "after": "4b3b202ba25687135258c00fd361db18db4b2d3873f01f4e5b66d3d0811127b0"
+    },
+    {
+      "file": "frontend/src/pages/BuyerHall.tsx",
+      "before": "f2db51fbc3bdb7578eae7ebb045a0021e2b8daa9f9334feeb9dcb760a853fce7",
+      "after": "d2ac98eb659d7bd3fee983db80f9c4c0ecd8c22699cf1a67b4261a2e97b7583a"
+    },
+    {
+      "file": "frontend/src/pages/CreateBuyerRFQ.tsx",
+      "before": "29159ff320bf98547d15cc5f554cff2232c056e4ff611a51ac7d58045407ed9d",
+      "after": "15b06a7bbb0b65874f263ba0a4d1c1fd22d5febee04067ff2c6e6cd132deab7d"
+    },
+    {
+      "file": "frontend/src/pages/CreateSellerOrder.tsx",
+      "before": "e7fc5958ea1dde8d27977aff359ec951596bddd0dab11ca76ecbf743b24d5626",
+      "after": "cbe463ec276d3beecfc5f028777f3be09bcbfad5d1d031a99f6327ae3e9c930a"
+    },
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "607c199e935e1d66e7ab9d53e8305e2e326258c46339de19b878754c320bb5f2",
+      "after": "5e972d9622e79103b9db6e8cbeab53cedfd5f7384ac1a323da33e6cb0d2de992"
+    },
+    {
+      "file": "frontend/src/pages/SubmitQuotePage.tsx",
+      "before": "3ffecf90dd9273e130a913c588ed101f200a72796aa185311bb31cfd98776243",
+      "after": "de5b9342ae0b0001833c17a750ef79e26abcbfe25f45c3b4851ad080008ea058"
+    },
+    {
+      "file": "frontend/src/pages/UserProfile.tsx",
+      "before": "3b4859a02442f5e94da65e8832fde2cee571aa7b2396913196b6f26f1480518f",
+      "after": "561040c40a3fddaeddd29a77e2b43802e2410a402c666eef329139b87eaabad5"
+    },
+    {
+      "file": "frontend/src/services/tradeAlerts.ts",
+      "before": null,
+      "after": "76e4196523897e930601d16f32b1d0843fc4be4529782944a32ff94891374aa0"
+    },
+    {
+      "file": "frontend/vite.config.ts",
+      "before": "a473059d176e65831e8f238f012de4bc736f8d65c25aa68c3d428908549d8688",
+      "after": "31994c0be61224890425c23b3648e102615db25a03d82193e07258c43c4f1145"
+    }
+  ],
+  "baseline": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-web-20261025\\baseline-frontend",
+  "candidate": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-web-20261025\\candidate-frontend",
+  "unrelatedFilesIdentical": true
+}

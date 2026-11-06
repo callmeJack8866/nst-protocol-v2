@@ -1,0 +1,700 @@
+{
+  "createdAt": "2026-10-25T14:40:58.794Z",
+  "scope": "NST independent alert service; real cancellation order 232",
+  "mandatoryBinding": false,
+  "commands": [
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm.cmd run build && npm.cmd test"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\services\\trade-alerts",
+      "stdin": "",
+      "stdout": "\n> nst-trade-alerts@1.0.0 build\n> npm run sync:abi && tsc -p tsconfig.json\n\n\n> nst-trade-alerts@1.0.0 sync:abi\n> node scripts/sync-abi.cjs\n\nREAD_ONLY_ABI_SYNCED noWriteFunctions=true\n\n> nst-trade-alerts@1.0.0 test\n> node --test test/*.test.cjs\n\n✔ real HTTP health and policy report disabled/unconfigured without exposing secrets (547.383ms)\n✔ bearer is mandatory; caller-supplied wallet header/body is not identity (26.4788ms)\n✔ unconfigured mail cannot create fake binding or report sent (14.9118ms)\n✔ unrelated wallet is denied order records and foreign origin is rejected (18.5661ms)\n✔ counterparty sees summary only, never contact or internal transport error (65.1994ms)\n✔ channel failure warning is visible but not misrepresented as invalid binding (21.5793ms)\n✔ logout invalidates session without changing order or channel data (27.7685ms)\n✔ indexer scans only confirmed bounded blocks and proven NST price generates both recipients (353.6699ms)\n✔ CallbackFailed in the transaction suppresses false price-write notifications (51.4122ms)\n✔ block hash mismatch invalidates orphan tasks before cursor resumes (133.3977ms)\n✔ legacy missing deadline view is distinct from transient failure on supported view (1.083ms)\n✔ RPC requests have bounded timeout and do not require unsupported JSON-RPC batching (5.0193ms)\n✔ split RPCs use the lower confirmed height and reject mismatched chain identity (4.5482ms)\n✔ split RPC state is accepted only when both providers agree on the exact block hash (4.7368ms)\n✔ bootstrap OrderBook reads also use the state RPC rather than the log-only provider (20.2558ms)\n✔ defaults never enable mandatory binding; missing production acceptance is rejected (299.9939ms)\n✔ contact encryption is authenticated and contains neither plaintext address nor code (3.8921ms)\n✔ wallet signature login is bound to the server message, expires, and is single use (131.9019ms)\n✔ email OTP is hashed only; valid verification binds and replay is rejected (65.6527ms)\n✔ five bad OTP attempts lock challenge and keep existing channel on failed replacement (67.0329ms)\n✔ OTP expiration, per-wallet ownership and resend cooldown are enforced (42.8094ms)\n✔ Telegram requires a private chat, one-time link and final authenticated website confirmation (29.1987ms)\n✔ TG link contains no wallet; unlink last channel revokes status/version without deleting history (29.1914ms)\n✔ readiness proof is signed P-256, wallet-scoped and expires within five minutes (12.0162ms)\n✔ reminder uses ten minutes, short windows use midpoint, no deadline creates no reminder (5.6937ms)\n✔ same feed plus margin produces one seller task containing price and correct minimum (1.894ms)\n✔ finalized feed without proven NST write emits no price update message (1.7325ms)\n✔ repeated confirmed event creates one logical task and one initial send per channel (84.0958ms)\n✔ completed task is checked again before send, no stale reminder (59.7652ms)\n✔ uncertain send is not automatically retried; other channel is independent (77.3052ms)\n✔ expired lease after dispatch becomes unknown rather than requeued (37.1862ms)\n✔ explicit failure uses retry backoff without invalidating verified channel (37.7424ms)\n✔ late discovered task folds reminder into initial instead of two immediate sends (36.9478ms)\n✔ partial margin addition keeps the original deadline and remains actionable (10.2569ms)\n✔ read-only ABI registry exposes no approve/sign/send methods (7.652ms)\n✔ a channel revoked during chain recheck is not used for delivery (36.6093ms)\n✔ failed recipient invalidates only that channel and advances binding version (44.6256ms)\n✔ genuine reminder is queued only once after the first successful notification (71.773ms)\n✔ late historic results are not replayed when a new channel is bound (28.5401ms)\n✔ ordinary final-feed waiting never claims buyer exercised without proof (8.3486ms)\n✔ cancelled quote notifies its seller although parent inquiry remains open (2.1341ms)\n✔ canonical event replay after reorg reuses delivery keys rather than resending (60.0497ms)\n✔ confirmation deadlines are not extended by another observation or partial topup (40.0297ms)\n✔ TG unknown result does not suppress the successful email channel reminder (86.3292ms)\n✔ late initial send is urgent and does not immediately send a second reminder (58.6928ms)\n✔ reorg recovery resumes only cancelled never-dispatched work (81.6108ms)\n✔ real NST 18-decimal underlying prices are not rendered at token-cent scale (14.7346ms)\n✔ SMTP only claims sent for actual accepted recipient, not transport verify or message id alone (1.9649ms)\n✔ SMTP network interruption is unknown even if library lost its precise command stage (0.4086ms)\n✔ SMTP explicit temporary rejection is retryable, authentication rejection does not invalidate recipient (0.3159ms)\n✔ TG successful API reply requires message_id; request loss remains unknown (10.1433ms)\n✔ TG respects explicit rate-limit delay and marks blocked recipient invalid (1.8898ms)\n✔ unconfigured channels fail explicitly without attempting provider I/O (0.4684ms)\nℹ tests 53\nℹ suites 0\nℹ pass 53\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1988.1951\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\probe-price.cjs",
+        "baseline"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "{\"mode\":\"baseline\",\"inputStrike\":\"6800000000000000000\",\"quoteCurrency\":\"CNY\",\"actual\":\"68000000000000000.0 CNY\",\"expectedScale\":18,\"correct\":false}\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\probe-price.cjs",
+        "modified"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "{\"mode\":\"modified\",\"inputStrike\":\"6800000000000000000\",\"quoteCurrency\":\"CNY\",\"actual\":\"6.8 CNY\",\"expectedScale\":18,\"correct\":true}\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\rollback.bat"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "{\r\n  \"host\": \"165.154.40.91\",\r\n  \"sshFingerprint\": \"SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE\",\r\n  \"sshConnectSeconds\": 0.5,\r\n  \"script\": \"rollback-alerts.sh\",\r\n  \"scriptSha256\": \"9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe\",\r\n  \"command\": \"sudo bash /tmp/nst-https-ip-20261025-rollback-alerts.sh --check\",\r\n  \"assets\": [],\r\n  \"downloads\": [],\r\n  \"exitStatus\": 0,\r\n  \"stdout\": \"/etc/nginx/sites-enabled/feedengine: OK\\nALERT_ROLLBACK_PREFLIGHT_OK no mutation\\n\",\r\n  \"stderr\": \"\"\r\n}\r\nRollback mode: --check, exit: 0\r\nPress any key to continue . . . \r\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\src\\domain.ts",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\src\\domain.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\domain.ts\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\domain.ts\"\nindex 35f421a0..86844c7b 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\domain.ts\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\domain.ts\"\n@@ -9,11 +9,11 @@ export function reminderTime(start: number, deadline: number) { return deadline\n export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {\n   const rows: Intent[]=[];\n   const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};\n-  const price=`${formatUnits(s.price,2)} ${s.quoteCurrency}`;\n+  const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;\n   if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}\n   if(s.status===2&&BigInt(s.strike)>0n){\n-    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,2)} ${s.quoteCurrency}`});\n-    add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,2)} ${s.quoteCurrency}`});\n+    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});\n+    add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});\n   }\n   const marginActive=s.marginDeadline>0&&s.marginSide!==2&&s.status===4;\n   if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',`请追加保证金；需补足 ${amount(s.requiredMargin,s.decimals)}，单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。`,'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\test\\service.test.cjs",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\test\\service.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\test\\\\service.test.cjs\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\test\\\\service.test.cjs\"\nindex 18b1b8d9..9a0ec755 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\test\\\\service.test.cjs\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\test\\\\service.test.cjs\"\n@@ -45,3 +45,4 @@ test('confirmation deadlines are not extended by another observation or partial\n test('TG unknown result does not suppress the successful email channel reminder',async()=>{const buyer=await owner(),seller=await owner();const tg=await channel(seller,'telegram'),email=await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,{...transport,send:async kind=>kind==='telegram'?{state:'unknown'}:{state:'sent',providerId:'email'}},async()=>s,time);await jobs.record(s,'independent-reminders','block');await jobs.queue();while(await jobs.deliverOne()){}const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});await db.task.update({where:{id:task.id},data:{remindAt:new Date(clock.getTime()-1000)}});await db.outbox.updateMany({where:{taskId:task.id,channelId:email.id},data:{dispatchedAt:new Date(clock.getTime()-2000)}});jobs.queueCursor='';await jobs.queue();assert.equal(await db.outbox.count({where:{taskId:task.id,channelId:email.id,phase:'reminder'}}),1);assert.equal(await db.outbox.count({where:{taskId:task.id,channelId:tg.id,phase:'reminder'}}),0);});\n test('late initial send is urgent and does not immediately send a second reminder',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const now=Math.floor(clock.getTime()/1000),s=snapshot(buyer,seller,{startedAt:now-1000,initialDeadline:now+100}),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'urgent-once','block');await jobs.queue();const before=sends.length;while(await jobs.deliverOne()){}assert.ok(sends.slice(before).some(x=>x.text.includes('紧急提醒')));jobs.queueCursor='';await jobs.queue();const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});assert.equal(await db.outbox.count({where:{taskId:task.id}}),1);});\n test('reorg recovery resumes only cancelled never-dispatched work',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'unsent-reorg','old');await jobs.queue();await db.chainEvent.update({where:{id:'unsent-reorg'},data:{canonical:false}});await db.task.updateMany({where:{sourceEventId:'unsent-reorg'},data:{state:'orphaned'}});while(await jobs.deliverOne()){}const before=sends.length;await jobs.record(s,'unsent-reorg','new');while(await jobs.deliverOne()){}assert.equal(sends.length-before,1);});\n+test('real NST 18-decimal underlying prices are not rendered at token-cent scale',()=>{const s=snapshot(wallet(),wallet(),{price:parseEther('7.21').toString(),strike:parseEther('6.80').toString(),status:2});assert.equal(deriveIntents(null,s,'https://nst.test','price-test')[0].payload.price,'6.8 CNY');const updated={...s,status:4,feedVerified:true,feedCycle:'normal:1824'};assert.equal(deriveIntents(s,updated,'https://nst.test','price-test').find(x=>x.kind==='feed').payload.price,'7.21 CNY');});\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\src\\chain.ts",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\src\\chain.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\chain.ts\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\chain.ts\"\nindex 6836c005..2f700658 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\chain.ts\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\chain.ts\"\n@@ -1,4 +1,4 @@\n-import { Contract, Interface, JsonRpcProvider, isAddress, formatUnits } from 'ethers';\n+import { Contract, Interface, JsonRpcProvider, FetchRequest, isAddress, formatUnits } from 'ethers';\n import type { PrismaClient } from '@prisma/client';\n import type { Config } from './config';\n import type { Jobs } from './jobs';\n@@ -7,17 +7,22 @@ import abi from './generated/abi.json';\n import { hash } from './crypto';\n const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);\n export class ChainReader {\n-  provider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;\n+  provider:JsonRpcProvider;stateProvider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;\n   constructor(public db:PrismaClient,public config:Config){\n-    this.provider=new JsonRpcProvider(config.chain.rpc,config.chain.id,{staticNetwork:true,cacheTimeout:-1});\n-    this.core=new Contract(config.chain.core,abi.core,this.provider);this.feed=new Contract(config.chain.feed,abi.feed,this.provider);\n-    this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.provider):null;\n+    const request=new FetchRequest(config.chain.rpc);request.timeout=10000;\n+    request.setThrottleParams({maxAttempts:2,slotInterval:1000});\n+    // Public endpoints may reject JSON-RPC batches even when individual methods work.\n+    this.provider=new JsonRpcProvider(request,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});\n+    if(config.chain.stateRpc&&config.chain.stateRpc!==config.chain.rpc){const state=new FetchRequest(config.chain.stateRpc);state.timeout=10000;state.setThrottleParams({maxAttempts:2,slotInterval:1000});this.stateProvider=new JsonRpcProvider(state,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});}else this.stateProvider=this.provider;\n+    this.core=new Contract(config.chain.core,abi.core,this.stateProvider);this.feed=new Contract(config.chain.feed,abi.feed,this.stateProvider);\n+    this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.stateProvider):null;\n   }\n-  async finalizedBlock(){const block=await this.provider.getBlockNumber()-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}\n+  destroy(){this.provider.destroy();if(this.stateProvider!==this.provider)this.stateProvider.destroy();}\n+  async finalizedBlock(){const heights=await Promise.all(this.stateProvider===this.provider?[this.provider.getBlockNumber()]:[this.provider.getBlockNumber(),this.stateProvider.getBlockNumber()]);const block=Math.min(...heights)-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}\n   async read(orderId:number,blockTag?:number):Promise<Snapshot>{\n-    if(Number(await this.provider.send('eth_chainId',[]))!==this.config.chain.id)throw Error('RPC_CHAIN_MISMATCH');\n+    const ids=await Promise.all(this.stateProvider===this.provider?[this.provider.send('eth_chainId',[])]:[this.provider.send('eth_chainId',[]),this.stateProvider.send('eth_chainId',[])]);if(ids.some(id=>Number(id)!==this.config.chain.id))throw Error('RPC_CHAIN_MISMATCH');\n     const height=blockTag??await this.finalizedBlock(),overrides={blockTag:height};\n-    const [raw,block]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height)]);if(!block)throw Error('BLOCK_MISSING');\n+    const [raw,block,stateBlock]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height),this.stateProvider.getBlock(height)]);if(!block||!stateBlock)throw Error('BLOCK_MISSING');if(block.hash!==stateBlock.hash)throw Error('RPC_BLOCK_MISMATCH');\n     const order=raw.toObject(),id=`${this.config.chain.id}:${this.config.chain.core.toLowerCase()}:${orderId}`;\n     if(Number(order.orderId)!==orderId)throw Error('ORDER_STATE_MISMATCH');\n     const [old,category,windows]=await Promise.all([this.db.orderSnapshot.findUnique({where:{id}}),this.core.getOrderAssetCategory(orderId,overrides).catch(()=>''),this.readWindows(orderId,height)]);\n@@ -35,7 +40,7 @@ export class ChainReader {\n         if(request.finalized&&[1,2].includes(Number(request.feedType))&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){feedCycle=`normal:${requestId}`;break;}\n       }\n       if(this.config.chain.volume&&isAddress(this.config.chain.volume)){\n-        const volume=new Contract(this.config.chain.volume,abi.volume,this.provider),ids=await volume.getOrderVolumeRequests(orderId,overrides);\n+        const volume=new Contract(this.config.chain.volume,abi.volume,this.stateProvider),ids=await volume.getOrderVolumeRequests(orderId,overrides);\n         const candidates=Array.from(ids).slice(-10).reverse();for(const requestId of candidates){const request=await volume.getRequest(requestId,overrides);if(Number(request.status)===5&&Number(request.feedType)!==0&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){if(!feedCycle||Number(request.submittedAt)>Number(risk?.lastFeedTime||0))feedCycle=`volume:${requestId}`;break;}}\n       }\n     }\n@@ -43,12 +48,12 @@ export class ChainReader {\n     // Monetary amounts are read from chain, never inferred from a notification.\n     const settlementToken=String(order.settlementToken),tokenAddress=isAddress(settlementToken)&&!/^0x0{40}$/i.test(settlementToken)?settlementToken:null;\n     if(!tokenAddress)throw Error('ORDER_SETTLEMENT_TOKEN_UNKNOWN');\n-    const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.provider).decimals(overrides));\n+    const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.stateProvider).decimals(overrides));\n     const marginDeadline=Number(order.marginCallDeadline||0),initialDeadline=windows?Number(windows[1]):0;\n     let finalDeadline=0;\n     if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){\n-      const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.provider);\n-      const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.provider);\n+      const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);\n+      const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.stateProvider);\n       // Current NST final-feed timeout is expiry + the on-chain configured window, not request time.\n       finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));\n     }\n@@ -59,8 +64,8 @@ export class ChainReader {\n     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}\n     catch(error:any){\n       if(error.code!=='CALL_EXCEPTION')throw error;\n-      const slot=await this.provider.getStorage(this.config.chain.core,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',height);\n-      const implementation=BigInt(slot)===0n?this.config.chain.core:'0x'+slot.slice(-40),code=await this.provider.getCode(implementation,height),selector=this.core.interface.getFunction('getInitialWindowDeadlines')!.selector.slice(2);\n+      const provider=this.stateProvider||this.provider,slot=await provider.getStorage(this.config.chain.core,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',height);\n+      const implementation=BigInt(slot)===0n?this.config.chain.core:'0x'+slot.slice(-40),code=await provider.getCode(implementation,height),selector=this.core.interface.getFunction('getInitialWindowDeadlines')!.selector.slice(2);\n       if(code==='0x'||code.toLowerCase().includes(selector.toLowerCase()))throw Error('INITIAL_WINDOW_READ_FAILED');\n       return null;\n     }\n@@ -96,7 +101,7 @@ export class Indexer {\n           const request=await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber});if([1,2].includes(Number(request.feedType))&&request.finalized)group.feedProof={cycle:`normal:${parsed.args.requestId}`,price:String(request.finalPrice)};\n         }\n         if(!failures.has(log.transactionHash)&&['PriceApproved','PriceModified'].includes(parsed.name)&&source.address.toLowerCase()===config.chain.volume.toLowerCase()){\n-          const volume=new Contract(config.chain.volume,abi.volume,provider),request=await volume.getRequest(parsed.args.requestId,{blockTag:log.blockNumber});if(Number(request.status)===5&&Number(request.feedType)!==0)group.feedProof={cycle:`volume:${parsed.args.requestId}`,price:String(request.finalPrice)};\n+          const volume=new Contract(config.chain.volume,abi.volume,this.reader.stateProvider||provider),request=await volume.getRequest(parsed.args.requestId,{blockTag:log.blockNumber});if(Number(request.status)===5&&Number(request.feedType)!==0)group.feedProof={cycle:`volume:${parsed.args.requestId}`,price:String(request.finalPrice)};\n         }\n         groups.set(key,group);\n       }\n@@ -113,7 +118,7 @@ export class Indexer {\n   async bootstrap(height:number){\n     const channels=await this.db.channel.findMany({where:{state:'active'},select:{wallet:true,version:true}});if(!channels.length)return;\n     const fingerprint=hash(json(channels));if(fingerprint!==this.bootFingerprint){this.bootFingerprint=fingerprint;this.bootPosition=1;}\n-    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));\n+    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.stateProvider||this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));\n     for(let i=0;i<10&&this.bootPosition<end;i++,this.bootPosition++){\n       const raw=await this.reader.core.getOrder(this.bootPosition,{blockTag:height});if(!wallets.has(String(raw.buyer).toLowerCase())&&!wallets.has(String(raw.seller).toLowerCase()))continue;\n       const snapshot=await this.reader.read(this.bootPosition,height);if(![2,4,5].includes(snapshot.status))continue;\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\test\\indexer.test.cjs",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\test\\indexer.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\test\\\\indexer.test.cjs\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\test\\\\indexer.test.cjs\"\nindex f5265135..15b7072a 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\test\\\\indexer.test.cjs\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\test\\\\indexer.test.cjs\"\n@@ -11,3 +11,7 @@ test('indexer scans only confirmed bounded blocks and proven NST price generates\n test('CallbackFailed in the transaction suppresses false price-write notifications',async()=>{const f=fixture(2,true);await f.indexer.tick();assert.equal(await db.task.count({where:{snapshotId:f.snapshot.id,kind:'feed'}}),0);});\n test('block hash mismatch invalidates orphan tasks before cursor resumes',async()=>{const f=fixture(3);await f.indexer.tick();const cursor=await db.chainCursor.findFirst({where:{id:{contains:addr(103)}}});await db.chainCursor.update({where:{id:cursor.id},data:{blockHash:'orphan-block'}});await f.indexer.tick();assert.equal((await db.chainCursor.findUnique({where:{id:cursor.id}})).blockHash,'hash-103');assert.equal(await db.task.count({where:{snapshotId:f.snapshot.id,kind:'feed'}}),2);});\n test('legacy missing deadline view is distinct from transient failure on supported view',async()=>{const{ChainReader}=require('../dist/chain'),read=ChainReader.prototype.readWindows;const core={getInitialWindowDeadlines:async()=>{throw Object.assign(Error('reverted'),{code:'CALL_EXCEPTION'})},interface:{getFunction:()=>({selector:'0x12345678'})}};const fake={config:{chain:{core:addr(9)}},core,provider:{getStorage:async()=> '0x'+'0'.repeat(64),getCode:async()=> '0xabcdef'}};assert.equal(await read.call(fake,1,100),null);fake.provider.getCode=async()=> '0xabcdef12345678';await assert.rejects(read.call(fake,1,100),/INITIAL_WINDOW_READ_FAILED/);fake.core.getInitialWindowDeadlines=async()=>{throw Object.assign(Error('rpc down'),{code:'NETWORK_ERROR'})};await assert.rejects(read.call(fake,1,100),/rpc down/);});\n+test('RPC requests have bounded timeout and do not require unsupported JSON-RPC batching',()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://rpc.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),reader=new ChainReader(db,c);try{assert.equal(reader.provider._getConnection().timeout,10000);assert.equal(reader.provider._getOption('batchMaxCount'),1);}finally{reader.provider.destroy();}});\n+test('split RPCs use the lower confirmed height and reject mismatched chain identity',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{assert.notEqual(r.provider,r.stateProvider);assert.equal(r.core.runner,r.stateProvider);r.provider.getBlockNumber=async()=>100;r.stateProvider.getBlockNumber=async()=>98;assert.equal(await r.finalizedBlock(),95);r.provider.send=async()=>97;r.stateProvider.send=async()=>56;await assert.rejects(r.read(1,95),/RPC_CHAIN_MISMATCH/);}finally{r.destroy();}});\n+test('split RPC state is accepted only when both providers agree on the exact block hash',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{r.provider.send=async()=>97;r.stateProvider.send=async()=>97;r.provider.getBlock=async()=>({hash:'canonical-A'});r.stateProvider.getBlock=async()=>({hash:'fork-B'});r.core={getOrder:async()=>({})};await assert.rejects(r.read(1,95),/RPC_BLOCK_MISMATCH/);}finally{r.destroy();}});\n+test('bootstrap OrderBook reads also use the state RPC rather than the log-only provider',async()=>{await db.channel.create({data:{wallet:addr(778),kind:'email',encrypted:'test-only',masked:'test'}});let calls=0;const reader={config:loadConfig({}),core:{orderBook:async()=>addr(779)},provider:{call:async()=>{throw Error('WRONG_LOG_PROVIDER')}},stateProvider:{call:async()=>{calls++;return new Interface(abi.book).encodeFunctionResult('nextOrderId',[1n]);}}};await new Indexer(db,reader,{}).bootstrap(100);assert.equal(calls,1);});\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\src\\config.ts",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\src\\config.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\config.ts\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\config.ts\"\nindex ce88dc50..ef5590a4 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\config.ts\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\config.ts\"\n@@ -10,7 +10,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {\n   const tg = { token: env.TG_BOT_TOKEN || '', username: env.TG_BOT_USERNAME || '' };\n   const encryptionKey = env.CONTACT_ENCRYPTION_KEY || '';\n   const signingKey = (env.ATTESTATION_PRIVATE_KEY || '').replace(/\\\\n/g, '\\n');\n-  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };\n+  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', stateRpc: env.ALERTS_STATE_RPC_URL || env.ALERTS_RPC_URL || '', core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };\n   let cryptoReady = false;\n   try { const key = crypto.createPrivateKey(signingKey); cryptoReady = /^[0-9a-f]{64}$/i.test(encryptionKey) && key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1'; } catch {}\n   const emailReady = !!(smtp.host && smtp.user && smtp.password && smtp.from);\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\src\\worker.ts",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\src\\worker.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\worker.ts\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\worker.ts\"\nindex f3bdb84e..cf0d6fc8 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\worker.ts\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\worker.ts\"\n@@ -17,6 +17,6 @@ export async function startWorker(){\n   // Keep a referenced heartbeat even when unconfigured, with no outbound calls.\n   const keepAlive=setInterval(()=>{},30000);\n   console.log(JSON.stringify({service:'nst-alerts-worker',enabled:config.enabled,ready:config.ready,telegram:telegramEnabled}));\n-  await Promise.all([chainLoop(),telegramLoop()]);clearInterval(keepAlive);await db.$disconnect();reader?.provider.destroy();\n+  await Promise.all([chainLoop(),telegramLoop()]);clearInterval(keepAlive);await db.$disconnect();reader?.destroy();\n }\n if(require.main===module)startWorker().catch(()=>{console.error('NST_ALERTS_WORKER_START_FAILED');process.exitCode=1;});\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\src\\api.ts",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\src\\api.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\api.ts\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\api.ts\"\nindex c6f4bd7b..bafc1d2b 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\src\\\\api.ts\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\src\\\\api.ts\"\n@@ -39,5 +39,5 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports\n   app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});\n   return app;\n }\n-async function main(){const config=loadConfig();await initializeDatabase();let reader:ChainReader|null=null;if(config.ready)reader=new ChainReader(db,config);const app=createApp(db,config,createTransports(config),async id=>{if(!reader)throw Object.assign(Error('CHAIN_NOT_CONFIGURED'),{status:503});return reader.read(id);});const server=app.listen(config.port,config.host,()=>console.log(JSON.stringify({service:'nst-alerts-api',port:config.port,enabled:config.enabled,required:config.required,ready:config.ready})));const stop=()=>server.close(()=>{void db.$disconnect();});process.on('SIGINT',stop);process.on('SIGTERM',stop);}\n+async function main(){const config=loadConfig();await initializeDatabase();let reader:ChainReader|null=null;if(config.ready)reader=new ChainReader(db,config);const app=createApp(db,config,createTransports(config),async id=>{if(!reader)throw Object.assign(Error('CHAIN_NOT_CONFIGURED'),{status:503});return reader.read(id);});const server=app.listen(config.port,config.host,()=>console.log(JSON.stringify({service:'nst-alerts-api',port:config.port,enabled:config.enabled,required:config.required,ready:config.ready})));const stop=()=>server.close(()=>{reader?.destroy();void db.$disconnect();});process.on('SIGINT',stop);process.on('SIGTERM',stop);}\n if(require.main===module)main().catch(()=>{console.error('NST_ALERTS_API_START_FAILED');process.exitCode=1;});\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\.env.example",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\.env.example"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\.env.example\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\.env.example\"\nindex b77833b3..0523bab4 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\.env.example\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\.env.example\"\n@@ -20,6 +20,8 @@ TG_BOT_TOKEN=\n TG_BOT_USERNAME=\n ALERTS_CHAIN_ID=97\n ALERTS_RPC_URL=\n+# Optional confirmed-state endpoint; defaults to ALERTS_RPC_URL.\n+ALERTS_STATE_RPC_URL=\n ALERTS_CORE_ADDRESS=\n ALERTS_SETTLEMENT_ADDRESS=\n ALERTS_FEED_ADDRESS=\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\original\\services\\trade-alerts\\README.md",
+        "F:\\Unstandardized_Products\\NST\\services\\trade-alerts\\README.md"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\README.md\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\README.md\"\nindex 83d249dd..80d79d3c 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\original\\\\services\\\\trade-alerts\\\\README.md\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\services\\\\trade-alerts\\\\README.md\"\n@@ -32,6 +32,7 @@ Vite 已将 `/nst-api` 代理到本地 API。将 `frontend/.env.alerts.example`\n - SMTP 主机、端口、TLS、账号、授权密码、发信地址；配置 SPF/DKIM/DMARC，真实验证验证码与交易邮件可接收。SMTP 接受不表示已读或保证进入收件箱。\n - 专属机器人 Token / 用户名，先用官方 BotFather 创建；Worker 核对 `getMe` 身份并检查没有 Webhook，不自动删除其他机器人 Webhook。\n - RPC、Core / Settlement / Feed 合约白名单、可选 Volume / MarginRiskReader、明确的启用区块。仅 chainId 97，默认三确认、100 区块一批，不扫描创世历史。RPC 必须支持所需历史区块读取。\n+- `ALERTS_RPC_URL` 负责日志与区块读取；可用 `ALERTS_STATE_RPC_URL` 单独配置确认区块的状态读取，默认沿用前者。两端均核对 chainId，取较低链高减去确认数，并核对同高度区块哈希；不会使用 `latest` 状态假冒确认状态。每个请求超时十秒，禁用不兼容的 JSON-RPC 批处理。\n - 未配置 MarginRiskReader 时补足金额明确为待核验，不用锁定保证金伪装风险比率；API/Worker 不参与链上扣罚。\n \n 先保持 `ALERTS_ENABLED=false`、`ALERTS_BINDING_REQUIRED=false`、`ALERTS_LIVE_ACCEPTANCE_CONFIRMED=false`。配置完成后可先开启 `ALERTS_ENABLED=true` 做自愿绑定与测试；至少一个渠道真实验收后，再将另外两个标志设为 true，并使用固定公钥和 `VITE_ALERTS_ENABLED=true` 构建前端。\n@@ -58,6 +59,10 @@ Worker 独立于浏览器。事件 / 快照 / 待办同事务落库，Outbox 唯\n \n 默认未知标的币种显示 `--`；A 股按交易所元数据显示 CNY。金额只使用相关链上记录，不将池内结算记为钱包到账。旧订单无确认期限则不添加期限或催办。\n \n+NST 标的价格和喂价字段按实际合约的 18 位精度格式化，与前端转换规则一致；不能按两位小数直接缩放原始整数。\n+\n+公共节点可能限流或只保留短期状态。长时间停机后的历史回补需要支持相应历史状态的节点；读取失败会停止该批同步，不能通过跳过业务游标或回退到未确认状态来宣称成功。2026-10-25 的 #232 验收证明取消事件、双渠道投递、重复事件及短时间重启去重；不代表初始喂价、追保、行权、结算及长期停机回补均已完成真实业务验收。\n+\n ## 部署、备份和回滚\n \n API 和 Worker 使用专属目录、服务账号和数据库。运行 `node scripts/backup.cjs` 做一致性 SQLite 备份（不可只复制 WAL 模式下的主文件）；然后 `npm ci`、生成客户端、`npm run migrate`、`npm run build`。使用 `nginx.conf.example` 配置同源 HTTPS 代理，保持 `/nst/` 路由不变。\n",
+      "stderr": "",
+      "exitStatus": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\patch-replay-final",
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\patch-replay-final",
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "evidence": {
+    "inspect-alert-final.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.594,
+      "script": "inspect-alert-e2e.sh",
+      "scriptSha256": "9cc251fceaf6380d547d57c4376952bc3295a9a2e8fd42546e2a8bb9ed430d54",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-e2e.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "{\"snapshot\":{\"id\":\"97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:232\",\"blockNumber\":138860320,\"status\":10},\"events\":[{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:566abc7eed281b1a194a05120945477d04ce83f5cdba335b530d4bfe8b9d4c5d\",\"blockNumber\":138860095,\"blockHash\":\"0xf496dad821baff8a3ad1d34193b480a38f0fd4da1e20d5898591a267eee13e66\",\"canonical\":true},{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\",\"blockNumber\":138860320,\"blockHash\":\"0x93113441523b0503294537d82e4fbaa0f35bc7d58c958aeb2b3bdcd7f440324e\",\"canonical\":true}],\"tasks\":[{\"id\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"kind\":\"result\",\"cycle\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\",\"state\":\"active\",\"sourceEventId\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\"}],\"outbox\":[{\"id\":\"cmvnwy8yj0002tcuksrvghg6s\",\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"channelId\":\"cmvnvj13x000g6vjxj4ovvq2s\",\"phase\":\"initial\",\"state\":\"sent\",\"attempts\":1,\"providerId\":\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"errorCode\":null},{\"id\":\"cmvnwy8yn0003tcukifeocy3n\",\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"channelId\":\"cmvnwouy80006iewzhqlfgatd\",\"phase\":\"initial\",\"state\":\"sent\",\"attempts\":1,\"providerId\":\"7\",\"errorCode\":null}],\"attemptCount\":2}\n",
+      "stderr": ""
+    },
+    "export-alert-final-audit.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.594,
+      "script": "export-alert-final-audit.sh",
+      "scriptSha256": "d99fc974fdd310b3201d42599a9e1973ad11f83e00ef1936ea68c8cb3e828eb6",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-export-alert-final-audit.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "828c3d737cb6ba8488c4b2cf50210d1b1d7c62a3e8e048f4783a53fd00296fda  src/config.ts\ndb67d2f32b9cddaaa1f12521655042955f091985645e17afb53f9fa1a4d59b91  src/chain.ts\n9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848  src/domain.ts\n8db633c7037022edfa9c710f620946672374da604eaed529e76c3b35322b79d2  src/api.ts\n9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6  src/worker.ts\ndadd6a266a745943d31bc50f1778d26a02d621a901460bf06fb0ac45faeaf05c  dist/config.js\nda5e3f6cd6d48698e1508cf4b6a1b079ae60195146ff93cd54c88f96c78604ac  dist/chain.js\n5ccc4aa03e2c8382e358b617884926679e171d5625667becf73aa90e3e54f141  dist/domain.js\n94aa18dca3e0f478225fac5cf737532fdbaae12b7bd91e7102c09eed54e0cb8f  dist/api.js\n409cfa32b8e4ba72897232748776ce4b830bc16be2ffd4a8ae5c3507aff4ca8d  dist/worker.js\nab5b96be9bf64b248ac38a122abf9fc913359eee819afd18371f0ebadbd5c7a1  /etc/nginx/sites-enabled/feedengine\nf59b2b86bf21346fdb872ca3a5fd85982e211048bc64a9023cce4e386cf04759  /etc/nginx/sites-available/ageofmagic.org\n{\"enabled\":true,\"required\":false,\"hasFundingKey\":false,\"boundKinds\":[\"email\",\"telegram\"],\"contactValuesEncrypted\":true}\nSTAGING_SECRET_REMOVED canonical config retained\nenabled\nenabled\nNST_HTTPS=200\nNST_HTTP=200\nOTHER_SITE_HTTPS=200\n",
+      "stderr": ""
+    },
+    "verify-alert-replay-restart.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.938,
+      "script": "verify-alert-replay-restart.sh",
+      "scriptSha256": "77370562eb986607ff05ca8367bb1454b8c80e1fec1e5253312795c5e2f1dbbd",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-verify-alert-replay-restart.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "{\"duplicateCanonicalReplays\":2,\"outboxRows\":2,\"attempts\":[1,1],\"providerIds\":[\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"7\"],\"noResend\":true}\nactive\nactive\n{\"required\": false, \"workerHealthy\": true}\n{\"restartVerified\":true,\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"outboxRows\":2,\"totalAttempts\":2,\"providerIds\":[\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"7\"]}\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-10-25T14-25-16-024Z.db bytes=147456\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nREAL_REPLAY_AND_RESTART_NO_DUPLICATES_VERIFIED\n",
+      "stderr": ""
+    },
+    "rollback-alerts-preflight.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 1.453,
+      "script": "rollback-alerts.sh",
+      "scriptSha256": "9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alerts.sh --check",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "/etc/nginx/sites-enabled/feedengine: OK\nALERT_ROLLBACK_PREFLIGHT_OK no mutation\n",
+      "stderr": ""
+    },
+    "rollback-alerts-rehearsal.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 1.891,
+      "script": "rollback-alerts.sh",
+      "scriptSha256": "9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alerts.sh --apply",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "/etc/nginx/sites-enabled/feedengine: OK\nHTTP_RESTORED=200\nHTTPS_RETAINED=200\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nALERT_ROLLBACK_APPLIED database and audit retained; other keepers untouched\n",
+      "stderr": "Removed \"/etc/systemd/system/multi-user.target.wants/nst-alerts-worker.service\".\nRemoved \"/etc/systemd/system/multi-user.target.wants/nst-alerts-api.service\".\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    "resume-alerts-rehearsal.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.516,
+      "script": "resume-alerts-after-rehearsal.sh",
+      "scriptSha256": "5ec4a63baae06a645af091dc91765a47ede85365895e9ff79c49b9c26a28097d",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-resume-alerts-after-rehearsal.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "{\"required\": false, \"workerHealthy\": true}\nALERTS_RESUMED_AFTER_ROLLBACK_REHEARSAL\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\nCreated symlink /etc/systemd/system/multi-user.target.wants/nst-alerts-api.service → /etc/systemd/system/nst-alerts-api.service.\nCreated symlink /etc/systemd/system/multi-user.target.wants/nst-alerts-worker.service → /etc/systemd/system/nst-alerts-worker.service.\n"
+    },
+    "chain-to-delivery-proof.json": {
+      "exitStatus": 0,
+      "chainId": 97,
+      "orderId": 232,
+      "cancellationTransaction": "0x1d00324f5932e25361b912c912e8315f0af51f53ce685e4409c89ce0fc9d4112",
+      "cancellationBlock": 138860320,
+      "expectedSourceEventId": "nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a",
+      "taskId": "52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992",
+      "channels": 2,
+      "attemptsPerChannel": 1,
+      "providerIds": [
+        "<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>",
+        "7"
+      ],
+      "refundUSDT": "0.55",
+      "creationFeeUSDT": "1.0",
+      "networkGasBNB": "0.0001294034",
+      "testWalletTokenBalance": "0",
+      "testWalletNativeBalance": "0",
+      "receipts": [
+        {
+          "label": "fund-native",
+          "hash": "0x1a702f00c7781fd81214d8e2348c2ee97c6d69e2c3d47aaab349fff9ce490ea3",
+          "blockNumber": 138859455,
+          "blockHash": "0xa3f0088eb9ca7a5f9aa5fe68c903a40fbac295e124effde3ef108ceddbbb1a8a",
+          "gasUsed": "21000",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "fund-token",
+          "hash": "0x687ebfeb8a40fa45f200b04c38470b4a3d2fd1ba622e8a42dfd706b86ac31070",
+          "blockNumber": 138859462,
+          "blockHash": "0x1c294a595165b9045102c17dad99a85c7cada27fe608aaca07a41ddb9ddb5100",
+          "gasUsed": "51309",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "approve-exact",
+          "hash": "0x750ad49984e10a8116c35ec3bf747bdb355e001c122bd41055c4f15bf87a2ff8",
+          "blockNumber": 138860085,
+          "blockHash": "0x5ed7988df7547ef94ee19ed603f21d6df172272b012e0314390911628a2feee8",
+          "gasUsed": "45981",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "create-rfq",
+          "hash": "0x74e0a9b6b56b61f5dfc1b9b78fa695cf25defa26fb9fd6306db50417a26f6a7a",
+          "blockNumber": 138860095,
+          "blockHash": "0xf496dad821baff8a3ad1d34193b480a38f0fd4da1e20d5898591a267eee13e66",
+          "gasUsed": "842592",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "cancel-rfq",
+          "hash": "0x1d00324f5932e25361b912c912e8315f0af51f53ce685e4409c89ce0fc9d4112",
+          "blockNumber": 138860320,
+          "blockHash": "0x93113441523b0503294537d82e4fbaa0f35bc7d58c958aeb2b3bdcd7f440324e",
+          "gasUsed": "282743",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "return-token",
+          "hash": "0x973a2cbec3d1f8004b43cdcd69ec460aaf9ec4fc3e6611f25fc4cfb3572bb9bd",
+          "blockNumber": 138861144,
+          "blockHash": "0x79f9a1a564acf75b22b37fa5eebdea690adbadb26a30310d8fd3dafd98104456",
+          "gasUsed": "29409",
+          "gasPrice": "100000000"
+        },
+        {
+          "label": "return-native",
+          "hash": "0x8bdc9443f3722d66449647e3685852ddf3d3f7eb9bdb9245bbc051344760f3f1",
+          "blockNumber": 138861161,
+          "blockHash": "0x7e775d105b426d01234b51f3c423b189f0f887396c5e5f2e4efa9f2c94d590d1",
+          "gasUsed": "21000",
+          "gasPrice": "100000000"
+        }
+      ],
+      "userConfirmedBoth": true
+    },
+    "recipient-confirmation.json": {
+      "orderId": 232,
+      "emailReceived": true,
+      "telegramReceived": true,
+      "orderNumberMatches": true,
+      "confirmation": "User confirmed both channels received the real order cancellation reminder for order 232",
+      "notTransportOnlyTest": true,
+      "mandatoryBindingEnabled": false
+    },
+    "order-notification-status.json": {
+      "orderId": 232,
+      "chainId": 97,
+      "status": 10,
+      "records": [
+        {
+          "kind": "result",
+          "recipient": "self",
+          "state": "active",
+          "title": "订单已取消",
+          "action": "查看实际处理结果及资金记录",
+          "responsible": "买卖双方",
+          "deadline": null,
+          "deliveries": [
+            {
+              "kind": "email",
+              "phase": "initial",
+              "state": "sent",
+              "errorCode": null
+            },
+            {
+              "kind": "telegram",
+              "phase": "initial",
+              "state": "sent",
+              "errorCode": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "file": "services/trade-alerts/src/domain.ts",
+      "before": "90241f786377a49c5a82509e6f44bee57d9f6680ea24d0f090d30599d3e8db79",
+      "after": "9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848"
+    },
+    {
+      "file": "services/trade-alerts/test/service.test.cjs",
+      "before": "065ea80816248e0c98bb44f490aac5ffc7f40100e5638d1b4a5cd780496d8f90",
+      "after": "016551bff43e8cd29a481b0a2704ea01b0f717e1584eda8207e685d04aa8071a"
+    },
+    {
+      "file": "services/trade-alerts/src/chain.ts",
+      "before": "22d4bcdd3987d2139bee7aa7d952b57b13dd17b9032ad8637d2285bc455fb1b5",
+      "after": "db67d2f32b9cddaaa1f12521655042955f091985645e17afb53f9fa1a4d59b91"
+    },
+    {
+      "file": "services/trade-alerts/test/indexer.test.cjs",
+      "before": "2063e8bfcaa2d37de15e0c5aea01095284b94e56b195925df95a88f06e0e0d8d",
+      "after": "884ada7bec19459433f8435bc01666435a40f1a3926324efc6561840882eaa17"
+    },
+    {
+      "file": "services/trade-alerts/src/config.ts",
+      "before": "cc68a775e94d84ee0fb6b5353c2b1f2002567406d597f6fae88fcb4557f02fdc",
+      "after": "828c3d737cb6ba8488c4b2cf50210d1b1d7c62a3e8e048f4783a53fd00296fda"
+    },
+    {
+      "file": "services/trade-alerts/src/worker.ts",
+      "before": "1ef874fad03710031b7fbaf9445d713e870140a65908443d9fe732bf88b39bad",
+      "after": "9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6"
+    },
+    {
+      "file": "services/trade-alerts/src/api.ts",
+      "before": "284a918ad57c55b474375414e8611109ed87934d48ca640e47a4307918ff89d9",
+      "after": "8db633c7037022edfa9c710f620946672374da604eaed529e76c3b35322b79d2"
+    },
+    {
+      "file": "services/trade-alerts/.env.example",
+      "before": "2b70a0ea7e2b87f52ac7365b1a0a3aef5fafec0cf6cd6505c19941514beef458",
+      "after": "08c309f37a89acd9706de9bb06c2d2e9032f15a081ebd78e89e418c9db8c9418"
+    },
+    {
+      "file": "services/trade-alerts/README.md",
+      "before": "b84c71cc70d63068e50441ebae45c762312ad46ea30d1d8912ac831b71f2ec1a",
+      "after": "eab3424ac30291596d33eddc083b38775fa6f7e94622b29c4212ad2f70765adf"
+    }
+  ],
+  "limitations": [
+    "Only order cancellation was live end-to-end accepted; other business flows not individually live accepted",
+    "Long-downtime historical recovery requires historical-state RPC capability",
+    "No unrelated frontend release",
+    "Cancellation notification funds remain pending verification; receipt independently proves refund"
+  ],
+  "archiveFiles": [
+    {
+      "file": "services/trade-alerts/src/api.ts",
+      "sha256": "8db633c7037022edfa9c710f620946672374da604eaed529e76c3b35322b79d2"
+    },
+    {
+      "file": "services/trade-alerts/src/bindings.ts",
+      "sha256": "3ebca0db53398b8e4a0a66ca077026114ae6dca53409ad488caa63c60fd86bb0"
+    },
+    {
+      "file": "services/trade-alerts/src/chain.ts",
+      "sha256": "db67d2f32b9cddaaa1f12521655042955f091985645e17afb53f9fa1a4d59b91"
+    },
+    {
+      "file": "services/trade-alerts/src/config.ts",
+      "sha256": "828c3d737cb6ba8488c4b2cf50210d1b1d7c62a3e8e048f4783a53fd00296fda"
+    },
+    {
+      "file": "services/trade-alerts/src/crypto.ts",
+      "sha256": "62d89f51b27ca6a39d662dd2918d6d603498efc1a1ef3a5aba1ccf28ce121df6"
+    },
+    {
+      "file": "services/trade-alerts/src/domain.ts",
+      "sha256": "9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848"
+    },
+    {
+      "file": "services/trade-alerts/src/generated/abi.json",
+      "sha256": "68003484070f8bf6c9cb02827812631c097c4e421db24e3b16f8539fa824cefe"
+    },
+    {
+      "file": "services/trade-alerts/src/jobs.ts",
+      "sha256": "a03817130a617e2ea2b09c8fc5316683bc83a223fd17a5296a191d48f75567a4"
+    },
+    {
+      "file": "services/trade-alerts/src/store.ts",
+      "sha256": "a4bfd9336c46cd533e4305b7ed58c6174008d60eb05905dd916854d0c1ba2e1f"
+    },
+    {
+      "file": "services/trade-alerts/src/transports.ts",
+      "sha256": "ccd5d2bd94bc041dde9f4cd6530e7adcce900eacfe2d62c80b13a7f17d8810ea"
+    },
+    {
+      "file": "services/trade-alerts/src/worker.ts",
+      "sha256": "9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6"
+    },
+    {
+      "file": "services/trade-alerts/dist/api.js",
+      "sha256": "94aa18dca3e0f478225fac5cf737532fdbaae12b7bd91e7102c09eed54e0cb8f"
+    },
+    {
+      "file": "services/trade-alerts/dist/bindings.js",
+      "sha256": "6653c25bd9ddca83d34d816cb751bcf2ac63c1d0b412183fa61a12f08d67e165"
+    },
+    {
+      "file": "services/trade-alerts/dist/chain.js",
+      "sha256": "da5e3f6cd6d48698e1508cf4b6a1b079ae60195146ff93cd54c88f96c78604ac"
+    },
+    {
+      "file": "services/trade-alerts/dist/config.js",
+      "sha256": "dadd6a266a745943d31bc50f1778d26a02d621a901460bf06fb0ac45faeaf05c"
+    },
+    {
+      "file": "services/trade-alerts/dist/crypto.js",
+      "sha256": "67410b1d722e307eb2b0158a805eed640def8704e4b57c88bddfdfbd13d8eb8f"
+    },
+    {
+      "file": "services/trade-alerts/dist/domain.js",
+      "sha256": "5ccc4aa03e2c8382e358b617884926679e171d5625667becf73aa90e3e54f141"
+    },
+    {
+      "file": "services/trade-alerts/dist/generated/abi.json",
+      "sha256": "676787f817bcbe8852d658b02b2a05908d2a67ea31a95c0a4456f3c45c5ea8d1"
+    },
+    {
+      "file": "services/trade-alerts/dist/jobs.js",
+      "sha256": "8682dee16106b164184b47fa614da14a4a8003347cdd3cd2098b134a74062911"
+    },
+    {
+      "file": "services/trade-alerts/dist/store.js",
+      "sha256": "9161d09158474f3b9b353b4a3ba99735648aba165f27e77078439ecd862c32b8"
+    },
+    {
+      "file": "services/trade-alerts/dist/transports.js",
+      "sha256": "983766cd127260136933c08409092bbd2c7ca62b18349915a19909d6837d2a0d"
+    },
+    {
+      "file": "services/trade-alerts/dist/worker.js",
+      "sha256": "409cfa32b8e4ba72897232748776ce4b830bc16be2ffd4a8ae5c3507aff4ca8d"
+    },
+    {
+      "file": "services/trade-alerts/scripts/backup.cjs",
+      "sha256": "c42086522de7afce12beb1d471b67ac3ceef2c3f8fe042fe996f4d72eb33b426"
+    },
+    {
+      "file": "services/trade-alerts/scripts/generate-keys.cjs",
+      "sha256": "aa3ccc05f74e6f733c9715a2c0db45da6dc05ea23c6a2497c99010b101aa19f6"
+    },
+    {
+      "file": "services/trade-alerts/scripts/sync-abi.cjs",
+      "sha256": "9053af3f84efe62a56b62067ad733fdbffa5068afa2fdeece3e728b180e3d550"
+    },
+    {
+      "file": "services/trade-alerts/prisma/migrations/202610250001_init/migration.sql",
+      "sha256": "28210d11c3ed504a91ad8dd7b6f6cf8216c6f03c82eba966998eca9294405945"
+    },
+    {
+      "file": "services/trade-alerts/prisma/migrations/migration_lock.toml",
+      "sha256": "5bd63ee987f5ad53bfa5709a067052f2b8a897f5250c191b8b80271251e2571b"
+    },
+    {
+      "file": "services/trade-alerts/prisma/schema.prisma",
+      "sha256": "e0e46f66e8d4eed38fa615f4e22bf0342274753468d82df1b22f652723bd1a8b"
+    },
+    {
+      "file": "services/trade-alerts/test/api.test.cjs",
+      "sha256": "2a15d691d04462105af270978249f4fdec637fb50a072d90e723df20bb16713c"
+    },
+    {
+      "file": "services/trade-alerts/test/indexer.test.cjs",
+      "sha256": "884ada7bec19459433f8435bc01666435a40f1a3926324efc6561840882eaa17"
+    },
+    {
+      "file": "services/trade-alerts/test/service.test.cjs",
+      "sha256": "016551bff43e8cd29a481b0a2704ea01b0f717e1584eda8207e685d04aa8071a"
+    },
+    {
+      "file": "services/trade-alerts/test/transports.test.cjs",
+      "sha256": "59bbb28aa488e2e5fbd7e37b9e59aca525904cecaa460dd27479e8c2b763da2e"
+    },
+    {
+      "file": "services/trade-alerts/package.json",
+      "sha256": "0e5661a951e183854278be71c3ba6c75917d90ac1d31c5b52a87cb287208c850"
+    },
+    {
+      "file": "services/trade-alerts/package-lock.json",
+      "sha256": "91980d71d690a773879af09461c46f640e54f6db8b69d494bd9b91b485e5d12c"
+    },
+    {
+      "file": "services/trade-alerts/tsconfig.json",
+      "sha256": "75f899f41f8eba182a1758607569af3c4ab29afa19f5aac289ab2902074b8124"
+    },
+    {
+      "file": "services/trade-alerts/README.md",
+      "sha256": "eab3424ac30291596d33eddc083b38775fa6f7e94622b29c4212ad2f70765adf"
+    },
+    {
+      "file": "services/trade-alerts/.env.example",
+      "sha256": "08c309f37a89acd9706de9bb06c2d2e9032f15a081ebd78e89e418c9db8c9418"
+    },
+    {
+      "file": "delivery/nginx-alerts.conf",
+      "sha256": "ab5b96be9bf64b248ac38a122abf9fc913359eee819afd18371f0ebadbd5c7a1"
+    },
+    {
+      "file": "delivery/nst-alerts-api.service",
+      "sha256": "15b920c257ed8fead4b9240adf179e69952e7642b30efa2b332361da5d1f61e4"
+    },
+    {
+      "file": "delivery/nst-alerts-worker.service",
+      "sha256": "4426238d40b3949a8a961212d1e6fc9ac7574d749a91097547af3c9e8177b703"
+    },
+    {
+      "file": "delivery/ACCEPTANCE.md",
+      "sha256": "71ff481b6ff22c741cfdda0f9aac5bd9c8a467b89bcc4ded6ff0894cb2235f07"
+    },
+    {
+      "file": "delivery/change.patch",
+      "sha256": "e0ec04f1008171c28e0bc22c44cc03d195e44f97b5fb21cf15fecc81817b029c"
+    },
+    {
+      "file": "delivery/chain-to-delivery-proof.json",
+      "sha256": "ba86b4c3bb8f26fb65e3b8f7d4a5c7716c98a4c7226a95429ac67a2f05226556"
+    },
+    {
+      "file": "delivery/recipient-confirmation.json",
+      "sha256": "41b0cebed49f3255126d94709de4afb11b701f57dc2612ceb2828cf4926ed7cd"
+    },
+    {
+      "file": "delivery/order-notification-status.json",
+      "sha256": "d67afd6007747ff1af1277611f838d2a98bc25ac4415969ebbc397087effe4af"
+    },
+    {
+      "file": "delivery/rollback-alerts.sh",
+      "sha256": "9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe"
+    },
+    {
+      "file": "delivery/resume-alerts-after-rehearsal.sh",
+      "sha256": "5ec4a63baae06a645af091dc91765a47ede85365895e9ff79c49b9c26a28097d"
+    },
+    {
+      "file": "delivery/verify-alert-replay-restart.json",
+      "sha256": "03c839120209fc255a931ac7788ed8474b794d8b9a8974f8a41309767066b53c"
+    },
+    {
+      "file": "delivery/rollback-alerts-rehearsal.json",
+      "sha256": "802290d63e9e919d3202d3706c4bd9f51e7e3061f23f1bf68ee26d5fef41d96f"
+    },
+    {
+      "file": "delivery/resume-alerts-rehearsal.json",
+      "sha256": "4af68ec77f83dcd7b09007f498d0641db1dca31e6a827e41e782504066c7a0da"
+    },
+    {
+      "file": "delivery/export-alert-final-audit.json",
+      "sha256": "8fd781fc42af5a1b1deb48b1bd5cc6ad40ed1c4fea9d2458718fd61f7db82a35"
+    }
+  ],
+  "patchReplayVerified": true,
+  "result": "PASS"
+}

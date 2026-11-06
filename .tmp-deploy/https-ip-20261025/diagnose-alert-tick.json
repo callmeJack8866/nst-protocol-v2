@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.781,
+  "script": "diagnose-alert-tick.sh",
+  "scriptSha256": "fd48f19ce369f2aa292ae447f5503dc38497c793e5c77cfcab4d2f707e9cb254",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-diagnose-alert-tick.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"code\":\"SERVER_ERROR\",\"short\":\"server response 400 Bad Request\",\"rpcMessage\":\"\"}\n",
+  "stderr": ""
+}

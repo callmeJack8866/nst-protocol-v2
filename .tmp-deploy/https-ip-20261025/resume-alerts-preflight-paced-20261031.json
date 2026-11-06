@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.843,
+  "script": "resume-alerts-preflight.sh",
+  "scriptSha256": "c889788c58c63c006284e8c2c375fe9729d4aff757fb540cb98e74786fab399a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-alerts-preflight.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 1,
+  "stdout": "{\"failed\":true,\"code\":\"SERVER_ERROR\",\"short\":\"exceeded maximum retry limit\",\"detail\":\"Rate limit exceeded. To obtain higher limits, please request a personal token or a dedicated node: RPC\",\"last\":[{\"method\":\"eth_blockNumber\"},{\"method\":\"eth_getBlockByNumber\"},{\"method\":\"eth_getLogs\",\"block\":{\"from\":\"0x852f55f\",\"to\":\"0x853b8ae\"}}]}\n",
+  "stderr": ""
+}

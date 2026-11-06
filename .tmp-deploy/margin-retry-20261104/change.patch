@@ -1,0 +1,518 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -2,7 +2,8 @@
+ import { useCallback, useRef } from 'react';
+ import { getMarginCountdown } from '../utils/marginCountdown';
+ import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
+-import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, withRiskReadTimeout, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
++import { createRpcHoldingRiskReader } from '../utils/holdingRiskReader';
++import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+@@ -39,7 +40,7 @@ import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
+ import { QuoteOrderHeading } from '../components/QuoteOrderHeading';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+-import { getOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
++import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+ import { OrderAlertsPanel } from '../components/TradeAlerts';
+ import { CancellationResultCard } from '../components/CancellationResultCard';
+@@ -2127,9 +2128,7 @@ function buildHoldingSnapshot(
+   const canWithdraw = hasMarginAccount(Number(order.contractStructure || 0), viewerSide)
+     && hasViewerRiskSnapshot && Boolean(viewerRiskSnapshot?.canWithdrawMargin);
+   const canAdd = canAddPositionMargin(status, Number(order.contractStructure || 0), viewerSide, myRisk);
+-  const buttonStatusText = hasViewerRiskSnapshot
+-    ? viewerRiskSnapshot?.buttonStatus || `动态喂价 ${formatBooleanStatus(canDynamicFeed)} / 提取保证金 ${formatBooleanStatus(canWithdraw)} / 追加保证金 ${formatBooleanStatus(canAdd)}`
+-    : `追加按链上持仓状态校验；提取等待 reader 确认`;
++  const buttonStatusText = `动态喂价 ${formatBooleanStatus(canDynamicFeed)} / 提取保证金 ${formatBooleanStatus(canWithdraw)} / 追加保证金 ${formatBooleanStatus(canAdd)}；追加前核验链上持仓及卖方身份`;
+ 
+   const hint =
+     riskSnapshots.error ? '风险数据读取未完成，请重新读取；暂不推断正常或已补款。'
+@@ -2138,9 +2137,9 @@ function buildHoldingSnapshot(
+       : myRisk === 'pending_feed_confirm'
+         ? '风险保证金已达到追保线，请发起动态喂价确认；原倒计时保持不变。'
+         : myRisk === 'margin_call_timeout'
+-          ? '追保倒计时已结束，追加和提取保证金已关闭，对方可选择进入行权流程。'
++          ? '追保期限已过，存在平仓风险；卖方仍可在合约保持持仓状态时追加，但补款不重置期限或自动解除追保。'
+           : myRisk === 'liquidation'
+-            ? '当前保证金率触发强平线，追加和提取保证金已关闭，对方可选择进入行权流程。'
++            ? '已触发强平风险；卖方可在合约仍为持仓状态时追加保证金，原截止时间和强平规则不变。'
+             : isLocked
+               ? '订单已进入行权、待结算、仲裁或结算状态，保证金操作已关闭。'
+               : myRisk === 'unknown' ? '风险数据读取未完成，请重试；暂不推断正常或已补款。' : '保证金状态正常。';
+@@ -3778,6 +3777,7 @@ function HoldingOrderPanels({
+   selectedSellerReason,
+   currentTime,
+   busy,
++  riskRefreshing = false,
+   dynamicFeedPending,
+   onInitialFeed,
+   onDynamicFeed,
+@@ -3798,6 +3798,7 @@ function HoldingOrderPanels({
+   selectedSellerReason: ExerciseReasonOption;
+   currentTime: number;
+   busy: boolean;
++  riskRefreshing?: boolean;
+   dynamicFeedPending: boolean;
+   onInitialFeed: () => void;
+   onDynamicFeed: () => void;
+@@ -3869,7 +3870,7 @@ function HoldingOrderPanels({
+   const riskReadNotice = snapshot.riskReadError ? (
+     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-400/30 bg-orange-400/10 px-3 py-3 text-sm text-orange-200">
+       <div><div className="font-semibold">风险数据读取未完成</div><div className="mt-1 text-xs">{snapshot.riskReadError}</div></div>
+-      <ActionButton size="sm" variant="ghost" onClick={onRetryRisk} disabled={busy}>重新读取风险</ActionButton>
++      <ActionButton size="sm" variant="ghost" onClick={onRetryRisk} disabled={busy || riskRefreshing}>{riskRefreshing ? '正在重读风险...' : '重新读取风险'}</ActionButton>
+     </div>
+   ) : null;
+   const activeMarginCallSide = [snapshot.mySide, snapshot.counterSide].find((side) => side.riskStatus === 'liquidation')
+@@ -4155,6 +4156,10 @@ export function MyOrders() {
+     ),
+     [targetChain.chainId, targetChain.rpcUrl]
+   );
++  const holdingRiskReader = useMemo(() => {
++    const addresses = getContractAddresses(targetChain.chainId);
++    return createRpcHoldingRiskReader(targetChain.chainId, [targetChain.rpcUrl, ...targetChain.rpcFallbackUrls], addresses.OptionsCore, addresses.MarginRiskReader);
++  }, [targetChain.chainId, targetChain.rpcUrl]);
+ 
+   const {
+     getBuyerOrders,
+@@ -4235,6 +4240,9 @@ export function MyOrders() {
+   }, [location.key, location.state]);
+   const [feedEngineArbitrationCasesByOrder, setFeedEngineArbitrationCasesByOrder] = useState<Record<number, NstArbitrationCaseStatus | null>>({});
+   const [riskSnapshotsByOrder, setRiskSnapshotsByOrder] = useState<Record<number, HoldingRiskRead>>({});
++  const [riskRefreshingByOrder, setRiskRefreshingByOrder] = useState<Record<number, boolean>>({});
++  const riskRetryVersions = useRef<Record<number, number>>({});
++  const riskRetryInFlight = useRef(new Set<string>());
+   const [settlementConfirmationsByOrder, setSettlementConfirmationsByOrder] = useState<Record<number, SettlementConfirmationView>>({});
+   const [seatTopUpsByOrder, setSeatTopUpsByOrder] = useState<Record<number, any>>({});
+   const [cancelTarget, setCancelTarget] = useState<{ order: any; isSellerOrder: boolean } | null>(null);
+@@ -4258,7 +4266,7 @@ export function MyOrders() {
+   const marginSubmitInFlight = useRef(false);
+   const riskReadVersion = useRef(0);
+   const confirmedMarginBlock = useRef(0);
+-  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; setRiskSnapshotsByOrder({}); }, [account, chainId]);
++  useEffect(() => { confirmedMarginBlock.current = 0; riskReadVersion.current += 1; riskRetryVersions.current = {}; setRiskRefreshingByOrder({}); setRiskSnapshotsByOrder({}); }, [account, chainId]);
+   const [readOrderVersions, setReadOrderVersions] = useState<Record<string, string>>({});
+   const activeOrdersAccountRef = useRef('');
+   const baseOrdersReadyAccountRef = useRef('');
+@@ -4919,11 +4927,36 @@ export function MyOrders() {
+     };
+   }, [activeHoldingOrderIdsKey, chainId, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, readProvider, refreshKey]);
+ 
++  const retryOrderRisk = async (orderId: number) => {
++    const session = activeOrdersAccountRef.current, key = `${session}:${orderId}`;
++    if (!isConnected || !chainId || riskRetryInFlight.current.has(key)) return;
++    riskRetryInFlight.current.add(key);
++    const version = (riskRetryVersions.current[orderId] || 0) + 1;
++    riskRetryVersions.current[orderId] = version;
++    setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: true }));
++    try {
++      const { freshOrder, read } = await holdingRiskReader.read(orderId, confirmedMarginBlock.current, true);
++      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
++      const update = (previous: any[]) => previous.map(order => Number(order.orderId) === orderId ? mergeAuthoritativeOrderSnapshot(order, freshOrder) : order);
++      setBuyerOrders(update); setSellerOrders(update);
++      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: read }));
++      showToast('success', `订单 #${orderId} 风险状态已重读`);
++    } catch (error: any) {
++      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
++      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: { error: `风险重读失败（${error?.code || 'READ_FAILED'}），请重试；不影响卖方按链上持仓状态核验追加。` } }));
++      showToast('error', '风险重读未成功，请稍后重试；资金流水状态不作为保证金风险依据。');
++    } finally {
++      riskRetryInFlight.current.delete(key);
++      if (activeOrdersAccountRef.current === session && riskRetryVersions.current[orderId] === version) setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: false }));
++    }
++  };
++
+   useEffect(() => {
+     let cancelled = false;
+ 
+     const loadRiskSnapshots = async () => {
+       const readVersion = ++riskReadVersion.current;
++      const retryVersions = { ...riskRetryVersions.current };
+       if (!isConnected || !chainId || !activeHoldingOrderIdsKey) {
+         setRiskSnapshotsByOrder({});
+         return;
+@@ -4935,26 +4968,12 @@ export function MyOrders() {
+         return;
+       }
+ 
+-      const addresses = getContractAddresses(chainId);
+-      const readerAddress = (addresses as any).MarginRiskReader;
+-      if (!readerAddress) {
+-        setRiskSnapshotsByOrder(Object.fromEntries(orderIds.map(id => [id, { error: '未配置链上风险 Reader，请检查网络配置后重试。' }])));
+-        return;
+-      }
+-
+       try {
+-        const reader = new Contract(readerAddress, MarginRiskReaderABI, readProvider);
+-        const latestBlock = await withRiskReadTimeout(readProvider.send('eth_blockNumber', []));
+-        const blockTag = Math.max(Number(BigInt(latestBlock)), confirmedMarginBlock.current);
+         const results = await Promise.all(
+           Array.from(new Set(orderIds)).map(async (orderId) => {
+             try {
+-            const [freshOrder, buyer, seller] = await withRiskReadTimeout(Promise.all([
+-              getOrder(orderId, blockTag),
+-              reader.getMarginRiskSnapshot(orderId, true, { blockTag }),
+-              reader.getMarginRiskSnapshot(orderId, false, { blockTag }),
+-            ]));
+-            return { orderId, freshOrder, read: { buyer: normalizeRiskSnapshot(buyer, true), seller: normalizeRiskSnapshot(seller, false), orderKey: getHoldingRiskReadKey(freshOrder), blockNumber: blockTag } as HoldingRiskRead };
++            const result = await holdingRiskReader.read(orderId, confirmedMarginBlock.current);
++            return { orderId, ...result };
+             } catch (error: any) {
+               console.warn('Risk snapshot read failed for order', orderId, error?.code || error?.shortMessage || error?.message);
+               return { orderId, freshOrder: null, read: { error: `链上风险读取失败（${error?.code || 'READ_FAILED'}），请重新读取；不据此推断已补款或正常。` } as HoldingRiskRead };
+@@ -4962,12 +4981,13 @@ export function MyOrders() {
+           })
+         );
+         if (!cancelled && readVersion === riskReadVersion.current) {
+-          const fresh = new Map(results.filter(result => result.freshOrder).map(result => [result.orderId, result.freshOrder]));
++          const currentResults = results.filter(result => (retryVersions[result.orderId] || 0) === (riskRetryVersions.current[result.orderId] || 0));
++          const fresh = new Map(currentResults.filter(result => result.freshOrder).map(result => [result.orderId, result.freshOrder]));
+           const update = (previous: any[]) => previous.map(order => fresh.has(Number(order.orderId))
+             ? mergeAuthoritativeOrderSnapshot(order, fresh.get(Number(order.orderId))) : order);
+           setBuyerOrders(update);
+           setSellerOrders(update);
+-          setRiskSnapshotsByOrder(Object.fromEntries(results.map(result => [result.orderId, result.read])));
++          setRiskSnapshotsByOrder(previous => ({ ...previous, ...Object.fromEntries(currentResults.map(result => [result.orderId, result.read])) }));
+         }
+       } catch (err) {
+         console.error('Failed to load holding risk snapshots:', err);
+@@ -4981,7 +5001,7 @@ export function MyOrders() {
+     return () => {
+       cancelled = true;
+     };
+-  }, [activeHoldingOrderIdsKey, holdingRiskDataKey, chainId, getOrder, isConnected, readProvider, refreshKey]);
++  }, [activeHoldingOrderIdsKey, holdingRiskDataKey, chainId, holdingRiskReader, isConnected, refreshKey]);
+ 
+   useEffect(() => {
+     const pending = Object.entries(pendingDynamicFeeds);
+@@ -5077,13 +5097,19 @@ export function MyOrders() {
+         const controller = new AbortController();
+         const timeout = window.setTimeout(() => controller.abort(), 8_000);
+         const ledgers: OrderFundingLedger[] = [];
++        let rateLimited = false;
+         try {
+           for (let offset = 0; offset < marginOrderIds.length; offset += 3) {
+             const batch = await Promise.all(marginOrderIds.slice(offset, offset + 3).map(async id => {
+-              try { return await getOrderFunding(id, chainId, controller.signal); }
+-              catch (error) { console.warn(`资金流水 #${id} 暂未更新`, error); return undefined; }
++              try { return await getOrderFunding(id, chainId, controller.signal, 30_000); }
++              catch (error: any) {
++                if (error?.code === 'FUNDING_RATE_LIMIT') { if (!rateLimited) console.warn('资金流水限流，已暂停本轮请求；风险重读及追加核验独立进行。'); rateLimited = true; }
++                else if (!controller.signal.aborted) console.warn(`资金流水 #${id} 暂未更新`, error);
++                return undefined;
++              }
+             }));
+             ledgers.push(...batch.filter((ledger): ledger is OrderFundingLedger => Boolean(ledger)));
++            if (rateLimited || controller.signal.aborted) break;
+           }
+         } finally { window.clearTimeout(timeout); }
+         if (cancelled || ledgers.length === 0) return;
+@@ -5891,6 +5917,7 @@ export function MyOrders() {
+         showToast('success', '超额保证金已提取');
+       }
+       setMarginModalOpen(false);
++      invalidateOrderFunding(marginOrderId, chainId || targetChain.chainId);
+       if (receipt?.blockNumber && activeOrdersAccountRef.current === accountKey) {
+         confirmedMarginBlock.current = Math.max(confirmedMarginBlock.current, receipt.blockNumber);
+         riskReadVersion.current += 1;
+@@ -6903,7 +6930,8 @@ export function MyOrders() {
+                       onInitialFeed={() => handleInitialFeed(order)}
+                       onDynamicFeed={() => handleDynamicFeed(order)}
+                       onOpenMargin={(action, side) => openMarginModal(orderId, action, side)}
+-                      onRetryRisk={refreshOrders}
++                      riskRefreshing={Boolean(riskRefreshingByOrder[orderId])}
++                      onRetryRisk={() => void retryOrderRisk(orderId)}
+                       onBuyerReasonChange={(value) => setBuyerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
+                       onSellerReasonChange={(value) => setSellerExerciseReasonByOrder((prev) => ({ ...prev, [orderId]: value }))}
+                       onExercise={(bypassExerciseDelay) => handleExercise(order, bypassExerciseDelay)}
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -1536,6 +1536,8 @@ export function useOptions() {
+         setError(null);
+         try {
+             const [decimals, order] = await Promise.all([usdt.decimals(), optionsCore.getOrder(orderId)]);
++            if (Number(order.status) !== 4) throw new Error('订单已不在持仓状态，请刷新后查看，当前不追加保证金。');
++            if (!account || String(order.seller).toLowerCase() !== account.toLowerCase()) throw new Error('请切换到该订单的卖方钱包追加保证金。');
+             const amount = parseUnits(amountUSDT, decimals);
+             const minimum = minimumAdditionalMargin(BigInt(order.notionalUSDT), BigInt(order.sellerAdditionalMarginRate));
+             if (amount <= 0n) throw new Error('请输入大于 0 的追加金额。');
+@@ -1547,6 +1549,7 @@ export function useOptions() {
+             await ensureReusableTokenAllowance(usdt, account as string, vaultAddr, amount);
+ 
+             // Call addMargin
++            await optionsSettlement.addMargin.staticCall(orderId, amount);
+             const tx = await optionsSettlement.addMargin(orderId, amount);
+             const receipt = await tx.wait();
+             return receipt;
+diff --git a/frontend/src/utils/marginActions.ts b/frontend/src/utils/marginActions.ts
+--- a/frontend/src/utils/marginActions.ts
++++ b/frontend/src/utils/marginActions.ts
+@@ -7,7 +7,9 @@ export function hasMarginAccount(contractStructure: number, side: 'buyer' | 'sel
+ export function canAddPositionMargin(status: number, contractStructure: number, side: 'buyer' | 'seller', riskStatus: string) {
+   return status === ORDER_STATUS.LIVE
+     && hasMarginAccount(contractStructure, side)
+-    && ['normal', 'margin_call', 'pending_feed_confirm'].includes(riskStatus);
++    // addMargin accepts the seller while LIVE; reader risk is advisory, not
++    // an extra contract permission. A fresh role/status check precedes approval.
++    && (side === 'seller' || ['normal', 'margin_call', 'pending_feed_confirm'].includes(riskStatus));
+ }
+ 
+ export function minimumAdditionalMargin(notional: bigint, rateBp: bigint) {
+diff --git a/frontend/src/utils/marginActions.test.ts b/frontend/src/utils/marginActions.test.ts
+--- a/frontend/src/utils/marginActions.test.ts
++++ b/frontend/src/utils/marginActions.test.ts
+@@ -13,12 +13,12 @@ test('option buyers have no margin account, including stale reader allowances',
+   assert.equal(hasMarginAccount(1, 'buyer'), true);
+   assert.equal(canAddPositionMargin(4, 1, 'buyer', 'normal'), true);
+ });
+-test('pre-trade, settlement, liquidation and timed-out margins stay closed', () => {
++test('only LIVE seller orders can add; risk reader does not add contract permissions', () => {
+   for (const status of [0, 1, 2, 3, 5, 6, 7, 8, 9]) {
+     assert.equal(canAddPositionMargin(status, 0, 'seller', 'normal'), false);
+   }
+-  for (const risk of ['locked', 'margin_call_timeout', 'liquidation']) {
+-    assert.equal(canAddPositionMargin(4, 0, 'seller', risk), false);
++  for (const risk of ['unknown', 'locked', 'margin_call_timeout', 'liquidation']) {
++    assert.equal(canAddPositionMargin(4, 0, 'seller', risk), true);
+   }
+ });
+ test('minimum uses the negotiated rate, rounds up at token precision, and has no remainder exception', () => {
+diff --git a/frontend/src/services/orderFunding.ts b/frontend/src/services/orderFunding.ts
+--- a/frontend/src/services/orderFunding.ts
++++ b/frontend/src/services/orderFunding.ts
+@@ -1,4 +1,5 @@
+ import { getContractAddresses } from '../contracts/config';
++import { createFundingReadScheduler, FundingRateLimitError, fundingRetryAt } from '../utils/fundingReads';
+ 
+ export type OrderFundingLedger = {
+   chainId: number; orderId: number; complete: boolean; synchronizing: boolean;
+@@ -11,12 +12,16 @@ export type OrderFundingLedger = {
+ };
+ const API_URL = (import.meta.env.VITE_FEED_ENGINE_API_URL || '').replace(/\/$/, '');
+ const API_KEY = import.meta.env.VITE_FEED_ENGINE_API_KEY || '';
++const reads = createFundingReadScheduler();
++export function invalidateOrderFunding(orderId: number, chainId: number) { reads.invalidate(`${chainId}:${orderId}`); }
+ 
+-export async function getOrderFunding(orderId: number, chainId: number, signal: AbortSignal): Promise<OrderFundingLedger> {
++export async function getOrderFunding(orderId: number, chainId: number, signal: AbortSignal, maxAgeMs = 0): Promise<OrderFundingLedger> {
+   if (!API_URL) throw Error('资金流水服务未配置');
++  return reads.request(`${chainId}:${orderId}`, async requestSignal => {
+   const response = await fetch(`${API_URL}/api/nst/order/${orderId}/funding?chainId=${chainId}`, {
+-    headers: API_KEY ? { 'x-api-key': API_KEY } : undefined, signal,
++    headers: API_KEY ? { 'x-api-key': API_KEY } : undefined, signal: requestSignal,
+   });
++  if (response.status === 429) throw new FundingRateLimitError(fundingRetryAt(response.headers.get('Retry-After')));
+   if (!response.ok) throw Error(`资金流水读取失败 (${response.status})`);
+   const body = await response.json();
+   const ledger = body.ledger as OrderFundingLedger;
+@@ -28,4 +33,5 @@ export async function getOrderFunding(orderId: number, chainId: number, signal:
+     || ledger.addresses?.vault?.toLowerCase() !== addresses.VaultManager?.toLowerCase()
+     || ledger.addresses?.token?.toLowerCase() !== addresses.USDT?.toLowerCase()) throw Error('资金流水合约地址不匹配');
+   return ledger;
++  }, signal, maxAgeMs);
+ }
+diff --git a/test/dynamic-risk-ui.test.cjs b/test/dynamic-risk-ui.test.cjs
+--- a/test/dynamic-risk-ui.test.cjs
++++ b/test/dynamic-risk-ui.test.cjs
+@@ -109,7 +109,7 @@ for (const viewer of ['buyer', 'seller']) test(`${viewer}: locked 10, risk 3.97%
+ });
+ test('reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage', () => {
+   const failed = build('seller', { error: '链上风险读取失败（BAD_DATA）' });
+-  assert.equal(failed.mySide.riskStatus, 'unknown'); assert.equal(failed.canAddMargin, false);
++  assert.equal(failed.mySide.riskStatus, 'unknown'); assert.equal(failed.canAddMargin, true);
+   const output = html(failed);
+   assert.ok(output.includes('BAD_DATA') && output.includes('重新读取风险') && output.includes('风险状态待核实'));
+   assert.ok(!output.includes('已追加') && !output.includes('10.00%') && !output.includes('保证金状态正常'));
+@@ -122,10 +122,10 @@ test('successful retry replaces error; 13 USDT pending state does not assert tha
+   assert.ok(html(snapshot, updated).includes('6.97%'));
+   assert.ok(!html(snapshot, updated).includes('已追加，待动态喂价确认'));
+ });
+-test('latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button', () => {
++test('liquidation risk stays visible while LIVE seller deposits remain contract-permitted', () => {
+   const updated = { ...order, lastFeedPrice: U(8), marginCallDeadline: 0, marginCallSide: 0 };
+   const snapshot = build('seller', { buyer, seller: decodedSeller, orderKey: utils.getHoldingRiskReadKey(updated) }, updated);
+-  assert.equal(snapshot.mySide.riskStatus, 'liquidation'); assert.equal(snapshot.canAddMargin, false);
++  assert.equal(snapshot.mySide.riskStatus, 'liquidation'); assert.equal(snapshot.canAddMargin, true);
+ });
+ for (const viewer of ['buyer', 'seller']) for (const detail of [false, true]) test(`${viewer}: seller liquidation is prominent in ${detail ? 'margin details' : 'order overview'} with original deadline`, () => {
+   const updated = { ...order, lastFeedPrice: U(8), marginCallDeadline: 1791033600 + 43200 };
+@@ -140,12 +140,13 @@ for (const viewer of ['buyer', 'seller']) for (const detail of [false, true]) te
+   assert.match(output, /aria-label="卖方剩余补款时间"/);
+   assert.match(output, /12:00:00/);
+   assert.ok(!output.includes('买方已触发强平线'));
+-  assert.equal(snapshot.canAddMargin, false);
++  assert.equal(snapshot.canAddMargin, viewer === 'seller');
+ });
+ test('read hook records per-order failures, pins order and both readers to one block, and wires retry', () => {
+-  assert.ok(source.includes('getOrder(orderId, blockTag)') && source.includes('normalizeRiskSnapshot(buyer, true)'));
+-  assert.ok(source.includes('orderKey: getHoldingRiskReadKey(freshOrder)') && source.includes('holdingRiskDataKey'));
+-  assert.ok(source.includes('onRetryRisk={refreshOrders}') && source.includes('error: `链上风险读取失败'));
++  const reader = fs.readFileSync('frontend/src/utils/holdingRiskReader.ts', 'utf8');
++  assert.ok(reader.includes('source.order(orderId, blockTag)') && reader.includes('normalizeRiskSnapshot(buyer, true)'));
++  assert.ok(reader.includes('orderKey: getHoldingRiskReadKey(freshOrder)') && source.includes('holdingRiskDataKey'));
++  assert.ok(source.includes('onRetryRisk={() => void retryOrderRisk(orderId)}') && source.includes('error: `链上风险读取失败'));
+ });
+ if (process.env.RISK_PREVIEW_DIR) {
+   const assets = '.tmp-deploy/dynamic-risk-20261003/stage/frontend/dist/assets';
+diff --git a/frontend/src/utils/holdingRiskReader.ts b/frontend/src/utils/holdingRiskReader.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/holdingRiskReader.ts
+@@ -0,0 +1,66 @@
++import { Contract, FetchRequest, JsonRpcProvider } from 'ethers';
++import { OptionsCoreABI, MarginRiskReaderABI } from '../contracts/abis';
++import { getHoldingRiskReadKey, normalizeRiskSnapshot, withRiskReadTimeout, type HoldingRiskRead } from './holdingRiskSnapshot';
++
++type Source = {
++  chainId(): Promise<unknown>; height(): Promise<unknown>;
++  order(id: number, block: number): Promise<any>;
++  risk(id: number, buyer: boolean, block: number): Promise<any>;
++  destroy?(): void;
++};
++export function createHoldingRiskReader(chainId: number, sources: Source[], timeoutMs = 12000) {
++  let preferred = 0, active = 0;
++  const queue: (() => void)[] = [], pending = new Map<string, Promise<{ freshOrder: any; read: HoldingRiskRead }>>();
++  const pump = () => { while (active < 2 && queue.length) { active++; queue.shift()!(); } };
++  async function perform(orderId: number, minimumBlock: number) {
++    let lastError: unknown = Error('未配置链上风险读取节点');
++    for (const index of [preferred, ...sources.map((_, i) => i).filter(i => i !== preferred)]) {
++      const source = sources[index];
++      if (!source) continue;
++      try {
++        const result = await withRiskReadTimeout((async () => {
++          if (Number(await source.chainId()) !== chainId) throw Error('RPC_CHAIN_MISMATCH');
++          const blockTag = Number(BigInt(await source.height() as string));
++          if (!Number.isSafeInteger(blockTag) || blockTag < minimumBlock) throw Error('RPC_BEHIND_CONFIRMED_MARGIN');
++          const [raw, buyer, seller] = await Promise.all([source.order(orderId, blockTag), source.risk(orderId, true, blockTag), source.risk(orderId, false, blockTag)]);
++          const freshOrder = typeof raw?.toObject === 'function' ? raw.toObject() : raw;
++          if (Number(freshOrder?.orderId) !== orderId) throw Error('ORDER_STATE_MISMATCH');
++          return { freshOrder, read: { buyer: normalizeRiskSnapshot(buyer, true), seller: normalizeRiskSnapshot(seller, false), orderKey: getHoldingRiskReadKey(freshOrder), blockNumber: blockTag } as HoldingRiskRead };
++        })(), timeoutMs);
++        preferred = index;
++        return result;
++      } catch (error) { lastError = error; }
++    }
++    throw lastError;
++  }
++  return {
++    read(orderId: number, minimumBlock = 0, priority = false) {
++      const key = `${orderId}:${minimumBlock}`;
++      const existing = pending.get(key); if (existing) return existing;
++      const promise = new Promise<{ freshOrder: any; read: HoldingRiskRead }>((resolve, reject) => {
++        const job = () => { void perform(orderId, minimumBlock).then(resolve, reject).finally(() => { active--; pump(); }); };
++        if (priority) queue.unshift(job); else queue.push(job);
++      });
++      pending.set(key, promise);
++      void promise.finally(() => { if (pending.get(key) === promise) pending.delete(key); }).catch(() => {});
++      pump(); return promise;
++    },
++    destroy() { sources.forEach(source => source.destroy?.()); },
++  };
++}
++
++export function createRpcHoldingRiskReader(chainId: number, urls: string[], coreAddress: string, riskAddress: string) {
++  if (!coreAddress || !riskAddress) return createHoldingRiskReader(chainId, []);
++  const sources = [...new Set(urls.filter(Boolean))].map(url => {
++    const request = new FetchRequest(url); request.timeout = 10000;
++    const provider = new JsonRpcProvider(request, chainId, { staticNetwork: true, batchMaxCount: 1 });
++    const core = new Contract(coreAddress, OptionsCoreABI, provider), risk = new Contract(riskAddress, MarginRiskReaderABI, provider);
++    return {
++      chainId: () => provider.send('eth_chainId', []), height: () => provider.send('eth_blockNumber', []),
++      order: (id: number, blockTag: number) => core.getOrder(id, { blockTag }),
++      risk: (id: number, buyer: boolean, blockTag: number) => risk.getMarginRiskSnapshot(id, buyer, { blockTag }),
++      destroy: () => provider.destroy(),
++    };
++  });
++  return createHoldingRiskReader(chainId, sources);
++}
+diff --git a/frontend/src/utils/fundingReads.ts b/frontend/src/utils/fundingReads.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/fundingReads.ts
+@@ -0,0 +1,52 @@
++export class FundingRateLimitError extends Error {
++  code = 'FUNDING_RATE_LIMIT';
++  retryAt: number;
++  constructor(retryAt: number) { super('资金流水请求较频繁，正在等待限流恢复；不影响链上风险核验。'); this.retryAt = retryAt; }
++}
++export function fundingRetryAt(value: string | null, now = Date.now()) {
++  const seconds = Number(value), date = value ? Date.parse(value) : NaN;
++  return Math.max(now + 15000, value && Number.isFinite(seconds) ? now + seconds * 1000 : Number.isFinite(date) ? date : now + 30000);
++}
++export function createFundingReadScheduler(options: { now?: () => number; sleep?: (ms: number) => Promise<void>; intervalMs?: number } = {}) {
++  const now = options.now || Date.now, sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
++  let tail = Promise.resolve(), nextStart = 0, cooldown = 0;
++  const cache = new Map<string, { at: number; value: unknown }>(), pending = new Map<string, Promise<unknown>>();
++  function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
++    if (signal.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'));
++    return new Promise((resolve, reject) => {
++      const abort = () => { cleanup(); reject(signal.reason || new DOMException('Aborted', 'AbortError')); };
++      const cleanup = () => signal.removeEventListener('abort', abort);
++      signal.addEventListener('abort', abort, { once: true });
++      promise.then(value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
++    });
++  }
++  return {
++    request<T>(key: string, load: (signal: AbortSignal) => Promise<T>, signal: AbortSignal, maxAgeMs = 0): Promise<T> {
++      if (signal.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'));
++      const saved = cache.get(key);
++      if (maxAgeMs > 0 && saved && now() - saved.at < maxAgeMs) return Promise.resolve(saved.value as T);
++      const existing = pending.get(key);
++      if (existing) return withAbort(existing as Promise<T>, signal);
++      const work = tail.then(async () => {
++        if (cooldown > now()) throw new FundingRateLimitError(cooldown);
++        if (nextStart > now()) await sleep(nextStart - now());
++        if (cooldown > now()) throw new FundingRateLimitError(cooldown);
++        nextStart = now() + (options.intervalMs ?? 350);
++        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
++        try {
++          const value = await load(controller.signal);
++          cache.set(key, { at: now(), value });
++          if (cache.size > 128) cache.delete(cache.keys().next().value!);
++          return value;
++        } catch (error) {
++          if (error instanceof FundingRateLimitError) cooldown = Math.max(cooldown, error.retryAt);
++          throw error;
++        } finally { clearTimeout(timer); }
++      });
++      pending.set(key, work); tail = work.then(() => {}, () => {});
++      void work.finally(() => { if (pending.get(key) === work) pending.delete(key); }).catch(() => {});
++      return withAbort(work, signal);
++    },
++    invalidate(key: string) { cache.delete(key); },
++  };
++}
+diff --git a/test/margin-retry.test.cjs b/test/margin-retry.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/margin-retry.test.cjs
+@@ -0,0 +1,24 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const root=process.env.MARGIN_RETRY_ROOT||'',req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),esbuild=req('esbuild'),ethers=req('ethers');
++function load(file){const js=esbuild.buildSync({entryPoints:[path.join(root,file)],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text,m={exports:{}};new Function('require','module','exports',js)(req,m,m.exports);return m.exports;}
++function fn(file,name,vars){const text=fs.readFileSync(path.join(root,file),'utf8'),ast=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let source;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)source=ts.isCallExpression(n.initializer)?n.initializer.arguments[0].getText(ast):n.initializer.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.ok(source,name);const js=ts.transpileModule('exports.fn='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,m={exports:{}};new Function('exports',...Object.keys(vars),js)(m.exports,...Object.values(vars));return m.exports.fn;}
++const actions=load('frontend/src/utils/marginActions.ts'),{createHoldingRiskReader}=load('frontend/src/utils/holdingRiskReader.ts'),{createFundingReadScheduler,FundingRateLimitError,fundingRetryAt}=load('frontend/src/utils/fundingReads.ts');
++const buyer={...Object.fromEntries(['riskStatus','currentMargin','initialMargin','addedMargin','currentMarginRateBp','marginCallRateBp','liquidationRateBp','marginCallDeadline','requiredToMarginCallLine','withdrawableMargin','lastFeedTime','premiumFeeAmount','releasedPremiumAmount','overnightRateBp','latestFeedFeeAmount'].map(k=>[k,0n])),buyerSide:true,canDynamicFeed:true,canWithdrawMargin:false,canAddMargin:false,needDynamicFeedConfirm:false,isTradingSession:true,buttonStatus:'test',lastFeedStatus:'test',feeDetailsStatus:'test'},seller={...buyer,buyerSide:false,riskStatus:4n,currentMargin:ethers.parseEther('1')};
++const order={orderId:239n,status:4n,buyer:'0x'+'1'.repeat(40),seller:'0x'+'2'.repeat(40),notionalUSDT:ethers.parseEther('10'),sellerAdditionalMarginRate:300n};
++const source=(extra={})=>({chainId:async()=>97,height:async()=>'0x64',order:async id=>({...order,orderId:BigInt(id)}),risk:async(_id,isBuyer)=>isBuyer?buyer:seller,...extra});
++test('reader missing-revert failure falls back and pins order plus both risks to one block',async()=>{let bad=0;const reads=[],r=createHoldingRiskReader(97,[source({order:async()=>{bad++;throw Object.assign(Error('missing revert'),{code:'CALL_EXCEPTION'})}}),source({height:async()=> '0x65',order:async(id,b)=>{reads.push(b);return{...order,orderId:BigInt(id)}},risk:async(_id,buyerSide,b)=>{reads.push(b);return buyerSide?buyer:seller;}})]);const result=await r.read(239);assert.equal(result.read.blockNumber,101);assert.deepEqual(reads,[101,101,101]);assert.equal(bad,1);await r.read(239);assert.equal(bad,1);});
++test('wrong-chain and behind-receipt sources are rejected rather than showing stale risk',async()=>{const r=createHoldingRiskReader(97,[source({chainId:async()=>56}),source()]);assert.equal((await r.read(239,100)).read.blockNumber,100);await assert.rejects(r.read(239,101),/RPC_/);await assert.rejects(createHoldingRiskReader(97,[source()]).read(239,101),/RPC_BEHIND/);});
++test('wrong order identity fails instead of reassigning another order risk',async()=>{const r=createHoldingRiskReader(97,[source({order:async()=>({...order,orderId:240n})})]);await assert.rejects(r.read(239),/ORDER_STATE_MISMATCH/);});
++test('same order reads are deduplicated; concurrency is at most two',async()=>{let active=0,max=0,calls=0;const r=createHoldingRiskReader(97,[source({order:async id=>{calls++;active++;max=Math.max(max,active);await new Promise(done=>setTimeout(done,8));active--;return{...order,orderId:BigInt(id)}}})]);const a=r.read(239),b=r.read(239);assert.equal(a,b);await Promise.all([a,b,r.read(240),r.read(241),r.read(242)]);assert.equal(calls,4);assert.equal(max,2);});
++test('timed-out source cannot overwrite the successful fallback',async()=>{let finish;const r=createHoldingRiskReader(97,[source({order:()=>new Promise(resolve=>finish=resolve)}),source({height:async()=> '0x66'})],5);const result=await r.read(239);assert.equal(result.read.blockNumber,102);finish({...order,orderId:240n});await new Promise(done=>setImmediate(done));assert.equal(result.read.blockNumber,102);});
++test('LIVE seller can add while risk is unknown, timed out or at liquidation; non-LIVE cannot',()=>{for(const risk of['normal','unknown','margin_call','margin_call_timeout','liquidation'])assert.equal(actions.canAddPositionMargin(4,0,'seller',risk),true);for(const status of[0,1,2,3,5,6,7,8,9,10])assert.equal(actions.canAddPositionMargin(status,0,'seller','normal'),false);assert.equal(actions.canAddPositionMargin(4,0,'buyer','normal'),false);});
++test('Retry-After seconds/date are respected and a missing value backs off thirty seconds',()=>{assert.equal(fundingRetryAt('60',1000),61000);assert.equal(fundingRetryAt(null,1000),31000);assert.equal(fundingRetryAt(new Date(61000).toUTCString(),1000),61000);});
++test('429 suspends other queued requests without retry storm, then resumes after cooldown',async()=>{let clock=0,calls=0;const r=createFundingReadScheduler({now:()=>clock,sleep:async ms=>{clock+=ms},intervalMs:0}),signal=new AbortController().signal;await assert.rejects(r.request('a',async()=>{calls++;throw new FundingRateLimitError(30000)},signal),/资金流水/);await assert.rejects(r.request('b',async()=>{calls++;return'bad'},signal),/资金流水/);assert.equal(calls,1);clock=30001;assert.equal(await r.request('b',async()=>{calls++;return'ok'},signal),'ok');assert.equal(calls,2);});
++test('funding requests share in-flight work and cache only when caller allows it',async()=>{let calls=0,clock=0,finish;const r=createFundingReadScheduler({now:()=>clock,sleep:async ms=>{clock+=ms},intervalMs:0}),signal=new AbortController().signal;const a=r.request('97:239',()=>{calls++;return new Promise(resolve=>finish=resolve)},signal,30000),b=r.request('97:239',async()=>{calls++;return'wrong'},signal,30000);await new Promise(done=>setImmediate(done));finish('one');assert.equal(await a,'one');assert.equal(await b,'one');assert.equal(calls,1);assert.equal(await r.request('97:239',async()=>{calls++;return'two'},signal,30000),'one');assert.equal(calls,1);assert.equal(await r.request('97:239',async()=>{calls++;return'two'},signal),'two');assert.equal(calls,2);r.invalidate('97:239');assert.equal(await r.request('97:239',async()=>{calls++;return'three'},signal,30000),'three');});
++test('one caller abort does not cancel another caller shared funding request',async()=>{let finish;const r=createFundingReadScheduler({intervalMs:0}),a=new AbortController(),b=new AbortController();const one=r.request('same',()=>new Promise(resolve=>finish=resolve),a.signal),two=r.request('same',async()=> 'wrong',b.signal),rejected=assert.rejects(one,/abort/i);await new Promise(done=>setImmediate(done));a.abort();finish('ok');await rejected;assert.equal(await two,'ok');});
++function retryHarness(){let resolve,reads=0,orders=0,state={},busy={},messages=[];const session={current:'97:wallet'},versions={current:{}},inFlight={current:new Set()},promise=new Promise(r=>resolve=r);const handler=fn('frontend/src/pages/MyOrders.tsx','retryOrderRisk',{activeOrdersAccountRef:session,riskRetryInFlight:inFlight,riskRetryVersions:versions,isConnected:true,chainId:97,setRiskRefreshingByOrder:update=>busy=update(busy),holdingRiskReader:{read:()=>{reads++;return promise}},confirmedMarginBlock:{current:99},setBuyerOrders:()=>orders++,setSellerOrders:()=>orders++,setRiskSnapshotsByOrder:update=>state=update(state),mergeAuthoritativeOrderSnapshot:(a,b)=>({...a,...b}),showToast:(...args)=>messages.push(args)});return{handler,resolve,session,get result(){return{reads,orders,state,busy,messages}}};}
++test('risk retry immediately shows busy, reads only chosen order, deduplicates clicks and updates without global/funding refresh',async()=>{const h=retryHarness(),a=h.handler(239),b=h.handler(239);assert.equal(h.result.busy[239],true);assert.equal(h.result.reads,1);h.resolve({freshOrder:order,read:{blockNumber:100}});await Promise.all([a,b]);assert.equal(h.result.busy[239],false);assert.equal(h.result.orders,2);assert.equal(h.result.state[239].blockNumber,100);});
++test('wallet switch discards a late manual risk response',async()=>{const h=retryHarness(),pending=h.handler(239);h.session.current='97:other';h.resolve({freshOrder:order,read:{blockNumber:100}});await pending;assert.equal(h.result.orders,0);assert.deepEqual(h.result.state,{});assert.equal(h.result.messages.length,0);});
++test('retry button has a visible busy label and is disabled while the direct read is pending',()=>{const React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),text=fs.readFileSync(path.join(root,'frontend/src/pages/MyOrders.tsx'),'utf8'),ast=ts.createSourceFile('MyOrders.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let button;function walk(n){if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='ActionButton'&&n.getText(ast).includes('正在重读风险'))button=n;ts.forEachChild(n,walk);}walk(ast);assert.ok(button);const js=ts.transpileModule('const button='+button.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;const el=new Function('React','ActionButton','onRetryRisk','busy','riskRefreshing',js+';return button;')(React,({children,...p})=>React.createElement('button',p,children),()=>{},false,true),html=renderToStaticMarkup(el);assert.match(html,/正在重读风险/);assert.match(html,/disabled=""/);});
++function addHarness(current){const events=[],add=async()=>{events.push('send');return{wait:async()=>({status:1})}};add.staticCall=async()=>events.push('preflight');const callback=fn('frontend/src/hooks/useContracts.ts','addMargin',{optionsCore:{getOrder:async()=>current},optionsSettlement:{addMargin:add},usdt:{decimals:async()=>18},setLoading:()=>{},setError:()=>{},account:order.seller,...ethers,...actions,getVaultManagerAddress:()=>order.buyer,assertSufficientTokenBalance:async()=>events.push('balance'),ensureReusableTokenAllowance:async()=>events.push('approve'),getReadableContractError:error=>error.message});return{callback,events};}
++test('seller add checks fresh role/status/minimum before approval and simulates before submission',async()=>{const h=addHarness(order);await h.callback(239,'0.3');assert.deepEqual(h.events,['balance','approve','preflight','send']);for(const bad of[{...order,status:8n},{...order,seller:order.buyer}]){const closed=addHarness(bad);await assert.rejects(closed.callback(239,'0.3'));assert.deepEqual(closed.events,[]);}const below=addHarness(order);await assert.rejects(below.callback(239,'0.29'),/至少/);assert.deepEqual(below.events,[]);});

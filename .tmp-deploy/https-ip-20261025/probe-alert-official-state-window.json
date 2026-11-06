@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 3.422,
+  "script": "probe-alert-state-window.sh",
+  "scriptSha256": "2c64bdd90cadfdf9c16443f5d4fcb67d51b5475f04357097d704c926fd728584",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-state-window.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"block\":\"latest\",\"http\":200,\"bytes\":4418}\n{\"block\":\"0x846cf1e\",\"http\":200,\"bytes\":4418}\n{\"block\":\"0x846c929\",\"http\":200,\"error\":-32000,\"message\":\"missing trie node\"}\n",
+  "stderr": ""
+}

@@ -1,0 +1,8 @@
+{
+  "testId": "TG-SERVER-20261025130643",
+  "providerAccepted": true,
+  "messageId": "2",
+  "recipientConfirmed": true,
+  "confirmation": "User confirmed the received test identifier matches",
+  "requiredBindingEnabled": false
+}

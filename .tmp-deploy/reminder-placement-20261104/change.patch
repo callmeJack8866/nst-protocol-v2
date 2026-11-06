@@ -1,0 +1,74 @@
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -31,6 +31,17 @@ function RouteScrollReset() {
+   return null;
+ }
+ 
++function TradeSubmissionReminder() {
++  const { pathname } = useLocation();
++  if (!/^\/(?:create-rfq|create-seller-order|quote\/\d+)\/?$/.test(pathname)) return null;
++  return (
++    <aside aria-label="本次交易提醒设置" className="mb-4 rounded-lg border border-border/70 bg-secondary/15 px-4 py-3">
++      <AlertReadinessBadge />
++      <p className="mt-1 text-xs leading-5 text-muted-foreground">用于接收订单状态、追保及待办提醒；可在“我的账户 → 交易提醒”管理邮箱和 TG。</p>
++    </aside>
++  );
++}
++
+ function App() {
+   const { t } = useTranslation();
+ 
+@@ -46,7 +57,7 @@ function App() {
+ 
+               <main className="custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden">
+                 <div className="mx-auto min-h-full max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-10">
+-                  <AlertReadinessBadge />
++                  <TradeSubmissionReminder />
+                   <Routes>
+                     <Route path="/" element={<Navigate to="/market" replace />} />
+                     <Route path="/market" element={<OrderMarket />} />
+diff --git a/frontend/src/components/TradeAlerts.tsx b/frontend/src/components/TradeAlerts.tsx
+--- a/frontend/src/components/TradeAlerts.tsx
++++ b/frontend/src/components/TradeAlerts.tsx
+@@ -102,7 +102,22 @@ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){
+   </section>;
+ }
+ export function TradeAlertsHost(){const{account,chainId}=useWalletContext(),[open,setOpen]=useState(false);useEffect(()=>{setOpen(false);const listener=(e:Event)=>{const d=(e as CustomEvent).detail;if(d?.wallet?.toLowerCase()===account?.toLowerCase()&&d.chainId===chainId)setOpen(true);};window.addEventListener(ALERT_REQUIRED,listener);return()=>window.removeEventListener(ALERT_REQUIRED,listener);},[account,chainId]);if(!open)return null;return <div role="dialog" aria-modal="true" aria-label="提交前绑定交易提醒" className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-3"><div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl bg-card p-3"><TradeAlertSettings onComplete={()=>setOpen(false)}/></div></div>;}
+-export function AlertReadinessBadge(){const{account}=useWalletContext(),[text,setText]=useState(alertsEnabled?'交易提醒：待验证':'交易提醒暂未启用，不影响当前操作');useEffect(()=>{if(!account||!alertsEnabled)return;let gone=false;const load=()=>{void readAlertStatus(account).then(s=>{if(!gone)setText(s.ready?'交易提醒已开启':'交易提醒渠道待修复；已有订单操作不受影响');}).catch(()=>{if(!gone)setText('交易提醒状态待核验；已有订单操作不受影响');});};load();window.addEventListener(ALERT_CHANGED,load);return()=>{gone=true;window.removeEventListener(ALERT_CHANGED,load);};},[account]);return <p className="text-xs text-muted-foreground">{text}</p>;}
++export function AlertReadinessBadge(){
++  const{account}=useWalletContext(),pending='正在核对交易提醒渠道...';
++  const[state,setState]=useState({wallet:'',text:pending});
++  useEffect(()=>{
++    const wallet=account?.toLowerCase()||'';
++    setState({wallet,text:pending});
++    if(!account||!alertsEnabled)return;
++    let gone=false;
++    const update=(text:string)=>{if(!gone)setState({wallet,text});};
++    const load=()=>{void readAlertStatus(account).then(s=>update(s.ready?'交易提醒已开启：使用已验证的邮箱或 TG 接收订单消息':'交易提醒渠道待配置；已有订单操作不受影响')).catch(()=>update('交易提醒状态待核验；已有订单操作不受影响'));};
++    load();window.addEventListener(ALERT_CHANGED,load);
++    return()=>{gone=true;window.removeEventListener(ALERT_CHANGED,load);};
++  },[account]);
++  if(!account||!alertsEnabled)return null;
++  return <p className="text-xs font-medium text-muted-foreground" role="status">{state.wallet===account.toLowerCase()?state.text:pending}</p>;
++}
+ export function OrderAlertsPanel({orderId,chainId}:{orderId:number;chainId:number}){
+   const{account,provider}=useWalletContext();
+   const[data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+diff --git a/test/reminder-placement.test.cjs b/test/reminder-placement.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/reminder-placement.test.cjs
+@@ -0,0 +1,12 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++function extract(file,name){const ast=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),node=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);return node?.getText(ast);}
++function compile(code,vars){const m={exports:{}};new Function('exports',...Object.keys(vars),ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText)(m.exports,...Object.values(vars));return m.exports;}
++const wrapper=extract('frontend/src/App.tsx','TradeSubmissionReminder');
++function route(pathname){if(!wrapper)return 'GLOBAL_BADGE_BASELINE';const C=compile(wrapper+';exports.Component=TradeSubmissionReminder;',{React,useLocation:()=>({pathname}),AlertReadinessBadge:()=>React.createElement('p',null,'交易提醒已开启')}).Component;return renderToStaticMarkup(React.createElement(C));}
++for(const pathname of['/orders','/market','/order/239','/points','/leaderboard','/seat','/profile','/buyer-hall','/seller-hall'])test(pathname+' has no global reminder text',()=>assert.equal(route(pathname),''));
++for(const pathname of['/create-rfq','/create-seller-order','/quote/239','/create-rfq/'])test(pathname+' shows a contained reminder explanation',()=>{const html=route(pathname);assert.match(html,/aria-label="本次交易提醒设置"/);assert.match(html,/订单状态、追保及待办/);assert.match(html,/我的账户 → 交易提醒/);assert.ok(!html.includes('fixed'));});
++test('global layout retains binding host but does not render a bare readiness badge',()=>{const app=extract('frontend/src/App.tsx','App');assert.ok(app.includes('<TradeAlertsHost />'));assert.ok(app.includes('<TradeSubmissionReminder />'));assert.ok(!app.includes('<AlertReadinessBadge />'));});
++function badgeHarness(){let account='0xAAA',state,cleanup,effect,reads=[],pending=[];const callbacks=new Map(),code=extract('frontend/src/components/TradeAlerts.tsx','AlertReadinessBadge');const C=compile(code+';exports.Component=AlertReadinessBadge;',{React,useWalletContext:()=>({account}),useState:initial=>[state??initial,next=>state=next],useEffect:fn=>effect=fn,alertsEnabled:true,ALERT_CHANGED:'changed',window:{addEventListener:(name,fn)=>callbacks.set(name,fn),removeEventListener:name=>callbacks.delete(name)},readAlertStatus:wallet=>{reads.push(wallet);return new Promise(resolve=>pending.push(resolve));}}).Component;return{render:()=>renderToStaticMarkup(React.createElement(C)),effect:()=>{cleanup=effect();},cleanup:()=>cleanup?.(),setAccount:value=>account=value,resolve:value=>pending.shift()(value),reads,callbacks};}
++test('unconnected wallet shows no misleading enabled state',()=>{const h=badgeHarness();h.setAccount(null);assert.equal(h.render(),'');h.effect();assert.equal(h.reads.length,0);});
++test('wallet switch never displays the previous wallet enabled state and discards late reads',async()=>{const h=badgeHarness();h.render();h.effect();h.resolve({ready:true});await new Promise(done=>setImmediate(done));assert.match(h.render(),/已开启：使用已验证/);h.cleanup();h.setAccount('0xBBB');assert.ok(!h.render().includes('已开启'));h.effect();h.cleanup();h.setAccount('0xCCC');h.render();h.effect();h.resolve({ready:true});await new Promise(done=>setImmediate(done));assert.ok(!h.render().includes('已开启'));h.resolve({ready:false});await new Promise(done=>setImmediate(done));assert.match(h.render(),/渠道待配置/);assert.deepEqual(h.reads,['0xAAA','0xBBB','0xCCC']);});

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.703,
+  "script": "inspect-alert-runtime.sh",
+  "scriptSha256": "80c47c7df5ee0d7cb065b2c2225880a6f9a31b870c5528a76cb998ae5586be45",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-runtime.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "NODE\n/usr/bin/node\nv20.20.2\n10.8.2\nSCOPED_SERVICE_STATE\nUNIT FILE STATE PRESET\n\n0 unit files listed.\nPORT_3012\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess\nRELEASE_DIRECTORIES\nabsent /opt/nst-alerts\nabsent /etc/nst-alerts\nabsent /var/lib/nst-alerts\nNGINX_BASELINE\n5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac  /etc/nginx/sites-enabled/feedengine\nf59b2b86bf21346fdb872ca3a5fd85982e211048bc64a9023cce4e386cf04759  /etc/nginx/sites-available/ageofmagic.org\nDISK\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/vda1       116G   14G  103G  12% /\n",
+  "stderr": ""
+}

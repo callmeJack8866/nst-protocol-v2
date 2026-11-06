@@ -1,0 +1,41 @@
+{
+  "manifest": [
+    {
+      "file": "frontend/src/App.tsx",
+      "before": "0444c1a985d3066760e68dd90953f0033238739c0fd0accd77abb16f4db3b8e0"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "0bfaf219617bdb0d89706996e27724cd28e96bb9594ce71121d3d7e0041b4a8c"
+    },
+    {
+      "file": "frontend/src/pages/UserProfile.tsx",
+      "before": "3b4859a02442f5e94da65e8832fde2cee571aa7b2396913196b6f26f1480518f"
+    },
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "607c199e935e1d66e7ab9d53e8305e2e326258c46339de19b878754c320bb5f2"
+    },
+    {
+      "file": "frontend/src/pages/CreateBuyerRFQ.tsx",
+      "before": "29159ff320bf98547d15cc5f554cff2232c056e4ff611a51ac7d58045407ed9d"
+    },
+    {
+      "file": "frontend/src/pages/CreateSellerOrder.tsx",
+      "before": "e7fc5958ea1dde8d27977aff359ec951596bddd0dab11ca76ecbf743b24d5626"
+    },
+    {
+      "file": "frontend/src/pages/SubmitQuotePage.tsx",
+      "before": "3ffecf90dd9273e130a913c588ed101f200a72796aa185311bb31cfd98776243"
+    },
+    {
+      "file": "frontend/vite.config.ts",
+      "before": "a473059d176e65831e8f238f012de4bc736f8d65c25aa68c3d428908549d8688"
+    },
+    {
+      "file": "frontend/src/pages/BuyerHall.tsx",
+      "before": "f2db51fbc3bdb7578eae7ebb045a0021e2b8daa9f9334feeb9dcb760a853fce7"
+    }
+  ],
+  "scope": "Standalone NST alerts V1; no contract/FeedEngine/economic changes; no live delivery or mandatory binding before acceptance"
+}

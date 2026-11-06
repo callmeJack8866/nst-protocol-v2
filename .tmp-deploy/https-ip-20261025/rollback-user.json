@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.594,
+  "script": "rollback.sh",
+  "scriptSha256": "8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "ROLLBACK_PREFLIGHT_OK no live change\n",
+  "stderr": ""
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.718,
+  "script": "initialize-alert-live-checkpoint.sh",
+  "scriptSha256": "4b77cbef080ffeda35c1faba591cdd9da43ceb4daf436fd52b3628f8f07e1b22",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-initialize-alert-live-checkpoint.sh 0xFd6D2ee40c52880BA6f23423e39cea5011a46A5A",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "SQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-10-25T14-06-31-082Z.db bytes=147456\n{\"acceptanceInitialization\":true,\"previousCursor\":138856734,\"newCursor\":138858685,\"chainId\":97,\"confirmedBlocks\":3,\"tasks\":0,\"outbox\":0,\"channelsUntouched\":true}\n",
+  "stderr": ""
+}

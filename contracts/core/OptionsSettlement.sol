@@ -527,6 +527,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
 
         uint256 oldMargin = order.currentMargin;
         uint256 newMargin = order.currentMargin + amount;
+        // Deposits must restore risk-adjusted collateral to the original
+        // collateral amount, not merely meet the per-deposit minimum.
+        order.currentMargin = newMargin;
+        if (_calcSellerRiskMargin(order) < order.initialMargin) revert AdditionalMarginBelowMinimum();
         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
         vaultManager.depositMargin(msg.sender, address(usdt), amount);
         optionsCore.updateOrderMargin(orderId, newMargin);

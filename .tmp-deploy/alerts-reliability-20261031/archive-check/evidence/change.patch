@@ -1,0 +1,497 @@
+diff --git a/services/trade-alerts/src/worker.ts b/services/trade-alerts/src/worker.ts
+--- a/services/trade-alerts/src/worker.ts
++++ b/services/trade-alerts/src/worker.ts
+@@ -4,19 +4,50 @@ import { createTransports } from './transports';
+ import { Bindings } from './bindings';
+ import { ChainReader, Indexer } from './chain';
+ import { Jobs } from './jobs';
++import type { PrismaClient } from '@prisma/client';
++import type { Config } from './config';
++import type { Transports } from './transports';
++
++export function workerError(stage:string,error:any){
++  const clean=(value:unknown)=>typeof value==='string'&&/^[A-Z0-9_-]{1,64}$/.test(value)?value:undefined;
++  return {service:'nst-alerts-worker',stage,code:clean(error?.code)||clean(error?.message)||'STAGE_FAILED',rpcCode:Number(error?.info?.error?.code||error?.error?.code)||undefined,method:/^eth_[a-zA-Z0-9]+$/.test(error?.payload?.method||'')?error.payload.method:undefined};
++}
++
++export function createWorkerSteps(client:PrismaClient,config:Config,indexer:Indexer|null,jobs:Jobs,bindings:Bindings,transport:Transports){
++  let telegramVerified=false;
++  const beat=async(key:string,count=0)=>{const expiresAt=new Date(Date.now()+90000);await client.rateLimit.upsert({where:{key},create:{key,count,expiresAt},update:{count,expiresAt}});};
++  return {
++    heartbeat:()=>beat('worker-process-heartbeat'),
++    sync:async()=>{const progress=config.enabled&&indexer?await indexer.tick():null;await beat('worker-sync-heartbeat',progress?.lag||0);return progress?.behind?100:5000;},
++    delivery:async()=>{if(config.enabled){await jobs.recover();await jobs.queue();for(let i=0;i<20;i++)if(!await jobs.deliverOne())break;}await beat('worker-delivery-heartbeat');return 1000;},
++    telegram:async()=>{
++      if(!telegramVerified){const me=await transport.telegram('getMe',{});if(!me.ok||!me.result?.is_bot||String(me.result.username).toLowerCase()!==config.tg.username.toLowerCase())throw Error('BOT_USERNAME_TOKEN_MISMATCH');const info=await transport.telegram('getWebhookInfo',{});if(!info.ok||info.result?.url)throw Error('DEDICATED_BOT_HAS_WEBHOOK_DO_NOT_TAKE_OVER');telegramVerified=true;}
++      const cursor=await client.chainCursor.findUnique({where:{id:'tg-offset'}});
++      const result=await transport.telegram('getUpdates',{offset:cursor?.blockNumber||0,timeout:25,allowed_updates:['message','my_chat_member']});
++      if(!result.ok)throw Object.assign(Error('TG_POLL_FAILED'),{code:`TG_${Number(result.error_code)||'POLL'}`});
++      for(const update of result.result||[]){await bindings.telegramUpdate(update);await client.chainCursor.upsert({where:{id:'tg-offset'},create:{id:'tg-offset',blockNumber:Number(update.update_id)+1,blockHash:'telegram'},update:{blockNumber:Number(update.update_id)+1}});}
++      await beat('worker-telegram-heartbeat');return 0;
++    },
++  };
++}
+ export async function startWorker(){
+   const config=loadConfig();await initializeDatabase();let stopped=false;
+   const transport=createTransports(config),bindings=new Bindings(db,config,transport);
+   const reader=config.ready?new ChainReader(db,config):null,jobs=new Jobs(db,config,transport,async id=>{if(!reader)throw Error('CHAIN_NOT_CONFIGURED');return reader.read(id);}),indexer=reader?new Indexer(db,reader,jobs):null;
+   const sleep=(ms:number)=>new Promise<void>(resolve=>{const t=setTimeout(resolve,ms);t.unref();});
+-  let telegramEnabled=false;
+-  if(config.enabled&&config.tgReady){const me=await transport.telegram('getMe',{});if(!me.ok||!me.result?.is_bot||String(me.result.username).toLowerCase()!==config.tg.username.toLowerCase())throw Error('BOT_USERNAME_TOKEN_MISMATCH');const info=await transport.telegram('getWebhookInfo',{});if(!info.ok||info.result?.url)throw Error('DEDICATED_BOT_HAS_WEBHOOK_DO_NOT_TAKE_OVER');telegramEnabled=true;}
+-  const chainLoop=async()=>{while(!stopped){try{if(config.enabled){if(indexer)await indexer.tick();await jobs.recover();await jobs.queue();for(let i=0;i<20&&!stopped;i++)if(!await jobs.deliverOne())break;}await db.rateLimit.upsert({where:{key:'worker-heartbeat'},create:{key:'worker-heartbeat',count:1,expiresAt:new Date(Date.now()+45000)},update:{expiresAt:new Date(Date.now()+45000)}});}catch{console.error('NST_ALERTS_WORKER_TICK_FAILED');}await sleep(5000);}};
+-  const telegramLoop=async()=>{while(!stopped&&telegramEnabled){try{const cursor=await db.chainCursor.findUnique({where:{id:'tg-offset'}});const result=await transport.telegram('getUpdates',{offset:cursor?.blockNumber||0,timeout:25,allowed_updates:['message','my_chat_member']});if(!result.ok)throw Error('TG_POLL_FAILED');for(const update of result.result||[]){await bindings.telegramUpdate(update);await db.chainCursor.upsert({where:{id:'tg-offset'},create:{id:'tg-offset',blockNumber:Number(update.update_id)+1,blockHash:'telegram'},update:{blockNumber:Number(update.update_id)+1}});}}catch{console.error('NST_ALERTS_TG_POLL_FAILED');await sleep(5000);}}};
++  const telegramEnabled=config.enabled&&config.tgReady;
++  const steps=createWorkerSteps(db,config,indexer,jobs,bindings,transport);
++  const loop=async(stage:string,fn:()=>Promise<number|void>,delay:number)=>{
++    let failures=0,lastReport=0;
++    while(!stopped){let wait=delay;try{const next=await fn();if(typeof next==='number')wait=next;failures=0;}
++      catch(error){failures++;wait=Math.min(30000,1000*2**Math.min(failures,5));if(!lastReport||Date.now()-lastReport>=30000){console.error(JSON.stringify({...workerError(stage,error),failures,retryMs:wait}));lastReport=Date.now();}}
++      if(!stopped)await sleep(wait);
++    }
++  };
+   const stop=()=>{stopped=true;};process.on('SIGINT',stop);process.on('SIGTERM',stop);
+   // Keep a referenced heartbeat even when unconfigured, with no outbound calls.
+   const keepAlive=setInterval(()=>{},30000);
+   console.log(JSON.stringify({service:'nst-alerts-worker',enabled:config.enabled,ready:config.ready,telegram:telegramEnabled}));
+-  await Promise.all([chainLoop(),telegramLoop()]);clearInterval(keepAlive);await db.$disconnect();reader?.destroy();
++  await Promise.all([loop('sync',steps.sync,5000),loop('delivery',steps.delivery,1000),loop('heartbeat',steps.heartbeat,10000),...(telegramEnabled?[loop('telegram',steps.telegram,0)]:[])]);clearInterval(keepAlive);await db.$disconnect();reader?.destroy();
+ }
+ if(require.main===module)startWorker().catch(()=>{console.error('NST_ALERTS_WORKER_START_FAILED');process.exitCode=1;});
+diff --git a/services/trade-alerts/src/bindings.ts b/services/trade-alerts/src/bindings.ts
+--- a/services/trade-alerts/src/bindings.ts
++++ b/services/trade-alerts/src/bindings.ts
+@@ -45,7 +45,7 @@ export class Bindings {
+     await limit(this.db, `email-cooldown:${wallet}`, 1, 60); await limit(this.db, `email-wallet:${wallet}`, 10, 3600); await limit(this.db, `email-destination:${digestCode(this.config.encryptionKey, '', email)}`, 10, 3600); await limit(this.db, `email-ip:${hash(ip)}`, 30, 3600);
+     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+     const row = await this.db.challenge.create({ data: { wallet, kind: 'email', digest: digestCode(this.config.encryptionKey, wallet, code), encrypted: seal(this.config.encryptionKey, email), expiresAt: new Date(this.now().getTime() + 600000) } });
+-    const sent = await this.transport.send('email', email, `NST 邮箱验证码：${code}。10 分钟内有效；仅用于绑定交易提醒，不涉及转账。`);
++    const sent = await this.transport.send('email', email, `NST 邮箱验证码：${code}。10 分钟内有效；仅用于绑定交易提醒，不涉及转账。`, undefined, {subject:'NST 邮箱绑定验证码'});
+     await this.db.challenge.update({where:{id:row.id},data:{data:JSON.stringify({deliveryState:sent.state,code:sent.code,providerId:sent.providerId})}});
+     if (sent.state === 'failed') throw fail(sent.code || 'EMAIL_SEND_FAILED', 503);
+     return { id: row.id, masked: maskEmail(email), expiresAt: row.expiresAt, deliveryState:sent.state };
+@@ -73,19 +73,31 @@ export class Bindings {
+   async telegramUpdate(update: any) {
+     const message = update.message;
+     if (message?.chat?.type !== 'private' || message.from?.is_bot || String(message.chat.id) !== String(message.from?.id)) return;
+-    const match = /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{43})$/.exec(message.text || ''); if (!match) return;
+-    const row = await this.db.challenge.findFirst({ where: { kind: 'telegram', digest: hash(match[1]), expiresAt: { gt: this.now() }, encrypted: '' } }); if (!row) return;
++    const text=String(message.text||'').trim(),chat=String(message.chat.id);
++    const reply=async(text:string)=>{const result=await this.transport.send('telegram',chat,text);if(result.state!=='sent')console.error(JSON.stringify({service:'nst-alerts',stage:'tg-binding-reply',state:result.state,code:result.code||'TG_REPLY_UNCONFIRMED'}));};
++    if(/^\/(start|help)(?:@[A-Za-z0-9_]+)?$/.test(text)){await reply('欢迎使用 NST 交易提醒。请先在 NST 网站「我的账户 → 交易提醒」生成专属绑定链接，再通过该链接点击 Start。若已绑定，无需重复操作。');return;}
++    const match = /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{43})$/.exec(text);
++    if(!match){if(/^\/start(?:\s|@|$)/.test(text))await reply('绑定链接无效或已过期。请返回 NST 网站重新生成绑定链接。');return;}
++    let row = await this.db.challenge.findFirst({ where: { kind: 'telegram', digest: hash(match[1]) } });
++    if(!row||row.expiresAt<=this.now()){await reply('绑定链接已过期或失效。请返回 NST 网站重新生成绑定链接。');return;}
++    if(row.encrypted){
++      if(open(this.config.encryptionKey,row.encrypted)!==chat){await reply('此链接已被使用。请返回 NST 网站生成你自己的绑定链接。');return;}
++      await reply(row.attempts>0?'此链接已完成绑定，无需重复 Start。请返回 NST 网站查看绑定状态。':'已收到你的绑定请求，无需重复 Start。请返回 NST 网站，核对账号后点击「确认绑定此 TG 账号」。');return;
++    }
+     const display = message.from.username ? `@${String(message.from.username).slice(0, 2)}***` : `TG ***${String(message.chat.id).slice(-4)}`;
+-    await this.db.challenge.updateMany({ where: { id: row.id, encrypted: '' }, data: { encrypted: seal(this.config.encryptionKey, String(message.chat.id)), data: JSON.stringify({ masked: display }) } });
++    const claimed=await this.db.challenge.updateMany({ where: { id: row.id, encrypted: '', attempts:0, expiresAt:{gt:this.now()} }, data: { encrypted: seal(this.config.encryptionKey, chat), data: JSON.stringify({ masked: display }) } });
++    if(!claimed.count){row=await this.db.challenge.findUnique({where:{id:row.id}});await reply(row?.encrypted&&open(this.config.encryptionKey,row.encrypted)===chat?'已收到你的绑定请求，请返回 NST 网站核对账号并确认绑定。':'此链接已失效或被使用，请返回 NST 网站重新生成链接。');return;}
+     // Never send a wallet address/contact link to the Telegram user.
+-    await this.transport.send('telegram', String(message.chat.id), 'NST 已收到绑定请求。请返回网站，核对账号后完成绑定；此消息不代表绑定已完成。');
++    await reply('NST 已收到绑定请求。请返回网站，核对账号后完成绑定；此消息不代表绑定已完成。');
+   }
+   async telegramPending(wallet: string, id: string) { const row = await this.db.challenge.findUnique({ where: { id } }); if (!row || row.wallet !== wallet || row.kind !== 'telegram' || row.expiresAt <= this.now()) throw fail('TG_LINK_EXPIRED'); return { received: !!row.encrypted, masked: row.encrypted ? JSON.parse(row.data).masked : null }; }
+   async telegramConfirm(wallet: string, id: string) {
+     const row = await this.db.challenge.findUnique({ where: { id } });
+     if (!row || row.wallet !== wallet || row.kind !== 'telegram' || !row.encrypted || row.expiresAt <= this.now()) throw fail('TG_CONFIRM_INVALID');
++    if(row.attempts>0)throw fail('TG_REPLAY');
+     await this.db.$transaction(async tx => {
+-      const used = await tx.challenge.deleteMany({ where: { id, wallet } }); if (used.count !== 1) throw fail('TG_REPLAY');
++      // Retain a consumed marker until expiry so repeated Start has a useful reply.
++      const used = await tx.challenge.updateMany({ where: { id, wallet, attempts:0, expiresAt:{gt:this.now()} }, data:{attempts:1} }); if (used.count !== 1) throw fail('TG_REPLAY');
+       await tx.channel.upsert({ where: { wallet_kind: { wallet, kind: 'telegram' } }, create: { wallet, kind: 'telegram', encrypted: row.encrypted, masked: JSON.parse(row.data).masked }, update: { encrypted: row.encrypted, masked: JSON.parse(row.data).masked, state: 'active', version: { increment: 1 }, verifiedAt: this.now() } });
+       await tx.wallet.update({ where: { address: wallet }, data: { version: { increment: 1 } } });
+     }); return this.status(wallet);
+diff --git a/services/trade-alerts/src/transports.ts b/services/trade-alerts/src/transports.ts
+--- a/services/trade-alerts/src/transports.ts
++++ b/services/trade-alerts/src/transports.ts
+@@ -1,7 +1,7 @@
+ import nodemailer from 'nodemailer';
+ import type { Config } from './config';
+ export type Delivery = { state: 'sent' | 'failed' | 'unknown'; code?: string; providerId?: string; permanent?: boolean; invalidChannel?: boolean; retryAfter?: number };
+-export interface Transports { send(kind: string, destination: string, text: string, link?: string): Promise<Delivery>; telegram(method: string, body: object): Promise<any> }
++export interface Transports { send(kind: string, destination: string, text: string, link?: string, options?:{subject?:string}): Promise<Delivery>; telegram(method: string, body: object): Promise<any> }
+ export function createTransports(config: Config): Transports {
+   const smtp = config.emailReady ? nodemailer.createTransport({ host: config.smtp.host, port: config.smtp.port, secure: config.smtp.secure, requireTLS: !config.smtp.secure, auth: { user: config.smtp.user, pass: config.smtp.password }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000, logger: false, debug: false }) : null;
+   const telegram = async (method: string, body: object) => {
+@@ -9,11 +9,11 @@ export function createTransports(config: Config): Transports {
+     const response = await fetch(`https://api.telegram.org/bot${config.tg.token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(method === 'getUpdates' ? 35000 : 10000) });
+     const text = await response.text(); if (text.length > 1024 * 1024) throw Error('TG_RESPONSE_TOO_LARGE'); return JSON.parse(text);
+   };
+-  return { telegram, async send(kind, destination, text, link) {
++  return { telegram, async send(kind, destination, text, link, options) {
+     if (kind === 'email') {
+       if (!smtp) return { state: 'failed', code: 'SMTP_NOT_CONFIGURED', permanent: true };
+       try {
+-        const result = await smtp.sendMail({ from: config.smtp.from, to: destination, subject: 'NST 交易提醒', text: text + (link ? `\n打开订单处理：${link}` : '') });
++        const result = await smtp.sendMail({ from: config.smtp.from, to: destination, subject: options?.subject || 'NST 交易提醒', text: text + (link ? `\n打开订单处理：${link}` : '') });
+         return result.accepted?.some((x: any) => String(typeof x === 'string' ? x : x.address).toLowerCase() === destination.toLowerCase()) ? { state: 'sent', providerId: result.messageId } : { state: 'failed', code: 'SMTP_RECIPIENT_REJECTED', permanent: true, invalidChannel: true };
+       } catch (error: any) {
+         if (['ETIMEDOUT', 'ECONNRESET', 'ESOCKET', 'ECONNECTION'].includes(error.code)) return { state: 'unknown', code: 'SMTP_ACK_UNKNOWN' };
+diff --git a/services/trade-alerts/src/chain.ts b/services/trade-alerts/src/chain.ts
+--- a/services/trade-alerts/src/chain.ts
++++ b/services/trade-alerts/src/chain.ts
+@@ -6,14 +6,22 @@ import type { Snapshot } from './domain';
+ import abi from './generated/abi.json';
+ import { hash } from './crypto';
+ const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
++const permits=new Map<string,{tail:Promise<void>;next:number}>();
++export class PacedRpcProvider extends JsonRpcProvider {
++  constructor(request:FetchRequest,chainId:number,private endpoint:string,private intervalMs:number){super(request,chainId,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});}
++  async send(method:string,params:Array<any>|Record<string,any>):Promise<any>{
++    if(this.intervalMs>0){let channel=permits.get(this.endpoint);if(!channel){channel={tail:Promise.resolve(),next:0};permits.set(this.endpoint,channel);}const shared=channel;const permit=shared.tail.then(async()=>{const delay=shared.next-Date.now();if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));shared.next=Date.now()+this.intervalMs;});shared.tail=permit.catch(()=>{});await permit;}
++    return super.send(method,params);
++  }
++}
+ export class ChainReader {
+   provider:JsonRpcProvider;stateProvider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;
+   constructor(public db:PrismaClient,public config:Config){
+     const request=new FetchRequest(config.chain.rpc);request.timeout=10000;
+     request.setThrottleParams({maxAttempts:2,slotInterval:1000});
+     // Public endpoints may reject JSON-RPC batches even when individual methods work.
+-    this.provider=new JsonRpcProvider(request,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});
+-    if(config.chain.stateRpc&&config.chain.stateRpc!==config.chain.rpc){const state=new FetchRequest(config.chain.stateRpc);state.timeout=10000;state.setThrottleParams({maxAttempts:2,slotInterval:1000});this.stateProvider=new JsonRpcProvider(state,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});}else this.stateProvider=this.provider;
++    this.provider=new PacedRpcProvider(request,config.chain.id,config.chain.rpc,config.chain.intervalMs||0);
++    if(config.chain.stateRpc&&config.chain.stateRpc!==config.chain.rpc){const state=new FetchRequest(config.chain.stateRpc);state.timeout=10000;state.setThrottleParams({maxAttempts:2,slotInterval:1000});this.stateProvider=new PacedRpcProvider(state,config.chain.id,config.chain.stateRpc,config.chain.intervalMs||0);}else this.stateProvider=this.provider;
+     this.core=new Contract(config.chain.core,abi.core,this.stateProvider);this.feed=new Contract(config.chain.feed,abi.feed,this.stateProvider);
+     this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.stateProvider):null;
+   }
+@@ -32,8 +40,9 @@ export class ChainReader {
+     const cancelledQuotes=Array.from(quotes).filter((q:any)=>Number(q.status)===4).map((q:any)=>({quoteId:Number(q.quoteId),wallet:String(q.seller).toLowerCase()}));
+     const acceptedQuoteId=Math.max(0,...Array.from(quotes).filter((q:any)=>Number(q.status)===1).map((q:any)=>Number(q.quoteId)));
+     let risk:any=null;if(this.risk)risk=await this.risk.getMarginRiskSnapshot(orderId,false,overrides); // never silently claim normal on risk read failure
+-    let feedCycle=prior?.price===String(order.lastFeedPrice)?prior.feedCycle:'';
+-    if([4,5,6,7].includes(Number(order.status))){
++    const unchangedPrice=prior?.price===String(order.lastFeedPrice);
++    let feedCycle=unchangedPrice?prior?.feedCycle||'':'';
++    if([4,5,6,7].includes(Number(order.status))&&!unchangedPrice){
+       const ids=await this.feed.getOrderFeedRequests(orderId,overrides);
+       for(const requestId of Array.from(ids).slice(-20).reverse()){
+         const request=await this.feed.getFeedRequest(requestId,overrides);
+@@ -58,7 +67,7 @@ export class ChainReader {
+       finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
+     }
+     const startedAt=Number(order.matchedAt||order.createdAt||block.timestamp);
+-    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height} as Snapshot;
++    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
+   }
+   async readWindows(orderId:number,height:number){
+     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+@@ -72,7 +81,7 @@ export class ChainReader {
+   }
+ }
+ export class Indexer {
+-  bootPosition=1;bootFingerprint='';
++  bootPosition=0;bootFingerprint='';bootIds:number[]=[];
+   reconcileCursor='';
+   constructor(public db:PrismaClient,public reader:ChainReader,public jobs:Jobs){}
+   async tick(){
+@@ -108,20 +117,28 @@ export class Indexer {
+       for(const group of groups.values()){const snapshot=await this.reader.read(group.orderId,group.block);if(group.exerciseRequested)snapshot.exerciseRequested=true;if(group.feedProof&&group.feedProof.price===snapshot.price){snapshot.feedCycle=group.feedProof.cycle;snapshot.feedVerified=true;}if(group.outcomes.length)snapshot.outcomes=group.outcomes.map(o=>`${o.label}：买方 ${formatUnits(o.buyer,snapshot.decimals)} USDT，卖方 ${formatUnits(o.seller,snapshot.decimals)} USDT；不等同于当前钱包到账`).join('；');await this.jobs.record(snapshot,`${cursorId}:${hash(group.ids.join('|'))}`,group.hash);}
+       const block=await provider.getBlock(to);if(!block?.hash)throw Error('CHAIN_BLOCK_UNAVAILABLE');await this.db.chainCursor.upsert({where:{id:cursorId},create:{id:cursorId,blockNumber:to,blockHash:block.hash},update:{blockNumber:to,blockHash:block.hash}});
+     }
+-    await this.bootstrap(height);
+-    await this.reconcile(height);
++    // Current-state bootstrap/reconciliation belongs after ordered historic replay.
++    // Repeating its full read set in every catchup batch exhausts public RPC quotas.
++    if(to>=height){await this.bootstrap(height);await this.reconcile(height);}
++    return {scannedTo:from<=to?to:cursor?.blockNumber??height,finalizedBlock:height,behind:to<height,lag:Math.max(0,height-(from<=to?to:cursor?.blockNumber??height))};
+   }
+   async reconcile(height:number){
+-    const rows=await this.db.orderSnapshot.findMany({where:{id:{gt:this.reconcileCursor}},orderBy:{id:'asc'},take:10});this.reconcileCursor=rows.at(-1)?.id||'';
+-    for(const row of rows){const before=JSON.parse(row.data) as Snapshot;if(![2,3,4,5,6,7].includes(before.status))continue;const next=await this.reader.read(row.orderId,height);const stable=(s:Snapshot)=>json({...s,blockNumber:0,feedVerified:false,outcomes:'实际资金情况待核验'});if(stable(next)===stable(before))continue;const block=await this.reader.provider.getBlock(height);await this.jobs.record(next,`${next.id}:state:${hash(stable(next))}`,block!.hash!);}
++    const rows=await this.db.orderSnapshot.findMany({where:{id:{gt:this.reconcileCursor}},orderBy:{id:'asc'},take:2});this.reconcileCursor=rows.at(-1)?.id||'';
++    for(const row of rows){const before=JSON.parse(row.data) as Snapshot;if(![2,3,4,5,6,7].includes(before.status))continue;const next=await this.reader.read(row.orderId,height);const stable=(s:Snapshot)=>json({...s,blockNumber:0,observedAt:0,feedVerified:false,outcomes:'实际资金情况待核验'});if(stable(next)===stable(before))continue;const block=await this.reader.provider.getBlock(height);await this.jobs.record(next,`${next.id}:state:${hash(stable(next))}`,block!.hash!);}
+   }
+   async bootstrap(height:number){
+     const channels=await this.db.channel.findMany({where:{state:'active'},select:{wallet:true,version:true}});if(!channels.length)return;
+-    const fingerprint=hash(json(channels));if(fingerprint!==this.bootFingerprint){this.bootFingerprint=fingerprint;this.bootPosition=1;}
+-    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.stateProvider||this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));
+-    for(let i=0;i<10&&this.bootPosition<end;i++,this.bootPosition++){
+-      const raw=await this.reader.core.getOrder(this.bootPosition,{blockTag:height});if(!wallets.has(String(raw.buyer).toLowerCase())&&!wallets.has(String(raw.seller).toLowerCase()))continue;
+-      const snapshot=await this.reader.read(this.bootPosition,height);if(![2,4,5].includes(snapshot.status))continue;
++    const fingerprint=hash(json(channels)),wallets=new Set(channels.map(c=>c.wallet));
++    if(fingerprint!==this.bootFingerprint){
++      const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.stateProvider||this.reader.provider);
++      const ids=new Set<number>();for(const wallet of wallets){for(const list of await Promise.all([book.getBuyerOrders(wallet,{blockTag:height}),book.getSellerOrders(wallet,{blockTag:height})]))for(const id of list)ids.add(Number(id));}
++      this.bootIds=[...ids].sort((a,b)=>a-b);this.bootPosition=0;this.bootFingerprint=fingerprint;
++    }
++    let fullReads=0;
++    for(let i=0;i<10&&fullReads<2&&this.bootPosition<this.bootIds.length;i++,this.bootPosition++){
++      const raw=await this.reader.core.getOrder(this.bootIds[this.bootPosition],{blockTag:height});if(![2,4,5].includes(Number(raw.status)))continue;
++      fullReads++;
++      const snapshot=await this.reader.read(this.bootIds[this.bootPosition],height);if(!wallets.has(snapshot.buyer)&&!wallets.has(snapshot.seller)||![2,4,5].includes(snapshot.status))continue;
+       const block=await this.reader.provider.getBlock(height);await this.jobs.record(snapshot,`${snapshot.id}:bootstrap:${snapshot.initialCycle}:${snapshot.marginDeadline}:${snapshot.status}`,block!.hash!,true);
+     }
+   }
+diff --git a/services/trade-alerts/src/config.ts b/services/trade-alerts/src/config.ts
+--- a/services/trade-alerts/src/config.ts
++++ b/services/trade-alerts/src/config.ts
+@@ -10,13 +10,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
+   const tg = { token: env.TG_BOT_TOKEN || '', username: env.TG_BOT_USERNAME || '' };
+   const encryptionKey = env.CONTACT_ENCRYPTION_KEY || '';
+   const signingKey = (env.ATTESTATION_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+-  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', stateRpc: env.ALERTS_STATE_RPC_URL || env.ALERTS_RPC_URL || '', core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };
++  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', stateRpc: env.ALERTS_STATE_RPC_URL || env.ALERTS_RPC_URL || '', intervalMs:Number(env.ALERTS_RPC_INTERVAL_MS||0), core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };
+   let cryptoReady = false;
+   try { const key = crypto.createPrivateKey(signingKey); cryptoReady = /^[0-9a-f]{64}$/i.test(encryptionKey) && key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1'; } catch {}
+   const emailReady = !!(smtp.host && smtp.user && smtp.password && smtp.from);
+   const tgReady = !!(tg.token && /^[A-Za-z0-9_]+bot$/i.test(tg.username));
+   const chainReady = chain.id === 97 && !!chain.rpc && [chain.core, chain.settlement, chain.feed].every(isAddress) && chain.startBlock !== null && Number.isSafeInteger(chain.startBlock) && chain.startBlock >= 0;
+-  if (chain.confirmations < 3 || !Number.isInteger(chain.confirmations) || chain.batch < 1 || chain.batch > 1000) throw Error('INVALID_CHAIN_SCAN_CONFIG');
++  if (chain.confirmations < 3 || !Number.isInteger(chain.confirmations) || !Number.isInteger(chain.batch) || chain.batch < 1 || chain.batch > 50000) throw Error('INVALID_CHAIN_SCAN_CONFIG');
++  if(!Number.isInteger(chain.intervalMs)||chain.intervalMs<0||chain.intervalMs>10000)throw Error('INVALID_RPC_INTERVAL');
+   const ready = cryptoReady && chainReady && (emailReady || tgReady) && web.startsWith('https://');
+   if (yes('ALERTS_BINDING_REQUIRED') && !(yes('ALERTS_ENABLED') && yes('ALERTS_LIVE_ACCEPTANCE_CONFIRMED') && ready)) throw Error('MANDATORY_BINDING_REQUIRES_REAL_ACCEPTANCE_AND_READY_CONFIG');
+   return { enabled: yes('ALERTS_ENABLED'), required: yes('ALERTS_BINDING_REQUIRED'), ready, cryptoReady, emailReady, tgReady, smtp, tg, encryptionKey, signingKey, chain, web, host: env.HOST || '127.0.0.1', port: Number(env.PORT || 3012), origins: (env.ALLOWED_ORIGINS || new URL(web).origin).split(',').map(x => x.trim()) };
+diff --git a/services/trade-alerts/src/api.ts b/services/trade-alerts/src/api.ts
+--- a/services/trade-alerts/src/api.ts
++++ b/services/trade-alerts/src/api.ts
+@@ -16,7 +16,12 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports
+   // Express auth wrapper explicitly advances only after successful authentication.
+   const protectedRoute=(fn:(wallet:string,req:Request,res:Response)=>Promise<any>)=>route(async(req,res)=>{const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];if(!token)throw Object.assign(Error('AUTH_REQUIRED'),{status:401});const wallet=await bindings.authenticate(token);await limit(client,`api:${wallet}`,300,60);return fn(wallet,req,res);});
+   app.get('/health',route(async(_req,res)=>{await client.$queryRaw`SELECT 1`;res.json({status:'ok',enabled:config.enabled,required:config.required,ready:config.ready});}));
+-  app.get('/v1/policy',route(async(_req,res)=>{const heartbeat=await client.rateLimit.findUnique({where:{key:'worker-heartbeat'}});res.json({enabled:config.enabled,required:config.required,ready:config.ready,emailReady:config.emailReady&&config.cryptoReady,telegramReady:config.tgReady&&config.cryptoReady,botUsername:config.tgReady?config.tg.username:null,workerHealthy:!!heartbeat&&heartbeat.expiresAt>new Date(),publicJwk:config.cryptoReady?publicJwk(config.signingKey):null});}));
++  app.get('/v1/policy',route(async(_req,res)=>{
++    const keys=['worker-heartbeat','worker-process-heartbeat','worker-sync-heartbeat','worker-delivery-heartbeat','worker-telegram-heartbeat'],rows=await client.rateLimit.findMany({where:{key:{in:keys}}}),beats=new Map(rows.map(r=>[r.key,r]));
++    const alive=(key:string)=>!!beats.get(key)&&beats.get(key)!.expiresAt>new Date(),modern=beats.has('worker-process-heartbeat');
++    const chainHealthy=alive('worker-sync-heartbeat')&&beats.get('worker-sync-heartbeat')!.count===0,deliveryHealthy=alive('worker-delivery-heartbeat'),telegramHealthy=!config.tgReady||alive('worker-telegram-heartbeat');
++    res.json({enabled:config.enabled,required:config.required,ready:config.ready,emailReady:config.emailReady&&config.cryptoReady,telegramReady:config.tgReady&&config.cryptoReady,botUsername:config.tgReady?config.tg.username:null,workerHealthy:modern?alive('worker-process-heartbeat')&&chainHealthy&&deliveryHealthy&&telegramHealthy:alive('worker-heartbeat'),chainHealthy,deliveryHealthy,telegramHealthy,syncLagBlocks:beats.get('worker-sync-heartbeat')?.count??null,publicJwk:config.cryptoReady?publicJwk(config.signingKey):null});
++  }));
+   app.post('/v1/auth/challenge',route(async(req,res)=>{res.json(await bindings.authChallenge(String(req.body.address||''),req.ip||''));}));
+   app.post('/v1/auth/verify',route(async(req,res)=>{await limit(client,`login:${hash(req.ip||'')}`,60,3600);res.json(await bindings.login(String(req.body.id||''),String(req.body.message||''),String(req.body.signature||'')));}));
+   app.post('/v1/auth/logout',protectedRoute(async(_wallet,req,res)=>{await client.session.deleteMany({where:{digest:hash(req.headers.authorization!.slice(7))}});res.json({success:true});}));
+diff --git a/services/trade-alerts/README.md b/services/trade-alerts/README.md
+--- a/services/trade-alerts/README.md
++++ b/services/trade-alerts/README.md
+@@ -55,7 +55,17 @@ Worker 独立于浏览器。事件 / 快照 / 待办同事务落库，Outbox 唯
+ 
+ `sent` 只表示供应商确认，`unknown` 表示可能已发送但回执中断，不自动重发。明确临时失败按 30 / 120 / 300 / 900 秒退避；过期或已处理任务停止。进程在外发后崩溃恢复为 unknown；外发前崩溃才重排。两种渠道独立，不因单边故障阻塞交易。
+ 
+-监控 `/health`、`/v1/policy` 的 workerHealthy、游标落后和 Outbox 的失败 / unknown / 租约。日志仅记录服务阶段错误码。开启强制门槛前必须演练 API 故障：有效五分钟证明可继续新交易，已失效或无证明仅暂停新交易；确认价格、补款、行权、取消和结算始终放行。
++监控 `/health`、`/v1/policy` 的 workerHealthy、chainHealthy、deliveryHealthy、telegramHealthy、syncLagBlocks 和 Outbox 的失败 / unknown / 租约。Worker 的同步、发送、TG 长轮询和进程心跳独立运行；任一阶段失败不阻塞其他阶段，也不据此虚报全链路健康。阶段心跳 90 秒有效，同步未追平时 chainHealthy 为 false。错误日志只记录阶段、受限错误码、RPC 方法及重试间隔，不输出请求 URL、联系人、令牌或异常全文。失败按 2、4、8、16、30 秒退避，同一阶段最多每 30 秒输出一次错误。
++
++补扫仍从持久化游标的下一块开始，逐段核对链上区块并提交。`ALERTS_BLOCK_BATCH` 范围为 1–50000，默认 100；仅在实际验证节点支持后提高。`ALERTS_RPC_INTERVAL_MS` 控制同一进程内同端点读请求的最小间隔，默认 0，公共节点按实测限额设置（本次测试配置 1000 毫秒）。存在积压时批次之间等待 100 毫秒，追平后每 5 秒扫描；历史重放期间不重复运行当前状态的全订单初始化/核对，发送前仍独立重读当前链上状态。不重置游标，不跳过报错区间，不把未确认状态当作成功。同步可用节点是运行条件，进程存活不等同于同步已恢复。
++
++TG 普通 Start/help、无效或过期链接、重复 Start 均给出说明；同一链接首次领取的私聊账号不得被覆盖。确认后保留消费标记以解释重复 Start，仍由钱包会话最终确认，重复确认被拒。网站生成链接后每 2 秒检测账号，短暂故障后 5 秒重试；收到账号、到期或认证失效后停止，隐藏标签页暂停请求，切换钱包/链接或卸载后丢弃旧响应。自动检测不会签名或自动完成绑定。
++
++初始化通过 OrderBook 的买方/卖方钱包订单索引恢复当前有效待办，合并去重后分页读取；不再对全网每一个订单逐条读取。每轮最多检查 10 个索引 ID、读取 2 个完整活动状态，已结束订单只读基础状态；周期核对每轮最多 2 个快照，避免单轮占用过久。绑定版本变化时重新加载该钱包集合；初始化失败不提前标记完成，新链事件仍通过顺序游标重放处理。
++
++Gmail SMTP 配置保持不变；绑定邮件主题为“NST 邮箱绑定验证码”，业务邮件仍为“NST 交易提醒”。主题区分不保证邮件进入收件箱。
++
++开启强制门槛前必须演练 API 故障：有效五分钟证明可继续新交易，已失效或无证明仅暂停新交易；确认价格、补款、行权、取消和结算始终放行。
+ 
+ 默认未知标的币种显示 `--`；A 股按交易所元数据显示 CNY。金额只使用相关链上记录，不将池内结算记为钱包到账。旧订单无确认期限则不添加期限或催办。
+ 
+diff --git a/services/trade-alerts/.env.example b/services/trade-alerts/.env.example
+--- a/services/trade-alerts/.env.example
++++ b/services/trade-alerts/.env.example
+@@ -29,4 +29,7 @@ ALERTS_VOLUME_ADDRESS=
+ ALERTS_MARGIN_READER_ADDRESS=
+ ALERTS_START_BLOCK=
+ ALERTS_CONFIRMATIONS=3
++# 1..50000; increase only after historical log/state reads are verified for the RPC.
+ ALERTS_BLOCK_BATCH=100
++# Minimum spacing between read requests to the same endpoint; shared per process.
++ALERTS_RPC_INTERVAL_MS=0
+diff --git a/services/trade-alerts/test/service.test.cjs b/services/trade-alerts/test/service.test.cjs
+--- a/services/trade-alerts/test/service.test.cjs
++++ b/services/trade-alerts/test/service.test.cjs
+@@ -46,3 +46,13 @@ test('TG unknown result does not suppress the successful email channel reminder'
+ test('late initial send is urgent and does not immediately send a second reminder',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const now=Math.floor(clock.getTime()/1000),s=snapshot(buyer,seller,{startedAt:now-1000,initialDeadline:now+100}),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'urgent-once','block');await jobs.queue();const before=sends.length;while(await jobs.deliverOne()){}assert.ok(sends.slice(before).some(x=>x.text.includes('紧急提醒')));jobs.queueCursor='';await jobs.queue();const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});assert.equal(await db.outbox.count({where:{taskId:task.id}}),1);});
+ test('reorg recovery resumes only cancelled never-dispatched work',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'unsent-reorg','old');await jobs.queue();await db.chainEvent.update({where:{id:'unsent-reorg'},data:{canonical:false}});await db.task.updateMany({where:{sourceEventId:'unsent-reorg'},data:{state:'orphaned'}});while(await jobs.deliverOne()){}const before=sends.length;await jobs.record(s,'unsent-reorg','new');while(await jobs.deliverOne()){}assert.equal(sends.length-before,1);});
+ test('real NST 18-decimal underlying prices are not rendered at token-cent scale',()=>{const s=snapshot(wallet(),wallet(),{price:parseEther('7.21').toString(),strike:parseEther('6.80').toString(),status:2});assert.equal(deriveIntents(null,s,'https://nst.test','price-test')[0].payload.price,'6.8 CNY');const updated={...s,status:4,feedVerified:true,feedCycle:'normal:1824'};assert.equal(deriveIntents(s,updated,'https://nst.test','price-test').find(x=>x.kind==='feed').payload.price,'7.21 CNY');});
++
++const startMessage=(token,chat=12345)=>({message:{chat:{type:'private',id:chat},from:{id:chat,username:'Example'},text:token?'/start '+token:'/start'}});
++test('plain Start/help give binding guidance without silently consuming or binding a wallet',async()=>{const b=bindings(),before=await db.channel.count();await b.telegramUpdate(startMessage());assert.match(sends.at(-1).text,/生成专属绑定链接/);await b.telegramUpdate({message:{...startMessage().message,text:'/help'}});assert.match(sends.at(-1).text,/无需重复操作/);assert.equal(await db.channel.count(),before);});
++test('repeated Start replies clearly, preserves first chat, and still needs website confirmation',async()=>{const address=await owner(),b=bindings(),link=await b.telegramStart(address),token=new URL(link.url).searchParams.get('start');await b.telegramUpdate(startMessage(token));const original=(await db.challenge.findUnique({where:{id:link.id}})).encrypted;await b.telegramUpdate(startMessage(token));assert.match(sends.at(-1).text,/无需重复 Start/);assert.equal((await b.telegramPending(address,link.id)).received,true);assert.equal((await b.status(address)).ready,false);assert.equal((await db.challenge.findUnique({where:{id:link.id}})).encrypted,original);await b.telegramConfirm(address,link.id);await b.telegramUpdate(startMessage(token));assert.match(sends.at(-1).text,/已完成绑定/);await assert.rejects(b.telegramConfirm(address,link.id),/TG_REPLAY/);assert.equal((await b.status(address)).channels.filter(c=>c.kind==='telegram').length,1);});
++test('expired/malformed/unknown binding links explain regeneration without leaking tokens or wallets',async()=>{const address=await owner(),b=bindings(),link=await b.telegramStart(address),token=new URL(link.url).searchParams.get('start');await db.challenge.update({where:{id:link.id},data:{expiresAt:new Date(0)}});for(const value of[token,'bad-token','A'.repeat(43)]){await b.telegramUpdate(startMessage(value));assert.match(sends.at(-1).text,/过期|失效/);assert.ok(!sends.at(-1).text.includes(address));assert.ok(!sends.at(-1).text.includes(value));}assert.equal((await b.status(address)).ready,false);});
++test('forwarded or concurrent Start cannot overwrite the chat that first claimed the link',async()=>{const address=await owner(),b=bindings(),link=await b.telegramStart(address),token=new URL(link.url).searchParams.get('start');await Promise.all([b.telegramUpdate(startMessage(token,12345)),b.telegramUpdate(startMessage(token,23456))]);const row=await db.challenge.findUnique({where:{id:link.id}}),chat=open(key,row.encrypted);assert.ok(['12345','23456'].includes(chat));await b.telegramUpdate(startMessage(token,chat==='12345'?23456:12345));assert.match(sends.at(-1).text,/已被使用/);assert.equal(open(key,(await db.challenge.findUnique({where:{id:link.id}})).encrypted),chat);});
++test('lost TG reply does not hide the received binding request from website polling',async()=>{const address=await owner(),b=new Bindings(db,config,{...transport,send:async()=>({state:'unknown',code:'TG_ACK_UNKNOWN'})},time),link=await b.telegramStart(address);await b.telegramUpdate(startMessage(new URL(link.url).searchParams.get('start')));assert.equal((await b.telegramPending(address,link.id)).received,true);assert.equal((await b.status(address)).ready,false);});
++test('email binding explicitly selects the OTP subject instead of inferring it from message content',async()=>{const address=await owner();let subject;const b=new Bindings(db,config,{...transport,send:async(_kind,_to,_text,_link,options)=>{subject=options?.subject;return{state:'sent'};}},time);await b.emailStart(address,'subject@example.test','subject-ip');assert.equal(subject,'NST 邮箱绑定验证码');});
++test('historic catchup does not send old completed results to channels bound after the actual event',async()=>{const buyer=await owner(),seller=await owner();await channel(buyer);await channel(seller);const s=snapshot(buyer,seller,{status:10,observedAt:Math.floor(clock.getTime()/1000)-86400}),j=new Jobs(db,config,transport,async()=>s,time);await j.record(s,'historic-cancellation','hash');await j.queue();assert.equal(await db.task.count({where:{snapshotId:s.id}}),2);assert.equal(await db.outbox.count(),0);});
++test('single-channel tests never fan out to another bound channel on later queue passes',async()=>{const address=await owner();await channel(address,'email');await channel(address,'telegram');const j=new Jobs(db,config,transport,async()=>{throw Error('TEST_NEVER_READS_CHAIN');},time),email=await j.test(address,'email');await j.queue();await j.queue();let rows=await db.outbox.findMany({where:{taskId:email.id}});assert.equal(rows.length,1);assert.equal((await db.channel.findUnique({where:{id:rows[0].channelId}})).kind,'email');const tg=await j.test(address,'telegram');await j.queue();rows=await db.outbox.findMany({where:{taskId:tg.id}});assert.equal(rows.length,1);assert.equal((await db.channel.findUnique({where:{id:rows[0].channelId}})).kind,'telegram');});
+diff --git a/services/trade-alerts/test/transports.test.cjs b/services/trade-alerts/test/transports.test.cjs
+--- a/services/trade-alerts/test/transports.test.cjs
++++ b/services/trade-alerts/test/transports.test.cjs
+@@ -6,3 +6,4 @@ test('SMTP explicit temporary rejection is retryable, authentication rejection d
+ test('TG successful API reply requires message_id; request loss remains unknown',async()=>{const original=global.fetch;try{global.fetch=async()=>({text:async()=>JSON.stringify({ok:true,result:{message_id:123}})});assert.equal((await createTransports(config).send('telegram','123','test')).providerId,'123');global.fetch=async()=>{throw Error('private endpoint token')};const result=await createTransports(config).send('telegram','123','test');assert.equal(result.state,'unknown');assert.ok(!JSON.stringify(result).includes('private'));}finally{global.fetch=original;}});
+ test('TG respects explicit rate-limit delay and marks blocked recipient invalid',async()=>{const original=global.fetch;try{global.fetch=async()=>({text:async()=>JSON.stringify({ok:false,error_code:429,parameters:{retry_after:45}})});const limited=await createTransports(config).send('telegram','123','test');assert.equal(limited.retryAfter,45);assert.equal(limited.permanent,false);global.fetch=async()=>({text:async()=>JSON.stringify({ok:false,error_code:403})});assert.equal((await createTransports(config).send('telegram','123','test')).invalidChannel,true);}finally{global.fetch=original;}});
+ test('unconfigured channels fail explicitly without attempting provider I/O',async()=>{const transport=createTransports(loadConfig({}));assert.equal((await transport.send('email','test@example.test','test')).code,'SMTP_NOT_CONFIGURED');assert.equal((await transport.send('telegram','123','test')).code,'TG_NOT_CONFIGURED');});
++test('OTP mail subject is distinct while ordinary alerts retain the existing subject',async()=>{const original=nodemailer.createTransport,subjects=[];try{nodemailer.createTransport=()=>({sendMail:async mail=>{subjects.push(mail.subject);return{accepted:['owner@example.test'],messageId:'ack'};}});const t=createTransports(config);await t.send('email','owner@example.test','OTP',undefined,{subject:'NST 邮箱绑定验证码'});await t.send('email','owner@example.test','order');assert.deepEqual(subjects,['NST 邮箱绑定验证码','NST 交易提醒']);}finally{nodemailer.createTransport=original;}});
+diff --git a/services/trade-alerts/test/indexer.test.cjs b/services/trade-alerts/test/indexer.test.cjs
+--- a/services/trade-alerts/test/indexer.test.cjs
++++ b/services/trade-alerts/test/indexer.test.cjs
+@@ -14,4 +14,10 @@ test('legacy missing deadline view is distinct from transient failure on support
+ test('RPC requests have bounded timeout and do not require unsupported JSON-RPC batching',()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://rpc.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),reader=new ChainReader(db,c);try{assert.equal(reader.provider._getConnection().timeout,10000);assert.equal(reader.provider._getOption('batchMaxCount'),1);}finally{reader.provider.destroy();}});
+ test('split RPCs use the lower confirmed height and reject mismatched chain identity',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{assert.notEqual(r.provider,r.stateProvider);assert.equal(r.core.runner,r.stateProvider);r.provider.getBlockNumber=async()=>100;r.stateProvider.getBlockNumber=async()=>98;assert.equal(await r.finalizedBlock(),95);r.provider.send=async()=>97;r.stateProvider.send=async()=>56;await assert.rejects(r.read(1,95),/RPC_CHAIN_MISMATCH/);}finally{r.destroy();}});
+ test('split RPC state is accepted only when both providers agree on the exact block hash',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{r.provider.send=async()=>97;r.stateProvider.send=async()=>97;r.provider.getBlock=async()=>({hash:'canonical-A'});r.stateProvider.getBlock=async()=>({hash:'fork-B'});r.core={getOrder:async()=>({})};await assert.rejects(r.read(1,95),/RPC_BLOCK_MISMATCH/);}finally{r.destroy();}});
+-test('bootstrap OrderBook reads also use the state RPC rather than the log-only provider',async()=>{await db.channel.create({data:{wallet:addr(778),kind:'email',encrypted:'test-only',masked:'test'}});let calls=0;const reader={config:loadConfig({}),core:{orderBook:async()=>addr(779)},provider:{call:async()=>{throw Error('WRONG_LOG_PROVIDER')}},stateProvider:{call:async()=>{calls++;return new Interface(abi.book).encodeFunctionResult('nextOrderId',[1n]);}}};await new Indexer(db,reader,{}).bootstrap(100);assert.equal(calls,1);});
++test('bootstrap OrderBook reads also use the state RPC rather than the log-only provider',async()=>{await db.channel.create({data:{wallet:addr(778),kind:'email',encrypted:'test-only',masked:'test'}});let calls=0;const reader={config:loadConfig({}),core:{orderBook:async()=>addr(779)},provider:{call:async()=>{throw Error('WRONG_LOG_PROVIDER')}},stateProvider:{call:async tx=>{calls++;const i=new Interface(abi.book),f=i.parseTransaction({data:tx.data});return i.encodeFunctionResult(f.name,[[]]);}}};await new Indexer(db,reader,{}).bootstrap(100);assert.equal(calls,2);});
++test('catchup reports verified progress and lag without jumping the existing cursor',async()=>{const f=fixture(8);f.indexer.reader.finalizedBlock=async()=>350;f.indexer.reader.config.chain.batch=100;const a=await f.indexer.tick();assert.deepEqual(a,{scannedTo:199,finalizedBlock:350,behind:true,lag:151});const b=await f.indexer.tick();assert.equal(b.scannedTo,299);assert.equal(b.lag,51);const c=await f.indexer.tick();assert.equal(c.scannedTo,350);assert.equal(c.behind,false);assert.equal(c.lag,0);});
++test('catchup range is configurable but bounded to the verified provider limit',()=>{assert.equal(loadConfig({ALERTS_BLOCK_BATCH:'50000'}).chain.batch,50000);assert.throws(()=>loadConfig({ALERTS_BLOCK_BATCH:'50001'}),/INVALID_CHAIN_SCAN_CONFIG/);assert.throws(()=>loadConfig({ALERTS_BLOCK_BATCH:'1.5'}),/INVALID_CHAIN_SCAN_CONFIG/);});
++test('historical catchup does not repeat bootstrap/reconciliation until the cursor reaches confirmed head',async()=>{const f=fixture(9),calls=[];f.indexer.reader.finalizedBlock=async()=>250;f.indexer.bootstrap=async()=>calls.push('bootstrap');f.indexer.reconcile=async()=>calls.push('reconcile');await f.indexer.tick();assert.deepEqual(calls,[]);await f.indexer.tick();assert.deepEqual(calls,['bootstrap','reconcile']);});
++test('RPC pacing shares permits across clients for the same endpoint',async()=>{const{PacedRpcProvider}=require('../dist/chain'),{FetchRequest}=require('ethers'),times=[],url='https://paced-'+Date.now()+'.test';const a=new PacedRpcProvider(new FetchRequest(url),97,url,15),b=new PacedRpcProvider(new FetchRequest(url),97,url,15);for(const r of[a,b])r._send=async p=>{times.push(Date.now());return[{id:p.id,result:'0x1',jsonrpc:'2.0'}];};try{await Promise.all([a.send('eth_blockNumber',[]),b.send('eth_blockNumber',[]),a.send('eth_blockNumber',[])]);assert.equal(times.length,3);assert.ok(times[2]-times[0]>=25);assert.throws(()=>loadConfig({ALERTS_RPC_INTERVAL_MS:'-1'}),/INVALID_RPC_INTERVAL/);}finally{a.destroy();b.destroy();}});
++test('bootstrap uses bound-wallet indexes, deduplicates IDs and avoids rescanning every order',async()=>{const wallet=addr(778),calls=[],i=new Interface(abi.book),reader={config:loadConfig({}),core:{orderBook:async()=>addr(779),getOrder:async()=>({status:4})},provider:{getBlock:async()=>({hash:'h'})},stateProvider:{call:async tx=>{const f=i.parseTransaction({data:tx.data});calls.push(f.name);return i.encodeFunctionResult(f.name,[[500n,500n]]);}},read:async id=>{assert.equal(id,500);calls.push('read');return{buyer:wallet,seller:addr(2),status:4,id:'bootstrap-500',initialCycle:'one',marginDeadline:0};}},jobs={record:async()=>calls.push('record')},ix=new Indexer(db,reader,jobs);await ix.bootstrap(100);await ix.bootstrap(101);assert.deepEqual(calls,['getBuyerOrders','getSellerOrders','read','record']);});
++test('unchanged price reuses known feed cycle while still reading current risk/order state',async()=>{const{ChainReader}=require('../dist/chain'),block={hash:'same',timestamp:100},provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])},order={orderId:1,status:4,lastFeedPrice:721n,strikePrice:680n,market:'上交所',settlementToken:addr(4),buyer:addr(1),seller:addr(2),notionalUSDT:100n,sellerAdditionalMarginRate:0n,createdAt:1n};let riskReads=0;const fake={config:{chain:{id:97,core:addr(3),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'721',feedCycle:'normal:7'})})}},feed:{getOrderFeedRequests:async()=>{throw Error('REPEATED_FEED_HISTORY_SCAN');}},risk:{getMarginRiskSnapshot:async()=>{riskReads++;return{requiredToMarginCallLine:0,currentMarginRateBp:1000};}},readWindows:async()=>null};const s=await ChainReader.prototype.read.call(fake,1,100);assert.equal(s.feedCycle,'normal:7');assert.equal(riskReads,1);assert.equal(s.status,4);fake.db.orderSnapshot.findUnique=async()=>({data:JSON.stringify({price:'721',feedCycle:''})});assert.equal((await ChainReader.prototype.read.call(fake,1,100)).feedCycle,'');assert.equal(riskReads,2);});
+diff --git a/services/trade-alerts/test/api.test.cjs b/services/trade-alerts/test/api.test.cjs
+--- a/services/trade-alerts/test/api.test.cjs
++++ b/services/trade-alerts/test/api.test.cjs
+@@ -14,3 +14,4 @@ test('unrelated wallet is denied order records and foreign origin is rejected',a
+ test('counterparty sees summary only, never contact or internal transport error',async()=>{const wallet=seller.address.toLowerCase(),channel=await db.channel.create({data:{wallet,kind:'email',encrypted:seal(key,'private@example.test'),masked:'p***@example.test'}}),task=await db.task.create({data:{id:'privacy-task',snapshotId:snapshot.id,wallet,kind:'initial_confirm',cycle:'cycle',actionable:true,startedAt:new Date(),initialAt:new Date(),payload:JSON.stringify({title:'等待卖方确认',action:'请确认',responsible:'卖方'})}});await db.outbox.create({data:{taskId:task.id,channelId:channel.id,channelVersion:1,phase:'initial',availableAt:new Date(),state:'failed',errorCode:'INTERNAL_TRANSPORT_ERROR'}});const own=await request('GET','/v1/orders/97/1',null,tokens[seller.address]),other=await request('GET','/v1/orders/97/1',null,tokens[buyer.address]);assert.ok(JSON.stringify(own.body).includes('INTERNAL_TRANSPORT_ERROR'));assert.ok(!JSON.stringify(other.body).includes('INTERNAL_TRANSPORT_ERROR'));assert.ok(!JSON.stringify(other.body).includes('private@example.test'));assert.ok(!JSON.stringify(other.body).includes('p***'));assert.equal(other.body.records[0].summary,'发送失败');});
+ test('channel failure warning is visible but not misrepresented as invalid binding',async()=>{const status=await request('GET','/v1/channels',null,tokens[seller.address]);assert.equal(status.body.ready,true);assert.equal(status.body.deliveryWarning,true);});
+ test('logout invalidates session without changing order or channel data',async()=>{const token=tokens[stranger.address];assert.equal((await request('POST','/v1/auth/logout',{},token)).status,200);assert.equal((await request('GET','/v1/channels',null,token)).status,401);assert.equal(await db.channel.count(),1);});
++test('process liveness alone never masks failed sync, backlog, or delivery stages',async()=>{const expiresAt=new Date(Date.now()+90000);for(const key of ['worker-process-heartbeat','worker-sync-heartbeat','worker-delivery-heartbeat'])await db.rateLimit.upsert({where:{key},create:{key,count:key==='worker-sync-heartbeat'?500:0,expiresAt},update:{}});let p=await request('GET','/v1/policy');assert.equal(p.body.workerHealthy,false);assert.equal(p.body.chainHealthy,false);assert.equal(p.body.syncLagBlocks,500);await db.rateLimit.update({where:{key:'worker-sync-heartbeat'},data:{count:0}});p=await request('GET','/v1/policy');assert.equal(p.body.workerHealthy,true);await db.rateLimit.update({where:{key:'worker-delivery-heartbeat'},data:{expiresAt:new Date(0)}});p=await request('GET','/v1/policy');assert.equal(p.body.chainHealthy,true);assert.equal(p.body.deliveryHealthy,false);assert.equal(p.body.workerHealthy,false);});
+diff --git a/frontend/src/components/TradeAlerts.tsx b/frontend/src/components/TradeAlerts.tsx
+--- a/frontend/src/components/TradeAlerts.tsx
++++ b/frontend/src/components/TradeAlerts.tsx
+@@ -3,6 +3,38 @@ import { useWalletContext } from '../context/WalletContext';
+ import { ALERT_CHANGED, ALERT_REQUIRED, alertsEnabled, alertsRequest, clearAlertProof, loginAlerts, readAlertStatus, saveAlertStatus, type AlertPolicy, type AlertStatus } from '../services/tradeAlerts';
+ import { ActionButton } from './UI';
+ const errorText=(error:any)=>({AUTH_REQUIRED:'请先用当前钱包验证提醒身份。',CODE_INVALID:'验证码不正确。',CODE_EXPIRED:'验证码已过期，请重新获取。',CODE_ATTEMPTS_EXCEEDED:'验证码尝试次数已用完，请重新获取。',RATE_LIMITED:'操作过于频繁，请稍后再试。',EMAIL_NOT_CONFIGURED:'邮件服务尚未配置。',TG_NOT_CONFIGURED:'TG 官方机器人尚未配置。',TG_LINK_EXPIRED:'TG 绑定链接已过期，请重新发起。',NO_ACTIVE_CHANNEL:'请先完成渠道验证。'} as Record<string,string>)[error?.message]||'提醒服务暂未完成，请检查渠道或稍后重试；已有订单操作始终可用。';
++type TgBindingLink={id:string;url:string;expiresAt?:string};
++export function useTelegramBindingWatch(wallet:string|null,link:TgBindingLink|null,onReceived:(pending:{received:boolean;masked:string|null})=>void){
++  const key=wallet&&link?`${wallet.toLowerCase()}:${link.id}`:'';
++  const latest=useRef({key,onReceived});latest.current={key,onReceived};
++  const[state,setState]=useState({key,state:'idle'});
++  useEffect(()=>{
++    if(!wallet||!link||!key){setState({key,state:'idle'});return;}
++    let gone=false,finished=false,inFlight=false,timer:number|undefined;
++    const parsed=Date.parse(link.expiresAt||''),deadline=Number.isFinite(parsed)?parsed:Date.now()+600000;
++    const active=()=>!gone&&!finished&&latest.current.key===key;
++    const finish=(state:string)=>{finished=true;if(timer!==undefined)window.clearTimeout(timer);setState({key,state});};
++    const schedule=(ms:number)=>{if(active()){if(timer!==undefined)window.clearTimeout(timer);timer=window.setTimeout(()=>{void poll();},ms);}};
++    const poll=async()=>{
++      if(!active()||inFlight)return;
++      if(Date.now()>=deadline){finish('expired');return;}
++      if(typeof document!=='undefined'&&document.hidden){schedule(2000);return;}
++      inFlight=true;
++      try{
++        const pending=await alertsRequest<{received:boolean;masked:string|null}>(`/channels/telegram/${link.id}`,wallet);
++        if(!active())return;
++        if(pending.received){latest.current.onReceived(pending);finish('received');return;}
++        setState({key,state:'watching'});schedule(2000);
++      }catch(error:any){if(!active())return;if(error.message==='TG_LINK_EXPIRED'){finish('expired');return;}if(error.status===401){finish('auth-required');return;}setState({key,state:'retrying'});schedule(5000);}
++      finally{inFlight=false;}
++    };
++    const visible=()=>{if(typeof document==='undefined'||!document.hidden)void poll();};
++    setState({key,state:'watching'});void poll();
++    if(typeof document!=='undefined')document.addEventListener('visibilitychange',visible);
++    return()=>{gone=true;if(timer!==undefined)window.clearTimeout(timer);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',visible);};
++  },[key]);
++  return state.key===key?state.state:key?'watching':'idle';
++}
+ const EMAIL_RESEND_WAIT_MS=60_000; // Matches the existing wallet-scoped API cooldown.
+ export function emailResendRemaining(deadline:number,now=Date.now()){
+   return Number.isFinite(deadline)?Math.max(0,Math.ceil((deadline-now)/1000)):0;
+@@ -24,10 +56,11 @@ export function useEmailResendCooldown(wallet:string|null){
+   return {remaining:emailResendRemaining(state.key===key?state.deadline:read(),state.key===key?state.now:Date.now()),start};
+ }
+ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){
+-  const{account,provider}=useWalletContext();const[policy,setPolicy]=useState<AlertPolicy|null>(null),[status,setStatus]=useState<AlertStatus|null>(null),[email,setEmail]=useState(''),[code,setCode]=useState(''),[challenge,setChallenge]=useState(''),[tg,setTg]=useState<{id:string;url:string}|null>(null),[tgPending,setTgPending]=useState<{received:boolean;masked:string|null}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[records,setRecords]=useState<any[]>([]);
++  const{account,provider}=useWalletContext();const[policy,setPolicy]=useState<AlertPolicy|null>(null),[status,setStatus]=useState<AlertStatus|null>(null),[email,setEmail]=useState(''),[code,setCode]=useState(''),[challenge,setChallenge]=useState(''),[tg,setTg]=useState<TgBindingLink|null>(null),[tgPending,setTgPending]=useState<{received:boolean;masked:string|null}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[records,setRecords]=useState<any[]>([]);
+   const session=useRef('');session.current=account?.toLowerCase()||'';
+   const emailCooldown=useEmailResendCooldown(account);
+   const[tgChecking,setTgChecking]=useState(false);
++  const tgWatch=useTelegramBindingWatch(account,tg,setTgPending),tgExpired=tgWatch==='expired';
+   useEffect(()=>{setTgChecking(false);},[account]);
+   useEffect(()=>{setStatus(null);setEmail('');setCode('');setChallenge('');setTg(null);setTgPending(null);setRecords([]);setMessage('');setBusy(false);const wallet=account?.toLowerCase()||'';let gone=false;void alertsRequest<AlertPolicy>('/policy').then(p=>{if(!gone)setPolicy(p);}).catch(()=>{if(!gone)setMessage('提醒服务尚未连接；资源准备完成后开放。');});if(wallet)void readAlertStatus(wallet).then(s=>{if(!gone)setStatus(s);}).catch(()=>{});return()=>{gone=true;};},[account]);
+   const run=async(fn:()=>Promise<void>)=>{if(busy)return;const wallet=session.current;setBusy(true);setMessage('');try{await fn();}catch(error){if(session.current===wallet)setMessage(errorText(error));}finally{if(session.current===wallet)setBusy(false);}};
+@@ -60,7 +93,7 @@ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){
+     {status&&<>
+       <div className="space-y-2">{status.channels.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3"><span>{c.kind==='email'?'邮箱':'TG'} · {c.masked} · {c.state==='active'?'已验证':c.state==='invalid'?'渠道失效':'已解绑'}</span><ActionButton size="sm" variant="ghost" disabled={busy||c.state!=='active'} onClick={()=>{const wallet=account;void run(async()=>{await alertsRequest(`/channels/${c.kind}/test`,wallet,'POST',{});if(session.current===wallet.toLowerCase())setMessage('测试提醒已排队，等待后台发送；这不代表已送达。');});}}>发送测试提醒</ActionButton><ActionButton size="sm" variant="ghost" disabled={busy||c.state==='unbound'} onClick={()=>{if(!window.confirm('解绑后已有订单仍可处理；若无其他有效渠道，后续新交易需重新绑定。确认解绑？'))return;const wallet=account;clearAlertProof(wallet);void run(async()=>update(wallet,await alertsRequest(`/channels/${c.kind}`,wallet,'DELETE')));}}>解绑</ActionButton></div>)}</div>
+       <div className="space-y-2 rounded-lg border border-border p-3"><h3 className="font-semibold">绑定 / 更换邮箱</h3><input aria-label="提醒邮箱" className="nst-input" value={email} onChange={e=>setEmail(e.target.value)} type="email" placeholder="邮箱地址" disabled={!policy?.emailReady||busy}/><ActionButton size="sm" disabled={busy||!policy?.emailReady||!email||emailCooldown.remaining>0} onClick={sendEmailCode}>{emailCooldown.remaining>0?`${emailCooldown.remaining} 秒后可重新发送`:challenge?'重新发送验证码':'发送验证码'}</ActionButton>{emailCooldown.remaining>0&&<p className="text-xs text-muted-foreground">重发等待期间仍可输入验证码，验证码 10 分钟内有效。</p>}{!policy?.emailReady&&<p className="text-xs text-muted-foreground">邮件发信服务未配置。</p>}{challenge&&<div className="flex gap-2"><input aria-label="邮箱验证码" className="nst-input min-w-0" value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="六位验证码"/><ActionButton disabled={busy||code.length!==6} onClick={()=>{const wallet=account;void run(async()=>{const next=await alertsRequest<AlertStatus>('/channels/email/verify',wallet,'POST',{id:challenge,code});update(wallet,next);if(session.current===wallet.toLowerCase()){setCode('');setEmail('');setChallenge('');}});}}>验证</ActionButton></div>}</div>
+-      <div className="space-y-2 rounded-lg border border-border p-3"><h3 className="font-semibold">绑定 / 更换 TG</h3><ActionButton size="sm" disabled={busy||!policy?.telegramReady} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/telegram/start',wallet,'POST',{});if(session.current===wallet.toLowerCase()){setTg(response);setTgPending(null);}});}}>生成官方机器人绑定链接</ActionButton>{!policy?.telegramReady&&<p className="text-xs text-muted-foreground">官方机器人未配置。</p>}{tg&&<><a className="block break-all text-primary underline" href={tg.url} target="_blank" rel="noreferrer">打开 @{policy?.botUsername}，点击 Start 完成私聊确认</a><ActionButton size="sm" variant="primary" className="border border-primary/60 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background" disabled={busy||tgChecking} onClick={()=>{const wallet=account;void run(async()=>{setTgChecking(true);try{const pending=await alertsRequest(`/channels/telegram/${tg.id}`,wallet);if(session.current===wallet.toLowerCase())setTgPending(pending);}finally{if(session.current===wallet.toLowerCase())setTgChecking(false);}});}}>{tgChecking?'正在检查绑定账号...':'我已打开机器人，检查绑定账号'}</ActionButton>{tgPending?.received&&<div className="space-y-2"><p>请核对 TG 账号：{tgPending.masked}。确认这就是你的账号后再绑定。</p><ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{update(wallet,await alertsRequest('/channels/telegram/confirm',wallet,'POST',{id:tg.id}));if(session.current===wallet.toLowerCase())setTg(null);});}}>确认绑定此 TG 账号</ActionButton></div>}{tgPending&&!tgPending.received&&<p className="text-xs">尚未收到机器人私聊确认，请在 TG 中点击 Start。</p>}</>}</div>
++      <div className="space-y-2 rounded-lg border border-border p-3"><h3 className="font-semibold">绑定 / 更换 TG</h3><ActionButton size="sm" disabled={busy||!policy?.telegramReady} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/telegram/start',wallet,'POST',{});if(session.current===wallet.toLowerCase()){setTg(response);setTgPending(null);}});}}>生成官方机器人绑定链接</ActionButton>{!policy?.telegramReady&&<p className="text-xs text-muted-foreground">官方机器人未配置。</p>}{tg&&<><a className="block break-all text-primary underline" href={tg.url} target="_blank" rel="noreferrer">打开 @{policy?.botUsername}，点击 Start 完成私聊确认</a><ActionButton size="sm" variant="primary" className="border border-primary/60 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background" disabled={busy||tgChecking||tgExpired} onClick={()=>{const wallet=account;void run(async()=>{setTgChecking(true);try{const pending=await alertsRequest(`/channels/telegram/${tg.id}`,wallet);if(session.current===wallet.toLowerCase())setTgPending(pending);}finally{if(session.current===wallet.toLowerCase())setTgChecking(false);}});}}>{tgChecking?'正在检查绑定账号...':'我已打开机器人，检查绑定账号'}</ActionButton>{tgWatch==='watching'&&<p role="status" className="text-xs text-muted-foreground">正在自动检测 TG 绑定请求，无需重复点击 Start。</p>}{tgWatch==='retrying'&&<p role="status" className="text-xs text-amber-300">自动检测暂时延迟，将继续重试；也可手动检查。</p>}{tgExpired&&<p role="status" className="text-xs text-amber-300">绑定链接已过期，请重新生成官方机器人绑定链接。</p>}{tgWatch==='auth-required'&&<p role="status" className="text-xs text-amber-300">提醒身份已过期，请刷新页面重新验证。</p>}{tgPending?.received&&<div className="space-y-2"><p>请核对 TG 账号：{tgPending.masked}。确认这就是你的账号后再绑定。</p><ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{update(wallet,await alertsRequest('/channels/telegram/confirm',wallet,'POST',{id:tg.id}));if(session.current===wallet.toLowerCase())setTg(null);});}}>确认绑定此 TG 账号</ActionButton></div>}{tgPending&&!tgPending.received&&<p className="text-xs">尚未收到机器人私聊确认，请在 TG 中点击 Start。</p>}</>}</div>
+       <ActionButton size="sm" variant="ghost" disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{const result=await alertsRequest('/deliveries',wallet);if(session.current===wallet.toLowerCase())setRecords(result.records);});}}>查看最近发送记录</ActionButton>
+       {records.map(r=><p key={r.id} className="break-all text-xs">{r.state==='sent'?'发送已确认':r.state==='unknown'?'结果未确认':r.state==='failed'?'发送失败':r.state==='cancelled'?'待办已停止':'排队或处理中'} · {r.errorCode||'无错误记录'}</p>)}
+     </>}
+diff --git a/test/tg-binding-button.test.cjs b/test/tg-binding-button.test.cjs
+--- a/test/tg-binding-button.test.cjs
++++ b/test/tg-binding-button.test.cjs
+@@ -4,7 +4,7 @@ const source=fs.readFileSync('frontend/src/components/TradeAlerts.tsx','utf8'),a
+ function visit(n){if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='ActionButton'&&n.getText(ast).includes('我已打开机器人，检查绑定账号'))node=n;ts.forEachChild(n,visit);}visit(ast);assert.ok(node);
+ const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync('frontend/src/components/UI.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(req,m,m.exports);
+ const expression=ts.transpileModule('const result='+node.getText(ast),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+-function button(extra={}){const vars={ActionButton:m.exports.ActionButton,busy:false,tgChecking:false,account:'0x1111',tg:{id:'challenge'},session:{current:'0x1111'},run:async fn=>fn(),alertsRequest:async()=>({received:true}),setTgPending:()=>{},setTgChecking:()=>{},...extra};return new Function('require','exports',...Object.keys(vars),expression+';return result;')(req,{},...Object.values(vars));}
++function button(extra={}){const vars={ActionButton:m.exports.ActionButton,busy:false,tgChecking:false,tgExpired:false,account:'0x1111',tg:{id:'challenge'},session:{current:'0x1111'},run:async fn=>fn(),alertsRequest:async()=>({received:true}),setTgPending:()=>{},setTgChecking:()=>{},...extra};return new Function('require','exports',...Object.keys(vars),expression+';return result;')(req,{},...Object.values(vars));}
+ test('TG check button has a filled primary style and visible border before hover',()=>{const el=button(),html=renderToStaticMarkup(el);assert.equal(el.props.variant,'primary');assert.match(html,/class="btn-primary /);assert.match(html,/border-primary\/60/);assert.match(html,/>我已打开机器人，检查绑定账号<\/button>/);assert.match(html,/type="button"/);});
+ test('keyboard focus remains visible; pending is labelled and disabled without changing the binding API',()=>{const el=button({tgChecking:true}),html=renderToStaticMarkup(el);assert.match(el.props.className,/focus-visible:ring-2/);assert.match(el.props.className,/focus-visible:ring-offset-background/);assert.equal(el.props.disabled,true);assert.match(html,/正在检查绑定账号/);assert.match(html,/disabled=""/);assert.equal(button({busy:true}).props.disabled,true);});
+ test('check action shows pending until the existing wallet-scoped request returns',async()=>{let resolve,pending,states=[],calls=[];const response=new Promise(r=>resolve=r);const el=button({alertsRequest:(route,wallet)=>{calls.push([route,wallet]);return response;},setTgChecking:v=>states.push(v),setTgPending:v=>pending=v});el.props.onClick();assert.deepEqual(states,[true]);assert.deepEqual(calls,[['/channels/telegram/challenge','0x1111']]);resolve({received:true,masked:'TG ***1234'});await new Promise(r=>setImmediate(r));assert.deepEqual(states,[true,false]);assert.equal(pending.received,true);});
+diff --git a/services/trade-alerts/src/jobs.ts b/services/trade-alerts/src/jobs.ts
+--- a/services/trade-alerts/src/jobs.ts
++++ b/services/trade-alerts/src/jobs.ts
+@@ -23,7 +23,8 @@ export class Jobs {
+         if(deadline&&deadline<=this.now())continue;
+         const covered=!!remind&&remind<=initialAt;
+         const priorTask=await tx.task.findUnique({where:{id}});
+-        await tx.task.upsert({where:{id},create:{id,snapshotId:snapshot.id,wallet:intent.wallet,kind:intent.kind,cycle:intent.cycle,sourceEventId:eventId,actionable:intent.actionable,startedAt:new Date(intent.startedAt*1000),deadline,remindAt:remind,payload:JSON.stringify(intent.payload),initialAt,reminderCovered:covered},update:{payload:JSON.stringify(intent.payload),state:'active'}});
++        const payload=JSON.stringify({...intent.payload,...(snapshot.observedAt?{eventTime:snapshot.observedAt}:{})});
++        await tx.task.upsert({where:{id},create:{id,snapshotId:snapshot.id,wallet:intent.wallet,kind:intent.kind,cycle:intent.cycle,sourceEventId:eventId,actionable:intent.actionable,startedAt:new Date(intent.startedAt*1000),deadline,remindAt:remind,payload,initialAt,reminderCovered:covered},update:{payload,state:'active'}});
+         // Re-mined canonical tasks may resume only work that provably never dispatched.
+         // Sent/unknown attempts retain their original deduplication identity.
+         if(priorTask?.state==='orphaned')await tx.outbox.updateMany({where:{taskId:id,state:'cancelled',attempts:0,dispatchedAt:null,errorCode:'TASK_OR_CHANNEL_NO_LONGER_ACTIVE'},data:{state:'queued',errorCode:null,availableAt:this.now()}});
+@@ -36,11 +37,15 @@ export class Jobs {
+     const tasks=await this.db.task.findMany({where:{state:'active',initialAt:{lte:this.now()},id:{gt:this.queueCursor}},take:200,orderBy:{id:'asc'}});
+     this.queueCursor=tasks.at(-1)?.id||'';
+     for(const task of tasks){
++      // Channel tests already have their exact requested Outbox rows atomically.
++      // Do not fan them out to the wallet's other channels on the next queue pass.
++      if(task.kind==='test')continue;
+       if(task.deadline&&task.deadline<=this.now()){await this.db.task.update({where:{id:task.id},data:{state:'expired'}});continue;}
+       const channels=await this.db.channel.findMany({where:{wallet:task.wallet,state:'active'}});
+       for(const channel of channels){
+         // A newly bound/replaced channel gets the current actionable task, not old historical results.
+-        if(!task.actionable&&channel.verifiedAt>task.createdAt)continue;
++        const eventTime=Number(JSON.parse(task.payload).eventTime||0),occurred=eventTime>0?new Date(eventTime*1000):task.createdAt;
++        if(!task.actionable&&channel.verifiedAt>occurred)continue;
+         const initial=await this.db.outbox.findUnique({where:{taskId_channelId_channelVersion_phase:{taskId:task.id,channelId:channel.id,channelVersion:channel.version,phase:'initial'}}});
+         const phases=['initial'];
+         // Evaluate coverage per channel: failure/unknown on TG must not suppress email's reminder.
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -1,5 +1,5 @@
+ import { formatUnits } from 'ethers';
+-export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number };
++export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number };
+ export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string };
+ export type QuoteCancellation = {quoteId:number;wallet:string};
+ export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+diff --git a/services/trade-alerts/test/worker.test.cjs b/services/trade-alerts/test/worker.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/services/trade-alerts/test/worker.test.cjs
+@@ -0,0 +1,7 @@
++const{test}=require('node:test'),assert=require('node:assert/strict'),{createWorkerSteps,workerError}=require('../dist/worker'),{loadConfig}=require('../dist/config');
++function fixture(){const beats=new Map(),offsets=new Map(),events=[];const db={rateLimit:{upsert:async x=>{beats.set(x.where.key,{...x.create,...x.update});}},chainCursor:{findUnique:async x=>offsets.get(x.where.id)||null,upsert:async x=>offsets.set(x.where.id,{...x.create,...x.update})}},config={...loadConfig({}),enabled:true,tg:{username:'TestBot'}},indexer={tick:async()=>{throw Object.assign(Error('secret endpoint'),{code:'SERVER_ERROR'});}},jobs={recover:async()=>events.push('recover'),queue:async()=>events.push('queue'),deliverOne:async()=>{events.push('deliver');return false;}},bindings={telegramUpdate:async x=>events.push('update:'+x.update_id)},transport={telegram:async method=>method==='getMe'?{ok:true,result:{is_bot:true,username:'TestBot'}}:method==='getWebhookInfo'?{ok:true,result:{url:''}}:{ok:true,result:[{update_id:7,message:{}}]}};return{db,config,indexer,jobs,bindings,transport,beats,offsets,events};}
++test('sync failure cannot block delivery or Telegram updates and does not report sync healthy',async()=>{const f=fixture(),s=createWorkerSteps(f.db,f.config,f.indexer,f.jobs,f.bindings,f.transport);await assert.rejects(s.sync(),/secret endpoint/);await s.delivery();await s.telegram();await s.heartbeat();assert.deepEqual(f.events,['recover','queue','deliver','update:7']);assert.equal(f.offsets.get('tg-offset').blockNumber,8);assert.equal(f.beats.has('worker-sync-heartbeat'),false);assert.ok(f.beats.has('worker-delivery-heartbeat'));assert.ok(f.beats.has('worker-telegram-heartbeat'));});
++test('Telegram transport validation failure is isolated from sync/delivery',async()=>{const f=fixture();f.indexer.tick=async()=>({lag:0,behind:false});f.transport.telegram=async()=>{throw Object.assign(Error('private token'),{code:'ETIMEDOUT'});};const s=createWorkerSteps(f.db,f.config,f.indexer,f.jobs,f.bindings,f.transport);await assert.rejects(s.telegram());await s.sync();await s.delivery();assert.equal(f.beats.get('worker-sync-heartbeat').count,0);assert.ok(f.beats.has('worker-delivery-heartbeat'));assert.equal(f.offsets.size,0);});
++test('catchup uses short bounded iteration delay and exposes backlog until caught up',async()=>{const f=fixture();f.indexer.tick=async()=>({lag:5000,behind:true});const s=createWorkerSteps(f.db,f.config,f.indexer,f.jobs,f.bindings,f.transport);assert.equal(await s.sync(),100);assert.equal(f.beats.get('worker-sync-heartbeat').count,5000);f.indexer.tick=async()=>({lag:0,behind:false});assert.equal(await s.sync(),5000);assert.equal(f.beats.get('worker-sync-heartbeat').count,0);});
++test('TG cursor advances only after processing; retry keeps the same unacknowledged update',async()=>{const f=fixture();f.bindings.telegramUpdate=async()=>{throw Error('DB_BUSY');};const s=createWorkerSteps(f.db,f.config,f.indexer,f.jobs,f.bindings,f.transport);await assert.rejects(s.telegram(),/DB_BUSY/);assert.equal(f.offsets.size,0);f.bindings.telegramUpdate=async()=>{};await s.telegram();assert.equal(f.offsets.get('tg-offset').blockNumber,8);});
++test('structured errors keep stage/code but exclude raw endpoints, credentials and contacts',()=>{const r=workerError('sync',{code:'SERVER_ERROR',message:'secret@gmail.test TOKEN https://private',payload:{method:'eth_getLogs',params:['TOKEN']},info:{error:{code:-32005}}});assert.equal(r.code,'SERVER_ERROR');assert.equal(r.method,'eth_getLogs');assert.equal(r.rpcCode,-32005);assert.ok(!JSON.stringify(r).includes('TOKEN'));assert.ok(!JSON.stringify(r).includes('@'));assert.equal(workerError('tg',{code:'TOKEN URL',message:'https://private'}).code,'STAGE_FAILED');});
+diff --git a/test/tg-auto-detect.test.cjs b/test/tg-auto-detect.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/tg-auto-detect.test.cjs
+@@ -0,0 +1,16 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript');
++function fixture(request){let cursor=0,slots=[],effects=[],dirty=false,now=1_000_000,sequence=0;const timers=new Map(),listeners=new Set(),calls=[],received=[];const previous={window:global.window,document:global.document,now:Date.now};Date.now=()=>now;
++global.window={setTimeout:(fn,ms)=>{const id=++sequence;timers.set(id,{fn,at:now+ms});return id;},clearTimeout:id=>timers.delete(id)};global.document={hidden:false,addEventListener:(_e,fn)=>listeners.add(fn),removeEventListener:(_e,fn)=>listeners.delete(fn)};
++const react={useRef:x=>{const i=cursor++;return slots[i]??(slots[i]={current:x});},useState:x=>{const i=cursor++;if(!(i in slots))slots[i]=typeof x==='function'?x():x;return[slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;dirty=true;}];},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((v,j)=>v!==old.deps[j])){slots[i]={deps};effects.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
++const m={exports:{}},code=ts.transpileModule(fs.readFileSync('frontend/src/components/TradeAlerts.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
++new Function('require','module','exports',code)(name=>name==='react'?react:name==='../services/tradeAlerts'?{alertsRequest:async(...args)=>{calls.push(args);return request(...args);}}:name==='../context/WalletContext'?{}:name==='./UI'?{}:req(name),m,m.exports);
++let wallet='0x1111',link={id:'one',url:'https://t.me/test',expiresAt:new Date(now+600000).toISOString()};
++function render(){let value,iterations=0;do{dirty=false;cursor=0;value=m.exports.useTelegramBindingWatch(wallet,link,x=>received.push(x));const pending=effects;effects=[];pending.forEach(fn=>fn());assert.ok(++iterations<20);}while(dirty);return value;}
++return{render,calls,received,timers,listeners,setWallet:x=>wallet=x,setLink:x=>link=x,advance:ms=>{now+=ms;for(const[id,t]of[...timers])if(t.at<=now){timers.delete(id);t.fn();}},async flush(){await new Promise(r=>setImmediate(r));},close(){for(const s of slots)s?.cleanup?.();global.window=previous.window;global.document=previous.document;Date.now=previous.now;}};}
++test('automatic detection polls immediately, every two seconds, and stops after receipt without confirming',async()=>{let n=0;const h=fixture(async()=>({received:++n===2,masked:'TG ***1234'}));try{h.render();await h.flush();assert.equal(h.render(),'watching');assert.equal(h.calls.length,1);h.advance(1999);await h.flush();assert.equal(h.calls.length,1);h.advance(1);await h.flush();assert.equal(h.render(),'received');assert.equal(h.received.length,1);assert.equal(h.timers.size,0);h.advance(5000);assert.equal(h.calls.length,2);assert.ok(h.calls.every(c=>c[0]==='/channels/telegram/one'));}finally{h.close();}});
++test('expiry uses original link deadline and stops network polling',async()=>{const h=fixture(async()=>({received:false}));try{h.setLink({id:'one',url:'test',expiresAt:new Date(Date.now()+1000).toISOString()});h.render();await h.flush();h.advance(2000);await h.flush();assert.equal(h.render(),'expired');assert.equal(h.calls.length,1);assert.equal(h.timers.size,0);}finally{h.close();}});
++test('transient failure retries with backoff while expired link response stops',async()=>{let n=0;const h=fixture(async()=>{if(++n===1)throw Error('network');throw Error('TG_LINK_EXPIRED');});try{h.render();await h.flush();assert.equal(h.render(),'retrying');h.advance(4999);await h.flush();assert.equal(h.calls.length,1);h.advance(1);await h.flush();assert.equal(h.render(),'expired');assert.equal(h.timers.size,0);}finally{h.close();}});
++test('wallet/link switch discards a delayed old response and unmount cancels future polls',async()=>{let resolve;const h=fixture(()=>new Promise(r=>resolve=r));try{h.render();h.setWallet(null);h.render();resolve({received:true,masked:'old'});await h.flush();assert.equal(h.received.length,0);assert.equal(h.render(),'idle');assert.equal(h.timers.size,0);}finally{h.close();}});
++test('hidden tab avoids requests, becoming visible checks promptly, receipt remains terminal',async()=>{const h=fixture(async()=>({received:true,masked:'TG ***1234'}));try{global.document.hidden=true;h.render();await h.flush();assert.equal(h.calls.length,0);global.document.hidden=false;for(const fn of h.listeners)fn();await h.flush();assert.equal(h.render(),'received');for(const fn of h.listeners)fn();await h.flush();assert.equal(h.calls.length,1);assert.equal(h.timers.size,0);}finally{h.close();}});
++test('expired auth stops auto polling rather than repeatedly challenging the wallet',async()=>{const h=fixture(async()=>{throw Object.assign(Error('AUTH_REQUIRED'),{status:401});});try{h.render();await h.flush();assert.equal(h.render(),'auth-required');assert.equal(h.timers.size,0);assert.equal(h.calls.length,1);}finally{h.close();}});

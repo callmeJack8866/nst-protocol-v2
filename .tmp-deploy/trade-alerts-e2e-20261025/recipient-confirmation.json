@@ -1,0 +1,9 @@
+{
+  "orderId": 232,
+  "emailReceived": true,
+  "telegramReceived": true,
+  "orderNumberMatches": true,
+  "confirmation": "User confirmed both channels received the real order cancellation reminder for order 232",
+  "notTransportOnlyTest": true,
+  "mandatoryBindingEnabled": false
+}

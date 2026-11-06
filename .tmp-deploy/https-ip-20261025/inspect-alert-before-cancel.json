@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.781,
+  "script": "inspect-alert-e2e.sh",
+  "scriptSha256": "9cc251fceaf6380d547d57c4376952bc3295a9a2e8fd42546e2a8bb9ed430d54",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-e2e.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"snapshot\":{\"id\":\"97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:232\",\"blockNumber\":138860095,\"status\":0},\"events\":[{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:566abc7eed281b1a194a05120945477d04ce83f5cdba335b530d4bfe8b9d4c5d\",\"blockNumber\":138860095,\"blockHash\":\"0xf496dad821baff8a3ad1d34193b480a38f0fd4da1e20d5898591a267eee13e66\",\"canonical\":true}],\"tasks\":[],\"outbox\":[],\"attemptCount\":0}\n",
+  "stderr": ""
+}

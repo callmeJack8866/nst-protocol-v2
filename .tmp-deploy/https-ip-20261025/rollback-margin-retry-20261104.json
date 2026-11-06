@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.062,
+  "script": "rollback-margin-retry-web.sh",
+  "scriptSha256": "21e4a03099b6d763e911897b248a059d09228ba3a027c9756e3f6a084bdf6233",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-margin-retry-web.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nMARGIN_RETRY_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

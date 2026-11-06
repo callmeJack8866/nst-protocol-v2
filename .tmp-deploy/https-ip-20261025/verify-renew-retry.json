@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.578,
+  "script": "verify-renew.sh",
+  "scriptSha256": "87c9d4260357c0f79289436a463c1a4fd06937f4e7d4991a6cb240ee1048350a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-renew.sh",
+  "assets": [],
+  "exitStatus": 0,
+  "stdout": "\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nProcessing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nAccount registered.\nSimulating renewal of an existing certificate for 165.154.40.91\n\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nCongratulations, all simulated renewals succeeded: \n  /etc/nst-ip-acme/production/live/nst-public-ip/fullchain.pem (success)\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nResult=success\nExecMainStatus=0\nenabled\nactive\nenabled\nORIGINAL_CERTBOT=certbot 2.9.0\nTLS_CSP_HEADERS\nHTTP/1.1 200 OK\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nOTHER_DOMAIN_TLS\nOTHER_DOMAIN_HTTPS=200 TLS_VERIFY=0\nFRONTEND_IMMUTABLE\n/opt/nst/app/frontend/index.html: OK\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nRENEWAL_CONFIGURATION\npreferred_profile = shortlived\nauthenticator = webroot\nwebroot_path = /var/lib/nst-ip-acme/www,\nserver = https://acme-v02.api.letsencrypt.org/directory\nNO_DEDICATED_ALERT_WORKER\nalerts remain undeployed; binding not enabled\n",
+  "stderr": "Saving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\nHook 'deploy-hook' ran with error output:\n nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\n nginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

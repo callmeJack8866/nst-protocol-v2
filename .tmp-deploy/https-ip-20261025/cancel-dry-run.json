@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.562,
+  "script": "cancel-dry-run.sh",
+  "scriptSha256": "6537ef7541ceb74780d432caf4371d3ac59fc8392cfe2afe3a2e5f4c9310157b",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-cancel-dry-run.sh",
+  "assets": [],
+  "exitStatus": 1,
+  "stdout": "STOPPED_OWN_SLEEPING_DRY_RUN=498544\n",
+  "stderr": ""
+}

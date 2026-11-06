@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.812,
+  "script": "inspect-reliability-progress.sh",
+  "scriptSha256": "e634ded204d3a156e651cc7b2223fe7f3df0089121c895ebe379e02275123e36",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-reliability-progress.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"label\":\"preflight\",\"cursors\":[{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\",\"blockNumber\":139941557,\"blockHash\":\"0x6157da4686be0832ccf695224cae3ad7aafda8ad30d974b635f22923e87020a3\"}]}\n{\"label\":\"live\",\"cursors\":[{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\",\"blockNumber\":139054994,\"blockHash\":\"0x322419ceca7eaaea2cbb4f18a17a470c7144e2a0a10547e6c06cfeee17dc8113\"}]}\n",
+  "stderr": ""
+}

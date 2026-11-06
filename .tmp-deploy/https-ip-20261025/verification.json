@@ -1,0 +1,711 @@
+{
+  "result": {
+    "site": "https://165.154.40.91/nst/orders",
+    "httpsEnabled": true,
+    "httpRetained": true,
+    "mandatoryBindingEnabled": false,
+    "alertsDeployed": false,
+    "frontendBytesChanged": false,
+    "unrelatedDomainTlsVerified": true,
+    "renewalSimulationPassed": true,
+    "renewalTimerEnabled": true,
+    "rollbackRehearsalPassed": true,
+    "patchReplay": "hash_exact",
+    "zipSha256": "81e80effe299e3a9cc5cb7b33309b5f09cb6655c0e03b5152d1c8cc2375c4548"
+  },
+  "baselineClientObservation": {
+    "command": "curl.exe --noproxy \"*\" -sS -o NUL -w \"BASELINE_HTTPS=%{http_code} TLS_VERIFY=%{ssl_verify_result}\\n\" --max-time 15 https://165.154.40.91/nst/orders",
+    "exitStatus": 60,
+    "observedOutputExcerpt": "SEC_E_WRONG_PRINCIPAL; BASELINE_HTTPS=000 TLS_VERIFY=0",
+    "note": "Observed before changing the IP virtual host; HTTP was 200."
+  },
+  "requiredPassingRecords": [
+    "inspect.json",
+    "detail.json",
+    "prepare.json",
+    "apply-acme-retry.json",
+    "rollback-rehearsal.json",
+    "reapply-acme.json",
+    "issue.json",
+    "activate.json",
+    "fix-renew-delay.json",
+    "verify-renew-retry.json",
+    "rollback-final-preflight.json",
+    "export.json",
+    "public-verification.json",
+    "browser-verification.json"
+  ],
+  "records": [
+    {
+      "file": "activate.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.625,
+      "script": "activate.sh",
+      "scriptSha256": "e079269ad22188d572833950acc4757ac4954cd1be60db18301c4a56afa8a5b1",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-activate.sh",
+      "assets": [
+        "feedengine-https.conf",
+        "reload-nginx.sh",
+        "nst-ip-cert-renew.service",
+        "nst-ip-cert-renew.timer"
+      ],
+      "exitStatus": 0,
+      "stdout": "IP 165.154.40.91 does match certificate\nCertificate will not expire\nHTTPS_STATUS=200 TLS_VERIFY=0\nHTTP_RETAINED=200\n/opt/nst/app/frontend/index.html: OK\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nFRONTEND_AND_OTHER_SITE_UNCHANGED\nNEXT                        LEFT LAST PASSED UNIT                    ACTIVATES\nMon 2026-10-26 08:20:25 HKT  11h -         - nst-ip-cert-renew.timer nst-ip-cert-renew.service\n\n1 timers listed.\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\nCreated symlink /etc/systemd/system/timers.target.wants/nst-ip-cert-renew.timer → /etc/systemd/system/nst-ip-cert-renew.timer.\n"
+    },
+    {
+      "file": "apply-acme-retry.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.547,
+      "script": "apply-acme.sh",
+      "scriptSha256": "9b27f2db68c464a004a0125d6addb23fcf0fdf203c4b5ce9325d6d410361e668",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-apply-acme.sh",
+      "exitStatus": 0,
+      "stdout": "NST_HTTP=200\nACME_HTTP_ROUTE_VERIFIED\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    {
+      "file": "apply-acme.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.562,
+      "script": "apply-acme.sh",
+      "scriptSha256": "a6160366432269f64980e1160d135f36490e2ed2a2fdd4a94c7357bd02304ca1",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-apply-acme.sh",
+      "exitStatus": 1,
+      "stdout": "",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    {
+      "file": "browser-verification-first-pass.json",
+      "command": "node .tmp-deploy/https-ip-20261025/verify-browser.cjs",
+      "walletActions": 0,
+      "status": 200,
+      "csp": "upgrade-insecure-requests",
+      "checks": {
+        "secureContext": true,
+        "origin": "https://165.154.40.91",
+        "healthFetchInput": "http://165.154.40.91/health",
+        "healthStatus": 200,
+        "healthFinalUrl": "http://165.154.40.91/health",
+        "bodyText": "N\nNST Finance\n测试阶段\n全网看板\n买方大厅\n卖方大厅\n我的订单\n积分奖励\n席位管理\n我的账户\nBSC Testnet\n连接钱包\n请先连接钱包\n连接钱包后即可查看订单状态、发起喂价、追加保证金以及执行结算操作。\n\n2026 NST OPTIONS PROTOCOL — SECURED BY BSC",
+        "ipResources": [
+          "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+          "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+          "https://165.154.40.91/nst/vite.svg"
+        ]
+      },
+      "failures": [],
+      "exitStatus": 1,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'http://165.154.40.91/health'\n- 'https://165.154.40.91/health'\n       ^\n"
+    },
+    {
+      "file": "browser-verification-proxy-check.json",
+      "command": "node .tmp-deploy/https-ip-20261025/verify-browser.cjs",
+      "walletActions": 0,
+      "status": 200,
+      "csp": "upgrade-insecure-requests",
+      "checks": {
+        "secureContext": true,
+        "origin": "https://165.154.40.91",
+        "healthFetchInput": "http://165.154.40.91/health",
+        "healthStatus": 200,
+        "healthResponseUrl": "http://165.154.40.91/health",
+        "bodyText": "N\nNST Finance\n测试阶段\n全网看板\n买方大厅\n卖方大厅\n我的订单\n积分奖励\n席位管理\n我的账户\nBSC Testnet\n连接钱包\n请先连接钱包\n连接钱包后即可查看订单状态、发起喂价、追加保证金以及执行结算操作。\n\n2026 NST OPTIONS PROTOCOL — SECURED BY BSC",
+        "ipResources": [
+          "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+          "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+          "https://165.154.40.91/nst/vite.svg"
+        ]
+      },
+      "healthTransport": {
+        "securityDetails": {
+          "issuer": "YE2",
+          "protocol": "TLS 1.3",
+          "subjectName": "",
+          "validFrom": 1792928281,
+          "validTo": 1793504280
+        },
+        "server": {
+          "ipAddress": "127.0.0.1",
+          "port": 10808
+        }
+      },
+      "failures": [],
+      "exitStatus": 1,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n10808 !== 443\n"
+    },
+    {
+      "file": "browser-verification.json",
+      "command": "node .tmp-deploy/https-ip-20261025/verify-browser.cjs",
+      "walletActions": 0,
+      "status": 200,
+      "csp": "upgrade-insecure-requests",
+      "checks": {
+        "secureContext": true,
+        "origin": "https://165.154.40.91",
+        "healthFetchInput": "http://165.154.40.91/health",
+        "healthStatus": 200,
+        "healthResponseUrl": "http://165.154.40.91/health",
+        "bodyText": "N\nNST Finance\n测试阶段\n全网看板\n买方大厅\n卖方大厅\n我的订单\n积分奖励\n席位管理\n我的账户\nBSC Testnet\n连接钱包\n请先连接钱包\n连接钱包后即可查看订单状态、发起喂价、追加保证金以及执行结算操作。\n\n2026 NST OPTIONS PROTOCOL — SECURED BY BSC",
+        "ipResources": [
+          "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+          "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+          "https://165.154.40.91/nst/vite.svg"
+        ]
+      },
+      "healthTransport": {
+        "securityDetails": {
+          "issuer": "YE2",
+          "protocol": "TLS 1.3",
+          "subjectName": "",
+          "validFrom": 1792928281,
+          "validTo": 1793504280
+        },
+        "server": {
+          "ipAddress": "165.154.40.91",
+          "port": 443
+        }
+      },
+      "failures": [],
+      "exitStatus": 0
+    },
+    {
+      "file": "cancel-dry-run-check.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.531,
+      "script": "cancel-dry-run.sh",
+      "scriptSha256": "ea113a43e0452919c77891702249ada093c5caead92a35fbc4d26bdb40e8144c",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-cancel-dry-run.sh",
+      "assets": [],
+      "exitStatus": 1,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "file": "cancel-dry-run.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.562,
+      "script": "cancel-dry-run.sh",
+      "scriptSha256": "6537ef7541ceb74780d432caf4371d3ac59fc8392cfe2afe3a2e5f4c9310157b",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-cancel-dry-run.sh",
+      "assets": [],
+      "exitStatus": 1,
+      "stdout": "STOPPED_OWN_SLEEPING_DRY_RUN=498544\n",
+      "stderr": ""
+    },
+    {
+      "file": "detail.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.563,
+      "script": "detail.sh",
+      "scriptSha256": "e5bafd8aee1c89d88234e5fcdb0a691db64389496e6e066b1372ff6ee31c9a60",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-detail.sh",
+      "exitStatus": 0,
+      "stdout": "IP_SITE_SOURCE\nserver {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name 165.154.40.91 _;\n    root /opt/feedengine/app/feed-engine/dist;\n    index index.html;\n    location = /health { proxy_pass http://127.0.0.1:3001/health; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n    location /api/ { proxy_pass http://127.0.0.1:3001/api/; proxy_http_version 1.1; proxy_connect_timeout 10s; proxy_send_timeout 240s; proxy_read_timeout 240s; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n    location /socket.io/ { proxy_pass http://127.0.0.1:3001/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection \"upgrade\"; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n\n    location = /nst { return 301 /nst/; }\n    location = /nst/ { rewrite ^ /nst/index.html last; }\n    location = /nst/index.html {\n        alias /opt/nst/app/frontend/index.html;\n        add_header Cache-Control \"no-cache, no-store, must-revalidate\" always;\n    }\n    location /nst/ {\n        alias /opt/nst/app/frontend/;\n        try_files $uri $uri/ /nst/index.html;\n    }\n    location / { try_files $uri $uri/ /index.html; }\n}\nSHARED_BASELINE_HASHES\n51b69ba47d7fd641fd15da2fd8991b2dc57e9172dcafec6a18f05690cc2ba946  /etc/nginx/sites-enabled/feedengine\nf59b2b86bf21346fdb872ca3a5fd85982e211048bc64a9023cce4e386cf04759  /etc/nginx/sites-available/ageofmagic.org\nad25582f3c5d8e43c2488c488cb27b5cc945e45ade7a300d290917ab6c3fefee  /opt/nst/app/frontend/index.html\nVENV_CAPABILITY\npython3-venv\t\npython3.12-venv\t\nNST_PUBLIC_ASSET_REFERENCES\nhref=\"/nst/vite.svg\"\nsrc=\"/nst/assets/index-xY9vAy1j.js\"\nhref=\"/nst/assets/index-Ca0o_Vrz.css\"\nNST_EMBEDDED_SERVICE_URLS\nhttp://165.154.40.91\nSERVER_PUBLIC_HTTP\nNST_HTTP_STATUS=200\nCERT_TOOL_PACKAGES\nPython 3.12.3\nOpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n",
+      "stderr": ""
+    },
+    {
+      "file": "export.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.547,
+      "script": "export.sh",
+      "scriptSha256": "c3894143fbac91c8d78792a75fb477427b00362e28502a9a64b8f94786af2aa4",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-export.sh",
+      "assets": [],
+      "downloads": [
+        {
+          "file": "feedengine.original",
+          "sha256": "51b69ba47d7fd641fd15da2fd8991b2dc57e9172dcafec6a18f05690cc2ba946"
+        },
+        {
+          "file": "feedengine.live",
+          "sha256": "5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac"
+        },
+        {
+          "file": "public-fullchain.pem",
+          "sha256": "f77ad48925184797ed96f5bd90bada289f115d0a6d98e7d5b39045b33776f8b5"
+        },
+        {
+          "file": "frontend-baseline.sha256",
+          "sha256": "6ad098eb0b0de9142757d110df900f3dd93ad93ef41a1cc0b87f087ec0738a80"
+        }
+      ],
+      "exitStatus": 0,
+      "stdout": "5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac  /etc/nginx/sites-enabled/feedengine\n2541fef98219a0d8b195a2410c958100c9097e07b269c76f5acb931731c688ca  /etc/systemd/system/nst-ip-cert-renew.service\n4a76e16a40ab514db152461e84398c4de1529725a489362b42144f6c1fc41722  /etc/systemd/system/nst-ip-cert-renew.timer\nc3aebef20a86c2ffa2708af3a139f43692890ea8136626832faad976090b7129  /opt/nst-ip-acme/reload-nginx.sh\nnotBefore=Oct 25 11:38:01 2026 GMT\nnotAfter=Nov  1 03:38:00 2026 GMT\nX509v3 Subject Alternative Name: critical\n    IP Address:165.154.40.91\nPUBLIC_ARTIFACTS_EXPORTED no private keys\n",
+      "stderr": ""
+    },
+    {
+      "file": "fix-renew-delay.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.641,
+      "script": "fix-renew-delay.sh",
+      "scriptSha256": "c0b72eaf941a3d3cfdeee1d57ae680e2fe81f4c8bb0d0ff8ae494fa239e82480",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-fix-renew-delay.sh",
+      "assets": [
+        "nst-ip-cert-renew.service",
+        "nst-ip-cert-renew.before-delay-fix.service"
+      ],
+      "exitStatus": 0,
+      "stdout": "OWN_RENEWAL_UNIT_DELAY_CORRECTED\n",
+      "stderr": ""
+    },
+    {
+      "file": "inspect-renew-options.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.657,
+      "script": "inspect-renew-options.sh",
+      "scriptSha256": "d91d563ef08a270e3b1ed568913d16ebf90dd2e25722409a5d8e49512e9f7328",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-renew-options.sh",
+      "assets": [],
+      "exitStatus": 0,
+      "stdout": "/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:668:    apply_random_sleep = not sys.stdin.isatty() and config.random_sleep_on_renew\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:702:                    if apply_random_sleep:\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/renewal.py:708:                        apply_random_sleep = False\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/tests/main_test.py:2555:        args = [subcommand, '-a', 'standalone', '-i', 'null', '--no-random-sleep-on-renew',\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/cli/__init__.py:435:        \"renew\", \"--no-random-sleep-on-renew\", action=\"store_false\",\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/cli/__init__.py:436:        default=flag_default(\"random_sleep_on_renew\"), dest=\"random_sleep_on_renew\",\n/opt/nst-ip-acme/venv/lib/python3.12/site-packages/certbot/_internal/constants.py:82:    random_sleep_on_renew=True,\nNONINTERACTIVE_NO_RANDOM_SLEEP_FLAG_ACCEPTED\n",
+      "stderr": ""
+    },
+    {
+      "file": "inspect.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.813,
+      "script": "inspect.sh",
+      "scriptSha256": "3ed53da4271d014968f6a4ec409f34b323dd6f02cfdbbd3799818c916b841ff3",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-inspect.sh",
+      "exitStatus": 0,
+      "stdout": "UTC=2026-10-25T12:29:44Z\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nNGINX_VERSION\nnginx version: nginx/1.24.0 (Ubuntu)\nLISTENERS\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                                                                                                \nLISTEN 0      511          0.0.0.0:443       0.0.0.0:*    users:((\"nginx\",pid=159656,fd=6),(\"nginx\",pid=159655,fd=6),(\"nginx\",pid=159654,fd=6),(\"nginx\",pid=159653,fd=6),(\"nginx\",pid=764,fd=6))\nLISTEN 0      511          0.0.0.0:80        0.0.0.0:*    users:((\"nginx\",pid=159656,fd=5),(\"nginx\",pid=159655,fd=5),(\"nginx\",pid=159654,fd=5),(\"nginx\",pid=159653,fd=5),(\"nginx\",pid=764,fd=5))\nLISTEN 0      511             [::]:80           [::]:*    users:((\"nginx\",pid=159656,fd=7),(\"nginx\",pid=159655,fd=7),(\"nginx\",pid=159654,fd=7),(\"nginx\",pid=159653,fd=7),(\"nginx\",pid=764,fd=7))\nNGINX_PUBLIC_ROUTING\n# configuration file /etc/nginx/nginx.conf:\n\tinclude /etc/nginx/conf.d/*.conf;\n\tinclude /etc/nginx/sites-enabled/*;\n# configuration file /etc/nginx/mime.types:\n# configuration file /etc/nginx/conf.d/magic-play-admin-rate.conf:\n# configuration file /etc/nginx/sites-enabled/ageofmagic.org:\n listen 80;\n server_name ageofmagic.org;\n location /.well-known/acme-challenge/ { root /opt/magic-play/acme; }\n location / { return 301 https://ageofmagic.org$request_uri; }\n listen 443 ssl;\n ssl_certificate /etc/letsencrypt/live/ageofmagic.org/fullchain.pem;\n ssl_certificate_key /etc/letsencrypt/live/ageofmagic.org/privkey.pem;\n server_name ageofmagic.org;\n location /.well-known/acme-challenge/ { root /opt/magic-play/acme; }\n location ^~ /api/v2/admin/ { return 404; }\n location ^~ /api/v1/admin/auth/ {\n location = /api/rpc/bsc { proxy_pass http://127.0.0.1:3200; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; }\n location /api/ { proxy_pass http://127.0.0.1:3201/; proxy_set_header Host $host; proxy_set_header X-Forwarded-Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $remote_addr; }\n location /admin { proxy_pass http://127.0.0.1:3200; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; add_header Cache-Control \"no-store\" always; }\n location / { proxy_pass http://127.0.0.1:3200; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; }\n# configuration file /etc/nginx/sites-enabled/feedengine:\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name 165.154.40.91 _;\n    root /opt/feedengine/app/feed-engine/dist;\n    location = /health { proxy_pass http://127.0.0.1:3001/health; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n    location /api/ { proxy_pass http://127.0.0.1:3001/api/; proxy_http_version 1.1; proxy_connect_timeout 10s; proxy_send_timeout 240s; proxy_read_timeout 240s; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n    location /socket.io/ { proxy_pass http://127.0.0.1:3001/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection \"upgrade\"; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }\n    location = /nst { return 301 /nst/; }\n    location = /nst/ { rewrite ^ /nst/index.html last; }\n    location = /nst/index.html {\n    location /nst/ {\n    location / { try_files $uri $uri/ /index.html; }\nCERTBOT\n/usr/bin/certbot\ncertbot 2.9.0\nACME_LOCATIONS\ndrwxr-xr-x 7 root     root     4096 Oct 25 17:21 /etc/letsencrypt\ndrwxrwxrwx 3 www-data www-data 4096 Oct 18 15:54 /opt/nst/app/frontend\ndrwxr-xr-x 2 root     root     4096 May  6 21:25 /var/www/html\nFIREWALL\nStatus: inactive\nSYSTEMD_CERT_TIMERS\nNEXT                            LEFT LAST                              PASSED UNIT                         ACTIVATES\nMon 2026-10-26 05:37:44 HKT       9h Sun 2026-10-25 17:21:01 HKT  3h 8min ago certbot.timer                certbot.service\nSITE_LINKS\nageofmagic.org -> /etc/nginx/sites-available/ageofmagic.org\nALERT_SERVICE_PRESENCE\ndedicated alerts not deployed\n",
+      "stderr": ""
+    },
+    {
+      "file": "issue.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.563,
+      "script": "issue.sh",
+      "scriptSha256": "70fc3b51158761cf50e4b1cb7eb01903468615179cf6183f1e1898ad63486294",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-issue.sh",
+      "assets": [],
+      "exitStatus": 0,
+      "stdout": "Account registered.\nRequesting a certificate for 165.154.40.91\n\nSuccessfully received certificate.\nCertificate is saved at: /etc/nst-ip-acme/staging/live/nst-public-ip/fullchain.pem\nKey is saved at:         /etc/nst-ip-acme/staging/live/nst-public-ip/privkey.pem\nThis certificate expires on 2026-11-01.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\nSTAGING_IP_CHALLENGE_PASSED\nAccount registered.\nRequesting a certificate for 165.154.40.91\n\nSuccessfully received certificate.\nCertificate is saved at: /etc/nst-ip-acme/production/live/nst-public-ip/fullchain.pem\nKey is saved at:         /etc/nst-ip-acme/production/live/nst-public-ip/privkey.pem\nThis certificate expires on 2026-11-01.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\n\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nIf you like Certbot, please consider supporting our work by:\n * Donating to ISRG / Let's Encrypt:   https://letsencrypt.org/donate\n * Donating to EFF:                    https://eff.org/donate-le\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nissuer=C = US, O = Let's Encrypt, CN = YE2\nsubject=\nnotBefore=Oct 25 11:38:01 2026 GMT\nnotAfter=Nov  1 03:38:00 2026 GMT\nX509v3 Subject Alternative Name: critical\n    IP Address:165.154.40.91\nsha256 Fingerprint=45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E\nPUBLIC_IP_CERT_ISSUED\n",
+      "stderr": "Saving debug log to /var/log/nst-ip-acme/staging/letsencrypt.log\nSaving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\n"
+    },
+    {
+      "file": "prepare.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.609,
+      "script": "prepare.sh",
+      "scriptSha256": "84cc3c5a5095a0c4dbac6edf29f7859b1b61606e187fd3b7188592fd8f1a1159",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-prepare.sh",
+      "exitStatus": 0,
+      "stdout": "The virtual environment was not created successfully because ensurepip is not\navailable.  On Debian/Ubuntu systems, you need to install the python3-venv\npackage using the following command.\n\n    apt install python3.12-venv\n\nYou may need to use sudo with that command.  After installing the python3-venv\npackage, recreate your virtual environment.\n\nFailing command: /opt/nst-ip-acme/venv/bin/python3\n\nReading package lists...\nBuilding dependency tree...\nReading state information...\nThe following additional packages will be installed:\n  libpython3-stdlib libpython3.12-minimal libpython3.12-stdlib\n  libpython3.12t64 python3 python3-minimal python3-pip-whl\n  python3-pkg-resources python3-setuptools python3-setuptools-whl python3.12\n  python3.12-minimal python3.12-venv\nSuggested packages:\n  python3-doc python3-tk python-setuptools-doc python3.12-doc binfmt-support\nThe following NEW packages will be installed:\n  python3-pip-whl python3-setuptools-whl python3-venv python3.12-venv\nThe following packages will be upgraded:\n  libpython3-stdlib libpython3.12-minimal libpython3.12-stdlib\n  libpython3.12t64 python3 python3-minimal python3-pkg-resources\n  python3-setuptools python3.12 python3.12-minimal\n10 upgraded, 4 newly installed, 0 to remove and 342 not upgraded.\nNeed to get 11.3 MB of archives.\nAfter this operation, 2848 kB of additional disk space will be used.\nGet:1 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3-minimal amd64 3.12.3-0ubuntu2.1 [27.4 kB]\nGet:2 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3 amd64 3.12.3-0ubuntu2.1 [23.0 kB]\nGet:3 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 libpython3.12t64 amd64 3.12.3-1ubuntu0.17 [2348 kB]\nGet:4 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3.12 amd64 3.12.3-1ubuntu0.17 [651 kB]\nGet:5 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 libpython3.12-stdlib amd64 3.12.3-1ubuntu0.17 [2071 kB]\nGet:6 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3.12-minimal amd64 3.12.3-1ubuntu0.17 [2335 kB]\nGet:7 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 libpython3.12-minimal amd64 3.12.3-1ubuntu0.17 [839 kB]\nGet:8 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 libpython3-stdlib amd64 3.12.3-0ubuntu2.1 [10.1 kB]\nGet:9 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3-setuptools all 68.1.2-2ubuntu1.2 [397 kB]\nGet:10 http://mirrors.ucloud.cn/ubuntu noble-security/main amd64 python3-pkg-resources all 68.1.2-2ubuntu1.2 [168 kB]\nGet:11 http://mirrors.ucloud.cn/ubuntu noble-security/universe amd64 python3-pip-whl all 24.0+dfsg-1ubuntu1.3 [1707 kB]\nGet:12 http://mirrors.ucloud.cn/ubuntu noble-security/universe amd64 python3-setuptools-whl all 68.1.2-2ubuntu1.2 [716 kB]\nGet:13 http://mirrors.ucloud.cn/ubuntu noble-security/universe amd64 python3.12-venv amd64 3.12.3-1ubuntu0.17 [5684 B]\nGet:14 http://mirrors.ucloud.cn/ubuntu noble-security/universe amd64 python3-venv amd64 3.12.3-0ubuntu2.1 [1032 B]\nFetched 11.3 MB in 0s (73.6 MB/s)\n(Reading database ... \r(Reading database ... 5%\r(Reading database ... 10%\r(Reading database ... 15%\r(Reading database ... 20%\r(Reading database ... 25%\r(Reading database ... 30%\r(Reading database ... 35%\r(Reading database ... 40%\r(Reading database ... 45%\r(Reading database ... 50%\r(Reading database ... 55%\r(Reading database ... 60%\r(Reading database ... 65%\r(Reading database ... 70%\r(Reading database ... 75%\r(Reading database ... 80%\r(Reading database ... 85%\r(Reading database ... 90%\r(Reading database ... 95%\r(Reading database ... 100%\r(Reading database ... 81399 files and directories currently installed.)\r\nPreparing to unpack .../python3-minimal_3.12.3-0ubuntu2.1_amd64.deb ...\r\nUnpacking python3-minimal (3.12.3-0ubuntu2.1) over (3.12.3-0ubuntu1) ...\r\nSetting up python3-minimal (3.12.3-0ubuntu2.1) ...\r\n(Reading database ... \r(Reading database ... 5%\r(Reading database ... 10%\r(Reading database ... 15%\r(Reading database ... 20%\r(Reading database ... 25%\r(Reading database ... 30%\r(Reading database ... 35%\r(Reading database ... 40%\r(Reading database ... 45%\r(Reading database ... 50%\r(Reading database ... 55%\r(Reading database ... 60%\r(Reading database ... 65%\r(Reading database ... 70%\r(Reading database ... 75%\r(Reading database ... 80%\r(Reading database ... 85%\r(Reading database ... 90%\r(Reading database ... 95%\r(Reading database ... 100%\r(Reading database ... 81399 files and directories currently installed.)\r\nPreparing to unpack .../00-python3_3.12.3-0ubuntu2.1_amd64.deb ...\r\nUnpacking python3 (3.12.3-0ubuntu2.1) over (3.12.3-0ubuntu1) ...\r\nPreparing to unpack .../01-libpython3.12t64_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking libpython3.12t64:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1) ...\r\nPreparing to unpack .../02-python3.12_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking python3.12 (3.12.3-1ubuntu0.17) over (3.12.3-1) ...\r\nPreparing to unpack .../03-libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking libpython3.12-stdlib:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1) ...\r\nPreparing to unpack .../04-python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking python3.12-minimal (3.12.3-1ubuntu0.17) over (3.12.3-1) ...\r\nPreparing to unpack .../05-libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking libpython3.12-minimal:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1) ...\r\nPreparing to unpack .../06-libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb ...\r\nUnpacking libpython3-stdlib:amd64 (3.12.3-0ubuntu2.1) over (3.12.3-0ubuntu1) ...\r\nPreparing to unpack .../07-python3-setuptools_68.1.2-2ubuntu1.2_all.deb ...\r\nUnpacking python3-setuptools (68.1.2-2ubuntu1.2) over (68.1.2-2ubuntu1) ...\r\nPreparing to unpack .../08-python3-pkg-resources_68.1.2-2ubuntu1.2_all.deb ...\r\nUnpacking python3-pkg-resources (68.1.2-2ubuntu1.2) over (68.1.2-2ubuntu1) ...\r\nSelecting previously unselected package python3-pip-whl.\r\nPreparing to unpack .../09-python3-pip-whl_24.0+dfsg-1ubuntu1.3_all.deb ...\r\nUnpacking python3-pip-whl (24.0+dfsg-1ubuntu1.3) ...\r\nSelecting previously unselected package python3-setuptools-whl.\r\nPreparing to unpack .../10-python3-setuptools-whl_68.1.2-2ubuntu1.2_all.deb ...\r\nUnpacking python3-setuptools-whl (68.1.2-2ubuntu1.2) ...\r\nSelecting previously unselected package python3.12-venv.\r\nPreparing to unpack .../11-python3.12-venv_3.12.3-1ubuntu0.17_amd64.deb ...\r\nUnpacking python3.12-venv (3.12.3-1ubuntu0.17) ...\r\nSelecting previously unselected package python3-venv.\r\nPreparing to unpack .../12-python3-venv_3.12.3-0ubuntu2.1_amd64.deb ...\r\nUnpacking python3-venv (3.12.3-0ubuntu2.1) ...\r\nSetting up python3-setuptools-whl (68.1.2-2ubuntu1.2) ...\r\nSetting up python3-pip-whl (24.0+dfsg-1ubuntu1.3) ...\r\nSetting up libpython3.12-minimal:amd64 (3.12.3-1ubuntu0.17) ...\r\nSetting up python3.12-minimal (3.12.3-1ubuntu0.17) ...\r\nSetting up libpython3.12-stdlib:amd64 (3.12.3-1ubuntu0.17) ...\r\nSetting up python3.12 (3.12.3-1ubuntu0.17) ...\r\nSetting up libpython3.12t64:amd64 (3.12.3-1ubuntu0.17) ...\r\nSetting up libpython3-stdlib:amd64 (3.12.3-0ubuntu2.1) ...\r\nSetting up python3.12-venv (3.12.3-1ubuntu0.17) ...\r\nSetting up python3 (3.12.3-0ubuntu2.1) ...\r\nSetting up python3-venv (3.12.3-0ubuntu2.1) ...\r\nSetting up python3-pkg-resources (68.1.2-2ubuntu1.2) ...\r\nSetting up python3-setuptools (68.1.2-2ubuntu1.2) ...\r\nProcessing triggers for systemd (255.4-1ubuntu8) ...\r\nProcessing triggers for man-db (2.12.0-4build2) ...\r\nProcessing triggers for libc-bin (2.39-0ubuntu8.7) ...\r\n\nRunning kernel seems to be up-to-date.\n\nNo services need to be restarted.\n\nNo containers need to be restarted.\n\nNo user sessions are running outdated binaries.\n\nNo VM guests are running outdated hypervisor (qemu) binaries on this host.\nCollecting certbot>=5.4\n  Downloading certbot-5.8.0-py3-none-any.whl.metadata (7.6 kB)\nCollecting acme>=5.8.0 (from certbot>=5.4)\n  Downloading acme-5.8.0-py3-none-any.whl.metadata (1.3 kB)\nCollecting ConfigArgParse>=1.5.3 (from certbot>=5.4)\n  Downloading configargparse-1.8.0-py3-none-any.whl.metadata (23 kB)\nCollecting configobj>=5.0.6 (from certbot>=5.4)\n  Downloading configobj-5.0.9-py2.py3-none-any.whl.metadata (3.2 kB)\nCollecting cryptography>=47.0.0 (from certbot>=5.4)\n  Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.4 kB)\nCollecting distro>=1.7.0 (from certbot>=5.4)\n  Downloading distro-1.9.0-py3-none-any.whl.metadata (6.8 kB)\nCollecting josepy>=2.0.0 (from certbot>=5.4)\n  Downloading josepy-2.2.0-py3-none-any.whl.metadata (1.7 kB)\nCollecting parsedatetime>=2.6 (from certbot>=5.4)\n  Downloading parsedatetime-2.6-py3-none-any.whl.metadata (4.7 kB)\nCollecting pyrfc3339 (from certbot>=5.4)\n  Downloading pyrfc3339-2.1.1-py3-none-any.whl.metadata (2.7 kB)\nCollecting PyOpenSSL>=25.0.0 (from acme>=5.8.0->certbot>=5.4)\n  Downloading pyopenssl-26.4.0-py3-none-any.whl.metadata (22 kB)\nCollecting requests>=2.25.1 (from acme>=5.8.0->certbot>=5.4)\n  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)\nCollecting cffi>=2.0.0 (from cryptography>=47.0.0->certbot>=5.4)\n  Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)\nCollecting pycparser (from cffi>=2.0.0->cryptography>=47.0.0->certbot>=5.4)\n  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)\nCollecting typing-extensions>=4.9 (from PyOpenSSL>=25.0.0->acme>=5.8.0->certbot>=5.4)\n  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)\nCollecting charset_normalizer<4,>=2 (from requests>=2.25.1->acme>=5.8.0->certbot>=5.4)\n  Downloading charset_normalizer-3.5.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (46 kB)\n     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46.4/46.4 kB 1.9 MB/s eta 0:00:00\nCollecting idna<4,>=2.5 (from requests>=2.25.1->acme>=5.8.0->certbot>=5.4)\n  Downloading idna-3.20-py3-none-any.whl.metadata (7.2 kB)\nCollecting urllib3<3,>=1.26 (from requests>=2.25.1->acme>=5.8.0->certbot>=5.4)\n  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)\nCollecting certifi>=2023.5.7 (from requests>=2.25.1->acme>=5.8.0->certbot>=5.4)\n  Downloading certifi-2026.10.23-py3-none-any.whl.metadata (2.5 kB)\nDownloading certbot-5.8.0-py3-none-any.whl (781 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 781.0/781.0 kB 5.8 MB/s eta 0:00:00\nDownloading acme-5.8.0-py3-none-any.whl (95 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 95.0/95.0 kB 10.9 MB/s eta 0:00:00\nDownloading configargparse-1.8.0-py3-none-any.whl (34 kB)\nDownloading configobj-5.0.9-py2.py3-none-any.whl (35 kB)\nDownloading cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl (4.8 MB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.8/4.8 MB 23.5 MB/s eta 0:00:00\nDownloading distro-1.9.0-py3-none-any.whl (20 kB)\nDownloading josepy-2.2.0-py3-none-any.whl (29 kB)\nDownloading parsedatetime-2.6-py3-none-any.whl (42 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 42.5/42.5 kB 4.7 MB/s eta 0:00:00\nDownloading pyrfc3339-2.1.1-py3-none-any.whl (6.5 kB)\nDownloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 15.7 MB/s eta 0:00:00\nDownloading pyopenssl-26.4.0-py3-none-any.whl (56 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.0/56.0 kB 8.0 MB/s eta 0:00:00\nDownloading requests-2.34.2-py3-none-any.whl (73 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.1/73.1 kB 8.7 MB/s eta 0:00:00\nDownloading certifi-2026.10.23-py3-none-any.whl (135 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 135.1/135.1 kB 10.8 MB/s eta 0:00:00\nDownloading charset_normalizer-3.5.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (257 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 257.6/257.6 kB 11.8 MB/s eta 0:00:00\nDownloading idna-3.20-py3-none-any.whl (69 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 69.6/69.6 kB 8.4 MB/s eta 0:00:00\nDownloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 5.3 MB/s eta 0:00:00\nDownloading urllib3-2.8.0-py3-none-any.whl (135 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 135.7/135.7 kB 14.8 MB/s eta 0:00:00\nDownloading pycparser-3.12-py3-none-any.whl (62 kB)\n   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 6.4 MB/s eta 0:00:00\nInstalling collected packages: parsedatetime, urllib3, typing-extensions, pyrfc3339, pycparser, idna, distro, configobj, ConfigArgParse, charset_normalizer, certifi, requests, cffi, cryptography, PyOpenSSL, josepy, acme, certbot\nSuccessfully installed ConfigArgParse-1.8.0 PyOpenSSL-26.4.0 acme-5.8.0 certbot-5.8.0 certifi-2026.10.23 cffi-2.1.1 charset_normalizer-3.5.2 configobj-5.0.9 cryptography-50.0.2 distro-1.9.0 idna-3.20 josepy-2.2.0 parsedatetime-2.6 pycparser-3.12 pyrfc3339-2.1.1 requests-2.34.2 typing-extensions-4.16.0 urllib3-2.8.0\ncertbot 5.8.0\nISOLATED_CERTBOT_READY\nf59b2b86bf21346fdb872ca3a5fd85982e211048bc64a9023cce4e386cf04759  /etc/nginx/sites-available/ageofmagic.org\nad25582f3c5d8e43c2488c488cb27b5cc945e45ade7a300d290917ab6c3fefee  /opt/nst/app/frontend/index.html\nEXISTING_CERTBOT_UNCHANGED=certbot 2.9.0\nCORS_PREFLIGHT\nHTTP/1.1 204 No Content\r\nAccess-Control-Allow-Credentials: true\r\nAccess-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE\r\n",
+      "stderr": ""
+    },
+    {
+      "file": "public-verification-first-pass.json",
+      "command": "node .tmp-deploy/https-ip-20261025/verify-public.cjs",
+      "exitStatus": 1,
+      "records": [
+        {
+          "url": "https://165.154.40.91/nst/orders",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:38:50 GMT",
+            "content-type": "text/html",
+            "content-length": "467",
+            "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad47b23-1d3\"",
+            "cache-control": "no-cache, no-store, must-revalidate",
+            "content-security-policy": "upgrade-insecure-requests",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 258,
+          "tls": {
+            "authorizationError": null
+          },
+          "bytes": 467
+        }
+      ]
+    },
+    {
+      "file": "public-verification.json",
+      "command": "node .tmp-deploy/https-ip-20261025/verify-public.cjs",
+      "exitStatus": 0,
+      "records": [
+        {
+          "url": "https://165.154.40.91/nst/orders",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:12 GMT",
+            "content-type": "text/html",
+            "content-length": "467",
+            "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad47b23-1d3\"",
+            "cache-control": "no-cache, no-store, must-revalidate",
+            "content-security-policy": "upgrade-insecure-requests",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 2055,
+          "tls": {
+            "authorized": true,
+            "authorizationError": null,
+            "issuer": {
+              "C": "US",
+              "O": "Let's Encrypt",
+              "CN": "YE2"
+            },
+            "subjectAltName": "IP Address:165.154.40.91",
+            "validFrom": "Oct 25 11:38:01 2026 GMT",
+            "validTo": "Nov  1 03:38:00 2026 GMT",
+            "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+          },
+          "bytes": 467
+        },
+        {
+          "url": "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:13 GMT",
+            "content-type": "application/javascript",
+            "content-length": "1251434",
+            "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad47b23-13186a\"",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 2092,
+          "tls": {
+            "authorized": true,
+            "authorizationError": null,
+            "issuer": {
+              "C": "US",
+              "O": "Let's Encrypt",
+              "CN": "YE2"
+            },
+            "subjectAltName": "IP Address:165.154.40.91",
+            "validFrom": "Oct 25 11:38:01 2026 GMT",
+            "validTo": "Nov  1 03:38:00 2026 GMT",
+            "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+          },
+          "bytes": 1251434
+        },
+        {
+          "url": "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:15 GMT",
+            "content-type": "text/css",
+            "content-length": "101430",
+            "last-modified": "Sun, 18 Oct 2026 06:59:38 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad46e5a-18c36\"",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 852,
+          "tls": {
+            "authorized": true,
+            "authorizationError": null,
+            "issuer": {
+              "C": "US",
+              "O": "Let's Encrypt",
+              "CN": "YE2"
+            },
+            "subjectAltName": "IP Address:165.154.40.91",
+            "validFrom": "Oct 25 11:38:01 2026 GMT",
+            "validTo": "Nov  1 03:38:00 2026 GMT",
+            "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+          },
+          "bytes": 101430
+        },
+        {
+          "url": "http://165.154.40.91/nst/orders",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:16 GMT",
+            "content-type": "text/html",
+            "content-length": "467",
+            "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad47b23-1d3\"",
+            "cache-control": "no-cache, no-store, must-revalidate",
+            "content-security-policy": "upgrade-insecure-requests",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 784,
+          "tls": null,
+          "bytes": 467
+        },
+        {
+          "url": "https://165.154.40.91/health",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:17 GMT",
+            "content-type": "application/json; charset=utf-8",
+            "content-length": "106",
+            "connection": "keep-alive",
+            "vary": "Origin",
+            "access-control-allow-credentials": "true",
+            "content-security-policy": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests",
+            "cross-origin-resource-policy": "cross-origin",
+            "origin-agent-cluster": "?1",
+            "referrer-policy": "no-referrer",
+            "strict-transport-security": "max-age=15552000; includeSubDomains",
+            "x-content-type-options": "nosniff",
+            "x-dns-prefetch-control": "off",
+            "x-download-options": "noopen",
+            "x-frame-options": "SAMEORIGIN",
+            "x-permitted-cross-domain-policies": "none",
+            "x-xss-protection": "0",
+            "etag": "W/\"6a-NMRBXnn4/g85GF3VEgn32QDdKCI\""
+          },
+          "milliseconds": 646,
+          "tls": {
+            "authorized": true,
+            "authorizationError": null,
+            "issuer": {
+              "C": "US",
+              "O": "Let's Encrypt",
+              "CN": "YE2"
+            },
+            "subjectAltName": "IP Address:165.154.40.91",
+            "validFrom": "Oct 25 11:38:01 2026 GMT",
+            "validTo": "Nov  1 03:38:00 2026 GMT",
+            "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+          },
+          "bytes": 106
+        },
+        {
+          "url": "https://165.154.40.91/nst-api/health",
+          "status": 200,
+          "headers": {
+            "server": "nginx/1.24.0 (Ubuntu)",
+            "date": "Sun, 25 Oct 2026 12:39:17 GMT",
+            "content-type": "text/html",
+            "content-length": "952",
+            "last-modified": "Sun, 18 Oct 2026 09:01:42 GMT",
+            "connection": "keep-alive",
+            "etag": "\"6ad48af6-3b8\"",
+            "accept-ranges": "bytes"
+          },
+          "milliseconds": 663,
+          "tls": {
+            "authorized": true,
+            "authorizationError": null,
+            "issuer": {
+              "C": "US",
+              "O": "Let's Encrypt",
+              "CN": "YE2"
+            },
+            "subjectAltName": "IP Address:165.154.40.91",
+            "validFrom": "Oct 25 11:38:01 2026 GMT",
+            "validTo": "Nov  1 03:38:00 2026 GMT",
+            "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+          },
+          "bytes": 952
+        }
+      ]
+    },
+    {
+      "file": "reapply-acme.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.531,
+      "script": "apply-acme.sh",
+      "scriptSha256": "9b27f2db68c464a004a0125d6addb23fcf0fdf203c4b5ce9325d6d410361e668",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-apply-acme.sh",
+      "exitStatus": 0,
+      "stdout": "NST_HTTP=200\nACME_HTTP_ROUTE_VERIFIED\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    {
+      "file": "renew-progress.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.547,
+      "script": "renew-progress.sh",
+      "scriptSha256": "77881ea7d3b5426c38f52fbcce2215c015de98a62751a7a0b048f26b57bd06e0",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-renew-progress.sh",
+      "assets": [],
+      "exitStatus": 0,
+      "stdout": " 498542       03:07 sudo -k -S -p  bash /tmp/nst-https-ip-20261025-verify-renew.sh\n 498543       03:07 bash /tmp/nst-https-ip-20261025-verify-renew.sh\n 498544       03:07 /opt/nst-ip-acme/venv/bin/python /opt/nst-ip-acme/venv/bin/certbot renew --dry-run --run-deploy-hooks --cert-name nst-public-ip --config-dir /etc/nst-ip-acme/production --work-dir /var/lib/nst-ip-acme/work --logs-dir /var/log/nst-ip-acme/production --deploy-hook /opt/nst-ip-acme/reload-nginx.sh --non-interactive\nSuccessfully received certificate.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\n2026-10-25 20:38:42,061:DEBUG:certbot._internal.display.obj:Notifying user: Processing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n2026-10-25 20:38:42,068:INFO:certbot._internal.renewal:Certificate not due for renewal, but simulating renewal for dry run\n2026-10-25 20:38:42,068:INFO:certbot._internal.renewal:Non-interactive renewal: random delay of 305.6358619281994 seconds\n",
+      "stderr": ""
+    },
+    {
+      "file": "rollback-final-preflight.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.5,
+      "script": "rollback.sh",
+      "scriptSha256": "8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback.sh --check",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "ROLLBACK_PREFLIGHT_OK no live change\n",
+      "stderr": ""
+    },
+    {
+      "file": "rollback-rehearsal.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.562,
+      "script": "rollback.sh",
+      "scriptSha256": "8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback.sh",
+      "exitStatus": 0,
+      "stdout": "RESTORED_HTTP=200\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n/opt/nst/app/frontend/index.html: OK\nROLLBACK_LIVE_REHEARSAL_VERIFIED certificates and audit retained; unrelated services unchanged\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    {
+      "file": "rollback-user.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.594,
+      "script": "rollback.sh",
+      "scriptSha256": "8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback.sh --check",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "ROLLBACK_PREFLIGHT_OK no live change\n",
+      "stderr": ""
+    },
+    {
+      "file": "verify-renew-retry.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.578,
+      "script": "verify-renew.sh",
+      "scriptSha256": "87c9d4260357c0f79289436a463c1a4fd06937f4e7d4991a6cb240ee1048350a",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-verify-renew.sh",
+      "assets": [],
+      "exitStatus": 0,
+      "stdout": "\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nProcessing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nAccount registered.\nSimulating renewal of an existing certificate for 165.154.40.91\n\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nCongratulations, all simulated renewals succeeded: \n  /etc/nst-ip-acme/production/live/nst-public-ip/fullchain.pem (success)\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nResult=success\nExecMainStatus=0\nenabled\nactive\nenabled\nORIGINAL_CERTBOT=certbot 2.9.0\nTLS_CSP_HEADERS\nHTTP/1.1 200 OK\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nOTHER_DOMAIN_TLS\nOTHER_DOMAIN_HTTPS=200 TLS_VERIFY=0\nFRONTEND_IMMUTABLE\n/opt/nst/app/frontend/index.html: OK\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nRENEWAL_CONFIGURATION\npreferred_profile = shortlived\nauthenticator = webroot\nwebroot_path = /var/lib/nst-ip-acme/www,\nserver = https://acme-v02.api.letsencrypt.org/directory\nNO_DEDICATED_ALERT_WORKER\nalerts remain undeployed; binding not enabled\n",
+      "stderr": "Saving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\nHook 'deploy-hook' ran with error output:\n nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\n nginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    {
+      "file": "verify-renew.json",
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.5,
+      "script": "verify-renew.sh",
+      "scriptSha256": "87c9d4260357c0f79289436a463c1a4fd06937f4e7d4991a6cb240ee1048350a",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-verify-renew.sh",
+      "assets": [],
+      "exitStatus": 143,
+      "stdout": "\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nProcessing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n",
+      "stderr": "Saving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\nTerminated\n"
+    }
+  ],
+  "localVerification": [
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025"
+      },
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025"
+      },
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "rollback.bat <NUL"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025",
+      "inputs": {},
+      "stdout": "{\r\n  \"host\": \"165.154.40.91\",\r\n  \"sshFingerprint\": \"SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE\",\r\n  \"sshConnectSeconds\": 0.594,\r\n  \"script\": \"rollback.sh\",\r\n  \"scriptSha256\": \"8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe\",\r\n  \"command\": \"sudo bash /tmp/nst-https-ip-20261025-rollback.sh --check\",\r\n  \"assets\": [],\r\n  \"downloads\": [],\r\n  \"exitStatus\": 0,\r\n  \"stdout\": \"ROLLBACK_PREFLIGHT_OK no live change\\n\",\r\n  \"stderr\": \"\"\r\n}\r\nRollback mode: --check, exit: 0\r\nUse rollback.bat --apply to restore the original HTTP-only IP site configuration.\r\n�밴���������. . . \r\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-a",
+        "-c",
+        "-f",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\https-config.zip",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025",
+        "modified",
+        "public-fullchain.pem",
+        "rollback.sh",
+        "rollback.bat",
+        "remote.py",
+        "README.md",
+        "change.patch",
+        "files.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-x",
+        "-f",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\https-config.zip",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\archive-reopened"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "corrections": [
+    "Nginx reload probe polls for the expected body instead of racing worker replacement.",
+    "Node TLS metadata is captured before response socket detaches.",
+    "Browser CSP checks actual TLS security details, not logical Response.url. Direct browser instance bypasses only its inherited local proxy.",
+    "Interrupted only the dedicated dry-run during a 305 second internal randomized sleep; disabled that hidden flag after source and actual CLI validation. Timer retains jitter.",
+    "Early helper sampled script hashes at completion; final helper snapshots upload bytes before running. Final deployed configuration verified independently by exported SHA256."
+  ],
+  "remoteBackup": "/var/backups/nst-ip-https-20261025",
+  "timezone": "Asia/Shanghai"
+}

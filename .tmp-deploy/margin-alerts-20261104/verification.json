@@ -1,0 +1,294 @@
+{
+  "scope": "margin notification text and chain-backed deadline context only",
+  "commands": [
+    {
+      "label": "baseline build",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "node_modules\\.bin\\tsc.cmd -p tsconfig.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1678
+    },
+    {
+      "label": "baseline reproduces missing margin warning",
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/margin-reminders.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline",
+      "inputs": {},
+      "stdout": "✖ 12-hour seller alert includes top-up, consequence and the exact original deadline (450.779ms)\n✖ buyer price update identifies seller responsibility, deadline and no buyer top-up (14.7833ms)\n✖ different order windows are read, never forced to twelve hours (13.7121ms)\n✖ unknown legacy window uses chain deadline without inventing twelve hours (11.6119ms)\n✔ no active margin call means no fabricated warning or confirmation timeout (13.2583ms)\n✖ delivery enrichment attaches a newly triggered call and removes a resolved call (11.2979ms)\n✖ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (145.3768ms)\n✖ price task queued before margin event is enriched at dispatch and persisted for audit (136.6075ms)\n✔ resolved margin call before send stops seller demand and removes buyer stale warning (80.003ms)\n✖ late price-only task does not send an already-expired twelve-hour demand (86.9721ms)\n✖ chain reader copies the order window and absolute deadline without changing them (27.2577ms)\nℹ tests 11\nℹ suites 0\nℹ pass 2\nℹ fail 9\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1235.1479\n\n✖ failing tests:\n\ntest at test\\margin-reminders.test.cjs:6:1\n✖ 12-hour seller alert includes top-up, consequence and the exact original deadline (450.779ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /请自本次追保触发起12小时内补足保证金，否则将触发平仓/. Input:\n  \n  '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。'\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:6:214)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。',\n    expected: /请自本次追保触发起12小时内补足保证金，否则将触发平仓/,\n    operator: 'match',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:7:1\n✖ buyer price update identifies seller responsibility, deadline and no buyer top-up (14.7833ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + null\n  - 1793793600\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:7:223)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: null,\n    expected: 1793793600,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:8:1\n✖ different order windows are read, never forced to twelve hours (13.7121ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /2小时内补足/. Input:\n  \n  '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。'\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:8:299)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。',\n    expected: /2小时内补足/,\n    operator: 'match',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:9:1\n✖ unknown legacy window uses chain deadline without inventing twelve hours (11.6119ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /在链上截止时间前补足/. Input:\n  \n  '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。'\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:9:225)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '请追加保证金；需补足 6.03 USDT，单次最低追加 0.3 USDT，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。',\n    expected: /在链上截止时间前补足/,\n    operator: 'match',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:11:1\n✖ delivery enrichment attaches a newly triggered call and removes a resolved call (11.2979ms)\n  TypeError: currentNotificationPayload is not a function\n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:11:278)\n      at Test.runInAsyncScope (node:async_hooks:214:14)\n      at Test.run (node:internal/test_runner/test:1106:25)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)\n\ntest at test\\margin-reminders.test.cjs:18:1\n✖ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (145.3768ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /12小时内补足保证金，否则将触发平仓/. Input:\n  \n  '订单 #239 · 贵州茅台 (600519)\\n' +\n    '动态喂价已更新至 NST\\n' +\n    '标的价格：40.0 CNY\\n' +\n    '需要谁处理：买卖双方\\n' +\n    '查看最新价格和是否需要处理\\n' +\n    '截止时间：链上未设置该步骤截止时间\\n' +\n    '通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。'\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:18:703)\n      at async Test.run (node:internal/test_runner/test:1113:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '订单 #239 · 贵州茅台 (600519)\\n动态喂价已更新至 NST\\n标的价格：40.0 CNY\\n需要谁处理：买卖双方\\n查看最新价格和是否需要处理\\n截止时间：链上未设置该步骤截止时间\\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。',\n    expected: /12小时内补足保证金，否则将触发平仓/,\n    operator: 'match',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:19:1\n✖ price task queued before margin event is enriched at dispatch and persisted for audit (136.6075ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /12小时内补足/. Input:\n  \n  '订单 #239 · 贵州茅台 (600519)\\n' +\n    '动态喂价已更新至 NST\\n' +\n    '标的价格：40.0 CNY\\n' +\n    '需要谁处理：买卖双方\\n' +\n    '查看最新价格和是否需要处理\\n' +\n    '截止时间：链上未设置该步骤截止时间\\n' +\n    '通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。'\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:19:356)\n      at async Test.run (node:internal/test_runner/test:1113:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '订单 #239 · 贵州茅台 (600519)\\n动态喂价已更新至 NST\\n标的价格：40.0 CNY\\n需要谁处理：买卖双方\\n查看最新价格和是否需要处理\\n截止时间：链上未设置该步骤截止时间\\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。',\n    expected: /12小时内补足/,\n    operator: 'match',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:21:1\n✖ late price-only task does not send an already-expired twelve-hour demand (86.9721ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  4 !== 0\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:21:325)\n      at async Test.run (node:internal/test_runner/test:1113:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 4,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at test\\margin-reminders.test.cjs:22:1\n✖ chain reader copies the order window and absolute deadline without changing them (27.2577ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + undefined\n  - 43200\n  \n      at TestContext.<anonymous> (F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\baseline\\test\\margin-reminders.test.cjs:22:1109)\n      at async Test.run (node:internal/test_runner/test:1113:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: 43200,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+      "stderr": "",
+      "exitStatus": 1,
+      "elapsedMs": 1324
+    },
+    {
+      "label": "modified build",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "node_modules\\.bin\\tsc.cmd -p tsconfig.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\modified",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1657
+    },
+    {
+      "label": "modified focused queue and notification tests",
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/margin-reminders.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\modified",
+      "inputs": {},
+      "stdout": "✔ 12-hour seller alert includes top-up, consequence and the exact original deadline (222.5102ms)\n✔ buyer price update identifies seller responsibility, deadline and no buyer top-up (7.5381ms)\n✔ different order windows are read, never forced to twelve hours (7.0027ms)\n✔ unknown legacy window uses chain deadline without inventing twelve hours (6.7192ms)\n✔ no active margin call means no fabricated warning or confirmation timeout (6.8681ms)\n✔ delivery enrichment attaches a newly triggered call and removes a resolved call (6.8608ms)\n✔ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (95.1948ms)\n✔ price task queued before margin event is enriched at dispatch and persisted for audit (93.0965ms)\n✔ resolved margin call before send stops seller demand and removes buyer stale warning (81.4652ms)\n✔ late price-only task does not send an already-expired twelve-hour demand (67.0199ms)\n✔ chain reader copies the order window and absolute deadline without changing them (26.0551ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 863.0221\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 953
+    },
+    {
+      "label": "all alert service regressions",
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/api.test.cjs",
+        "test/indexer.test.cjs",
+        "test/margin-reminders.test.cjs",
+        "test/service.test.cjs",
+        "test/transports.test.cjs",
+        "test/worker.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\modified",
+      "inputs": {},
+      "stdout": "✔ real HTTP health and policy report disabled/unconfigured without exposing secrets (611.9747ms)\n✔ bearer is mandatory; caller-supplied wallet header/body is not identity (26.0083ms)\n✔ unconfigured mail cannot create fake binding or report sent (19.6694ms)\n✔ unrelated wallet is denied order records and foreign origin is rejected (22.8741ms)\n✔ counterparty sees summary only, never contact or internal transport error (69.6087ms)\n✔ channel failure warning is visible but not misrepresented as invalid binding (15.21ms)\n✔ logout invalidates session without changing order or channel data (28.97ms)\n✔ process liveness alone never masks failed sync, backlog, or delivery stages (61.051ms)\n✔ indexer scans only confirmed bounded blocks and proven NST price generates both recipients (357.2491ms)\n✔ CallbackFailed in the transaction suppresses false price-write notifications (47.4946ms)\n✔ block hash mismatch invalidates orphan tasks before cursor resumes (125.9981ms)\n✔ legacy missing deadline view is distinct from transient failure on supported view (0.9665ms)\n✔ RPC requests have bounded timeout and do not require unsupported JSON-RPC batching (4.8716ms)\n✔ split RPCs use the lower confirmed height and reject mismatched chain identity (3.6968ms)\n✔ split RPC state is accepted only when both providers agree on the exact block hash (4.4051ms)\n✔ bootstrap OrderBook reads also use the state RPC rather than the log-only provider (20.9488ms)\n✔ catchup reports verified progress and lag without jumping the existing cursor (81.9154ms)\n✔ catchup range is configurable but bounded to the verified provider limit (1.2931ms)\n✔ historical catchup does not repeat bootstrap/reconciliation until the cursor reaches confirmed head (63.355ms)\n✔ RPC pacing shares permits across clients for the same endpoint (32.8977ms)\n✔ bootstrap uses bound-wallet indexes, deduplicates IDs and avoids rescanning every order (5.21ms)\n✔ unchanged price reuses known feed cycle while still reading current risk/order state (2.2156ms)\n✔ 12-hour seller alert includes top-up, consequence and the exact original deadline (375.3214ms)\n✔ buyer price update identifies seller responsibility, deadline and no buyer top-up (11.6026ms)\n✔ different order windows are read, never forced to twelve hours (8.9051ms)\n✔ unknown legacy window uses chain deadline without inventing twelve hours (10.7272ms)\n✔ no active margin call means no fabricated warning or confirmation timeout (12.0682ms)\n✔ delivery enrichment attaches a newly triggered call and removes a resolved call (13.7873ms)\n✔ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (140.9939ms)\n✔ price task queued before margin event is enriched at dispatch and persisted for audit (139.5812ms)\n✔ resolved margin call before send stops seller demand and removes buyer stale warning (113.2545ms)\n✔ late price-only task does not send an already-expired twelve-hour demand (98.9036ms)\n✔ chain reader copies the order window and absolute deadline without changing them (36.0781ms)\n✔ defaults never enable mandatory binding; missing production acceptance is rejected (354.7739ms)\n✔ contact encryption is authenticated and contains neither plaintext address nor code (2.4994ms)\n✔ wallet signature login is bound to the server message, expires, and is single use (106.2582ms)\n✔ email OTP is hashed only; valid verification binds and replay is rejected (62.9908ms)\n✔ five bad OTP attempts lock challenge and keep existing channel on failed replacement (69.4456ms)\n✔ OTP expiration, per-wallet ownership and resend cooldown are enforced (51.1575ms)\n✔ Telegram requires a private chat, one-time link and final authenticated website confirmation (31.3913ms)\n✔ TG link contains no wallet; unlink last channel revokes status/version without deleting history (32.9467ms)\n✔ readiness proof is signed P-256, wallet-scoped and expires within five minutes (10.1426ms)\n✔ reminder uses ten minutes, short windows use midpoint, no deadline creates no reminder (6.0772ms)\n✔ same feed plus margin produces one seller task containing price and correct minimum (2.4845ms)\n✔ finalized feed without proven NST write emits no price update message (1.5348ms)\n✔ repeated confirmed event creates one logical task and one initial send per channel (87.5893ms)\n✔ completed task is checked again before send, no stale reminder (69.2597ms)\n✔ uncertain send is not automatically retried; other channel is independent (88.2833ms)\n✔ expired lease after dispatch becomes unknown rather than requeued (41.7366ms)\n✔ explicit failure uses retry backoff without invalidating verified channel (45.8897ms)\n✔ late discovered task folds reminder into initial instead of two immediate sends (32.6411ms)\n✔ partial margin addition keeps the original deadline and remains actionable (12.2332ms)\n✔ read-only ABI registry exposes no approve/sign/send methods (5.8842ms)\n✔ a channel revoked during chain recheck is not used for delivery (34.3844ms)\n✔ failed recipient invalidates only that channel and advances binding version (42.6323ms)\n✔ genuine reminder is queued only once after the first successful notification (57.5959ms)\n✔ late historic results are not replayed when a new channel is bound (25.4511ms)\n✔ ordinary final-feed waiting never claims buyer exercised without proof (6.756ms)\n✔ cancelled quote notifies its seller although parent inquiry remains open (1.7034ms)\n✔ canonical event replay after reorg reuses delivery keys rather than resending (53.4617ms)\n✔ confirmation deadlines are not extended by another observation or partial topup (42.9655ms)\n✔ TG unknown result does not suppress the successful email channel reminder (77.617ms)\n✔ late initial send is urgent and does not immediately send a second reminder (48.2998ms)\n✔ reorg recovery resumes only cancelled never-dispatched work (67.8211ms)\n✔ real NST 18-decimal underlying prices are not rendered at token-cent scale (12.9371ms)\n✔ plain Start/help give binding guidance without silently consuming or binding a wallet (1.9528ms)\n✔ repeated Start replies clearly, preserves first chat, and still needs website confirmation (25.8962ms)\n✔ expired/malformed/unknown binding links explain regeneration without leaking tokens or wallets (15.4587ms)\n✔ forwarded or concurrent Start cannot overwrite the chat that first claimed the link (17.4778ms)\n{\"service\":\"nst-alerts\",\"stage\":\"tg-binding-reply\",\"state\":\"unknown\",\"code\":\"TG_ACK_UNKNOWN\"}\n✔ lost TG reply does not hide the received binding request from website polling (16.1786ms)\n✔ email binding explicitly selects the OTP subject instead of inferring it from message content (22.4309ms)\n✔ historic catchup does not send old completed results to channels bound after the actual event (24.854ms)\n✔ single-channel tests never fan out to another bound channel on later queue passes (26.1284ms)\n✔ SMTP only claims sent for actual accepted recipient, not transport verify or message id alone (1.7271ms)\n✔ SMTP network interruption is unknown even if library lost its precise command stage (0.3008ms)\n✔ SMTP explicit temporary rejection is retryable, authentication rejection does not invalidate recipient (0.2685ms)\n✔ TG successful API reply requires message_id; request loss remains unknown (6.9007ms)\n✔ TG respects explicit rate-limit delay and marks blocked recipient invalid (0.9212ms)\n✔ unconfigured channels fail explicitly without attempting provider I/O (0.3055ms)\n✔ OTP mail subject is distinct while ordinary alerts retain the existing subject (0.2696ms)\n✔ sync failure cannot block delivery or Telegram updates and does not report sync healthy (9.4546ms)\n✔ Telegram transport validation failure is isolated from sync/delivery (0.4762ms)\n✔ catchup uses short bounded iteration delay and exposes backlog until caught up (0.3327ms)\n✔ TG cursor advances only after processing; retry keeps the same unacknowledged update (0.3795ms)\n✔ structured errors keep stage/code but exclude raw endpoints, credentials and contacts (0.2844ms)\nℹ tests 85\nℹ suites 0\nℹ pass 85\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2116.0674\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 2204
+    },
+    {
+      "label": "package modified artifact",
+      "command": [
+        "tar.exe",
+        "-czf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\margin-alerts.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\release",
+        "."
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\services\\trade-alerts",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 38
+    },
+    {
+      "label": "patch preflight",
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/margin-alerts-20261104/patch-replay",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 58
+    },
+    {
+      "label": "execute reopened patch",
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/margin-alerts-20261104/patch-replay",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 62
+    },
+    {
+      "label": "build reopened patched source",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "node_modules\\.bin\\tsc.cmd -p tsconfig.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\patch-replay\\services\\trade-alerts",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1926
+    },
+    {
+      "label": "verify reopened modified behavior",
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/margin-reminders.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\patch-replay\\services\\trade-alerts",
+      "inputs": {},
+      "stdout": "✔ 12-hour seller alert includes top-up, consequence and the exact original deadline (304.2973ms)\n✔ buyer price update identifies seller responsibility, deadline and no buyer top-up (6.9397ms)\n✔ different order windows are read, never forced to twelve hours (5.8466ms)\n✔ unknown legacy window uses chain deadline without inventing twelve hours (6.7059ms)\n✔ no active margin call means no fabricated warning or confirmation timeout (7.1825ms)\n✔ delivery enrichment attaches a newly triggered call and removes a resolved call (8.568ms)\n✔ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (112.7951ms)\n✔ price task queued before margin event is enriched at dispatch and persisted for audit (95.9632ms)\n✔ resolved margin call before send stops seller demand and removes buyer stale warning (87.1061ms)\n✔ late price-only task does not send an already-expired twelve-hour demand (77.2138ms)\n✔ chain reader copies the order window and absolute deadline without changing them (23.4539ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1063.129\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1158
+    },
+    {
+      "label": "rollback patch preflight",
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/margin-alerts-20261104/patch-replay",
+        "--reverse",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 71
+    },
+    {
+      "label": "execute isolated rollback",
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/margin-alerts-20261104/patch-replay",
+        "--reverse",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 61
+    },
+    {
+      "label": "rebuild restored baseline",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "node_modules\\.bin\\tsc.cmd -p tsconfig.json"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\patch-replay\\services\\trade-alerts",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1739
+    },
+    {
+      "label": "restore isolated modified source",
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/margin-alerts-20261104/patch-replay",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 68
+    },
+    {
+      "label": "runnable rollback remote preflight",
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\rollback.bat"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "{\r\n  \"host\": \"165.154.40.91\",\r\n  \"sshFingerprint\": \"SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE\",\r\n  \"sshConnectSeconds\": 1.031,\r\n  \"script\": \"rollback-margin-alerts.sh\",\r\n  \"scriptSha256\": \"474f8a4c8036d4bd6d444dea0b6ed723b6241f517987192b024764c47cf35ef5\",\r\n  \"command\": \"sudo bash /tmp/nst-https-ip-20261025-rollback-margin-alerts.sh --check\",\r\n  \"assets\": [],\r\n  \"downloads\": [],\r\n  \"exitStatus\": 0,\r\n  \"stdout\": \"src/domain.ts: OK\\nsrc/chain.ts: OK\\nsrc/jobs.ts: OK\\ndist/domain.js: OK\\ndist/chain.js: OK\\ndist/jobs.js: OK\\nsrc/domain.ts: OK\\nsrc/chain.ts: OK\\nsrc/jobs.ts: OK\\ndist/domain.js: OK\\ndist/chain.js: OK\\ndist/jobs.js: OK\\ntest/margin-reminders.test.cjs: OK\\n/etc/nst-alerts/alerts.env: OK\\n/opt/nst/app/frontend/index.html: OK\\n/etc/nginx/sites-enabled/feedengine: OK\\n/etc/nginx/sites-available/ageofmagic.org: OK\\nMARGIN_ALERTS_ROLLBACK_READY no mutation\\n\",\r\n  \"stderr\": \"\"\r\n}\r\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 3453
+    },
+    {
+      "label": "reopen modified artifact",
+      "command": [
+        "tar.exe",
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\margin-alerts.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\artifact-reopened"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 43
+    },
+    {
+      "label": "execute reopened artifact messages",
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/margin-reminders.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-alerts-20261104\\artifact-reopened",
+      "inputs": {},
+      "stdout": "✔ 12-hour seller alert includes top-up, consequence and the exact original deadline (239.4119ms)\n✔ buyer price update identifies seller responsibility, deadline and no buyer top-up (7.4055ms)\n✔ different order windows are read, never forced to twelve hours (6.9044ms)\n✔ unknown legacy window uses chain deadline without inventing twelve hours (8.1037ms)\n✔ no active margin call means no fabricated warning or confirmation timeout (10.0684ms)\n✔ delivery enrichment attaches a newly triggered call and removes a resolved call (5.9671ms)\n✔ actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart (107.1015ms)\n✔ price task queued before margin event is enriched at dispatch and persisted for audit (105.1259ms)\n✔ resolved margin call before send stops seller demand and removes buyer stale warning (98.4559ms)\n✔ late price-only task does not send an already-expired twelve-hour demand (84.9578ms)\n✔ chain reader copies the order window and absolute deadline without changing them (26.2227ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 965.8431\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1052
+    }
+  ],
+  "result": {
+    "focusedTests": 11,
+    "serviceTests": 85,
+    "patchReplay": true,
+    "isolatedRollback": true,
+    "remoteRollbackPreflight": true,
+    "artifactReopened": true,
+    "noContractChanges": true,
+    "noChainTransactions": true,
+    "noHistoricalResend": true,
+    "liveRecipientReceiptTested": false
+  }
+}

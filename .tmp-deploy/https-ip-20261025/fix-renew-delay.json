@@ -1,0 +1,15 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.641,
+  "script": "fix-renew-delay.sh",
+  "scriptSha256": "c0b72eaf941a3d3cfdeee1d57ae680e2fe81f4c8bb0d0ff8ae494fa239e82480",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-fix-renew-delay.sh",
+  "assets": [
+    "nst-ip-cert-renew.service",
+    "nst-ip-cert-renew.before-delay-fix.service"
+  ],
+  "exitStatus": 0,
+  "stdout": "OWN_RENEWAL_UNIT_DELAY_CORRECTED\n",
+  "stderr": ""
+}

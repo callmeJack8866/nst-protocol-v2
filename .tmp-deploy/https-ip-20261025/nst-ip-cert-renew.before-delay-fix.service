@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew NST public IP TLS certificate only
+Wants=network-online.target
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/nst-ip-acme/venv/bin/certbot renew --quiet --cert-name nst-public-ip --config-dir /etc/nst-ip-acme/production --work-dir /var/lib/nst-ip-acme/work --logs-dir /var/log/nst-ip-acme/production --deploy-hook /opt/nst-ip-acme/reload-nginx.sh
+TimeoutStartSec=240

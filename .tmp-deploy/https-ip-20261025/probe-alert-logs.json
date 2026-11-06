@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.516,
+  "script": "probe-alert-logs.sh",
+  "scriptSha256": "220583846cff42f9897ab77f2ec41bda2beb02a70c494b74e800b09f98284e6d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-logs.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"url\":\"https://bsc-testnet.drpc.org\",\"method\":\"eth_blockNumber\",\"http\":200,\"head\":\"0x846c549\"}\n{\"url\":\"https://bsc-testnet.drpc.org\",\"method\":\"eth_getLogs\",\"http\":200,\"length\":0}\n{\"url\":\"https://bsc-testnet.drpc.org\",\"method\":\"eth_getBlockReceipts\",\"http\":200,\"length\":3}\n{\"url\":\"https://bsc-testnet-dataseed.bnbchain.org\",\"method\":\"eth_blockNumber\",\"http\":200,\"head\":\"0x846c54b\"}\n{\"url\":\"https://bsc-testnet-dataseed.bnbchain.org\",\"method\":\"eth_getLogs\",\"http\":200,\"error\":-32005,\"message\":\"limit exceeded\",\"length\":null}\n{\"url\":\"https://bsc-testnet-dataseed.bnbchain.org\",\"method\":\"eth_getBlockReceipts\",\"http\":200,\"length\":3}\n",
+  "stderr": ""
+}

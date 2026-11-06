@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.906,
+  "script": "rollback-alerts-reliability.sh",
+  "scriptSha256": "ad2f5d23e64df79037270ef9d791e63e0af39748554ab9609045bc9816da9950",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alerts-reliability.sh --apply",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\nRELIABILITY_ROLLBACK_APPLIED DB/cursors/audit retained\n",
+  "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

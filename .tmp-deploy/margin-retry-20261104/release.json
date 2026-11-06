@@ -1,0 +1,90 @@
+{
+  "baselineExact": true,
+  "indexBefore": "c4fb64cb7e7d7694123ceae3e4a47ceeb4c97afa14daff4747b96d56210c7975",
+  "indexAfter": "e8b6c4875f4cd08d90402faf43ecd95518b329eaa7af658e3303d545cba0269b",
+  "files": [
+    {
+      "file": "assets/index-DPXKbyEa.css",
+      "sha256": "84d06dc01ff46077864c7b2f088c0aca3ca1b2d3fdc311a0dbea7495e53a114d"
+    },
+    {
+      "file": "assets/index-DwvbTRiZ.js",
+      "sha256": "f5885b055ef811592e438caeb3e5a82dcf73ace72011a967646161ff5592b0f3"
+    },
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "e8b6c4875f4cd08d90402faf43ecd95518b329eaa7af658e3303d545cba0269b"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "25b90f57e9a1f2e76256d5b3ba9ea796ac4259c610bda7083ee17ec576d1d375",
+      "after": "9b198ace715197631737d522de095251f6e51ffe06256ffd946d4618b9d581b5"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "45c7af7c81d2e0c69970dda09a2f0d1ddc0f1d6fab2786108788cc035e6dfbbd",
+      "after": "03fb0da42ca9ee589d82ca459694f2683f630eb2d4c2fb5deedec995bfc51dd3"
+    },
+    {
+      "file": "frontend/src/utils/marginActions.ts",
+      "before": "625e5de1ccc079f937b116e1bfb6bdc77e6962e71bbba46efe6866bf9da79af3",
+      "after": "b07bbba414a8cd05ffbcafab854105ad07f9777e98ae753322653e8abb3bc4e0"
+    },
+    {
+      "file": "frontend/src/utils/marginActions.test.ts",
+      "before": "7ed505633932dd0dd7e21b822147de203870f4ea353cc4f7559f5ba3c2ee6cc9",
+      "after": "4abcd1e20c3f27487520d0da32600b6ecc6e0d742b68108ea3680397d4cfdaf1"
+    },
+    {
+      "file": "frontend/src/services/orderFunding.ts",
+      "before": "12e089e9c1ddd8c05bc425ba774d41c9fd5c6e0c1b3405ff6af69d4c39979629",
+      "after": "0d8057cdfa4559c17281deb2bdfec340733eae248d0b13f80b12843a07aa0ab3"
+    },
+    {
+      "file": "test/dynamic-risk-ui.test.cjs",
+      "before": "4833ecba691e851a603028d81987ffc43717443d27d5344f89fbbee1de66a6db",
+      "after": "71588d5f70db65ad1e34688193c21b23d8667cc2467e7e1e6339b8f3ead381f0"
+    },
+    {
+      "file": "frontend/src/utils/holdingRiskReader.ts",
+      "before": null,
+      "after": "bb890d2d6b547b6c144d3376b05379645e947faf00e834e43b59c0aca1b2036b"
+    },
+    {
+      "file": "frontend/src/utils/fundingReads.ts",
+      "before": null,
+      "after": "d5f639cb09f382d6f0b6e2f265ca923a3f49e0b1a3f196a618aa40b4b030aedf"
+    },
+    {
+      "file": "test/margin-retry.test.cjs",
+      "before": null,
+      "after": "b254ddc3a283cd2e0cdd44280165c2d95498bf41c88f55b8c8683c27d0616682"
+    }
+  ]
+}

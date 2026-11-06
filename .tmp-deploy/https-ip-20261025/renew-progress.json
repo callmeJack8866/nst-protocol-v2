@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "renew-progress.sh",
+  "scriptSha256": "77881ea7d3b5426c38f52fbcce2215c015de98a62751a7a0b048f26b57bd06e0",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-renew-progress.sh",
+  "assets": [],
+  "exitStatus": 0,
+  "stdout": " 498542       03:07 sudo -k -S -p  bash /tmp/nst-https-ip-20261025-verify-renew.sh\n 498543       03:07 bash /tmp/nst-https-ip-20261025-verify-renew.sh\n 498544       03:07 /opt/nst-ip-acme/venv/bin/python /opt/nst-ip-acme/venv/bin/certbot renew --dry-run --run-deploy-hooks --cert-name nst-public-ip --config-dir /etc/nst-ip-acme/production --work-dir /var/lib/nst-ip-acme/work --logs-dir /var/log/nst-ip-acme/production --deploy-hook /opt/nst-ip-acme/reload-nginx.sh --non-interactive\nSuccessfully received certificate.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\n2026-10-25 20:38:42,061:DEBUG:certbot._internal.display.obj:Notifying user: Processing /etc/nst-ip-acme/production/renewal/nst-public-ip.conf\n2026-10-25 20:38:42,068:INFO:certbot._internal.renewal:Certificate not due for renewal, but simulating renewal for dry run\n2026-10-25 20:38:42,068:INFO:certbot._internal.renewal:Non-interactive renewal: random delay of 305.6358619281994 seconds\n",
+  "stderr": ""
+}

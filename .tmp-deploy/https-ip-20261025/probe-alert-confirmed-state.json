@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.516,
+  "script": "probe-alert-confirmed-state.sh",
+  "scriptSha256": "42ce676e4cddbb6f4c599281551c2c691d893109733f6efd27a3405345244d0f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-confirmed-state.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"url\":\"https://bsc-testnet.bnbchain.org\",\"method\":\"confirmed eth_call\",\"http\":200,\"bytes\":4418}\n{\"url\":\"https://bsc-testnet-dataseed.bnbchain.org\",\"method\":\"confirmed eth_call\",\"http\":200,\"bytes\":4418}\n{\"url\":\"https://bsc-prebsc-dataseed.bnbchain.org\",\"method\":\"confirmed eth_call\",\"http\":200,\"bytes\":2}\n",
+  "stderr": ""
+}

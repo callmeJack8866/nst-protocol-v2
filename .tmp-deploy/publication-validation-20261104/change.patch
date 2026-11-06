@@ -1,0 +1,354 @@
+diff --git a/frontend/src/pages/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+--- a/frontend/src/pages/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -18,6 +18,7 @@ import {
+   getRepublishDateRange,
+ } from '../utils/dateInput';
+ import { calculateBuyerRfqFundingDisplay } from '../utils/optionsCoreArgs';
++import { getPublicationNotionalError, getPublicationExpiryError, publicationExpiryTimestamp } from '../utils/publicationValidation';
+ import {
+   parseOrderCreationTransaction,
+   saveOrderCreationTransaction,
+@@ -29,6 +30,8 @@ type Direction = 'call' | 'put';
+ type ContractStructure = 'option' | 'spread' | 'winwin';
+ type LiquidationRule = 'none' | 'strict';
+ type BuyerRfqFieldErrors = {
++  notionalUSDT?: string;
++  endDate?: string;
+   underlyingName?: string;
+   underlyingCode?: string;
+   assetCategory?: string;
+@@ -251,6 +254,7 @@ export function CreateBuyerRFQ() {
+   };
+ 
+   const setField = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
++    if (key === 'notionalUSDT' || key === 'endDate') clearFieldError(key);
+     if ((key === 'underlyingName' || key === 'underlyingCode' || key === 'assetCategory') && String(value).trim()) {
+       clearFieldError(key);
+     }
+@@ -351,6 +355,13 @@ export function CreateBuyerRFQ() {
+   );
+ 
+   const validate = () => {
++    const notionalError = getPublicationNotionalError(form.notionalUSDT);
++    const expiryError = getPublicationExpiryError(publicationExpiryTimestamp(form.endDate));
++    setFieldErrors((prev) => ({ ...prev, notionalUSDT: notionalError || undefined, endDate: expiryError || undefined }));
++    if (notionalError || expiryError) {
++      setExpanded((prev) => ({ ...prev, contract: true }));
++      return notionalError || expiryError;
++    }
+     if (dateRangeError) return dateRangeError;
+     if (!SETTLEMENT_CURRENCIES.includes(form.settlementCurrency)) return '结算币种请选择 USDT 或 USDC。';
+     const settlementCurrencyError = getSettlementCurrencyError(form.settlementCurrency);
+@@ -429,7 +440,7 @@ export function CreateBuyerRFQ() {
+         refPrice: form.refPrice,
+         direction: form.direction === 'call' ? 0 : 1,
+         notionalUSDT: parseUnits(form.notionalUSDT || '0', 18),
+-        expiryTimestamp: Math.floor(new Date(form.endDate).getTime() / 1000),
++        expiryTimestamp: publicationExpiryTimestamp(form.endDate),
+         maxPremiumRate: Math.round(Number(clampPercent(form.maxPremiumRate)) * 100),
+         buyerMarginRate: form.contractStructure === 'option' ? 0 : Math.round(Number(clampPercent(form.buyerMarginRate)) * 100),
+         buyerMaintenanceMarginRate: form.contractStructure === 'option' ? 0 : Math.round(Number(clampPercent(form.buyerMaintenanceMarginRate)) * 100),
+@@ -647,8 +658,8 @@ export function CreateBuyerRFQ() {
+               </div>
+ 
+               <div className="buyer-rfq-contract-main-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)]">
+-                <FormField label={`名义本金 (${form.settlementCurrency || 'USDT'})`}>
+-                  <input className="nst-input" inputMode="decimal" value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', e.target.value)} />
++                <FormField label={`名义本金 (${form.settlementCurrency || 'USDT'})`} error={fieldErrors.notionalUSDT}>
++                  <input className="nst-input" inputMode="decimal" aria-invalid={Boolean(fieldErrors.notionalUSDT)} value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', e.target.value)} />
+                 </FormField>
+                 <FormField label="结算币种">
+                   <NstSelect value={form.settlementCurrency} onChange={(value) => setField('settlementCurrency', value)} options={SETTLEMENT_CURRENCIES.map((value) => ({ value, disabled: value === 'USDC', label: value === 'USDC' ? 'USDC（链上暂未接入）' : value }))} />
+@@ -714,7 +725,7 @@ export function CreateBuyerRFQ() {
+                     aria-invalid={Boolean(dateRangeError)}
+                   />
+                 </FormField>
+-                <FormField label="结束日期" error={dateRangeError ? '结束日期必须晚于起始日期。' : undefined}>
++                <FormField label="结束日期" error={fieldErrors.endDate || (dateRangeError ? '结束日期必须晚于起始日期。' : undefined)}>
+                   <input
+                     className={`nst-input ${dateRangeError ? 'border-destructive/60 focus:border-destructive' : ''}`}
+                     type="date"
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -12,6 +12,7 @@ import { ASSET_PRESETS, CHINA_A_SHARE_MARKETS, resolveOrderAssetCategory, type A
+ import { getContractAddresses, TARGET_CHAIN_ID } from '../contracts/config';
+ import { useOptions, useWallet } from '../hooks';
+ import { useAlertDraft } from '../hooks/useAlertDraft';
++import { validatePublicationDraft } from '../utils/publicationValidation';
+ import {
+   buildSellerOrderCreateParams,
+   calculateSellerOrderFinancials,
+@@ -838,6 +839,8 @@ export function CreateSellerOrder() {
+   };
+ 
+   const validate = () => {
++    const publicationError = validatePublicationDraft(form);
++    if (publicationError) return publicationError;
+     const fieldErrors = validateFieldErrors();
+     const fieldError = getAssetRequiredError() || getFirstMarginValidationError(fieldErrors);
+     const draftError = validateSellerOrderDraft({
+@@ -865,7 +868,7 @@ export function CreateSellerOrder() {
+ 
+   const getValidationSectionKey = () => {
+     if (!form.underlyingName.trim() || !form.underlyingCode.trim()) return '1';
+-    if (dateRangeError) return '2';
++    if (dateRangeError || validatePublicationDraft(form)) return '2';
+     return '4';
+   };
+ 
+@@ -880,6 +883,7 @@ export function CreateSellerOrder() {
+     const validationError = validate();
+     if (validationError) {
+       setOpenSections((prev) => ({ ...prev, [getValidationSectionKey()]: true }));
++      setPublishConfirmOpen(false);
+       setSubmitError(validationError);
+       return;
+     }
+@@ -896,6 +900,7 @@ export function CreateSellerOrder() {
+     const validationError = validate();
+     if (validationError) {
+       setOpenSections((prev) => ({ ...prev, [getValidationSectionKey()]: true }));
++      setPublishConfirmOpen(false);
+       setSubmitError(validationError);
+       return;
+     }
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -12,6 +12,7 @@ import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+ import { minimumAdditionalMargin } from '../utils/marginActions';
++import { assertPublicationParams } from '../utils/publicationValidation';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+@@ -559,6 +560,7 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
++            assertPublicationParams(params);
+             await requireTradingChannel(account, chainId, provider, 'createBuyerRFQ');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
+@@ -579,7 +581,8 @@ export function useOptions() {
+                 const has = formatTokenAmount(balance, decimals);
+                 throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
+             }
+-            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
++            assertPublicationParams(params);
++            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+             const rfqParams = {
+                 underlyingName: params.underlyingName,
+@@ -618,7 +621,9 @@ export function useOptions() {
+                 feedRule: params.feedRule,
+             };
+ 
+-            await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
++            assertPublicationParams(params);
++            await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
++            assertPublicationParams(params);
+             const tx = await activeOptionsCore.createBuyerRFQWithAssetCategory(rfqParams, params.assetCategory, {
+                 gasLimit: BUYER_RFQ_CREATE_GAS_LIMIT,
+             });
+@@ -709,6 +714,7 @@ export function useOptions() {
+         setError(null);
+         try {
+             onProgress?.('正在检查钱包网络和资金');
++            assertPublicationParams(params);
+             await requireTradingChannel(account, chainId, provider, 'createSellerOrder');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             // 动态获取 USDT 精度（可能是 6 或 18）
+@@ -727,14 +733,17 @@ export function useOptions() {
+             }
+ 
+             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
++            assertPublicationParams(params);
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
++            assertPublicationParams(params);
+             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
+ 
+             // Estimate with a bounded ceiling, add headroom, then use exactly
+             // the same selected budget for static preflight and the real send.
+             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
++            assertPublicationParams(params);
+             return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
+         } catch (err) {
+             const message = getReadableContractError(err);
+diff --git a/test/trade-alerts-ui.test.cjs b/test/trade-alerts-ui.test.cjs
+--- a/test/trade-alerts-ui.test.cjs
++++ b/test/trade-alerts-ui.test.cjs
+@@ -15,7 +15,7 @@ test('temporarily offline service accepts only a valid wallet-scoped five-minute
+ test('explicit unbound status clears proof; no offline fallback for a known invalid binding',async()=>{memory.clear();memory.set(`nst-alerts:proof:${wallet}`,sign(payload()));global.fetch=async url=>String(url).endsWith('/policy')?response({required:true}):response({ready:false,proof:null,channels:[]});await assert.rejects(client.requireTradingChannel(wallet,97,{},'acceptSellerOrder'));assert.equal(memory.get(`nst-alerts:proof:${wallet}`),undefined);});
+ test('status refresh does not emit a recursive changed event',async()=>{let events=0;const listener=()=>events++;window.addEventListener(client.ALERT_CHANGED,listener);global.fetch=async()=>response({ready:true,proof:sign(payload()),channels:[]});await client.readAlertStatus(wallet);assert.equal(events,0);client.saveAlertStatus(wallet,{ready:false,proof:null,channels:[]});assert.equal(events,1);window.removeEventListener(client.ALERT_CHANGED,listener);});
+ function callbacks(){const source=fs.readFileSync(prefix+'frontend/src/hooks/useContracts.ts','utf8'),ast=ts.createSourceFile('hooks.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),found={};function visit(node){if(ts.isVariableDeclaration(node)&&node.initializer&&ts.isCallExpression(node.initializer)&&node.initializer.expression.getText(ast)==='useCallback')found[node.name.getText(ast)]=node.initializer.arguments[0].getText(ast);ts.forEachChild(node,visit);}visit(ast);return found;}
+-for(const name of['createBuyerRFQ','createSellerOrder','submitQuote','acceptSellerOrder'])test(`real ${name} callback checks reminders before signer/contracts or token approval`,async()=>{const source=callbacks()[name];assert.ok(source);let runtime=0;const code=ts.transpileModule('const callback='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;const fn=new Function('setLoading','setError','requireTradingChannel','account','chainId','provider','getRuntimeContracts','getReadableContractError',code+';return callback;')(()=>{},()=>{},async()=>{throw Error('BIND_REQUIRED')},wallet,97,{},async()=>{runtime++;throw Error('funding path reached')},e=>e.message);await assert.rejects(fn({}),/BIND_REQUIRED/);assert.equal(runtime,0);});
++for(const name of['createBuyerRFQ','createSellerOrder','submitQuote','acceptSellerOrder'])test(`real ${name} callback checks reminders before signer/contracts or token approval`,async()=>{const source=callbacks()[name];assert.ok(source);let runtime=0;const code=ts.transpileModule('const callback='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;const fn=new Function('setLoading','setError','requireTradingChannel','account','chainId','provider','getRuntimeContracts','getReadableContractError','assertPublicationParams',code+';return callback;')(()=>{},()=>{},async()=>{throw Error('BIND_REQUIRED')},wallet,97,{},async()=>{runtime++;throw Error('funding path reached')},e=>e.message,params=>{assert.ok(params.notionalUSDT>0n);assert.ok(params.expiryTimestamp>Date.now()/1000)});await assert.rejects(fn({notionalUSDT:1n,expiryTimestamp:4102444800}),/BIND_REQUIRED/);assert.equal(runtime,0);});
+ test('existing order confirmations, margin, exercise, cancellation and settlement remain ungated',()=>{const found=callbacks();for(const name of['acceptQuote','confirmTradeAfterInitialFeed','rejectTradeAfterInitialFeed','addMargin','addBuyerMargin','earlyExercise','settleOrder','cancelQuote','cancelBuyerRFQ','cancelSellerOrder'])if(found[name])assert.ok(!found[name].includes('requireTradingChannel'),name);});
+ test('binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft',()=>{const draft=fs.readFileSync(prefix+'frontend/src/hooks/useAlertDraft.ts','utf8');assert.ok(draft.includes('wallet.toLowerCase()')&&draft.includes('chainId')&&draft.includes('detail?.wallet'));for(const name of['CreateBuyerRFQ','CreateSellerOrder','SubmitQuotePage']){const source=fs.readFileSync(prefix+`frontend/src/pages/${name}.tsx`,'utf8');assert.ok(source.includes('useAlertDraft('));assert.ok(source.includes('clearAlertsDraft();'));}});
+ test('alert links focus related order and network but never invoke a wallet action',()=>{const source=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8'),start=source.indexOf('const alertLink ='),end=source.indexOf('if (!isConnected)',start),block=source.slice(start,end);assert.ok(block.includes('new URLSearchParams(location.search)'));assert.ok(block.includes('alertLink.chainId !== chainId'));assert.ok(block.includes('sourceOrders.find'));assert.ok(block.includes('scrollIntoView'));assert.ok(!/confirmTrade|earlyExercise|addMargin|sendTransaction/.test(block));});
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -51,6 +51,8 @@ function renderHall(account,quotes,error=''){
+   if(id.endsWith('/buyerHallQuotes'))return helper;
+   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
+   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
++  if(id.endsWith('/useAlertDraft'))return {useAlertDraft:()=>()=>{}};
++  if(id.endsWith('/tradeAlerts'))return {requireTradingChannel:async()=>{}};
+   if(id.endsWith('/useSeatManager'))return {useSeatManager:()=>({})};
+   if(id.endsWith('/WalletContext'))return {useWalletContext:()=>({account,chainId:97,connect:()=>{},switchAccount:()=>{}})};
+   if(id.endsWith('/UI'))return {ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children),EmptyState:pass,LoadingState:pass,PageHeader:pass,PillTab:()=>null,SectionCard:pass};
+diff --git a/frontend/src/utils/publicationValidation.ts b/frontend/src/utils/publicationValidation.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/publicationValidation.ts
+@@ -0,0 +1,36 @@
++import { parseUnits } from 'ethers';
++
++export function getPublicationNotionalError(value: string) {
++  const amount = value.trim();
++  if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
++    return '名义本金必须大于 0。';
++  }
++  try {
++    if (parseUnits(amount, 18) <= 0n) return '名义本金必须大于 0。';
++  } catch {
++    return '请填写有效的名义本金，最多支持 18 位小数。';
++  }
++  return '';
++}
++
++// Match the timestamp used by both order-creation payloads (date-only UTC).
++export function publicationExpiryTimestamp(endDate: string) {
++  return Math.floor(new Date(endDate).getTime() / 1000);
++}
++
++export function getPublicationExpiryError(expiryTimestamp: number, nowMs = Date.now()) {
++  if (!Number.isSafeInteger(expiryTimestamp) || expiryTimestamp <= 0) return '请选择有效的合约到期日期。';
++  if (expiryTimestamp <= Math.floor(nowMs / 1000)) return '合约已到期，请选择晚于当前时间的到期日期。';
++  return '';
++}
++
++export function validatePublicationDraft(input: { notionalUSDT: string; endDate: string }, nowMs = Date.now()) {
++  return getPublicationNotionalError(input.notionalUSDT)
++    || getPublicationExpiryError(publicationExpiryTimestamp(input.endDate), nowMs);
++}
++
++export function assertPublicationParams(params: { notionalUSDT: bigint; expiryTimestamp: number }, nowMs = Date.now()) {
++  if (params.notionalUSDT <= 0n) throw new Error('名义本金必须大于 0。');
++  const expiryError = getPublicationExpiryError(params.expiryTimestamp, nowMs);
++  if (expiryError) throw new Error(expiryError);
++}
+diff --git a/test/publication-validation.test.cjs b/test/publication-validation.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/publication-validation.test.cjs
+@@ -0,0 +1,102 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const ts = req('typescript');
++function compile(source, vars = {}) {
++  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
++  const m = { exports: {} };
++  new Function('require', 'module', 'exports', ...Object.keys(vars), js)(req, m, m.exports, ...Object.values(vars));
++  return m.exports;
++}
++const validation = compile(fs.readFileSync('frontend/src/utils/publicationValidation.ts', 'utf8'));
++const now = Date.parse('2026-11-04T12:00:00Z');
++function extract(file, name) {
++  const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  let found;
++  function walk(n) {
++    if (ts.isVariableDeclaration(n) && n.name.getText(ast) === name) {
++      found = ts.isCallExpression(n.initializer) ? n.initializer.arguments[0].getText(ast) : n.initializer.getText(ast);
++    }
++    ts.forEachChild(n, walk);
++  }
++  walk(ast); assert.ok(found, name);
++  return vars => compile('exports.fn = ' + found, vars).fn;
++}
++for (const value of ['', ' ', '0', '0.00', '-1', '-0.1', 'NaN', 'Infinity', 'abc', '1e3', '0.0000000000000000001']) {
++  test('rejects invalid principal ' + JSON.stringify(value), () => assert.ok(validation.getPublicationNotionalError(value)));
++}
++for (const value of ['1', '50', '0.01', '0.000000000000000001']) {
++  test('accepts positive representable principal ' + value, () => assert.equal(validation.getPublicationNotionalError(value), ''));
++}
++test('expiry compares exact submitted UTC timestamp, including equality and one second boundary', () => {
++  const end = validation.publicationExpiryTimestamp('2026-11-05');
++  assert.equal(end, Date.parse('2026-11-05T00:00:00Z') / 1000);
++  assert.equal(validation.getPublicationExpiryError(end, end * 1000 - 1000), '');
++  assert.match(validation.getPublicationExpiryError(end, end * 1000), /已到期/);
++  assert.match(validation.getPublicationExpiryError(end, end * 1000 + 1000), /已到期/);
++  assert.ok(validation.getPublicationExpiryError(NaN, now));
++});
++test('restored expired draft is blocked even with correctly ordered dates', () => {
++  assert.match(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-03'}, now), /已到期/);
++  assert.equal(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-05'}, now), '');
++});
++const buyer = 'frontend/src/pages/CreateBuyerRFQ.tsx', seller = 'frontend/src/pages/CreateSellerOrder.tsx';
++for (const file of [buyer, seller]) {
++  for (const invalid of [{notionalUSDT:'0',endDate:'2099-11-05'}, {notionalUSDT:'-1',endDate:'2099-11-05'}, {notionalUSDT:'50',endDate:'2000-11-03'}]) {
++    test(path.basename(file) + ' validation blocks ' + JSON.stringify(invalid), () => {
++      const vars = {...validation, form:{...invalid,settlementCurrency:'USDT',sellerType:'open'},
++        SETTLEMENT_CURRENCIES:['USDT'],getSettlementCurrencyError:()=>'',
++        dateRangeError:'', setFieldErrors:()=>{},setExpanded:()=>{},
++        validateFieldErrors:()=>({}),getAssetRequiredError:()=>'',getFirstMarginValidationError:()=>'',
++        validateSellerOrderDraft:()=>'', validateMarginFieldErrors:()=>({})};
++      assert.ok(extract(file,'validate')(vars)());
++    });
++  }
++  test(path.basename(file) + ' final confirmation does not open on validation failure', () => {
++    let opened = false, error = '';
++    const fn = extract(file,'requestPublishConfirmation')({setSubmitError:v=>error=v,validateAssetRequiredFields:()=>true,
++      validate:()=> '名义本金必须大于 0。',setExpanded:()=>{},setOpenSections:()=>{},getValidationSectionKey:()=> '2',
++      setPublishConfirmOpen:v=>opened=v,termsConfirmed:true,confirmed:true});
++    fn(); assert.equal(opened,false);assert.match(error,/大于 0/);
++  });
++  test(path.basename(file) + ' valid draft reaches final confirmation', () => {
++    let opened=false;
++    extract(file,'requestPublishConfirmation')({setSubmitError:()=>{},validateAssetRequiredFields:()=>true,
++      validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>opened=v})();
++    assert.equal(opened,true);
++  });
++  test(path.basename(file) + ' expiry while confirmation is open blocks final submit', async () => {
++    let created=0,closed=false;
++    await extract(file,'handleSubmit')({submitLock:{current:false},setSubmitError:()=>{},validateAssetRequiredFields:()=>true,
++      validate:()=> '合约已到期',setExpanded:()=>{},setOpenSections:()=>{},getValidationSectionKey:()=> '2',
++      setPublishConfirmOpen:v=>closed=!v,createBuyerRFQ:()=>created++,createSellerOrder:()=>created++})();
++    assert.equal(created,0);assert.equal(closed,true);
++  });
++}
++for (const name of ['createBuyerRFQ','createSellerOrder']) {
++  test(name + ' compatibility hook rejects invalid params before notification/auth/RPC/approval', async () => {
++    let effects=0;
++    const fn=extract('frontend/src/hooks/useContracts.ts',name)({setLoading:()=>{},setError:()=>{},...validation,
++      getReadableContractError:e=>e.message,account:'0x1',chainId:97,provider:{},
++      requireTradingChannel:()=>effects++,getRuntimeContracts:()=>effects++,
++      ensureReusableTokenAllowance:()=>effects++});
++    for (const params of [{notionalUSDT:0n,expiryTimestamp:4102444800},{notionalUSDT:-1n,expiryTimestamp:4102444800},{notionalUSDT:1n,expiryTimestamp:1}]) {
++      await assert.rejects(fn(params), /大于 0|已到期/);
++    }
++    assert.equal(effects,0);
++  });
++}
++test('both creation hooks revalidate after async preparations and before approvals/send', () => {
++  for(const name of ['createBuyerRFQ','createSellerOrder']) {
++    const source=extract('frontend/src/hooks/useContracts.ts',name).toString();
++    // Inspect the actual hook AST, not the wrapper returned above.
++    const text=fs.readFileSync('frontend/src/hooks/useContracts.ts','utf8');
++    const part=text.slice(text.indexOf('const '+name+' ='),text.indexOf('const '+name+' =')+14000);
++    assert.ok(part.indexOf('assertPublicationParams(params)') < part.indexOf('requireTradingChannel('));
++    assert.match(part,/assertPublicationParams\(params\);\s*await ensureReusableTokenAllowance/);
++    assert.ok(source);
++  }
++});

@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "inspect-alerts-web.sh",
+  "scriptSha256": "6543d57c140fa682e8c43b45d83191bc4751af2a00f9f3719a8232118ccef8b6",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alerts-web.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "frontend-before-alerts.tgz",
+      "sha256": "d166277cdca161c06e134672e89477d6e21b98235c261263b04dd0072c509e16"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "ad25582f3c5d8e43c2488c488cb27b5cc945e45ade7a300d290917ab6c3fefee  /opt/nst/app/frontend/index.html\nindex.html\nvite.svg\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nd166277cdca161c06e134672e89477d6e21b98235c261263b04dd0072c509e16  /tmp/nst-https-ip-20261025-export-frontend-before-alerts.tgz\n",
+  "stderr": ""
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "inspect-alert-channel-latency.sh",
+  "scriptSha256": "61e503d055de3de28faab36e99780280be1c61a8035084e3307e96e148f49dd9",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-channel-latency.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "NRestarts=0\nActiveState=active\nSubState=running\nActiveEnterTimestamp=Sun 2026-10-25 22:31:00 HKT\nRECENT_ERROR_COUNTS\ntg_poll_failed=0 chain_tick_failed=267 worker_start_failed=0\n9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6  src/worker.ts\n3ebca0db53398b8e4a0a66ca077026114ae6dca53409ad488caa63c60fd86bb0  src/bindings.ts\nccd5d2bd94bc041dde9f4cd6530e7adcce900eacfe2d62c80b13a7f17d8810ea  src/transports.ts\n{\"smtpHost\":\"smtp.gmail.com\",\"smtpPort\":465,\"smtpTLS\":true,\"fromDomain\":\"gmail.com\",\"fromMatchesLogin\":true,\"webUsesIP\":true,\"required\":false}\n{\"workerHeartbeatExpiresAt\":\"2026-10-31T04:58:34.258Z\",\"workerHeartbeatHealthy\":false}\n{\"probe\":\"telegram-getMe\",\"ok\":true,\"elapsedMs\":733}\n{\"probe\":\"telegram-getMe\",\"ok\":true,\"elapsedMs\":1960}\n{\"probe\":\"telegram-getMe\",\"ok\":true,\"elapsedMs\":211}\n{\"probe\":\"telegram-webhook-info\",\"ok\":true,\"webhookConfigured\":false,\"pendingUpdateCount\":0,\"lastErrorDate\":null}\n",
+  "stderr": ""
+}

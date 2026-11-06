@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.891,
+  "script": "rollback-alerts.sh",
+  "scriptSha256": "9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alerts.sh --apply",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "/etc/nginx/sites-enabled/feedengine: OK\nHTTP_RESTORED=200\nHTTPS_RETAINED=200\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nALERT_ROLLBACK_APPLIED database and audit retained; other keepers untouched\n",
+  "stderr": "Removed \"/etc/systemd/system/multi-user.target.wants/nst-alerts-worker.service\".\nRemoved \"/etc/systemd/system/multi-user.target.wants/nst-alerts-api.service\".\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

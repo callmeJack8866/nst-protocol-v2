@@ -1,0 +1,82 @@
+[
+  {
+    "file": "ACCEPTANCE.md",
+    "sha256": "f0656a303615177c88150ad9fd9c1ebd7ccbc20190a3851ac9d7752be9a6c4a9"
+  },
+  {
+    "file": "audit.json",
+    "sha256": "74f8e3c7f05617f022f84d972b4a8eea4f8a953738bc510b9425ef4dd4f62bf5"
+  },
+  {
+    "file": "baseline-settlement-artifact.json",
+    "sha256": "b9985740512de183aede541a14baaf245655fa7cc31f35eb52cb1420284e0665"
+  },
+  {
+    "file": "chain-release.json",
+    "sha256": "17021dadaa678a1295b5d5b1e2552ee20de0d5c74b934b9e1d96c6a3f31256f3"
+  },
+  {
+    "file": "chain-release.ts",
+    "sha256": "175e42c199bfdcecdaa56fc75778071e7405a05141916f22aa780ed13c33f84b"
+  },
+  {
+    "file": "change.patch",
+    "sha256": "8f09db9c14d5570da78534e947c5f7f908c17b2da28c04dfaf13c23046689c24"
+  },
+  {
+    "file": "compiled/OptionsSettlementExerciseV2.json",
+    "sha256": "2be95f45501bd9c997c80854e30ce5873772af14d567345a5ccc6370a2e69b36"
+  },
+  {
+    "file": "deployment.json",
+    "sha256": "62ef7ee967fed041968c424e7102afc4f7aa6815c98711ee393060041b39b6ec"
+  },
+  {
+    "file": "frontend-initial-margin-target.tgz",
+    "sha256": "0379058948c0fc9caeadecb742ba349368810605d201428abcce3302278dd63c"
+  },
+  {
+    "file": "initial-margin-target-service.tgz",
+    "sha256": "bff868f9f3a53efc0ec5cdc1b0f6c0c0a312038aa2620d04b79177780de4fc06"
+  },
+  {
+    "file": "ops/audit-initial-margin-target.sh",
+    "sha256": "2c3e6210451d30aae527f0e17298a14961b064894710b95db6203e39f6afde0c"
+  },
+  {
+    "file": "ops/deploy-initial-margin-target-service.sh",
+    "sha256": "5d4b241014a3de7c878ec454e45a575d65acb9828e8405d71a6fdb3279b34f44"
+  },
+  {
+    "file": "ops/deploy-initial-margin-target-web.sh",
+    "sha256": "8f997370a41ec0048e7591fcc9ef891ecf38f6a695edff68e48052c9cc0fbe56"
+  },
+  {
+    "file": "ops/rollback-initial-margin-target-service.sh",
+    "sha256": "b06746901cb9c20d29f17bbb475c646f3f50224957df38fd710dbb3e2ca49c5d"
+  },
+  {
+    "file": "ops/rollback-initial-margin-target-web.sh",
+    "sha256": "ca938c85c4f993978172d521b955090ddff8ac090a57e483bada7be240c68855"
+  },
+  {
+    "file": "release.json",
+    "sha256": "d6a155aeb0d08c53f8b6a9450548bdfdaf4ddbaa4c9e024658c3e4470604e12f"
+  },
+  {
+    "file": "rollback.bat",
+    "sha256": "1411dd9f92fd67bc8494702098bfc625d13215a0e86be366ef42cd90348b9634"
+  },
+  {
+    "file": "sellerMarginTarget.cjs",
+    "sha256": "b56c39f9a87149f9535b4222595f014133d885b0af0f24bf598258468ebd1c8d"
+  },
+  {
+    "file": "service-deployment.json",
+    "sha256": "2326cac71589a830fd50563ac1793a88d05fdeb7bf508aaf85b2d7916e5865ac"
+  },
+  {
+    "file": "verification.json",
+    "sha256": "bf0c644eca52d989cbfe04b86a6d0d90ed170e0230e2d60f1aa96dce34f96921"
+  }
+]

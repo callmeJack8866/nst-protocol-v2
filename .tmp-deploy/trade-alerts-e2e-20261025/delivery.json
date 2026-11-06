@@ -1,0 +1,57 @@
+{
+  "archive": "nst-alerts-e2e-release.zip",
+  "sha256": "77455a5f1be0657abea77fade28abba0e76bbe5db219952a4bb8ddd2e4189d30",
+  "files": 52,
+  "archiveReopened": true,
+  "archiveModuleExecuted": true,
+  "commands": [
+    {
+      "command": [
+        "tar.exe",
+        "-a",
+        "-cf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\nst-alerts-e2e-release.zip",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\verified-release",
+        "."
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-xf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\nst-alerts-e2e-release.zip",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-e2e-20261025\\archive-reopen-final"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "-e",
+        "const m=require(\"F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-e2e-20261025\\\\archive-reopen-final\\\\services\\\\trade-alerts\\\\dist\\\\domain.js\");if(m.reminderTime(0,600)!==300)process.exit(1);console.log('ARCHIVE_EXECUTED_DOMAIN_OK')"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdin": "",
+      "stdout": "ARCHIVE_EXECUTED_DOMAIN_OK\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "roles": {
+    "modified": "nst-alerts-e2e-release.zip",
+    "patch": "change.patch",
+    "verification": "verification.json",
+    "rollback": "rollback.bat"
+  }
+}

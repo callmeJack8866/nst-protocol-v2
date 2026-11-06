@@ -6,6 +6,7 @@ import { WalletProvider } from './context/WalletContext';
 import { PerspectiveProvider } from './context/PerspectiveContext';
 import Header from './components/Header';
 import { ToastProvider } from './components/Toast';
+import { TradeAlertsHost, AlertReadinessBadge } from './components/TradeAlerts';
 
 import MyOrders from './pages/MyOrders';
 import OrderDetail from './pages/OrderDetail';
@@ -30,12 +31,24 @@ function RouteScrollReset() {
   return null;
 }
 
+function TradeSubmissionReminder() {
+  const { pathname } = useLocation();
+  if (!/^\/(?:create-rfq|create-seller-order|quote\/\d+)\/?$/.test(pathname)) return null;
+  return (
+    <aside aria-label="本次交易提醒设置" className="mb-4 rounded-lg border border-border/70 bg-secondary/15 px-4 py-3">
+      <AlertReadinessBadge />
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">用于接收订单状态、追保及待办提醒；可在“我的账户 → 交易提醒”管理邮箱和 TG。</p>
+    </aside>
+  );
+}
+
 function App() {
   const { t } = useTranslation();
 
   return (
     <ToastProvider>
       <WalletProvider>
+        <TradeAlertsHost />
         <PerspectiveProvider>
           <BrowserRouter basename="/nst">
             <RouteScrollReset />
@@ -44,6 +57,7 @@ function App() {
 
               <main className="custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden">
                 <div className="mx-auto min-h-full max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-10">
+                  <TradeSubmissionReminder />
                   <Routes>
                     <Route path="/" element={<Navigate to="/market" replace />} />
                     <Route path="/market" element={<OrderMarket />} />

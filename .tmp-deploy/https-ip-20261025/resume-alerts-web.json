@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.531,
+  "script": "resume-alerts-web.sh",
+  "scriptSha256": "111c3668af888152e2357fa5db47b8730498eb31c19f62af5b693d8aa5083bb1",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-alerts-web.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nALERT_WEB_RESUMED mandatory=false workerHealthy=true\n",
+  "stderr": ""
+}

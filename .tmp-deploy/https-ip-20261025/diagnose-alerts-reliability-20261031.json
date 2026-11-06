@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.89,
+  "script": "diagnose-alerts-reliability.sh",
+  "scriptSha256": "f7d623c0af7bc9a8312da9fda9ec8a7b4d8b57ec082bcc5a0f8601c9417bb24d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-diagnose-alerts-reliability.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"snapshot\":\"/var/lib/nst-alerts/backups/diag-reliability-1793423158942.db\",\"cursor\":{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\",\"blockNumber\":139053894,\"blockHash\":\"0x9b1e0a3fe0310f98bd08af8d1178a8318018a907df6325935a3729c2e09d0506\"},\"height\":139938541,\"lag\":884647}\n{\"tick\":\"failed\",\"elapsedMs\":1435,\"code\":\"SERVER_ERROR\",\"short\":\"server response 500 Internal Server Error\",\"detail\":\"server response 500 Internal Server Error (request={  }, response={  }, error=null, info={ \\\"requestUrl\\\": \\\"RPC \\\"responseBody\\\": \\\"{\\\\\\\"id\\\\\\\":4,\\\\\\\"jsonrpc\\\\\\\":\\\\\\\"2.0\\\\\\\",\\\\\\\"error\\\\\\\":{\\\\\\\"message\\\\\\\":\\\\\\\"Temporary internal error. Please retry, trace-id: d63e44ac\",\"last\":[{\"provider\":\"logs\",\"method\":\"eth_blockNumber\"},{\"provider\":\"state\",\"method\":\"eth_blockNumber\"},{\"provider\":\"logs\",\"method\":\"eth_blockNumber\"},{\"provider\":\"state\",\"method\":\"eth_blockNumber\"},{\"provider\":\"logs\",\"method\":\"eth_getBlockByNumber\"},{\"provider\":\"logs\",\"method\":\"eth_getLogs\",\"blockTag\":{\"from\":\"0x849cb47\",\"to\":\"0x849cbaa\"}}]}\n",
+  "stderr": ""
+}

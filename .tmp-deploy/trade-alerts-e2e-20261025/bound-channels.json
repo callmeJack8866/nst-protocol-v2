@@ -1,0 +1,18 @@
+{
+  "testWallet": "0xFd6D2ee40c52880BA6f23423e39cea5011a46A5A",
+  "ready": true,
+  "required": false,
+  "channels": [
+    {
+      "kind": "email",
+      "state": "active",
+      "masked": "m***@gmail.com"
+    },
+    {
+      "kind": "telegram",
+      "state": "active",
+      "masked": "@No***"
+    }
+  ],
+  "deliveryWarning": false
+}

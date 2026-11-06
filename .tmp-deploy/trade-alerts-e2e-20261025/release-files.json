@@ -1,0 +1,109 @@
+{
+  "included": [
+    {
+      "file": "src/api.ts",
+      "sha256": "284a918ad57c55b474375414e8611109ed87934d48ca640e47a4307918ff89d9"
+    },
+    {
+      "file": "src/bindings.ts",
+      "sha256": "3ebca0db53398b8e4a0a66ca077026114ae6dca53409ad488caa63c60fd86bb0"
+    },
+    {
+      "file": "src/chain.ts",
+      "sha256": "22d4bcdd3987d2139bee7aa7d952b57b13dd17b9032ad8637d2285bc455fb1b5"
+    },
+    {
+      "file": "src/config.ts",
+      "sha256": "cc68a775e94d84ee0fb6b5353c2b1f2002567406d597f6fae88fcb4557f02fdc"
+    },
+    {
+      "file": "src/crypto.ts",
+      "sha256": "62d89f51b27ca6a39d662dd2918d6d603498efc1a1ef3a5aba1ccf28ce121df6"
+    },
+    {
+      "file": "src/domain.ts",
+      "sha256": "9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848"
+    },
+    {
+      "file": "src/generated/abi.json",
+      "sha256": "68003484070f8bf6c9cb02827812631c097c4e421db24e3b16f8539fa824cefe"
+    },
+    {
+      "file": "src/jobs.ts",
+      "sha256": "a03817130a617e2ea2b09c8fc5316683bc83a223fd17a5296a191d48f75567a4"
+    },
+    {
+      "file": "src/store.ts",
+      "sha256": "a4bfd9336c46cd533e4305b7ed58c6174008d60eb05905dd916854d0c1ba2e1f"
+    },
+    {
+      "file": "src/transports.ts",
+      "sha256": "ccd5d2bd94bc041dde9f4cd6530e7adcce900eacfe2d62c80b13a7f17d8810ea"
+    },
+    {
+      "file": "src/worker.ts",
+      "sha256": "1ef874fad03710031b7fbaf9445d713e870140a65908443d9fe732bf88b39bad"
+    },
+    {
+      "file": "scripts/backup.cjs",
+      "sha256": "c42086522de7afce12beb1d471b67ac3ceef2c3f8fe042fe996f4d72eb33b426"
+    },
+    {
+      "file": "scripts/generate-keys.cjs",
+      "sha256": "aa3ccc05f74e6f733c9715a2c0db45da6dc05ea23c6a2497c99010b101aa19f6"
+    },
+    {
+      "file": "scripts/sync-abi.cjs",
+      "sha256": "9053af3f84efe62a56b62067ad733fdbffa5068afa2fdeece3e728b180e3d550"
+    },
+    {
+      "file": "prisma/migrations/202610250001_init/migration.sql",
+      "sha256": "28210d11c3ed504a91ad8dd7b6f6cf8216c6f03c82eba966998eca9294405945"
+    },
+    {
+      "file": "prisma/migrations/migration_lock.toml",
+      "sha256": "5bd63ee987f5ad53bfa5709a067052f2b8a897f5250c191b8b80271251e2571b"
+    },
+    {
+      "file": "prisma/schema.prisma",
+      "sha256": "e0e46f66e8d4eed38fa615f4e22bf0342274753468d82df1b22f652723bd1a8b"
+    },
+    {
+      "file": "test/api.test.cjs",
+      "sha256": "2a15d691d04462105af270978249f4fdec637fb50a072d90e723df20bb16713c"
+    },
+    {
+      "file": "test/indexer.test.cjs",
+      "sha256": "2063e8bfcaa2d37de15e0c5aea01095284b94e56b195925df95a88f06e0e0d8d"
+    },
+    {
+      "file": "test/service.test.cjs",
+      "sha256": "016551bff43e8cd29a481b0a2704ea01b0f717e1584eda8207e685d04aa8071a"
+    },
+    {
+      "file": "test/transports.test.cjs",
+      "sha256": "59bbb28aa488e2e5fbd7e37b9e59aca525904cecaa460dd27479e8c2b763da2e"
+    },
+    {
+      "file": "package.json",
+      "sha256": "0e5661a951e183854278be71c3ba6c75917d90ac1d31c5b52a87cb287208c850"
+    },
+    {
+      "file": "package-lock.json",
+      "sha256": "91980d71d690a773879af09461c46f640e54f6db8b69d494bd9b91b485e5d12c"
+    },
+    {
+      "file": "tsconfig.json",
+      "sha256": "75f899f41f8eba182a1758607569af3c4ab29afa19f5aac289ab2902074b8124"
+    },
+    {
+      "file": "README.md",
+      "sha256": "b84c71cc70d63068e50441ebae45c762312ad46ea30d1d8912ac831b71f2ec1a"
+    },
+    {
+      "file": ".env.example",
+      "sha256": "2b70a0ea7e2b87f52ac7365b1a0a3aef5fafec0cf6cd6505c19941514beef458"
+    }
+  ],
+  "archiveBytes": 53108
+}

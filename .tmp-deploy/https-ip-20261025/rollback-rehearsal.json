@@ -1,0 +1,11 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.562,
+  "script": "rollback.sh",
+  "scriptSha256": "8752e4b44d6193baf8c181a55e6da92d486cff302c6b4aea44a8ccefaa1dd3fe",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback.sh",
+  "exitStatus": 0,
+  "stdout": "RESTORED_HTTP=200\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n/opt/nst/app/frontend/index.html: OK\nROLLBACK_LIVE_REHEARSAL_VERIFIED certificates and audit retained; unrelated services unchanged\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.687,
+  "script": "probe-alert-state-window.sh",
+  "scriptSha256": "06b55eb505a695626c8ef980aac232a8a0f7caaa678a20f09cb63c83e115c3ee",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-state-window.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"block\":\"latest\",\"http\":200,\"bytes\":4418}\n{\"block\":\"0x846cad7\",\"http\":400,\"error\":27,\"message\":\"Unknown state. First available state is 1\"}\n{\"block\":\"0x846c929\",\"http\":400,\"error\":27,\"message\":\"Unknown state. First available state is 1\"}\n",
+  "stderr": ""
+}

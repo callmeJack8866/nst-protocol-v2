@@ -1,0 +1,27 @@
+{
+  "command": "node .tmp-deploy/https-ip-20261025/verify-public.cjs",
+  "exitStatus": 1,
+  "records": [
+    {
+      "url": "https://165.154.40.91/nst/orders",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:38:50 GMT",
+        "content-type": "text/html",
+        "content-length": "467",
+        "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad47b23-1d3\"",
+        "cache-control": "no-cache, no-store, must-revalidate",
+        "content-security-policy": "upgrade-insecure-requests",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 258,
+      "tls": {
+        "authorizationError": null
+      },
+      "bytes": 467
+    }
+  ]
+}

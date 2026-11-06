@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.563,
+  "script": "rollback-initial-margin-target-service.sh",
+  "scriptSha256": "b06746901cb9c20d29f17bbb475c646f3f50224957df38fd710dbb3e2ca49c5d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-initial-margin-target-service.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ntest/indexer.test.cjs: OK\nsrc/domain.ts: OK\nsrc/chain.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ntest/indexer.test.cjs: OK\ntest/initial-margin-target.test.cjs: OK\n/etc/nst-alerts/alerts.env: OK\n/opt/nst/app/frontend/index.html: OK\nINITIAL_MARGIN_SERVICE_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

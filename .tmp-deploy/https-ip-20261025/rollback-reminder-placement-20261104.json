@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "rollback-reminder-placement.sh",
+  "scriptSha256": "ae9b1c7c3a54040dfb5a4e7aafedaf5971e653814f7c4f8c7fb408e0026f3965",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-reminder-placement.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nREMINDER_PLACEMENT_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

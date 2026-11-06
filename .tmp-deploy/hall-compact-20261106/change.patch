@@ -1,0 +1,615 @@
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index b4d9b98a..a446130a 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -10,6 +10,7 @@ import { requireTradingChannel } from '../services/tradeAlerts';
+ import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
+ import { useToast } from '../components/Toast';
+ import OrderDetailModal from '../components/OrderDetailModal';
++import HallOrderCard from '../components/HallOrderCard';
+ import QuoteSubmissionConfirmModal from '../components/QuoteSubmissionConfirmModal';
+ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quoteRouting';
+ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+@@ -165,10 +166,6 @@ const clampHoursInput = (value: string, min = 1, max = 24) => {
+   return String(Math.min(max, Math.max(min, Math.round(parsed))));
+ };
+ 
+-const formatDateTime = (timestamp?: number) =>
+-  timestamp
+-    ? new Date(timestamp * 1000).toLocaleString('zh-CN', { timeZone: BEIJING_TIME_ZONE, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+-    : '--';
+ 
+ const formatFullDateTime = (timestamp?: number) => formatBeijingDateTime(timestamp);
+ 
+@@ -916,66 +913,37 @@ export function BuyerHall() {
+             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
+             const quoteDeadline = getMarketListingExpiresAt(rfq);
+             const quoteWindowText = Number(rfq.createdAt || 0) ? formatCountdown(quoteDeadline, nowTimestamp) : '--';
++            const structure = Number(rfq.contractStructure || 0);
+             return (
+-              <SectionCard key={rfq.orderId} className="relative overflow-hidden">
+-                <div>
+-                  <div className="flex flex-wrap items-center gap-2">
+-                    <h3 className="text-xl font-semibold leading-none text-foreground">{rfq.underlyingName}</h3>
+-                    <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(rfq.contractStructure)}</span>
+-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(rfq.direction)}</span>
+-                    <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${quoteCapacityFull ? 'border-slate-400/30 bg-slate-400/10 text-slate-300' : 'border-amber-400/35 bg-amber-400/10 text-amber-300'}`}>
+-                      {quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
+-                    </span>
+-                    {myActiveQuote ? <span className="rounded-full border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">我已报价</span> : null}
+-                    <span className="ml-auto text-xs font-semibold text-foreground">报价容量 {quoteCountText}</span>
+-                    <span className="text-xs font-semibold text-rose-400">倒计时 {quoteWindowText}</span>
+-                  </div>
+-                  <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
+-                    <div>创建时间 {formatFullDateTime(rfq.createdAt)}（北京时间 UTC+8）</div>
+-                    <div>{rfq.underlyingCode} · {rfq.market} · {rfq.country} · #{rfq.orderId}</div>
+-                  </div>
+-                  <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border">
+-                    {Number(rfq.contractStructure || 0) === 2 ? (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
+-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="买方最高可接受分成比例" value={`${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
+-                        <MobileField label="合约期限" value={getContractDays(rfq)} />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
+-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
+-                      </>
+-                    ) : Number(rfq.contractStructure || 0) === 1 ? (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
+-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="买方最高可接受隔夜利率" value={`${(Number(rfq.buyerMaxOvernightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
+-                        <MobileField label="合约期限" value={getContractDays(rfq)} />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
+-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
+-                      </>
+-                    ) : (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
+-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="合约期限" value={getContractDays(rfq)} borderLeft />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} />
+-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} borderLeft highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderBottom={false} />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderLeft borderBottom={false} />
+-                      </>
+-                    )}
+-                  </div>
+-                  {myActiveQuote ? (
+-                    <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} />
+-                  ) : null}
+-                  <div className="mt-3 flex justify-end gap-3">
++              <HallOrderCard
++                key={rfq.orderId}
++                title={rfq.underlyingName}
++                structure={structureName(rfq.contractStructure)}
++                direction={directionName(rfq.direction)}
++                status={quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
++                full={quoteCapacityFull}
++                quoted={Boolean(myActiveQuote)}
++                metadata={`${rfq.underlyingCode} · ${rfq.market} · ${rfq.country} · #${rfq.orderId}`}
++                createdAt={formatFullDateTime(rfq.createdAt)}
++                summary={`报价容量 ${quoteCountText}`}
++                countdown={quoteWindowText}
++                fields={[
++                  { label: '名义本金', value: formatAmount(rfq.notionalUSDT) },
++                  { label: '最高开仓费率', value: formatRateFromBp(rfq.maxPremiumRate, '0.00%') },
++                  structure === 2
++                    ? { label: '买方最高可接受分成比例', value: formatRateFromBp(rfq.profitShareRate, '0.00%') }
++                    : structure === 1
++                      ? { label: '买方最高可接受隔夜利率', value: formatDailyRateFromBp(rfq.buyerMaxOvernightRateBp, '0.00%/天') }
++                      : null,
++                  { label: '卖方最低保证金率', value: formatRateFromBp(rfq.minMarginRate, '0.00%'), highlight: true },
++                  { label: '结算币种', value: getSettlementCurrency(rfq) },
++                  { label: '合约期限', value: getContractDays(rfq) },
++                  { label: '当前参考价格', value: formatReferencePrice(rfq.refPrice) },
++                  { label: '合约到期日', value: formatDateOnly(rfq.expiryTimestamp) },
++                ]}
++                requirement={getSellerRequirementLabel(rfq.sellerType)}
++                actions={
++                  <>
+                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
+                     {myActiveQuote ? (
+                       <>
+@@ -989,47 +957,11 @@ export function BuyerHall() {
+                     ) : (
+                       <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected}>{blocked || '立即报价'}</ActionButton>
+                     )}
+-                  </div>
+-                </div>
+-
+-                <div className="hidden">
+-                  <div className="flex flex-wrap items-start justify-between gap-3">
+-                    <div className="min-w-0">
+-                      <div className="flex flex-wrap items-center gap-2">
+-                        <h3 className="truncate text-lg font-semibold text-foreground">{rfq.underlyingName}</h3>
+-                        <span className="rounded-full border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 text-xs font-medium text-sky-300">
+-                          {structureName(rfq.contractStructure)}
+-                        </span>
+-                      </div>
+-                      <div className="mt-1 text-sm text-muted-foreground">
+-                        {rfq.underlyingCode} · {rfq.market} · {rfq.country} · #{rfq.orderId}
+-                      </div>
+-                    </div>
+-                    <div className="flex flex-wrap gap-2">
+-                      <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
+-                      <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected}>{blocked || '立即报价'}</ActionButton>
+-                    </div>
+-                  </div>
+-
+-                  <div className="mt-4 grid gap-3 sm:grid-cols-6">
+-                    <Metric label="方向" value={directionName(rfq.direction)} />
+-                    <Metric label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
+-                    <Metric label="最高期权费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
+-                    <Metric label="最高隔夜利息" value={Number(rfq.buyerMaxOvernightRateBp || 0) > 0 ? `${(Number(rfq.buyerMaxOvernightRateBp) / 100).toFixed(2)}%/天` : '--'} />
+-                    <Metric label="最低保证金率" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} />
+-                    <Metric label="报价容量" value={quoteCountText} />
+-                    <Metric label="报价窗口" value={quoteWindowText} />
+-                  </div>
+-
+-                  <div className="mt-4 grid gap-3 sm:grid-cols-4">
+-                    <Metric label="标的当前价格" value={formatReferencePrice(rfq.refPrice)} />
+-                    <Metric label="合约到期" value={formatDateTime(rfq.expiryTimestamp)} />
+-                    <Metric label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} />
+-                    <Metric label="隔夜利息" value={Number(rfq.contractStructure || 0) === 0 ? '--' : `${(Number(rfq.overnightRateBp || 0) / 100).toFixed(2)}%/天`} />
+-                    <Metric label="盈利分成" value={Number(rfq.contractStructure || 0) === 2 ? `${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%` : '--'} />
+-                  </div>
+-                </div>
+-              </SectionCard>
++                  </>
++                }
++              >
++                {myActiveQuote && <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} compact />}
++              </HallOrderCard>
+             );
+           })}
+           <div className="flex items-center justify-between text-sm text-muted-foreground">
+@@ -1314,9 +1246,6 @@ function MyActiveQuoteSummary({ quote, rfq, compact = false }: { quote: RFQQuote
+   );
+ }
+ 
+-function Metric({ label, value }: { label: string; value: string }) {
+-  return <div className="rounded-xl border border-border bg-secondary/20 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-sm font-semibold text-foreground">{value}</div></div>;
+-}
+ 
+ function DetailQuoteField({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+   return (
+@@ -1327,14 +1256,6 @@ function DetailQuoteField({ label, value, highlight = false }: { label: string;
+   );
+ }
+ 
+-function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {
+-  return (
+-    <div className={`${borderBottom ? 'border-b' : ''} ${borderLeft ? 'border-l' : ''} ${className} border-border p-4`}>
+-      <div className={`text-xs font-medium ${highlight ? 'text-yellow-300' : 'text-muted-foreground'}`}>{label}</div>
+-      <div className={`mt-2 text-base font-semibold ${highlight ? 'text-yellow-300' : 'text-foreground'}`}>{value}</div>
+-    </div>
+-  );
+-}
+ 
+ function QuoteRateInput({ suffix = '%', className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { suffix?: string }) {
+   return (
+diff --git a/frontend/src/pages/SellerHall.tsx b/frontend/src/pages/SellerHall.tsx
+index 27809ea5..087769af 100644
+--- a/frontend/src/pages/SellerHall.tsx
++++ b/frontend/src/pages/SellerHall.tsx
+@@ -6,6 +6,7 @@ import { useOptions } from '../hooks';
+ import { useWalletContext } from '../context/WalletContext';
+ import { ActionButton, EmptyState, LoadingState, PageHeader, SectionCard } from '../components/UI';
+ import OrderDetailModal from '../components/OrderDetailModal';
++import HallOrderCard from '../components/HallOrderCard';
+ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+ import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
+ 
+@@ -367,64 +368,40 @@ export function SellerHall() {
+               const structure = Number(order.contractStructure || 0);
+               const ownOrder = isOwnSellerOrder(order, account);
+               return (
+-                <SectionCard key={order.orderId} className="relative overflow-hidden">
+-                  <div className="flex flex-wrap items-center gap-2">
+-                    <h3 className="text-xl font-semibold leading-none text-foreground">{order.underlyingName}</h3>
+-                    <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(order.contractStructure)}</span>
+-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(order.direction)}</span>
+-                    <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-300">{getStatusText(order, nowTimestamp)}</span>
+-                    <span className="ml-auto text-xs font-semibold text-foreground">卖方挂单 #{order.orderId}</span>
+-                    <span className="text-xs font-semibold text-rose-400">倒计时 {countdownText}</span>
+-                  </div>
+-                  <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
+-                    <div>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</div>
+-                    <div>{order.underlyingCode} · {order.market} · {order.country} · #{order.orderId}</div>
+-                  </div>
+-                  <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border">
+-                    {structure === 2 ? (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="卖方要求分成比例" value={`${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
+-                        <MobileField label="合约期限" value={getContractDays(order)} />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
+-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
+-                      </>
+-                    ) : structure === 1 ? (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="卖方隔夜利率" value={`${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
+-                        <MobileField label="合约期限" value={getContractDays(order)} />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
+-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
+-                      </>
+-                    ) : (
+-                      <>
+-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
+-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
+-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
+-                        <MobileField label="合约期限" value={getContractDays(order)} borderLeft />
+-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} />
+-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} borderLeft highlight />
+-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderBottom={false} />
+-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderLeft borderBottom={false} />
+-                      </>
+-                    )}
+-                  </div>
+-                  <div className="mt-3 flex justify-end gap-3">
+-                    <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
+-                    <ActionButton size="sm" disabled={ownOrder || acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
+-                      {ownOrder ? '不能成交自己的挂单' : acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
+-                    </ActionButton>
+-                  </div>
+-                </SectionCard>
++                <HallOrderCard
++                  key={order.orderId}
++                  title={order.underlyingName}
++                  structure={structureName(order.contractStructure)}
++                  direction={directionName(order.direction)}
++                  status={getStatusText(order, nowTimestamp)}
++                  metadata={`${order.underlyingCode} · ${order.market} · ${order.country} · #${order.orderId}`}
++                  createdAt={formatFullDateTime(order.createdAt)}
++                  summary={`卖方挂单 #${order.orderId}`}
++                  countdown={countdownText}
++                  fields={[
++                    { label: '名义本金', value: formatAmount(order.notionalUSDT) },
++                    { label: '卖方开仓费率', value: `${(Number(order.premiumRate || 0) / 100).toFixed(2)}%` },
++                    structure === 2
++                      ? { label: '卖方要求分成比例', value: `${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%` }
++                      : structure === 1
++                        ? { label: '卖方隔夜利率', value: `${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天` }
++                        : null,
++                    { label: '卖方初始保证金率', value: getInitialMarginRate(order), highlight: true },
++                    { label: '结算币种', value: getSettlementCurrency(order) },
++                    { label: '合约期限', value: getContractDays(order) },
++                    { label: '当前参考价格', value: formatReferencePrice(order.refPrice) },
++                    { label: '合约到期日', value: formatDateOnly(order.expiryTimestamp) },
++                  ]}
++                  requirement={getSellerRequirementLabel(order.sellerType)}
++                  actions={
++                    <>
++                      <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
++                      <ActionButton size="sm" disabled={ownOrder || acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
++                        {ownOrder ? '不能成交自己的挂单' : acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
++                      </ActionButton>
++                    </>
++                  }
++                />
+               );
+             })}
+ 
+@@ -488,13 +465,5 @@ export function SellerHall() {
+   );
+ }
+ 
+-function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {
+-  return (
+-    <div className={`${borderBottom ? 'border-b' : ''} ${borderLeft ? 'border-l' : ''} ${className} border-border p-4`}>
+-      <div className={`text-xs font-medium ${highlight ? 'text-yellow-300' : 'text-muted-foreground'}`}>{label}</div>
+-      <div className={`mt-2 text-base font-semibold ${highlight ? 'text-yellow-300' : 'text-foreground'}`}>{value}</div>
+-    </div>
+-  );
+-}
+ 
+ export default SellerHall;
+diff --git a/design-qa.md b/design-qa.md
+index dd5b3b1e..538b57e1 100644
+--- a/design-qa.md
++++ b/design-qa.md
+@@ -154,3 +154,14 @@ Final result: passed
+ - `typecheck.json`、`stage-typecheck.json`、`stage-build.json`：类型与构建。
+ 
+ 验证共享组件、浏览器预览和真实页面接线，不等于真实钱包成交验收。没有代用户签名、下单、接受价格或扣费。构建的 chunk 大小 / Browserslist 陈旧警告保留，未扩大到依赖更新。
++
++## 2026-11-06 · 买方和卖方大厅紧凑卡片
++
++- 参考图：`codex-clipboard-418186a5-3262-43c1-add1-742dfd387267.png`（864 × 146 px）。同尺度对照见 `.tmp-deploy/hall-compact-20261106/comparison.png`：上为参考，下为买方、卖方实装共享卡片。实现截图为 865 × 289 px，浏览器视口 1280 × 720，按卡片区域截取，无缩放。
++- 参考状态：自己的买方询价、不可对自己报价；另测卖方可成交状态。买方示例字段与参考一致，卖方显示自身费率、保证金和操作。交易数据使用测试夹具，生产页面仍使用原有数据来源。
++- 字体沿用项目字体，标题、次要信息和数值分层；桌面标签和值同行、四列两行，卡片高 133 CSS px。延续参考的深色边框、红色倒计时和黄色保证金重点。参考不含插画或图标，无替换资产。
++- 窄屏截图 `.tmp-deploy/hall-compact-20261106/narrow.jpg` 使用约 386 CSS px 卡片，字段两列，长标签及操作区可换行，无横向溢出。没有强行把参考的四列挤进窄屏。
++- 点击买方详情和卖方选择成交的预览按钮，分别触发对应事件；自己的询价按钮保持禁用。浏览器无控制台错误；没有签名或提交交易。
++- 预览采用实际共享组件及项目样式；真实钱包成交不属于本次布局验收。对照未见阻断性偏差。
++
++final result: passed
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index c56d4d9f..e5aff2d8 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -58,6 +58,7 @@ function renderHall(account,quotes,error=''){
+   if(id.endsWith('/UI'))return {ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children),EmptyState:pass,LoadingState:pass,PageHeader:pass,PillTab:()=>null,SectionCard:pass};
+   if(id.endsWith('/Toast'))return {useToast:()=>({showToast:()=>{}})};
+   if(id.endsWith('/OrderDetailModal'))return {default:({actions})=>React.createElement('article',{'data-detail':true},actions)};
++  if(id.endsWith('/HallOrderCard'))return load(read('frontend/src/components/HallOrderCard.tsx'),dep=>dep.endsWith('.css')?{}:req(dep));
+   if(id.endsWith('/QuoteSubmissionConfirmModal'))return {default:()=>null};
+   if(id.endsWith('/quoteRouting'))return {};
+   if(id.endsWith('/assetPresets'))return {orderMatchesAssetPresetSearch:()=>true};
+diff --git a/frontend/src/components/HallOrderCard.tsx b/frontend/src/components/HallOrderCard.tsx
+new file mode 100644
+index 00000000..aca752e7
+--- /dev/null
++++ b/frontend/src/components/HallOrderCard.tsx
+@@ -0,0 +1,65 @@
++import type { ReactNode } from 'react';
++import './HallOrderCard.css';
++
++type HallOrderField = {
++  label: string;
++  value: string;
++  highlight?: boolean;
++};
++
++export default function HallOrderCard({
++  title, structure, direction, status, full = false, quoted = false,
++  metadata, createdAt, summary, countdown, fields, requirement, actions, children,
++}: {
++  title: string;
++  structure: string;
++  direction: string;
++  status: string;
++  full?: boolean;
++  quoted?: boolean;
++  metadata: string;
++  createdAt: string;
++  summary: string;
++  countdown: string;
++  fields: (HallOrderField | null)[];
++  requirement: string;
++  actions: ReactNode;
++  children?: ReactNode;
++}) {
++  return (
++    <article className="nst-card hall-order-card">
++      <div className="hall-order-card__body">
++        <header className="hall-order-card__header">
++          <div className="hall-order-card__identity">
++            <div className="hall-order-card__title-row">
++              <h3>{title}</h3>
++              <span className="hall-order-card__pill border-sky-400/30 bg-sky-400/10 text-sky-300">{structure}</span>
++              <span className="hall-order-card__pill border-emerald-400/30 bg-emerald-400/10 text-emerald-300">{direction}</span>
++              <span className={`hall-order-card__pill ${full ? 'border-slate-400/30 bg-slate-400/10 text-slate-300' : 'border-amber-400/35 bg-amber-400/10 text-amber-300'}`}>{status}</span>
++              {quoted && <span className="hall-order-card__pill border-primary/35 bg-primary/10 text-primary">我已报价</span>}
++            </div>
++            <p className="hall-order-card__meta">{metadata}</p>
++          </div>
++          <div className="hall-order-card__timing">
++            <div className="hall-order-card__summary">
++              <span>{summary}</span><span className="text-rose-400">倒计时 {countdown}</span>
++            </div>
++            <p className="hall-order-card__meta">创建时间 {createdAt}（北京时间 UTC+8）</p>
++          </div>
++        </header>
++        <dl className="hall-order-card__fields">
++          {fields.map((field, index) => field ? (
++            <div key={field.label} className={`hall-order-card__field ${field.highlight ? 'hall-order-card__field--highlight' : ''}`}>
++              <dt>{field.label}</dt><dd>{field.value}</dd>
++            </div>
++          ) : <div key={index} className="hall-order-card__spacer" aria-hidden="true" />)}
++        </dl>
++        {children}
++        <footer className="hall-order-card__footer">
++          <p className="hall-order-card__requirement"><span>卖方要求</span><strong>{requirement}</strong></p>
++          <div className="hall-order-card__actions">{actions}</div>
++        </footer>
++      </div>
++    </article>
++  );
++}
+diff --git a/frontend/src/components/HallOrderCard.css b/frontend/src/components/HallOrderCard.css
+new file mode 100644
+index 00000000..a2e2a7e5
+--- /dev/null
++++ b/frontend/src/components/HallOrderCard.css
+@@ -0,0 +1,137 @@
++.hall-order-card {
++  container: hall-order / inline-size;
++  border-radius: 12px;
++}
++
++.hall-order-card__body { padding: 7px 16px 6px; }
++
++.hall-order-card__header {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: space-between;
++  align-items: flex-start;
++  gap: 5px 16px;
++  padding-bottom: 4px;
++}
++
++.hall-order-card__identity { min-width: 0; }
++
++.hall-order-card__title-row,
++.hall-order-card__summary {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 3px 6px;
++  min-height: 20px;
++}
++
++.hall-order-card__title-row h3 {
++  font-size: 17px;
++  font-weight: 650;
++  line-height: 20px;
++  overflow-wrap: anywhere;
++}
++
++.hall-order-card__pill {
++  border-width: 1px;
++  border-radius: 999px;
++  padding: 1px 6px;
++  font-size: 10px;
++  font-weight: 600;
++  line-height: 15px;
++  white-space: nowrap;
++}
++
++.hall-order-card__meta {
++  margin-top: 2px;
++  color: var(--color-muted-foreground);
++  font-size: 11px;
++  line-height: 15px;
++  overflow-wrap: anywhere;
++}
++
++.hall-order-card__summary {
++  gap: 3px 12px;
++  font-size: 11px;
++  font-weight: 600;
++  font-variant-numeric: tabular-nums;
++}
++
++.hall-order-card__fields {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 4px 0;
++  padding: 5px 0;
++  border-block: 1px solid var(--color-border);
++}
++
++.hall-order-card__field,
++.hall-order-card__requirement {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: baseline;
++  column-gap: 10px;
++  min-width: 0;
++  font-size: 11px;
++  line-height: 16px;
++  color: var(--color-muted-foreground);
++}
++
++.hall-order-card__field { padding-inline: 10px; }
++.hall-order-card__spacer { display: none; }
++
++.hall-order-card__field dd,
++.hall-order-card__requirement strong {
++  color: var(--color-foreground);
++  font-size: 13px;
++  font-weight: 650;
++  font-variant-numeric: tabular-nums;
++  overflow-wrap: anywhere;
++  min-width: 0;
++}
++
++.hall-order-card__field--highlight,
++.hall-order-card__field--highlight dd { color: var(--color-yellow-300); }
++
++.hall-order-card__footer {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 5px 10px;
++  padding-top: 5px;
++}
++
++.hall-order-card__actions {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++  gap: 6px 8px;
++  margin-inline-start: auto;
++}
++
++.hall-order-card__actions button {
++  min-height: 28px;
++  height: auto;
++  padding: 3px 10px;
++  line-height: 16px;
++  white-space: normal;
++}
++
++@container hall-order (width < 720px) {
++  .hall-order-card__field:nth-child(odd of .hall-order-card__field) { padding-inline-start: 0; }
++  .hall-order-card__field:nth-child(even of .hall-order-card__field) { border-inline-start: 1px solid var(--color-border); }
++}
++
++@container hall-order (min-width: 720px) {
++  .hall-order-card__timing { margin-inline-start: auto; text-align: end; }
++  .hall-order-card__summary { justify-content: flex-end; }
++  .hall-order-card__fields { grid-template-columns: 22.5% 21% 30% 26.5%; }
++  .hall-order-card__field:nth-child(n) {
++    padding-inline: 14px;
++    border-inline-start: 1px solid var(--color-border);
++  }
++  .hall-order-card__field:nth-child(4n + 1) { border: 0; padding-inline-start: 0; }
++  .hall-order-card__spacer { display: block; }
++  .hall-order-card__actions button { min-height: 23px; padding-block: 2px; }
++}
+diff --git a/test/hall-compact-card.test.cjs b/test/hall-compact-card.test.cjs
+new file mode 100644
+index 00000000..8d7a2f1a
+--- /dev/null
++++ b/test/hall-compact-card.test.cjs
+@@ -0,0 +1,41 @@
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { readFileSync } = require('node:fs');
++const { resolve } = require('node:path');
++const React = require('../frontend/node_modules/react');
++const { renderToStaticMarkup } = require('../frontend/node_modules/react-dom/server');
++const ts = require('../frontend/node_modules/typescript');
++
++const read = (file) => readFileSync(resolve(process.env.NST_TEST_ROOT || '.', 'frontend/src', file), 'utf8');
++for (const [side, callback, fields] of [
++  ['BuyerHall', 'openQuote(rfq)', ['报价容量', '买方最高可接受隔夜利率', '买方最高可接受分成比例', '卖方最低保证金率']],
++  ['SellerHall', 'handleAcceptSellerOrder(order)', ['卖方挂单', '卖方隔夜利率', '卖方要求分成比例', '卖方初始保证金率']],
++]) {
++  test(side + ' renders compact card and retains side-specific fields and actions', () => {
++    const source = read('pages/' + side + '.tsx');
++    const listing = source.slice(source.indexOf('<HallOrderCard'), source.indexOf('actions={', source.indexOf('<HallOrderCard')));
++    assert.match(listing, /^<HallOrderCard/);
++    for (const field of fields) assert.ok(listing.includes(field), field);
++    assert.ok(source.includes(callback));
++    assert.doesNotMatch(source, /function MobileField/);
++  });
++}
++
++test('shared card exposes metadata, field semantics and action state', () => {
++  const code = ts.transpileModule(read('components/HallOrderCard.tsx').replace("import './HallOrderCard.css';", ''), {
++    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
++  }).outputText;
++  const exports = {};
++  new Function('exports', 'React', code)(exports, React);
++  const result = renderToStaticMarkup(React.createElement(exports.default, {
++    title: '订单 240', structure: '期权结构', direction: '买入看跌', status: '等待报价', quoted: true,
++    metadata: '987063 · #240', createdAt: '2026/11/06 00:08:58', summary: '报价容量 0/5', countdown: '57分43秒',
++    fields: [null, { label: '卖方最低保证金率', value: '20.00%', highlight: true }], requirement: '开放 + 席位卖方',
++    actions: React.createElement('button', { disabled: true }, '自己的订单'),
++  }));
++  assert.match(result, /<article.*?<\/article>/);
++  assert.match(result, /报价容量 0\/5.*倒计时 57分43秒/);
++  assert.match(result, /我已报价/);
++  assert.match(result, /<dt>卖方最低保证金率<\/dt><dd>20.00%<\/dd>/);
++  assert.match(result, /<button disabled="">自己的订单<\/button>/);
++});

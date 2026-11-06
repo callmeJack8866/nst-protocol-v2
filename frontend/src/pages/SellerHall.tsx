@@ -6,6 +6,7 @@ import { useOptions } from '../hooks';
 import { useWalletContext } from '../context/WalletContext';
 import { ActionButton, EmptyState, LoadingState, PageHeader, SectionCard } from '../components/UI';
 import OrderDetailModal from '../components/OrderDetailModal';
+import HallOrderCard from '../components/HallOrderCard';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
 
@@ -367,64 +368,40 @@ export function SellerHall() {
               const structure = Number(order.contractStructure || 0);
               const ownOrder = isOwnSellerOrder(order, account);
               return (
-                <SectionCard key={order.orderId} className="relative overflow-hidden">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xl font-semibold leading-none text-foreground">{order.underlyingName}</h3>
-                    <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(order.contractStructure)}</span>
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(order.direction)}</span>
-                    <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-300">{getStatusText(order, nowTimestamp)}</span>
-                    <span className="ml-auto text-xs font-semibold text-foreground">卖方挂单 #{order.orderId}</span>
-                    <span className="text-xs font-semibold text-rose-400">倒计时 {countdownText}</span>
-                  </div>
-                  <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
-                    <div>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</div>
-                    <div>{order.underlyingCode} · {order.market} · {order.country} · #{order.orderId}</div>
-                  </div>
-                  <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border">
-                    {structure === 2 ? (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="卖方要求分成比例" value={`${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
-                        <MobileField label="合约期限" value={getContractDays(order)} />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
-                      </>
-                    ) : structure === 1 ? (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="卖方隔夜利率" value={`${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
-                        <MobileField label="合约期限" value={getContractDays(order)} />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} borderLeft />
-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderLeft />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderBottom={false} className="col-span-2" />
-                      </>
-                    ) : (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(order.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(order)} borderLeft />
-                        <MobileField label="卖方开仓费率" value={`${(Number(order.premiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="合约期限" value={getContractDays(order)} borderLeft />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(order.refPrice)} />
-                        <MobileField label="卖方初始保证金率" value={getInitialMarginRate(order)} borderLeft highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(order.expiryTimestamp)} borderBottom={false} />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(order.sellerType)} borderLeft borderBottom={false} />
-                      </>
-                    )}
-                  </div>
-                  <div className="mt-3 flex justify-end gap-3">
-                    <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
-                    <ActionButton size="sm" disabled={ownOrder || acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
-                      {ownOrder ? '不能成交自己的挂单' : acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
-                    </ActionButton>
-                  </div>
-                </SectionCard>
+                <HallOrderCard
+                  key={order.orderId}
+                  title={order.underlyingName}
+                  structure={structureName(order.contractStructure)}
+                  direction={directionName(order.direction)}
+                  status={getStatusText(order, nowTimestamp)}
+                  metadata={`${order.underlyingCode} · ${order.market} · ${order.country} · #${order.orderId}`}
+                  createdAt={formatFullDateTime(order.createdAt)}
+                  summary={`卖方挂单 #${order.orderId}`}
+                  countdown={countdownText}
+                  fields={[
+                    { label: '名义本金', value: formatAmount(order.notionalUSDT) },
+                    { label: '卖方开仓费率', value: `${(Number(order.premiumRate || 0) / 100).toFixed(2)}%` },
+                    structure === 2
+                      ? { label: '卖方要求分成比例', value: `${(Number(order.profitShareRate || 0) / 100).toFixed(2)}%` }
+                      : structure === 1
+                        ? { label: '卖方隔夜利率', value: `${(Number(order.overnightRateBp || 0) / 100).toFixed(2)}%/天` }
+                        : null,
+                    { label: '卖方初始保证金率', value: getInitialMarginRate(order), highlight: true },
+                    { label: '结算币种', value: getSettlementCurrency(order) },
+                    { label: '合约期限', value: getContractDays(order) },
+                    { label: '当前参考价格', value: formatReferencePrice(order.refPrice) },
+                    { label: '合约到期日', value: formatDateOnly(order.expiryTimestamp) },
+                  ]}
+                  requirement={getSellerRequirementLabel(order.sellerType)}
+                  actions={
+                    <>
+                      <ActionButton size="sm" variant="ghost" onClick={() => setDetailOrder(order)}>查看详情</ActionButton>
+                      <ActionButton size="sm" disabled={ownOrder || acceptingOrderId === order.orderId} onClick={() => handleAcceptSellerOrder(order)}>
+                        {ownOrder ? '不能成交自己的挂单' : acceptingOrderId === order.orderId ? '接单中...' : '选择成交'}
+                      </ActionButton>
+                    </>
+                  }
+                />
               );
             })}
 
@@ -488,13 +465,5 @@ export function SellerHall() {
   );
 }
 
-function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {
-  return (
-    <div className={`${borderBottom ? 'border-b' : ''} ${borderLeft ? 'border-l' : ''} ${className} border-border p-4`}>
-      <div className={`text-xs font-medium ${highlight ? 'text-yellow-300' : 'text-muted-foreground'}`}>{label}</div>
-      <div className={`mt-2 text-base font-semibold ${highlight ? 'text-yellow-300' : 'text-foreground'}`}>{value}</div>
-    </div>
-  );
-}
 
 export default SellerHall;

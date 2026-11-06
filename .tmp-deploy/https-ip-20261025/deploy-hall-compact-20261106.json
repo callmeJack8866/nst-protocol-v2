@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.297,
+  "script": "deploy-hall-compact-20261106.sh",
+  "scriptSha256": "9d480aa0ead708e281dba3f47669c1d2715772bc77863ad486f645a8172caf20",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-hall-compact-20261106.sh",
+  "assets": [
+    "frontend-hall-compact-20261106.tgz",
+    "hall-compact-20261106.sha256",
+    "hall-compact-20261106-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BCVkf_-W.js: OK\nassets/index-DPXKbyEa.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BvL3kC7E.js: OK\nassets/index-Dfd88cvj.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nHALL_COMPACT_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

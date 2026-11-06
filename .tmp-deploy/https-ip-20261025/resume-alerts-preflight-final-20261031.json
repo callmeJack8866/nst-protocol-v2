@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "resume-alerts-preflight.sh",
+  "scriptSha256": "16df86d86cc904fcf32910f86e05d2a5501c8cb909f3f8a9af9a7a45153f2123",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-alerts-preflight.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"preflightRetry\":true,\"code\":\"SERVER_ERROR\",\"retryMs\":4000}\n{\"preflightRetry\":true,\"code\":\"SERVER_ERROR\",\"retryMs\":8000}\n{\"preflightRetry\":true,\"code\":\"SERVER_ERROR\",\"retryMs\":16000}\n{\"preflightRetry\":true,\"code\":\"SERVER_ERROR\",\"retryMs\":30000}\n{\"copy\":\"reliability-preflight-1793423829918.db\",\"iteration\":4,\"scannedTo\":139942252,\"finalizedBlock\":139942252,\"behind\":false,\"lag\":0}\nPREFLIGHT_CAUGHT_UP_NO_SEND\n",
+  "stderr": ""
+}

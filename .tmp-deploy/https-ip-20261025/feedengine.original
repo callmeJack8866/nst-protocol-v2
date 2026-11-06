@@ -1,0 +1,22 @@
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name 165.154.40.91 _;
+    root /opt/feedengine/app/feed-engine/dist;
+    index index.html;
+    location = /health { proxy_pass http://127.0.0.1:3001/health; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+    location /api/ { proxy_pass http://127.0.0.1:3001/api/; proxy_http_version 1.1; proxy_connect_timeout 10s; proxy_send_timeout 240s; proxy_read_timeout 240s; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+    location /socket.io/ { proxy_pass http://127.0.0.1:3001/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+
+    location = /nst { return 301 /nst/; }
+    location = /nst/ { rewrite ^ /nst/index.html last; }
+    location = /nst/index.html {
+        alias /opt/nst/app/frontend/index.html;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+    }
+    location /nst/ {
+        alias /opt/nst/app/frontend/;
+        try_files $uri $uri/ /nst/index.html;
+    }
+    location / { try_files $uri $uri/ /index.html; }
+}

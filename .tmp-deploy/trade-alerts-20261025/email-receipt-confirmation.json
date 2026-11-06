@@ -1,0 +1,7 @@
+{
+  "testId": "SMTP-20261025130151-53d8de",
+  "providerAccepted": true,
+  "recipientConfirmed": true,
+  "confirmation": "User confirmed the received test identifier matches",
+  "requiredBindingEnabled": false
+}

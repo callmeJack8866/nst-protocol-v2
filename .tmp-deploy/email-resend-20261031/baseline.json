@@ -1,0 +1,12 @@
+{
+  "files": [
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": "4febee3bcab57e2f7d4f4b1740d5349d5b88535088364ea507c2329c1d6eb1e1"
+    },
+    {
+      "file": "test/email-resend-cooldown.test.cjs",
+      "before": null
+    }
+  ]
+}

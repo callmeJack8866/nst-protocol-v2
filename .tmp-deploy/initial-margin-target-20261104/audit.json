@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.172,
+  "script": "audit-initial-margin-target.sh",
+  "scriptSha256": "2c3e6210451d30aae527f0e17298a14961b064894710b95db6203e39f6afde0c",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-audit-initial-margin-target.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ntest/indexer.test.cjs: OK\ntest/initial-margin-target.test.cjs: OK\n{\"order239\":{\"block\":140752553,\"required\":\"1267605633802816901\",\"deadline\":1793744180,\"initialTargetVerified\":true},\"bindingRequired\":false,\"transactions\":0}\n{\"previousDeliveriesPreserved\": 43, \"databaseRecreated\": false}\nactive\nactive\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nINITIAL_MARGIN_TARGET_AUDIT_VERIFIED\n",
+  "stderr": ""
+}

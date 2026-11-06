@@ -5,9 +5,12 @@ import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
 import { useSeatManager } from '../hooks/useSeatManager';
 import { useWalletContext } from '../context/WalletContext';
+import { useAlertDraft } from '../hooks/useAlertDraft';
+import { requireTradingChannel } from '../services/tradeAlerts';
 import { ActionButton, EmptyState, LoadingState, PageHeader, PillTab, SectionCard } from '../components/UI';
 import { useToast } from '../components/Toast';
 import OrderDetailModal from '../components/OrderDetailModal';
+import HallOrderCard from '../components/HallOrderCard';
 import QuoteSubmissionConfirmModal from '../components/QuoteSubmissionConfirmModal';
 import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quoteRouting';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
@@ -163,10 +166,6 @@ const clampHoursInput = (value: string, min = 1, max = 24) => {
   return String(Math.min(max, Math.max(min, Math.round(parsed))));
 };
 
-const formatDateTime = (timestamp?: number) =>
-  timestamp
-    ? new Date(timestamp * 1000).toLocaleString('zh-CN', { timeZone: BEIJING_TIME_ZONE, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : '--';
 
 const formatFullDateTime = (timestamp?: number) => formatBeijingDateTime(timestamp);
 
@@ -275,7 +274,7 @@ function getQuoteSubmitErrorMessage(error: unknown, rfq?: RFQOrder | null) {
 }
 
 export function BuyerHall() {
-  const { account, chainId, connect, switchAccount } = useWalletContext();
+  const { account, chainId, provider, connect, switchAccount } = useWalletContext();
   const { getAllActiveRFQs, getOrder, getQuotesForOrder, submitQuote, createSellerOrder, acceptQuote, cancelQuote, isConnected } = useOptions();
   const { isSeatActive, getSeatCapacity } = useSeatManager();
   const { showToast } = useToast();
@@ -314,6 +313,7 @@ export function BuyerHall() {
   const [submitError, setSubmitError] = useState('');
   const [quoteConfirmed, setQuoteConfirmed] = useState(false);
   const [quoteConfirmOpen, setQuoteConfirmOpen] = useState(false);
+  const clearAlertsDraft = useAlertDraft(`buyer-hall-quote:${selectedRFQ?.orderId ?? 'none'}`, account, chainId, quoteForm, setQuoteForm);
   const [seatActive, setSeatActive] = useState(false);
   const [seatAvailableLimit, setSeatAvailableLimit] = useState<bigint>(0n);
   const [seatSingleOrderLimit, setSeatSingleOrderLimit] = useState<bigint>(0n);
@@ -710,6 +710,8 @@ export function BuyerHall() {
         setQuoteConfirmOpen(true);
         return;
       }
+      // A replacement must pass the new-trade gate before cancelling its old quote.
+      await requireTradingChannel(account, chainId, provider, 'submitQuote');
       if (existingActiveQuote) {
         setCancellingQuoteId(Number(existingActiveQuote.quoteId));
         await cancelQuote(Number(existingActiveQuote.quoteId));
@@ -756,6 +758,7 @@ export function BuyerHall() {
           marginCallDeadline: Number(clampHoursInput(quoteForm.sellerMarginCallHours)) * 3600,
           dividendAdjustment: Boolean(selectedRFQ.dividendAdjustment),
         });
+        clearAlertsDraft();
         closeQuoteDialog();
         navigate('/seller-hall');
         return;
@@ -789,6 +792,7 @@ export function BuyerHall() {
       if (cancelledExistingQuote) {
         showToast('success', '原报价已取消，新报价已提交成功。');
       }
+      clearAlertsDraft();
       closeQuoteDialog();
       await loadRFQs();
     } catch (err) {
@@ -909,66 +913,37 @@ export function BuyerHall() {
             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
             const quoteDeadline = getMarketListingExpiresAt(rfq);
             const quoteWindowText = Number(rfq.createdAt || 0) ? formatCountdown(quoteDeadline, nowTimestamp) : '--';
+            const structure = Number(rfq.contractStructure || 0);
             return (
-              <SectionCard key={rfq.orderId} className="relative overflow-hidden">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xl font-semibold leading-none text-foreground">{rfq.underlyingName}</h3>
-                    <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-1 text-xs font-semibold text-sky-300">{structureName(rfq.contractStructure)}</span>
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-semibold text-emerald-300">{directionName(rfq.direction)}</span>
-                    <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${quoteCapacityFull ? 'border-slate-400/30 bg-slate-400/10 text-slate-300' : 'border-amber-400/35 bg-amber-400/10 text-amber-300'}`}>
-                      {quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
-                    </span>
-                    {myActiveQuote ? <span className="rounded-full border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">我已报价</span> : null}
-                    <span className="ml-auto text-xs font-semibold text-foreground">报价容量 {quoteCountText}</span>
-                    <span className="text-xs font-semibold text-rose-400">倒计时 {quoteWindowText}</span>
-                  </div>
-                  <div className="mt-4 space-y-2 text-xs leading-relaxed text-muted-foreground">
-                    <div>创建时间 {formatFullDateTime(rfq.createdAt)}（北京时间 UTC+8）</div>
-                    <div>{rfq.underlyingCode} · {rfq.market} · {rfq.country} · #{rfq.orderId}</div>
-                  </div>
-                  <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border">
-                    {Number(rfq.contractStructure || 0) === 2 ? (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="买方最高可接受分成比例" value={`${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%`} borderLeft />
-                        <MobileField label="合约期限" value={getContractDays(rfq)} />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
-                      </>
-                    ) : Number(rfq.contractStructure || 0) === 1 ? (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="买方最高可接受隔夜利率" value={`${(Number(rfq.buyerMaxOvernightRateBp || 0) / 100).toFixed(2)}%/天`} borderLeft />
-                        <MobileField label="合约期限" value={getContractDays(rfq)} />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} borderLeft />
-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderLeft />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderBottom={false} className="col-span-2" />
-                      </>
-                    ) : (
-                      <>
-                        <MobileField label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                        <MobileField label="结算币种" value={getSettlementCurrency(rfq)} borderLeft />
-                        <MobileField label="最高开仓费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
-                        <MobileField label="合约期限" value={getContractDays(rfq)} borderLeft />
-                        <MobileField label="当前参考价格" value={formatReferencePrice(rfq.refPrice)} />
-                        <MobileField label="卖方最低保证金率%" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} borderLeft highlight />
-                        <MobileField label="合约到期日" value={formatDateOnly(rfq.expiryTimestamp)} borderBottom={false} />
-                        <MobileField label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} borderLeft borderBottom={false} />
-                      </>
-                    )}
-                  </div>
-                  {myActiveQuote ? (
-                    <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} />
-                  ) : null}
-                  <div className="mt-3 flex justify-end gap-3">
+              <HallOrderCard
+                key={rfq.orderId}
+                title={rfq.underlyingName}
+                structure={structureName(rfq.contractStructure)}
+                direction={directionName(rfq.direction)}
+                status={quoteCapacityFull ? '报价已满 / 只读' : '等待报价'}
+                full={quoteCapacityFull}
+                quoted={Boolean(myActiveQuote)}
+                metadata={`${rfq.underlyingCode} · ${rfq.market} · ${rfq.country} · #${rfq.orderId}`}
+                createdAt={formatFullDateTime(rfq.createdAt)}
+                summary={`报价容量 ${quoteCountText}`}
+                countdown={quoteWindowText}
+                fields={[
+                  { label: '名义本金', value: formatAmount(rfq.notionalUSDT) },
+                  { label: '最高开仓费率', value: formatRateFromBp(rfq.maxPremiumRate, '0.00%') },
+                  structure === 2
+                    ? { label: '买方最高可接受分成比例', value: formatRateFromBp(rfq.profitShareRate, '0.00%') }
+                    : structure === 1
+                      ? { label: '买方最高可接受隔夜利率', value: formatDailyRateFromBp(rfq.buyerMaxOvernightRateBp, '0.00%/天') }
+                      : null,
+                  { label: '卖方最低保证金率', value: formatRateFromBp(rfq.minMarginRate, '0.00%'), highlight: true },
+                  { label: '结算币种', value: getSettlementCurrency(rfq) },
+                  { label: '合约期限', value: getContractDays(rfq) },
+                  { label: '当前参考价格', value: formatReferencePrice(rfq.refPrice) },
+                  { label: '合约到期日', value: formatDateOnly(rfq.expiryTimestamp) },
+                ]}
+                requirement={getSellerRequirementLabel(rfq.sellerType)}
+                actions={
+                  <>
                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
                     {myActiveQuote ? (
                       <>
@@ -982,47 +957,11 @@ export function BuyerHall() {
                     ) : (
                       <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected}>{blocked || '立即报价'}</ActionButton>
                     )}
-                  </div>
-                </div>
-
-                <div className="hidden">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-lg font-semibold text-foreground">{rfq.underlyingName}</h3>
-                        <span className="rounded-full border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 text-xs font-medium text-sky-300">
-                          {structureName(rfq.contractStructure)}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-sm text-muted-foreground">
-                        {rfq.underlyingCode} · {rfq.market} · {rfq.country} · #{rfq.orderId}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
-                      <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected}>{blocked || '立即报价'}</ActionButton>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-6">
-                    <Metric label="方向" value={directionName(rfq.direction)} />
-                    <Metric label="名义本金" value={formatAmount(rfq.notionalUSDT)} />
-                    <Metric label="最高期权费率" value={`${(Number(rfq.maxPremiumRate || 0) / 100).toFixed(2)}%`} />
-                    <Metric label="最高隔夜利息" value={Number(rfq.buyerMaxOvernightRateBp || 0) > 0 ? `${(Number(rfq.buyerMaxOvernightRateBp) / 100).toFixed(2)}%/天` : '--'} />
-                    <Metric label="最低保证金率" value={`${(Number(rfq.minMarginRate || 0) / 100).toFixed(2)}%`} />
-                    <Metric label="报价容量" value={quoteCountText} />
-                    <Metric label="报价窗口" value={quoteWindowText} />
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-4">
-                    <Metric label="标的当前价格" value={formatReferencePrice(rfq.refPrice)} />
-                    <Metric label="合约到期" value={formatDateTime(rfq.expiryTimestamp)} />
-                    <Metric label="卖方要求" value={getSellerRequirementLabel(rfq.sellerType)} />
-                    <Metric label="隔夜利息" value={Number(rfq.contractStructure || 0) === 0 ? '--' : `${(Number(rfq.overnightRateBp || 0) / 100).toFixed(2)}%/天`} />
-                    <Metric label="盈利分成" value={Number(rfq.contractStructure || 0) === 2 ? `${(Number(rfq.profitShareRate || 0) / 100).toFixed(2)}%` : '--'} />
-                  </div>
-                </div>
-              </SectionCard>
+                  </>
+                }
+              >
+                {myActiveQuote && <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} compact />}
+              </HallOrderCard>
             );
           })}
           <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -1307,9 +1246,6 @@ function MyActiveQuoteSummary({ quote, rfq, compact = false }: { quote: RFQQuote
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-border bg-secondary/20 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-sm font-semibold text-foreground">{value}</div></div>;
-}
 
 function DetailQuoteField({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
   return (
@@ -1320,14 +1256,6 @@ function DetailQuoteField({ label, value, highlight = false }: { label: string; 
   );
 }
 
-function MobileField({ label, value, highlight = false, borderLeft = false, borderBottom = true, className = '' }: { label: string; value: string; highlight?: boolean; borderLeft?: boolean; borderBottom?: boolean; className?: string }) {
-  return (
-    <div className={`${borderBottom ? 'border-b' : ''} ${borderLeft ? 'border-l' : ''} ${className} border-border p-4`}>
-      <div className={`text-xs font-medium ${highlight ? 'text-yellow-300' : 'text-muted-foreground'}`}>{label}</div>
-      <div className={`mt-2 text-base font-semibold ${highlight ? 'text-yellow-300' : 'text-foreground'}`}>{value}</div>
-    </div>
-  );
-}
 
 function QuoteRateInput({ suffix = '%', className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { suffix?: string }) {
   return (

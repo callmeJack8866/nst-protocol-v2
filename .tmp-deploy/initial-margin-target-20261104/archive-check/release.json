@@ -1,0 +1,136 @@
+{
+  "baselineExact": true,
+  "indexBefore": "e8b6c4875f4cd08d90402faf43ecd95518b329eaa7af658e3303d545cba0269b",
+  "indexAfter": "ecbbe0325761c96e2b411b509b72057ad4f9b1b9674bbca4097e6c6d9f5c3835",
+  "files": [
+    {
+      "file": "assets/index-DBddJgxH.js",
+      "sha256": "d02318f7011a83f185b11999294d9379591c2b856febb7caaf56d8435efde2de"
+    },
+    {
+      "file": "assets/index-DPXKbyEa.css",
+      "sha256": "84d06dc01ff46077864c7b2f088c0aca3ca1b2d3fdc311a0dbea7495e53a114d"
+    },
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "ecbbe0325761c96e2b411b509b72057ad4f9b1b9674bbca4097e6c6d9f5c3835"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "9b198ace715197631737d522de095251f6e51ffe06256ffd946d4618b9d581b5",
+      "after": "edce391393f282667b7afb6cf552124debabac38c9f7aa167d26e2a030dbc6f9"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "03fb0da42ca9ee589d82ca459694f2683f630eb2d4c2fb5deedec995bfc51dd3",
+      "after": "6f1909f4b37c5efcfab888138a2bcbdea8eedc5da8fe5282fa20adef3611b43e"
+    },
+    {
+      "file": "contracts/core/OptionsSettlement.sol",
+      "before": "13b7978dfba031fb59d5afc3f429c83e352b628722e57c347cce72aef006b907",
+      "after": "5287893e4665647ddbdaf606ba2c356b322399e70b09737a7ef790402a078be5"
+    },
+    {
+      "file": "contracts/core/OptionsSettlementExerciseV2.sol",
+      "before": "5a715c16ea3fe6d711ba401c688529841f70f282133cfeeca5a670f2c7e313ac",
+      "after": "51d2797b1a9279508706c5ba068730f3d835aea7e8c1ea32ff1896aa2835f950"
+    },
+    {
+      "file": "test/MarginRiskChain.test.ts",
+      "before": "78f78a26c2047863c036f8641da8d26afb92c37bc3d67134e5cff506ebbeeff2",
+      "after": "9f496ea2f89e2d9f2b7508e7a93c043678ca9ae31fdca3126696c696bdff3968"
+    },
+    {
+      "file": "test/margin-retry.test.cjs",
+      "before": "b254ddc3a283cd2e0cdd44280165c2d95498bf41c88f55b8c8683c27d0616682",
+      "after": "b77d281a3358478c2a4d87286d9d31377bd40f440575ecdc5124f1f4e522a2d6"
+    },
+    {
+      "file": "frontend/src/utils/sellerMarginTarget.ts",
+      "before": null,
+      "after": "cd93c0647d244146a4aa904a8299a7ad1462e6660c848a5b5b02c3ae99889517"
+    },
+    {
+      "file": "test/seller-margin-target.test.cjs",
+      "before": null,
+      "after": "b074ede55d4000d7a852702e9627f29316aeebe3edec26c03551130aa22ea8df"
+    },
+    {
+      "file": "services/trade-alerts/src/domain.ts",
+      "before": "0e54224bbbf7d68311f31926e397bd2dd63e379296f436623a21a3e56283cd0d",
+      "after": "5d1597130d8b55a8e2b9714530cd682fac18ff7f9dafc0705d4b1a6c7925b102"
+    },
+    {
+      "file": "services/trade-alerts/src/chain.ts",
+      "before": "3b630ad1907d31363fb6092b9c0dc2d2301893c78b105e68215dd8c8952bb37f",
+      "after": "d2b428ce0044e668369eb0587a350b07c5bddc1e9378839faf80145017cef916"
+    },
+    {
+      "file": "services/trade-alerts/test/indexer.test.cjs",
+      "before": "ebbca00456044ad43019edf21b35a9dc425aee85fc3d5350a5f8a4d7a59ea16c",
+      "after": "5fc86a388a00c0c414045ac63441370760457fde80a60772904bdfec845369be"
+    },
+    {
+      "file": "services/trade-alerts/test/initial-margin-target.test.cjs",
+      "before": null,
+      "after": "61e2139f5fffe41c3befa982ae34d56917105c6b144762c44f283af9fba3a171"
+    }
+  ],
+  "serviceFiles": [
+    {
+      "file": "src/domain.ts",
+      "after": "5d1597130d8b55a8e2b9714530cd682fac18ff7f9dafc0705d4b1a6c7925b102",
+      "before": "0e54224bbbf7d68311f31926e397bd2dd63e379296f436623a21a3e56283cd0d"
+    },
+    {
+      "file": "src/chain.ts",
+      "after": "d2b428ce0044e668369eb0587a350b07c5bddc1e9378839faf80145017cef916",
+      "before": "3b630ad1907d31363fb6092b9c0dc2d2301893c78b105e68215dd8c8952bb37f"
+    },
+    {
+      "file": "dist/domain.js",
+      "after": "50ea9585a5ec60718a0ba09277c2577f8e319192b94003466201812efea78a07",
+      "before": "85ca96a3164f5f34cd630ea2454795de4924487dc261176a8ab7932578607e59"
+    },
+    {
+      "file": "dist/chain.js",
+      "after": "2a0f05627f7129368dc73961136f48d1947ce5d3d202ae3d347ec998c997f574",
+      "before": "16f9aa0ee75357c0cb4d4c65bb3eb46621275e6a898c0dcf5c9878d6c2b5090b"
+    },
+    {
+      "file": "test/indexer.test.cjs",
+      "after": "5fc86a388a00c0c414045ac63441370760457fde80a60772904bdfec845369be",
+      "before": "ebbca00456044ad43019edf21b35a9dc425aee85fc3d5350a5f8a4d7a59ea16c"
+    },
+    {
+      "file": "test/initial-margin-target.test.cjs",
+      "after": "61e2139f5fffe41c3befa982ae34d56917105c6b144762c44f283af9fba3a171"
+    }
+  ]
+}

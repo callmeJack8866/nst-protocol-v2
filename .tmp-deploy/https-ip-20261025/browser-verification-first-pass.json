@@ -1,0 +1,22 @@
+{
+  "command": "node .tmp-deploy/https-ip-20261025/verify-browser.cjs",
+  "walletActions": 0,
+  "status": 200,
+  "csp": "upgrade-insecure-requests",
+  "checks": {
+    "secureContext": true,
+    "origin": "https://165.154.40.91",
+    "healthFetchInput": "http://165.154.40.91/health",
+    "healthStatus": 200,
+    "healthFinalUrl": "http://165.154.40.91/health",
+    "bodyText": "N\nNST Finance\n测试阶段\n全网看板\n买方大厅\n卖方大厅\n我的订单\n积分奖励\n席位管理\n我的账户\nBSC Testnet\n连接钱包\n请先连接钱包\n连接钱包后即可查看订单状态、发起喂价、追加保证金以及执行结算操作。\n\n2026 NST OPTIONS PROTOCOL — SECURED BY BSC",
+    "ipResources": [
+      "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+      "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+      "https://165.154.40.91/nst/vite.svg"
+    ]
+  },
+  "failures": [],
+  "exitStatus": 1,
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'http://165.154.40.91/health'\n- 'https://165.154.40.91/health'\n       ^\n"
+}

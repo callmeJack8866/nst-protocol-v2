@@ -1,0 +1,123 @@
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -1,10 +1,26 @@
+ import { formatUnits } from 'ethers';
+-export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number };
++export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number };
+ export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string };
+ export type QuoteCancellation = {quoteId:number;wallet:string};
+ export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+ const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+ const validWallet=(s:string)=>/^0x[0-9a-f]{40}$/i.test(s)&&!/^0x0{40}$/i.test(s);
++const sellerMarginActive=(s:Snapshot)=>s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
++export function marginAction(s:Snapshot,recipientIsSeller:boolean){
++  const seconds=s.marginWindowSeconds||0;
++  const window=seconds>0&&seconds%3600===0?`${seconds/3600}小时`:seconds>0&&seconds%60===0?`${seconds/60}分钟`:'';
++  const request=recipientIsSeller?'请':'卖方需';
++  return `${request}${window?`自本次追保触发起${window}内`:'在链上截止时间前'}补足保证金，否则将触发平仓。以以下链上截止时间为准，不从收到提醒时重新计时。需补足 ${amount(s.requiredMargin,s.decimals)}，单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。${recipientIsSeller?'':'买方当前无需补款，请关注卖方处理结果。'}`;
++}
++// Recheck before dispatch: a delayed price notification must neither omit an
++// active margin call nor keep an old top-up demand after that call is resolved.
++export function currentNotificationPayload(kind:string,payload:Payload,s:Snapshot,wallet:string):Payload{
++  if(kind!=='feed'&&kind!=='margin')return payload;
++  const isSeller=wallet.toLowerCase()===s.seller.toLowerCase();
++  if(sellerMarginActive(s))return{...payload,action:marginAction(s,isSeller),responsible:'卖方',deadline:s.marginDeadline};
++  if(kind==='feed')return{...payload,action:isSeller?'查看最新价格及订单风险状态':'查看最新价格和是否需要处理',responsible:'买卖双方',deadline:null};
++  return payload;
++}
+ export function reminderTime(start: number, deadline: number) { return deadline - Math.min(600, Math.floor((deadline-start)/2)); }
+ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
+   const rows: Intent[]=[];
+@@ -15,15 +31,15 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
+     add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+     add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+   }
+-  const marginActive=s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
+-  if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',`请追加保证金；需补足 ${amount(s.requiredMargin,s.decimals)}，单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。`,'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
++  const marginActive=sellerMarginActive(s);
++  if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',marginAction(s,true),'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
+   if(s.status===5){
+     add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,s.exerciseRequested?'买方行权申请已提交':'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
+   }
+   const changedFeed=s.feedVerified===true;
+   if(changedFeed&&!initial){
+     if(!marginActive)add('feed',s.seller,s.feedCycle,false,s.status===5||s.status===6?'行权喂价已更新至 NST':'动态喂价已更新至 NST','查看最新价格及订单风险状态','买卖双方',null,{price,feedCycle:s.feedCycle});
+-    add('feed',s.buyer,s.feedCycle,false,s.status===5||s.status===6?'行权喂价已更新至 NST':'动态喂价已更新至 NST','查看最新价格和是否需要处理','买卖双方',null,{price,feedCycle:s.feedCycle});
++    add('feed',s.buyer,s.feedCycle,false,s.status===5||s.status===6?'行权喂价已更新至 NST':'动态喂价已更新至 NST',marginActive?marginAction(s,false):'查看最新价格和是否需要处理',marginActive?'卖方':'买卖双方',marginActive?s.marginDeadline:null,{price,feedCycle:s.feedCycle});
+   }
+   if(previous&&previous.marginDeadline>0&&!s.marginDeadline&&s.status===4&&!initial){for(const wallet of[s.buyer,s.seller])add('margin_resolved',wallet,eventCycle,false,'追保已解除','保证金风险已由链上状态确认恢复；查看订单','买卖双方',null,{price});}
+   if(!initial&&previous?.status!==s.status&&[4,8,9,10].includes(s.status)){
+diff --git a/services/trade-alerts/src/chain.ts b/services/trade-alerts/src/chain.ts
+--- a/services/trade-alerts/src/chain.ts
++++ b/services/trade-alerts/src/chain.ts
+@@ -59,6 +59,7 @@ export class ChainReader {
+     if(!tokenAddress)throw Error('ORDER_SETTLEMENT_TOKEN_UNKNOWN');
+     const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.stateProvider).decimals(overrides));
+     const marginDeadline=Number(order.marginCallDeadline||0),initialDeadline=windows?Number(windows[1]):0;
++    const marginWindowSeconds=Number(order.sellerMarginCallDeadline||0);
+     let finalDeadline=0;
+     if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
+       const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);
+@@ -67,7 +68,7 @@ export class ChainReader {
+       finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
+     }
+     const startedAt=Number(order.matchedAt||order.createdAt||block.timestamp);
+-    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
++    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginWindowSeconds,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
+   }
+   async readWindows(orderId:number,height:number){
+     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+diff --git a/services/trade-alerts/src/jobs.ts b/services/trade-alerts/src/jobs.ts
+--- a/services/trade-alerts/src/jobs.ts
++++ b/services/trade-alerts/src/jobs.ts
+@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
+ import type { Config } from './config';
+ import type { Transports } from './transports';
+ import { hash, open, randomToken } from './crypto';
+-import { deriveIntents, reminderTime, renderMessage, taskStillValid, type Payload, type Snapshot } from './domain';
++import { currentNotificationPayload, deriveIntents, reminderTime, renderMessage, taskStillValid, type Payload, type Snapshot } from './domain';
+ export type ReadSnapshot=(orderId:number)=>Promise<Snapshot>;
+ export class Jobs {
+   queueCursor='';
+@@ -66,9 +66,11 @@ export class Jobs {
+     const [task,channel]=await Promise.all([this.db.task.findUnique({where:{id:row.taskId}}),this.db.channel.findUnique({where:{id:row.channelId}})]);
+     const cancel=async(code:string)=>{await this.db.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:'cancelled',errorCode:code,leaseToken:null,leaseUntil:null}});};
+     if(!task||task.state!=='active'||!channel||channel.state!=='active'||channel.version!==row.channelVersion||task.deadline&&task.deadline<=this.now()){await cancel('TASK_OR_CHANNEL_NO_LONGER_ACTIVE');return true;}
+-    const payload=JSON.parse(task.payload) as Payload;
+-    try{if(task.kind!=='test'){const snapshot=await this.read(payload.orderId);if(snapshot.orderId!==payload.orderId||snapshot.chainId!==this.config.chain.id)throw Error('ORDER_STATE_MISMATCH');if(!taskStillValid(task.kind,payload,snapshot,task.cycle)){await this.db.task.update({where:{id:task.id},data:{state:'completed'}});await cancel('TASK_COMPLETED');return true;}}}
++    let payload=JSON.parse(task.payload) as Payload;
++    try{if(task.kind!=='test'){const snapshot=await this.read(payload.orderId);if(snapshot.orderId!==payload.orderId||snapshot.chainId!==this.config.chain.id)throw Error('ORDER_STATE_MISMATCH');if(!taskStillValid(task.kind,payload,snapshot,task.cycle)){await this.db.task.update({where:{id:task.id},data:{state:'completed'}});await cancel('TASK_COMPLETED');return true;}payload=currentNotificationPayload(task.kind,payload,snapshot,task.wallet);}}
+     catch{await this.db.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:'queued',availableAt:new Date(this.now().getTime()+30000),errorCode:'CHAIN_STATE_UNVERIFIED',leaseUntil:null,leaseToken:null}});return true;}
++    if(payload.deadline&&payload.deadline*1000<=this.now().getTime()){await cancel('CURRENT_DEADLINE_PASSED');return true;}
++    if(JSON.stringify(payload)!==task.payload)await this.db.task.updateMany({where:{id:task.id,state:'active'},data:{payload:JSON.stringify(payload)}});
+     const currentChannel=await this.db.channel.findUnique({where:{id:channel.id}}),currentTask=await this.db.task.findUnique({where:{id:task.id}});
+     if(currentChannel?.state!=='active'||currentChannel.version!==row.channelVersion||currentTask?.state!=='active'||currentTask.deadline&&currentTask.deadline<=this.now()){await cancel('REVOKED_DURING_STATE_READ');return true;}
+     // Persist dispatch intent before external I/O. A crash after this point is never blindly retried.
+diff --git a/services/trade-alerts/test/margin-reminders.test.cjs b/services/trade-alerts/test/margin-reminders.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/services/trade-alerts/test/margin-reminders.test.cjs
+@@ -0,0 +1,22 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test,before,beforeEach,after}=require('node:test');
++const {PrismaClient}=require('@prisma/client'),{parseEther}=require('ethers');
++const {deriveIntents,renderMessage,currentNotificationPayload}=require('../dist/domain'),{Jobs}=require('../dist/jobs'),{seal}=require('../dist/crypto'),{loadConfig}=require('../dist/config'),{initializeDatabase}=require('../dist/store');
++const buyer='0x'+'1'.repeat(40),seller='0x'+'2'.repeat(40),start=Date.parse('2026-11-04T00:00:00Z')/1000;
++function snapshot(extra={}){return{id:'97:core:239',chainId:97,contract:'core',orderId:239,buyer,seller,status:4,name:'贵州茅台',code:'600519',quoteCurrency:'CNY',price:parseEther('40').toString(),strike:parseEther('6.8').toString(),feedCycle:'normal:239',feedVerified:true,initialCycle:'round',initialDeadline:0,startedAt:start,marginDeadline:start+43200,marginWindowSeconds:43200,marginSide:1,requiredMargin:parseEther('6.03').toString(),minimumMargin:parseEther('0.3').toString(),decimals:18,outcomes:'待核验',blockNumber:100,...extra};}
++test('12-hour seller alert includes top-up, consequence and the exact original deadline',()=>{const s=snapshot(),rows=deriveIntents(null,s,'https://nst.test','event'),margin=rows.find(x=>x.kind==='margin');assert.match(margin.payload.action,/请自本次追保触发起12小时内补足保证金，否则将触发平仓/);assert.equal(margin.deadline,s.marginDeadline);assert.equal(margin.payload.expectedDeadline,s.marginDeadline);const message=renderMessage(margin.payload,'initial');assert.match(message,/6.03 USDT/);assert.match(message,/0.3 USDT/);assert.match(message,/2026-11-04T12:00:00.000Z/);assert.match(message,/不从收到提醒时重新计时/);assert.equal(rows.filter(x=>x.wallet===seller&&['margin','feed'].includes(x.kind)).length,1);});
++test('buyer price update identifies seller responsibility, deadline and no buyer top-up',()=>{const s=snapshot(),p=deriveIntents(null,s,'https://nst.test','event').find(x=>x.kind==='feed'&&x.wallet===buyer).payload;assert.equal(p.deadline,s.marginDeadline);assert.equal(p.responsible,'卖方');assert.match(p.action,/卖方需自本次追保触发起12小时内补足保证金/);assert.match(p.action,/买方当前无需补款/);assert.ok(!renderMessage(p,'initial').includes('链上未设置该步骤截止时间'));});
++test('different order windows are read, never forced to twelve hours',()=>{for(const [seconds,label]of[[7200,'2小时'],[5400,'90分钟']]){const p=deriveIntents(null,snapshot({marginWindowSeconds:seconds,marginDeadline:start+seconds}),'https://nst.test','event').find(x=>x.kind==='margin').payload;assert.match(p.action,new RegExp(label+'内补足'));assert.ok(!p.action.includes('12小时'));}});
++test('unknown legacy window uses chain deadline without inventing twelve hours',()=>{const p=deriveIntents(null,snapshot({marginWindowSeconds:undefined}),'https://nst.test','event').find(x=>x.kind==='margin').payload;assert.match(p.action,/在链上截止时间前补足/);assert.ok(!p.action.includes('12小时'));});
++test('no active margin call means no fabricated warning or confirmation timeout',()=>{for(const extra of[{marginDeadline:0},{status:2},{marginSide:2}]){const rows=deriveIntents(null,snapshot(extra),'https://nst.test','event');assert.equal(rows.filter(x=>x.kind==='margin').length,0);for(const p of rows.filter(x=>x.kind==='feed'))assert.ok(!p.payload.action.includes('否则将触发平仓'));}});
++test('delivery enrichment attaches a newly triggered call and removes a resolved call',()=>{const s=snapshot(),p={orderId:239,asset:'测试',title:'动态喂价已更新至 NST',action:'查看最新价格',responsible:'买卖双方',deadline:null,status:4,feedCycle:s.feedCycle,link:'https://nst.test'};const updated=currentNotificationPayload('feed',p,s,buyer);assert.equal(updated.deadline,s.marginDeadline);assert.match(updated.action,/12小时内补足/);const resolved=currentNotificationPayload('feed',updated,{...s,marginDeadline:0},buyer);assert.equal(resolved.deadline,null);assert.ok(!resolved.action.includes('补足保证金'));});
++const directory=path.join(__dirname,'.tmp');fs.mkdirSync(directory,{recursive:true});const file=path.join(directory,`margin-reminders-${process.pid}.db`).replaceAll('\\','/'),db=new PrismaClient({datasources:{db:{url:`file:${file}`}}});
++const config=loadConfig({PUBLIC_WEB_URL:'https://nst.test',CONTACT_ENCRYPTION_KEY:'a'.repeat(64)});let clock,sends;
++const now=()=>new Date(clock),transport={send:async(kind,to,text)=>{sends.push({kind,text});return{state:'sent',providerId:'ack-'+sends.length}}};
++before(async()=>{for(const sql of fs.readFileSync(path.join(__dirname,'../prisma/migrations/202610250001_init/migration.sql'),'utf8').split(';').map(s=>s.trim()).filter(Boolean))await db.$executeRawUnsafe(sql);await initializeDatabase(db);for(const wallet of[buyer,seller]){await db.wallet.create({data:{address:wallet}});for(const kind of['email','telegram'])await db.channel.create({data:{wallet,kind,encrypted:seal(config.encryptionKey,kind==='email'?'test@example.test':'123'),masked:'test',verifiedAt:new Date(start*1000-1000)}});}});
++beforeEach(async()=>{clock=start*1000;sends=[];for(const model of['attempt','outbox','task','orderSnapshot','chainEvent'])await db[model].deleteMany();const s=snapshot({marginDeadline:0,feedVerified:false,feedCycle:'normal:238'});await db.orderSnapshot.create({data:{id:s.id,chainId:97,contract:'core',orderId:239,buyer,seller,data:JSON.stringify(s),blockNumber:99}});});
++after(async()=>{await db.$disconnect();for(const suffix of['','-wal','-shm'])if(fs.existsSync(file+suffix))fs.unlinkSync(file+suffix);});
++test('actual background queue delivers both roles/channels once, preserving task deadlines on partial top-up/restart',async()=>{let s=snapshot(),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'margin-event','block');await j.record(s,'margin-event','block');clock+=11000;await j.queue();const before=await db.task.findFirst({where:{kind:'margin'}});s={...s,requiredMargin:parseEther('5').toString()};await j.record(s,'partial-top-up','block');const after=await db.task.findUnique({where:{id:before.id}});assert.equal(+before.deadline,+after.deadline);assert.equal(+before.remindAt,+after.remindAt);while(await j.deliverOne()){}assert.equal(sends.length,4);for(const msg of sends)assert.match(msg.text,/12小时内补足保证金，否则将触发平仓/);j=new Jobs(db,config,transport,async()=>s,now);await j.queue();while(await j.deliverOne()){}assert.equal(sends.length,4);});
++test('price task queued before margin event is enriched at dispatch and persisted for audit',async()=>{let s=snapshot({marginDeadline:0}),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'price-first','block');clock+=11000;await j.queue();s=snapshot();while(await j.deliverOne()){}assert.equal(sends.length,4);for(const msg of sends)assert.match(msg.text,/12小时内补足/);const tasks=await db.task.findMany({where:{kind:'feed'}});for(const t of tasks){assert.equal(JSON.parse(t.payload).deadline,s.marginDeadline);assert.match(JSON.parse(t.payload).action,/12小时内补足/);}});
++test('resolved margin call before send stops seller demand and removes buyer stale warning',async()=>{let s=snapshot(),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'margin-before-resolve','block');clock+=11000;await j.queue();s={...s,marginDeadline:0};while(await j.deliverOne()){}assert.equal(sends.length,2);for(const msg of sends)assert.ok(!msg.text.includes('否则将触发平仓'));});
++test('late price-only task does not send an already-expired twelve-hour demand',async()=>{let s=snapshot({marginDeadline:0}),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'price-before-deadline','block');clock+=11000;await j.queue();s=snapshot({marginDeadline:start+1});while(await j.deliverOne()){}assert.equal(sends.length,0);assert.equal(await db.outbox.count({where:{errorCode:'CURRENT_DEADLINE_PASSED'}}),4);});
++test('chain reader copies the order window and absolute deadline without changing them',async()=>{const {ChainReader}=require('../dist/chain'),{Interface}=require('ethers'),token='0x'+'4'.repeat(40),block={hash:'canonical',timestamp:start};const provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])};const order={orderId:239,status:4,lastFeedPrice:40n,strikePrice:7n,market:'上交所',settlementToken:token,buyer,seller,notionalUSDT:100n,sellerAdditionalMarginRate:300n,createdAt:start-1000,matchedAt:start-1000,marginCallDeadline:start+43200,marginCallSide:1,sellerMarginCallDeadline:43200};const fake={config:{chain:{id:97,core:'0x'+'3'.repeat(40),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'40',feedCycle:'normal:239'})})}},risk:null,readWindows:async()=>null};let s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,43200);assert.equal(s.marginDeadline,start+43200);order.sellerMarginCallDeadline=7200;s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,7200);assert.equal(s.marginDeadline,start+43200);});

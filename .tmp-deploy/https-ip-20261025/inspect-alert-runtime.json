@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 2.328,
+  "script": "inspect-alert-runtime.sh",
+  "scriptSha256": "e85d62f4b29e1d29d3f3067a72985560b2c891c84a6ddf9dc776cf325481ff6a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-runtime.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 1,
+  "stdout": "NODE\n/usr/bin/node\nv20.20.2\n10.8.2\nSCOPED_SERVICE_STATE\nUNIT FILE STATE PRESET\n\n0 unit files listed.\n",
+  "stderr": ""
+}

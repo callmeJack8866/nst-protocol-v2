@@ -1,0 +1,80 @@
+{
+  "baselineExact": true,
+  "indexBefore": "14f2de10ee18002e2a9badf288d3c9e3a660293a9d8d95784e43e04adbd6bc53",
+  "indexAfter": "9ed1b10ed38b2c4afa38b279ffcf19131c1a06cd3c5ec2a1d9d2e46f2a428a0c",
+  "files": [
+    {
+      "file": "assets/index-cj8NQ9r6.css",
+      "sha256": "d79e3f3defed9f31be640233e9921a941124b6034f29171eef83ab7a9deeb130"
+    },
+    {
+      "file": "assets/index-XRAosueA.js",
+      "sha256": "83d6bc2b857ff63b82f188ee112314ddb0d84b437902fe8d53cf68f189174b1c"
+    },
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "9ed1b10ed38b2c4afa38b279ffcf19131c1a06cd3c5ec2a1d9d2e46f2a428a0c"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "manifest": [
+    {
+      "file": "frontend/src/pages/CreateBuyerRFQ.tsx",
+      "before": "15b06a7bbb0b65874f263ba0a4d1c1fd22d5febee04067ff2c6e6cd132deab7d",
+      "after": "c071b2ebcffd62224f8c7b888a2f7dd6ef439cef65dbece2aa2eefb3df8cd224"
+    },
+    {
+      "file": "frontend/src/pages/CreateSellerOrder.tsx",
+      "before": "cbe463ec276d3beecfc5f028777f3be09bcbfad5d1d031a99f6327ae3e9c930a",
+      "after": "f84a21473b5e38149ce2b4f366e6e529faf89b386426c222d72e5fb89a1d1c26"
+    },
+    {
+      "file": "frontend/src/hooks/useContracts.ts",
+      "before": "4b3b202ba25687135258c00fd361db18db4b2d3873f01f4e5b66d3d0811127b0",
+      "after": "45c7af7c81d2e0c69970dda09a2f0d1ddc0f1d6fab2786108788cc035e6dfbbd"
+    },
+    {
+      "file": "test/trade-alerts-ui.test.cjs",
+      "before": "eb7b4f953057f99d51f09beb5e17e904141270d07358398671f970e6efc6e638",
+      "after": "9541fa2582e27a3ea8f22f8d15761e2e30589303914e82d58e32b2c0da33601b"
+    },
+    {
+      "file": "test/buyer-hall-quotes.test.cjs",
+      "before": "95831840434429864a8f8decd7ac760699d265be9b6ca4d6ce23b7f3252c39cb",
+      "after": "48b47ed1aeb371dfcf9a6b8e0ebe2611f0bf5c23e6852ad8ba89e75055297546"
+    },
+    {
+      "file": "frontend/src/utils/publicationValidation.ts",
+      "before": null,
+      "after": "38a6af29881578d22e535d3d1d95c16eccaa028d0f8c327267cf040de9847c91"
+    },
+    {
+      "file": "test/publication-validation.test.cjs",
+      "before": null,
+      "after": "92358bfdf4afa85e3a89b58f8ba24cf9e977b4221e7982cbb94c63716c08200e"
+    }
+  ]
+}

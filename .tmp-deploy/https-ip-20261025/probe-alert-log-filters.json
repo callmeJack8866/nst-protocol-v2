@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.968,
+  "script": "probe-alert-log-filters.sh",
+  "scriptSha256": "3c41c1396fdbee2b2ab4be240e0cb2cb86e8a67ada74e6d6dc8c4b40f65b28fe",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-log-filters.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"addressArray\":false,\"http\":500,\"error\":19,\"message\":\"Temporary internal error. Please retry, trace-id: 40f1230fc73098bbdf592d71b31c9b54\"}\n{\"addressArray\":true,\"http\":200,\"logs\":0}\n",
+  "stderr": ""
+}

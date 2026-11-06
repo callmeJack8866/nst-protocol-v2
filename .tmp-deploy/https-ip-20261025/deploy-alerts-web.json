@@ -1,0 +1,16 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.047,
+  "script": "deploy-alerts-web.sh",
+  "scriptSha256": "aaa066bb0503636fcf6aeae2e36068832b6223e65f359d55a9d7c10963df191b",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-alerts-web.sh",
+  "assets": [
+    "frontend-alerts.tgz",
+    "frontend-alerts.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/index-CTWb_iC-.js: OK\nassets/index-DoLr-B-H.css: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nALERT_WEB_POLICY_OK mandatory=false bothChannelsReady=true workerHealthy=true\nWEB_RELEASE_PUBLISHED backup=/opt/nst/app/frontend.before-alerts-20261025\n0df1f8f5d8af55aefeb1f2dcdb738a167a82e0a2dfed19679636c4aeaaa4cce3  /opt/nst/app/frontend/index.html\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

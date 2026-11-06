@@ -1,0 +1,425 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -2,6 +2,7 @@
+ import { useCallback, useRef } from 'react';
+ import { getMarginCountdown } from '../utils/marginCountdown';
+ import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
++import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { createRpcHoldingRiskReader } from '../utils/holdingRiskReader';
+ import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+@@ -4263,6 +4264,11 @@ export function MyOrders() {
+   const [marginSide, setMarginSide] = useState<'buyer' | 'seller'>('seller');
+   const [marginOrderId, setMarginOrderId] = useState<number | null>(null);
+   const [marginAmount, setMarginAmount] = useState('');
++  const [marginTarget, setMarginTarget] = useState<ReturnType<typeof getSellerMarginTarget> | null>(null);
++  const [marginTargetLoading, setMarginTargetLoading] = useState(false);
++  const [marginTargetError, setMarginTargetError] = useState('');
++  const marginTargetVersion = useRef(0);
++  useEffect(() => { marginTargetVersion.current++; setMarginTarget(null); setMarginTargetError(''); setMarginTargetLoading(false); setMarginModalOpen(false); }, [account, chainId]);
+   const marginSubmitInFlight = useRef(false);
+   const riskReadVersion = useRef(0);
+   const confirmedMarginBlock = useRef(0);
+@@ -5875,7 +5881,7 @@ export function MyOrders() {
+     }
+   };
+ 
+-  const openMarginModal = (orderId: number, action: 'add' | 'withdraw', side: 'buyer' | 'seller') => {
++  const openMarginModal = async (orderId: number, action: 'add' | 'withdraw', side: 'buyer' | 'seller') => {
+     const order = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === orderId);
+     if (!order || !hasMarginAccount(Number(order.contractStructure || 0), side)) return;
+     if (getOrderSide(order, account) !== side || getStatusValue(order) !== ORDER_STATUS.LIVE) return;
+@@ -5883,14 +5889,35 @@ export function MyOrders() {
+     setMarginAction(action);
+     setMarginSide(side);
+     setMarginAmount('');
++    setMarginTarget(null); setMarginTargetError('');
++    const version = ++marginTargetVersion.current;
++    const session = activeOrdersAccountRef.current;
+     setMarginModalOpen(true);
++    if (action !== 'add' || side !== 'seller') { setMarginTargetLoading(false); return; }
++    setMarginTargetLoading(true);
++    try {
++      const { freshOrder, read } = await holdingRiskReader.read(orderId, confirmedMarginBlock.current, true);
++      if (version !== marginTargetVersion.current || session !== activeOrdersAccountRef.current) return;
++      if (getStatusValue(freshOrder) !== ORDER_STATUS.LIVE || getOrderSide(freshOrder, account) !== 'seller') throw new Error('订单状态或卖方钱包已变化，请重新核对。');
++      const target = getSellerMarginTarget(freshOrder);
++      setMarginTarget(target); setMarginAmount(formatUnits(target.required, 18));
++      const update = (previous: any[]) => previous.map(item => Number(item.orderId) === orderId ? mergeAuthoritativeOrderSnapshot(item, freshOrder) : item);
++      setBuyerOrders(update); setSellerOrders(update);
++      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: read }));
++    } catch (error: any) {
++      if (version === marginTargetVersion.current && session === activeOrdersAccountRef.current) setMarginTargetError(error?.message || '补足金额读取失败，请重新计算。');
++    } finally {
++      if (version === marginTargetVersion.current && session === activeOrdersAccountRef.current) setMarginTargetLoading(false);
++    }
+   };
+ 
+   const marginOrder = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === marginOrderId);
+   const marginMinimum = marginSide === 'seller' && marginOrder
+     ? toNumber(marginOrder.notionalUSDT) * Number(marginOrder.sellerAdditionalMarginRate || 0) / 10000 : 0;
+-  const marginAmountValid = /^\d+(\.\d*)?$/.test(marginAmount) && Number(marginAmount) > 0
+-    && (marginAction !== 'add' || marginSide !== 'seller' || Number(marginAmount) >= marginMinimum);
++  let marginAmountWei = 0n;
++  try { if (/^\d+(\.\d*)?$/.test(marginAmount)) marginAmountWei = parseUnits(marginAmount, 18); } catch { /* Invalid precision is not submittable. */ }
++  const sellerTopUp = marginAction === 'add' && marginSide === 'seller';
++  const marginAmountValid = marginAmountWei > 0n && (!sellerTopUp || Boolean(marginTarget && !marginTargetLoading && !marginTargetError && marginAmountWei >= marginTarget.required));
+ 
+   const handleMarginSubmit = async () => {
+     if (!marginOrderId || !marginAmountValid || marginSubmitInFlight.current || !marginOrder
+@@ -7226,10 +7253,18 @@ export function MyOrders() {
+           {marginAction === 'add' && marginSide === 'seller' ? (
+             <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
+               <div>单次最低追加：{marginMinimum > 0 ? `${marginMinimum.toLocaleString(undefined, { maximumFractionDigits: 18 })} USDT（名义本金 × ${formatPercentFromBp(marginOrder?.sellerAdditionalMarginRate)}）` : '大于 0 USDT'}</div>
+-              <div className="mt-2 text-xs text-muted-foreground">正常持仓也可主动追加。按成交订单最低值执行，不设剩余差额例外；追保期间补款不重置倒计时，补足后仍需动态喂价确认。</div>
++              {marginTargetLoading ? <div className="mt-2 text-primary" role="status">正在按最新链上价格计算补足金额...</div> : marginTarget ? <>
++                <div className="mt-2">恢复目标：初始风险保证金率 {marginTarget.notional > 0n ? (Number(marginTarget.initial * 1000000n / marginTarget.notional) / 10000).toFixed(2) : '0.00'}%</div>
++                <div className="mt-2 font-semibold text-primary">本次至少追加 {formatUnits(marginTarget.required, 18)} USDT</div>
++                <div className="mt-1 text-xs text-muted-foreground">含浮亏差额；取恢复初始率所需金额与订单单次最低值中的较高值。</div>
++                {marginAmountWei > 0n && marginAmountWei < marginTarget.required ? <div className="mt-2 text-destructive" role="alert">当前金额不足以满足本次补足要求，请至少追加 {formatUnits(marginTarget.required, 18)} USDT。</div> : null}
++              </> : null}
++              {marginTargetError ? <div className="mt-2 text-destructive" role="alert">{marginTargetError}</div> : null}
++              <div className="mt-2"><ActionButton size="sm" variant="ghost" disabled={marginTargetLoading || workingOrderId === marginOrderId} onClick={() => marginOrderId && void openMarginModal(marginOrderId, 'add', 'seller')}>重新计算补足金额</ActionButton></div>
++              <div className="mt-2 text-xs text-muted-foreground">追加后风险保证金率须大于等于初始率，且符合单次最低追加额，不设差额例外。补款不重置追保倒计时；追保解除仍需动态喂价确认。</div>
+             </div>
+           ) : null}
+-          <input className="nst-input" value={marginAmount} disabled={workingOrderId === marginOrderId} onChange={(e) => setMarginAmount(e.target.value)} placeholder="输入 USDT 金额" />
++          <input className="nst-input" value={marginAmount} disabled={workingOrderId === marginOrderId || marginTargetLoading} onChange={(e) => setMarginAmount(e.target.value)} placeholder={sellerTopUp ? '默认补足至初始风险保证金率，可增加金额' : '输入 USDT 金额'} />
+           <div className="grid grid-cols-2 gap-3">
+             <ActionButton variant="ghost" onClick={() => setMarginModalOpen(false)} disabled={workingOrderId === marginOrderId}>
+               取消
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -11,7 +11,7 @@ import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/o
+ import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+-import { minimumAdditionalMargin } from '../utils/marginActions';
++import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { assertPublicationParams } from '../utils/publicationValidation';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+@@ -316,7 +316,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
+ 
+ const getReadableContractError = (err: any) => {
+     const text = errorText(err);
+-    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额低于成交订单的单次最低追加要求，请按名义本金与成交比例补足本次金额。';
++    if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额未同时满足订单单次最低值及恢复初始风险保证金率，请重新计算本次补足金额。';
+     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
+     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
+     if (/ActiveBuyerRFQAlreadyExists|0x001ffc0e/i.test(text)) return ACTIVE_BUYER_RFQ_EXISTS_MESSAGE;
+@@ -1539,9 +1539,9 @@ export function useOptions() {
+             if (Number(order.status) !== 4) throw new Error('订单已不在持仓状态，请刷新后查看，当前不追加保证金。');
+             if (!account || String(order.seller).toLowerCase() !== account.toLowerCase()) throw new Error('请切换到该订单的卖方钱包追加保证金。');
+             const amount = parseUnits(amountUSDT, decimals);
+-            const minimum = minimumAdditionalMargin(BigInt(order.notionalUSDT), BigInt(order.sellerAdditionalMarginRate));
+             if (amount <= 0n) throw new Error('请输入大于 0 的追加金额。');
+-            if (amount < minimum) throw new Error(`本次追加至少 ${formatUnits(minimum, decimals)} USDT；按成交订单最低追加比例执行，不设剩余差额例外。`);
++            const target = getSellerMarginTarget(order);
++            if (amount < target.required) throw new Error(`按最新链上价格，本次追加至少 ${formatUnits(target.required, decimals)} USDT；追加后风险保证金率须恢复至初始水平，且满足订单单次最低值。请重新计算补足金额。`);
+ 
+             const vaultAddr = getVaultManagerAddress();
+ 
+diff --git a/contracts/core/OptionsSettlement.sol b/contracts/core/OptionsSettlement.sol
+--- a/contracts/core/OptionsSettlement.sol
++++ b/contracts/core/OptionsSettlement.sol
+@@ -527,6 +527,10 @@ contract OptionsSettlement is IOptionsSettlement, Initializable, AccessControlUp
+ 
+         uint256 oldMargin = order.currentMargin;
+         uint256 newMargin = order.currentMargin + amount;
++        // Deposits must restore risk-adjusted collateral to the original
++        // collateral amount, not merely meet the per-deposit minimum.
++        order.currentMargin = newMargin;
++        if (_calcSellerRiskMargin(order) < order.initialMargin) revert AdditionalMarginBelowMinimum();
+         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
+         vaultManager.depositMargin(msg.sender, address(usdt), amount);
+         optionsCore.updateOrderMargin(orderId, newMargin);
+diff --git a/contracts/core/OptionsSettlementExerciseV2.sol b/contracts/core/OptionsSettlementExerciseV2.sol
+--- a/contracts/core/OptionsSettlementExerciseV2.sol
++++ b/contracts/core/OptionsSettlementExerciseV2.sol
+@@ -423,6 +423,9 @@ contract OptionsSettlementExerciseV2 is IOptionsSettlementExerciseV2, Initializa
+ 
+         uint256 oldMargin = order.currentMargin;
+         uint256 newMargin = order.currentMargin + amount;
++        // Preserve the original deadline; restoration is confirmed by a later Feed.
++        order.currentMargin = newMargin;
++        if (_calcSellerRiskMargin(order) < order.initialMargin) revert AdditionalMarginBelowMinimum();
+         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
+         vaultManager.depositMargin(msg.sender, address(usdt), amount);
+         optionsCore.updateOrderMargin(orderId, newMargin);
+diff --git a/test/MarginRiskChain.test.ts b/test/MarginRiskChain.test.ts
+--- a/test/MarginRiskChain.test.ts
++++ b/test/MarginRiskChain.test.ts
+@@ -393,24 +393,27 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             const balance = await f.usdt.balanceOf(f.seller.address);
+             const vaultBalance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
+             await expect(f.optionsSettlement.connect(f.seller).addMargin(id, deficit)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+-            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.emit(f.optionsSettlement, 'MarginChanged');
+-            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - UNITS(3));
+-            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + UNITS(3));
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            const restore = (UNITS('7.21') - UNITS('6.8')) * UNITS(100) / UNITS('6.8');
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore - 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore)).to.emit(f.optionsSettlement, 'MarginChanged');
++            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - restore);
++            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + restore);
+             let order = await f.optionsCore.getOrder(id);
+-            expect(order.currentMargin).to.equal(UNITS(13));
++            expect(order.currentMargin).to.equal(UNITS(10) + restore);
+             expect(order.marginCallDeadline).to.equal(original.marginCallDeadline);
+             let updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+             expect(updated.riskStatus).to.equal(2);
+-            expect(updated.currentMarginRateBp).to.equal(697);
++            expect(updated.currentMarginRateBp).to.equal(1000);
+             await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
+             order = await f.optionsCore.getOrder(id);
+             updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+             expect(order.marginCallDeadline).to.equal(0);
+             expect(updated.riskStatus).to.equal(0);
+-            expect(updated.currentMarginRateBp).to.equal(697);
++            expect(updated.currentMarginRateBp).to.equal(1000);
+             expect(updated.canAddMargin).to.equal(true);
+             expect(updated.needDynamicFeedConfirm).to.equal(false);
+-            console.log('REPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline');
++            console.log('REPLAY_216_INITIAL_TARGET_OK: partial rejected; exact initial risk rate restored; original deadline retained; later Feed confirms');
+         });
+         it("adds margin during a normal LIVE position and updates vault and risk", async function () {
+             const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
+@@ -440,7 +443,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(1200));
+         });
+ 
+-        it("keeps the original deadline after partial top-ups and insufficient Dynamic feed", async function () {
++        it("rejects partial top-ups, retains the original deadline and rechecks later price losses", async function () {
+             const { optionsCore, optionsSettlement, marginCallManager, marginRiskReader, admin, buyer, seller } = await loadFixture(deployFixture);
+             const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 100);
+             await makeOrderLive(optionsCore, admin, id);
+@@ -448,18 +451,21 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             await marginCallManager.triggerMarginCall(id, false);
+             const deadline = (await optionsCore.getOrder(id)).marginCallDeadline;
+             await time.increase(60);
+-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+-            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
++            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(100))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
++            expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(950));
++            await optionsSettlement.connect(seller).addMargin(id, UNITS(250));
++            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(610));
+             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+-            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(UNITS(150));
+-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
++            const loss = UNITS(10) * UNITS(10000) / UNITS(600);
++            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(loss);
++            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(100))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
+             await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(50)))
+                 .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
+             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
++            await optionsSettlement.connect(seller).addMargin(id, loss);
+             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+             expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).riskStatus).to.equal(2);
+-            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
++            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(610));
+             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(0);
+         });
+ 
+@@ -472,6 +478,43 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             await expect(optionsSettlement.connect(seller).addMargin(id, 0n)).to.be.revertedWithCustomError(optionsSettlement, "AmountMustBePositive");
+             await optionsSettlement.connect(seller).addMargin(id, 1n);
+         });
++        it('requires the full negative-equity deficit and preserves the old deadline at the exact boundary', async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 10, 1000, 1000, 300, 500);
++            await makeOrderLive(f.optionsCore, f.admin, id, 6.8);
++            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS(40));
++            const deadline = (await time.latest()) + 43200;
++            await f.optionsCore.connect(f.admin).updateOrderMarginCallState(id, deadline, 1);
++            const restore = (UNITS(40) - UNITS('6.8')) * UNITS(10) / UNITS('6.8');
++            const balance = await f.usdt.balanceOf(f.seller.address);
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(1))).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore - 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance);
++            await f.optionsSettlement.connect(f.seller).addMargin(id, restore);
++            expect((await f.optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
++            const risk = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
++            expect(risk.currentMarginRateBp).to.equal(1000);
++            expect(risk.needDynamicFeedConfirm).to.equal(true);
++        });
++        it('rehearses implementation rollback without changing orders, funds, roles or deadlines', async function () {
++            const f = await loadFixture(deployFixture);
++            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
++            await makeOrderLive(f.optionsCore, f.admin, id);
++            await f.optionsCore.connect(f.admin).updateOrderMargin(id, UNITS(2900));
++            await expect(f.optionsSettlement.connect(f.seller).addMargin.staticCall(id, 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
++            const before = await f.optionsCore.getOrder(id), balance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
++            const original = await upgrades.erc1967.getImplementationAddress(await f.optionsSettlement.getAddress());
++            const artifact = require('../.tmp-deploy/initial-margin-target-20261104/baseline-settlement-artifact.json');
++            const baseline = await new ethers.ContractFactory(artifact.abi, artifact.bytecode, f.admin).deploy();
++            await baseline.waitForDeployment();
++            await f.optionsSettlement.upgradeTo(await baseline.getAddress());
++            await expect(f.optionsSettlement.connect(f.seller).addMargin.staticCall(id, 1n)).not.to.be.reverted;
++            expect((await f.optionsCore.getOrder(id)).toArray()).to.deep.equal(before.toArray());
++            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(balance);
++            expect(await f.optionsSettlement.hasRole(ethers.ZeroHash, f.admin.address)).to.equal(true);
++            await f.optionsSettlement.upgradeTo(original);
++            expect(await upgrades.erc1967.getImplementationAddress(await f.optionsSettlement.getAddress())).to.equal(original);
++        });
+     });
+ 
+     // ==================== 公式验证 ====================
+@@ -668,11 +711,11 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
+             await marginCallManager.triggerMarginCall(orderId, false);
+ 
+             // 只补 50 USDT（总量 950 < minRequired=1000）→ 不够
+-            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(50));
++            await expect(optionsSettlement.connect(seller).addMargin(orderId, UNITS(50))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
+ 
+             const order = await optionsCore.getOrder(orderId);
+             expect(order.marginCallDeadline).to.be.gt(0); // 仍有效
+-            expect(order.currentMargin).to.equal(UNITS(950));
++            expect(order.currentMargin).to.equal(UNITS(900));
+         });
+     });
+ 
+diff --git a/test/margin-retry.test.cjs b/test/margin-retry.test.cjs
+--- a/test/margin-retry.test.cjs
++++ b/test/margin-retry.test.cjs
+@@ -2,9 +2,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
+ const root=process.env.MARGIN_RETRY_ROOT||'',req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),esbuild=req('esbuild'),ethers=req('ethers');
+ function load(file){const js=esbuild.buildSync({entryPoints:[path.join(root,file)],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text,m={exports:{}};new Function('require','module','exports',js)(req,m,m.exports);return m.exports;}
+ function fn(file,name,vars){const text=fs.readFileSync(path.join(root,file),'utf8'),ast=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let source;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)source=ts.isCallExpression(n.initializer)?n.initializer.arguments[0].getText(ast):n.initializer.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.ok(source,name);const js=ts.transpileModule('exports.fn='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,m={exports:{}};new Function('exports',...Object.keys(vars),js)(m.exports,...Object.values(vars));return m.exports.fn;}
+-const actions=load('frontend/src/utils/marginActions.ts'),{createHoldingRiskReader}=load('frontend/src/utils/holdingRiskReader.ts'),{createFundingReadScheduler,FundingRateLimitError,fundingRetryAt}=load('frontend/src/utils/fundingReads.ts');
++const actions={...load('frontend/src/utils/marginActions.ts'),...load('frontend/src/utils/sellerMarginTarget.ts')},{createHoldingRiskReader}=load('frontend/src/utils/holdingRiskReader.ts'),{createFundingReadScheduler,FundingRateLimitError,fundingRetryAt}=load('frontend/src/utils/fundingReads.ts');
+ const buyer={...Object.fromEntries(['riskStatus','currentMargin','initialMargin','addedMargin','currentMarginRateBp','marginCallRateBp','liquidationRateBp','marginCallDeadline','requiredToMarginCallLine','withdrawableMargin','lastFeedTime','premiumFeeAmount','releasedPremiumAmount','overnightRateBp','latestFeedFeeAmount'].map(k=>[k,0n])),buyerSide:true,canDynamicFeed:true,canWithdrawMargin:false,canAddMargin:false,needDynamicFeedConfirm:false,isTradingSession:true,buttonStatus:'test',lastFeedStatus:'test',feeDetailsStatus:'test'},seller={...buyer,buyerSide:false,riskStatus:4n,currentMargin:ethers.parseEther('1')};
+-const order={orderId:239n,status:4n,buyer:'0x'+'1'.repeat(40),seller:'0x'+'2'.repeat(40),notionalUSDT:ethers.parseEther('10'),sellerAdditionalMarginRate:300n};
++const order={orderId:239n,status:4n,buyer:'0x'+'1'.repeat(40),seller:'0x'+'2'.repeat(40),notionalUSDT:ethers.parseEther('10'),initialMargin:ethers.parseEther('1'),currentMargin:ethers.parseEther('1'),strikePrice:ethers.parseEther('6.8'),lastFeedPrice:ethers.parseEther('6.8'),direction:0n,sellerAdditionalMarginRate:300n};
+ const source=(extra={})=>({chainId:async()=>97,height:async()=>'0x64',order:async id=>({...order,orderId:BigInt(id)}),risk:async(_id,isBuyer)=>isBuyer?buyer:seller,...extra});
+ test('reader missing-revert failure falls back and pins order plus both risks to one block',async()=>{let bad=0;const reads=[],r=createHoldingRiskReader(97,[source({order:async()=>{bad++;throw Object.assign(Error('missing revert'),{code:'CALL_EXCEPTION'})}}),source({height:async()=> '0x65',order:async(id,b)=>{reads.push(b);return{...order,orderId:BigInt(id)}},risk:async(_id,buyerSide,b)=>{reads.push(b);return buyerSide?buyer:seller;}})]);const result=await r.read(239);assert.equal(result.read.blockNumber,101);assert.deepEqual(reads,[101,101,101]);assert.equal(bad,1);await r.read(239);assert.equal(bad,1);});
+ test('wrong-chain and behind-receipt sources are rejected rather than showing stale risk',async()=>{const r=createHoldingRiskReader(97,[source({chainId:async()=>56}),source()]);assert.equal((await r.read(239,100)).read.blockNumber,100);await assert.rejects(r.read(239,101),/RPC_/);await assert.rejects(createHoldingRiskReader(97,[source()]).read(239,101),/RPC_BEHIND/);});
+diff --git a/frontend/src/utils/sellerMarginTarget.ts b/frontend/src/utils/sellerMarginTarget.ts
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/sellerMarginTarget.ts
+@@ -0,0 +1,25 @@
++import { minimumAdditionalMargin } from './marginActions';
++
++export function getSellerMarginTarget(order: any) {
++  for (const field of ['notionalUSDT', 'initialMargin', 'currentMargin', 'strikePrice', 'lastFeedPrice', 'sellerAdditionalMarginRate', 'direction']) {
++    if (order?.[field] === undefined || order[field] === null) throw new Error('保证金目标数据不完整，请重新读取订单。');
++  }
++  const notional = BigInt(order.notionalUSDT), initial = BigInt(order.initialMargin), current = BigInt(order.currentMargin);
++  let strike = BigInt(order.strikePrice), price = BigInt(order.lastFeedPrice), pnl = 0n;
++  if (strike > 0n && price > 0n && notional > 0n) {
++    if (order.dividendAdjustment && BigInt(order.dividendAmount || 0) > 0n) {
++      const dividend = BigInt(order.dividendAmount);
++      strike = dividend < strike ? strike - dividend : 0n;
++    }
++    if (strike > 0n) {
++      const difference = BigInt(order.direction) === 0n ? strike - price : price - strike;
++      // Solidity computes the absolute PnL first, then applies its sign.
++      pnl = difference >= 0n ? difference * notional / strike : -((-difference) * notional / strike);
++    }
++  }
++  const riskBefore = current + pnl; // Keep negative collateral; never clamp away a loss deficit.
++  const restoreAmount = initial > riskBefore ? initial - riskBefore : 0n;
++  const orderMinimum = minimumAdditionalMargin(notional, BigInt(order.sellerAdditionalMarginRate));
++  const required = [restoreAmount, orderMinimum, 1n].reduce((a, b) => a > b ? a : b);
++  return { initial, notional, riskBefore, pnl, restoreAmount, orderMinimum, required };
++}
+diff --git a/test/seller-margin-target.test.cjs b/test/seller-margin-target.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/test/seller-margin-target.test.cjs
+@@ -0,0 +1,15 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),esbuild=req('esbuild'),{parseEther:U}=req('ethers');
++const source=esbuild.buildSync({entryPoints:['frontend/src/utils/sellerMarginTarget.ts'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text,m={exports:{}};new Function('require','module','exports',source)(req,m,m.exports);const {getSellerMarginTarget}=m.exports;
++const base={notionalUSDT:U('100'),initialMargin:U('10'),currentMargin:U('10'),strikePrice:U('6.8'),lastFeedPrice:U('6.8'),sellerAdditionalMarginRate:300n,direction:0n};
++test('normal positions use negotiated minimum without a remainder exception',()=>{const t=getSellerMarginTarget(base);assert.equal(t.restoreAmount,0n);assert.equal(t.required,U('3'));});
++test('#216 6.8 to 7.21 restores the full initial rate, not just maintenance',()=>{const t=getSellerMarginTarget({...base,lastFeedPrice:U('7.21')});const loss=(U('7.21')-U('6.8'))*U('100')/U('6.8');assert.equal(t.required,loss);assert.ok(t.required>U('3'));assert.equal(t.riskBefore+t.required,U('10'));assert.ok(t.riskBefore+t.required-1n<U('10'));});
++test('#239 negative equity is retained instead of clamping the shortfall to zero',()=>{const t=getSellerMarginTarget({...base,notionalUSDT:U('10'),initialMargin:U('1'),currentMargin:U('1'),lastFeedPrice:U('40')});assert.ok(t.riskBefore<0n);assert.ok(t.required>U('48'));assert.equal(t.riskBefore+t.required,U('1'));});
++test('negotiated minimum wins when greater than restore difference',()=>{const t=getSellerMarginTarget({...base,currentMargin:U('9')});assert.equal(t.restoreAmount,U('1'));assert.equal(t.required,U('3'));});
++test('profit above initial still requires the negotiated deposit minimum',()=>{const t=getSellerMarginTarget({...base,lastFeedPrice:U('6')});assert.ok(t.riskBefore>U('10'));assert.equal(t.required,U('3'));});
++test('put direction mirrors contract signed PnL and truncation',()=>{const t=getSellerMarginTarget({...base,direction:1n,lastFeedPrice:U('6')});assert.equal(t.pnl,-((U('6.8')-U('6'))*U('100')/U('6.8')));assert.equal(t.riskBefore+t.required,U('10'));});
++test('dividend adjustment matches effective strike, including fully consumed strike',()=>{const t=getSellerMarginTarget({...base,dividendAdjustment:true,dividendAmount:U('.8'),lastFeedPrice:U('6.8')});assert.equal(t.pnl,-U('80')/6n);const zero=getSellerMarginTarget({...base,dividendAdjustment:true,dividendAmount:U('7')});assert.equal(zero.pnl,0n);});
++test('zero-rate orders still require at least one smallest token unit after restoration',()=>{const t=getSellerMarginTarget({...base,sellerAdditionalMarginRate:0n});assert.equal(t.required,1n);const deficit=getSellerMarginTarget({...base,sellerAdditionalMarginRate:0n,currentMargin:U('9')});assert.equal(deficit.required,U('1'));});
++test('missing critical fields must not silently assume zero loss',()=>{const incomplete={...base};delete incomplete.currentMargin;assert.throws(()=>getSellerMarginTarget(incomplete),/不完整/);});
++test('frontend default and hard-submit hooks both use the shared target rule',()=>{const page=fs.readFileSync('frontend/src/pages/MyOrders.tsx','utf8'),hook=fs.readFileSync('frontend/src/hooks/useContracts.ts','utf8');assert.match(page,/setMarginAmount\(formatUnits\(target.required, 18\)\)/);assert.match(page,/marginAmountWei >= marginTarget.required/);assert.match(hook,/amount < target.required/);assert.ok(hook.indexOf('amount < target.required')<hook.indexOf("追加卖方保证金"));});
++test('alert-side integer requirements match frontend across both directions, dividends and negative equity',()=>{const code=esbuild.buildSync({entryPoints:['services/trade-alerts/src/domain.ts'],bundle:true,write:false,platform:'node',format:'cjs',external:['ethers']}).outputFiles[0].text,server={exports:{}};new Function('require','module','exports',code)(req,server,server.exports);for(const direction of[0n,1n])for(const price of['0','6','6.8','7.21','40'])for(const dividend of['0','.8','7']){const order={...base,direction,lastFeedPrice:U(price),dividendAdjustment:true,dividendAmount:U(dividend)};assert.equal(server.exports.sellerInitialMarginRequirement(order),getSellerMarginTarget(order).required.toString());}});
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -6,11 +6,21 @@ export type Intent = { kind: string; wallet: string; cycle: string; actionable:
+ const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+ const validWallet=(s:string)=>/^0x[0-9a-f]{40}$/i.test(s)&&!/^0x0{40}$/i.test(s);
+ const sellerMarginActive=(s:Snapshot)=>s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
++export function sellerInitialMarginRequirement(order:any){
++  const notional=BigInt(order.notionalUSDT),initial=BigInt(order.initialMargin),current=BigInt(order.currentMargin);
++  let strike=BigInt(order.strikePrice),price=BigInt(order.lastFeedPrice),pnl=0n;
++  if(strike>0n&&price>0n&&notional>0n){
++    if(order.dividendAdjustment&&BigInt(order.dividendAmount||0)>0n){const dividend=BigInt(order.dividendAmount);strike=dividend<strike?strike-dividend:0n;}
++    if(strike>0n){const difference=BigInt(order.direction)===0n?strike-price:price-strike;pnl=difference>=0n?difference*notional/strike:-((-difference)*notional/strike);}
++  }
++  const net=current+pnl,restore=initial>net?initial-net:0n,minimum=(notional*BigInt(order.sellerAdditionalMarginRate||0)+9999n)/10000n;
++  return [restore,minimum,1n].reduce((a,b)=>a>b?a:b).toString();
++}
+ export function marginAction(s:Snapshot,recipientIsSeller:boolean){
+   const seconds=s.marginWindowSeconds||0;
+   const window=seconds>0&&seconds%3600===0?`${seconds/3600}小时`:seconds>0&&seconds%60===0?`${seconds/60}分钟`:'';
+   const request=recipientIsSeller?'请':'卖方需';
+-  return `${request}${window?`自本次追保触发起${window}内`:'在链上截止时间前'}补足保证金，否则将触发平仓。以以下链上截止时间为准，不从收到提醒时重新计时。需补足 ${amount(s.requiredMargin,s.decimals)}，单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。${recipientIsSeller?'':'买方当前无需补款，请关注卖方处理结果。'}`;
++  return `${request}${window?`自本次追保触发起${window}内`:'在链上截止时间前'}补足保证金，否则将触发平仓。以以下链上截止时间为准，不从收到提醒时重新计时。本次最低补足（恢复初始风险保证金率）${amount(s.requiredMargin,s.decimals)}，订单单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。${recipientIsSeller?'':'买方当前无需补款，请关注卖方处理结果。'}`;
+ }
+ // Recheck before dispatch: a delayed price notification must neither omit an
+ // active margin call nor keep an old top-up demand after that call is resolved.
+diff --git a/services/trade-alerts/src/chain.ts b/services/trade-alerts/src/chain.ts
+--- a/services/trade-alerts/src/chain.ts
++++ b/services/trade-alerts/src/chain.ts
+@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
+ import type { Config } from './config';
+ import type { Jobs } from './jobs';
+ import type { Snapshot } from './domain';
++import { sellerInitialMarginRequirement } from './domain';
+ import abi from './generated/abi.json';
+ import { hash } from './crypto';
+ const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
+@@ -60,6 +61,9 @@ export class ChainReader {
+     const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.stateProvider).decimals(overrides));
+     const marginDeadline=Number(order.marginCallDeadline||0),initialDeadline=windows?Number(windows[1]):0;
+     const marginWindowSeconds=Number(order.sellerMarginCallDeadline||0);
++    // The Reader's requiredToMarginCallLine is only the maintenance shortfall.
++    // Deposit validation now requires restoration to the original risk margin.
++    const initialMarginRequired=risk?sellerInitialMarginRequirement(order):undefined;
+     let finalDeadline=0;
+     if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
+       const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);
+@@ -68,7 +72,7 @@ export class ChainReader {
+       finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
+     }
+     const startedAt=Number(order.matchedAt||order.createdAt||block.timestamp);
+-    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginWindowSeconds,marginSide:Number(order.marginCallSide||0),requiredMargin:risk?String(risk.requiredToMarginCallLine):undefined,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
++    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginWindowSeconds,marginSide:Number(order.marginCallSide||0),requiredMargin:initialMarginRequired,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
+   }
+   async readWindows(orderId:number,height:number){
+     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+diff --git a/services/trade-alerts/test/indexer.test.cjs b/services/trade-alerts/test/indexer.test.cjs
+--- a/services/trade-alerts/test/indexer.test.cjs
++++ b/services/trade-alerts/test/indexer.test.cjs
+@@ -20,4 +20,4 @@ test('catchup range is configurable but bounded to the verified provider limit',
+ test('historical catchup does not repeat bootstrap/reconciliation until the cursor reaches confirmed head',async()=>{const f=fixture(9),calls=[];f.indexer.reader.finalizedBlock=async()=>250;f.indexer.bootstrap=async()=>calls.push('bootstrap');f.indexer.reconcile=async()=>calls.push('reconcile');await f.indexer.tick();assert.deepEqual(calls,[]);await f.indexer.tick();assert.deepEqual(calls,['bootstrap','reconcile']);});
+ test('RPC pacing shares permits across clients for the same endpoint',async()=>{const{PacedRpcProvider}=require('../dist/chain'),{FetchRequest}=require('ethers'),times=[],url='https://paced-'+Date.now()+'.test';const a=new PacedRpcProvider(new FetchRequest(url),97,url,15),b=new PacedRpcProvider(new FetchRequest(url),97,url,15);for(const r of[a,b])r._send=async p=>{times.push(Date.now());return[{id:p.id,result:'0x1',jsonrpc:'2.0'}];};try{await Promise.all([a.send('eth_blockNumber',[]),b.send('eth_blockNumber',[]),a.send('eth_blockNumber',[])]);assert.equal(times.length,3);assert.ok(times[2]-times[0]>=25);assert.throws(()=>loadConfig({ALERTS_RPC_INTERVAL_MS:'-1'}),/INVALID_RPC_INTERVAL/);}finally{a.destroy();b.destroy();}});
+ test('bootstrap uses bound-wallet indexes, deduplicates IDs and avoids rescanning every order',async()=>{const wallet=addr(778),calls=[],i=new Interface(abi.book),reader={config:loadConfig({}),core:{orderBook:async()=>addr(779),getOrder:async()=>({status:4})},provider:{getBlock:async()=>({hash:'h'})},stateProvider:{call:async tx=>{const f=i.parseTransaction({data:tx.data});calls.push(f.name);return i.encodeFunctionResult(f.name,[[500n,500n]]);}},read:async id=>{assert.equal(id,500);calls.push('read');return{buyer:wallet,seller:addr(2),status:4,id:'bootstrap-500',initialCycle:'one',marginDeadline:0};}},jobs={record:async()=>calls.push('record')},ix=new Indexer(db,reader,jobs);await ix.bootstrap(100);await ix.bootstrap(101);assert.deepEqual(calls,['getBuyerOrders','getSellerOrders','read','record']);});
+-test('unchanged price reuses known feed cycle while still reading current risk/order state',async()=>{const{ChainReader}=require('../dist/chain'),block={hash:'same',timestamp:100},provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])},order={orderId:1,status:4,lastFeedPrice:721n,strikePrice:680n,market:'上交所',settlementToken:addr(4),buyer:addr(1),seller:addr(2),notionalUSDT:100n,sellerAdditionalMarginRate:0n,createdAt:1n};let riskReads=0;const fake={config:{chain:{id:97,core:addr(3),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'721',feedCycle:'normal:7'})})}},feed:{getOrderFeedRequests:async()=>{throw Error('REPEATED_FEED_HISTORY_SCAN');}},risk:{getMarginRiskSnapshot:async()=>{riskReads++;return{requiredToMarginCallLine:0,currentMarginRateBp:1000};}},readWindows:async()=>null};const s=await ChainReader.prototype.read.call(fake,1,100);assert.equal(s.feedCycle,'normal:7');assert.equal(riskReads,1);assert.equal(s.status,4);fake.db.orderSnapshot.findUnique=async()=>({data:JSON.stringify({price:'721',feedCycle:''})});assert.equal((await ChainReader.prototype.read.call(fake,1,100)).feedCycle,'');assert.equal(riskReads,2);});
++test('unchanged price reuses known feed cycle while still reading current risk/order state',async()=>{const{ChainReader}=require('../dist/chain'),block={hash:'same',timestamp:100},provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])},order={orderId:1,status:4,lastFeedPrice:721n,strikePrice:680n,market:'上交所',settlementToken:addr(4),buyer:addr(1),seller:addr(2),notionalUSDT:100n,initialMargin:10n,currentMargin:10n,direction:0n,sellerAdditionalMarginRate:0n,createdAt:1n};let riskReads=0;const fake={config:{chain:{id:97,core:addr(3),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'721',feedCycle:'normal:7'})})}},feed:{getOrderFeedRequests:async()=>{throw Error('REPEATED_FEED_HISTORY_SCAN');}},risk:{getMarginRiskSnapshot:async()=>{riskReads++;return{requiredToMarginCallLine:0,currentMarginRateBp:1000};}},readWindows:async()=>null};const s=await ChainReader.prototype.read.call(fake,1,100);assert.equal(s.feedCycle,'normal:7');assert.equal(riskReads,1);assert.equal(s.status,4);fake.db.orderSnapshot.findUnique=async()=>({data:JSON.stringify({price:'721',feedCycle:''})});assert.equal((await ChainReader.prototype.read.call(fake,1,100)).feedCycle,'');assert.equal(riskReads,2);});
+diff --git a/services/trade-alerts/test/initial-margin-target.test.cjs b/services/trade-alerts/test/initial-margin-target.test.cjs
+new file mode 100644
+--- /dev/null
++++ b/services/trade-alerts/test/initial-margin-target.test.cjs
+@@ -0,0 +1,6 @@
++const assert=require('node:assert/strict'),{test}=require('node:test'),{parseEther:U}=require('ethers'),{sellerInitialMarginRequirement}=require('../dist/domain');
++const base={notionalUSDT:U('100'),initialMargin:U('10'),currentMargin:U('10'),strikePrice:U('6.8'),lastFeedPrice:U('6.8'),direction:0n,sellerAdditionalMarginRate:300n};
++test('alerts use initial risk target rather than the smaller maintenance shortfall',()=>{const loss=(U('7.21')-U('6.8'))*U('100')/U('6.8');assert.equal(sellerInitialMarginRequirement({...base,lastFeedPrice:U('7.21')}),loss.toString());});
++test('negative-equity notifications include the full loss deficit',()=>{const s={...base,notionalUSDT:U('10'),initialMargin:U('1'),currentMargin:U('1'),lastFeedPrice:U('40')},loss=(U('40')-U('6.8'))*U('10')/U('6.8');assert.equal(sellerInitialMarginRequirement(s),loss.toString());});
++test('minimum and zero-rate positive requirement are retained',()=>{assert.equal(sellerInitialMarginRequirement({...base,currentMargin:U('9')}),U('3').toString());assert.equal(sellerInitialMarginRequirement({...base,sellerAdditionalMarginRate:0n}),'1');});
++test('put and dividend adjustments match contract integer arithmetic',()=>{const s={...base,direction:1n,lastFeedPrice:U('6')},loss=(U('6.8')-U('6'))*U('100')/U('6.8');assert.equal(sellerInitialMarginRequirement(s),loss.toString());assert.equal(sellerInitialMarginRequirement({...base,dividendAdjustment:true,dividendAmount:U('7')}),U('3').toString());});

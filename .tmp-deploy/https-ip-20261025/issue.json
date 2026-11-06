@@ -1,0 +1,12 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.563,
+  "script": "issue.sh",
+  "scriptSha256": "70fc3b51158761cf50e4b1cb7eb01903468615179cf6183f1e1898ad63486294",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-issue.sh",
+  "assets": [],
+  "exitStatus": 0,
+  "stdout": "Account registered.\nRequesting a certificate for 165.154.40.91\n\nSuccessfully received certificate.\nCertificate is saved at: /etc/nst-ip-acme/staging/live/nst-public-ip/fullchain.pem\nKey is saved at:         /etc/nst-ip-acme/staging/live/nst-public-ip/privkey.pem\nThis certificate expires on 2026-11-01.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\nSTAGING_IP_CHALLENGE_PASSED\nAccount registered.\nRequesting a certificate for 165.154.40.91\n\nSuccessfully received certificate.\nCertificate is saved at: /etc/nst-ip-acme/production/live/nst-public-ip/fullchain.pem\nKey is saved at:         /etc/nst-ip-acme/production/live/nst-public-ip/privkey.pem\nThis certificate expires on 2026-11-01.\nThese files will be updated when the certificate renews.\nCertbot has set up a scheduled task to automatically renew this certificate in the background.\n\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nIf you like Certbot, please consider supporting our work by:\n * Donating to ISRG / Let's Encrypt:   https://letsencrypt.org/donate\n * Donating to EFF:                    https://eff.org/donate-le\n- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\nissuer=C = US, O = Let's Encrypt, CN = YE2\nsubject=\nnotBefore=Oct 25 11:38:01 2026 GMT\nnotAfter=Nov  1 03:38:00 2026 GMT\nX509v3 Subject Alternative Name: critical\n    IP Address:165.154.40.91\nsha256 Fingerprint=45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E\nPUBLIC_IP_CERT_ISSUED\n",
+  "stderr": "Saving debug log to /var/log/nst-ip-acme/staging/letsencrypt.log\nSaving debug log to /var/log/nst-ip-acme/production/letsencrypt.log\n"
+}

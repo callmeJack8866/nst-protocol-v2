@@ -1,0 +1,6 @@
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const root=path.resolve(__dirname,'../..'),preview=path.join(__dirname,'preview');fs.mkdirSync(preview,{recursive:true});
+const r=spawnSync(process.execPath,['--test','test/margin-overview-alert.test.cjs'],{cwd:root,encoding:'utf8',env:{...process.env,MARGIN_UI_PREVIEW:path.join(preview,'banner.html')}});if(r.status!==0)throw Error(r.stdout+r.stderr);
+const dist=path.join(__dirname,'modified/frontend/dist/assets'),css=fs.readdirSync(dist).filter(n=>n.endsWith('.css')).map(n=>fs.readFileSync(path.join(dist,n),'utf8')).join('\n');
+fs.writeFileSync(path.join(preview,'index.html'),'<!doctype html><html class="dark" lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>保证金风险警示组件预览</title><style>'+css+'</style><body class="bg-background text-foreground"><main class="mx-auto max-w-5xl space-y-4 p-5"><p class="text-sm text-muted-foreground">组件测试数据 · 非真实订单</p><h1 class="flex flex-wrap items-center gap-3 text-xl font-semibold">保证金总览 <span class="rounded-md border border-rose-400/60 bg-rose-500/20 px-3 py-1 text-sm font-bold text-rose-200">卖方已触发强平线</span></h1>'+fs.readFileSync(path.join(preview,'banner.html'),'utf8')+'</main></body></html>');
+console.log('MARGIN_OVERVIEW_PREVIEW_READY');

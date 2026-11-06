@@ -1,0 +1,206 @@
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+index 35f421a0..86844c7b 100644
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -9,11 +9,11 @@ export function reminderTime(start: number, deadline: number) { return deadline
+ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
+   const rows: Intent[]=[];
+   const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
+-  const price=`${formatUnits(s.price,2)} ${s.quoteCurrency}`;
++  const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;
+   if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}
+   if(s.status===2&&BigInt(s.strike)>0n){
+-    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,2)} ${s.quoteCurrency}`});
+-    add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,2)} ${s.quoteCurrency}`});
++    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
++    add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+   }
+   const marginActive=s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
+   if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',`请追加保证金；需补足 ${amount(s.requiredMargin,s.decimals)}，单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。`,'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
+diff --git a/services/trade-alerts/test/service.test.cjs b/services/trade-alerts/test/service.test.cjs
+index 18b1b8d9..9a0ec755 100644
+--- a/services/trade-alerts/test/service.test.cjs
++++ b/services/trade-alerts/test/service.test.cjs
+@@ -45,3 +45,4 @@ test('confirmation deadlines are not extended by another observation or partial
+ test('TG unknown result does not suppress the successful email channel reminder',async()=>{const buyer=await owner(),seller=await owner();const tg=await channel(seller,'telegram'),email=await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,{...transport,send:async kind=>kind==='telegram'?{state:'unknown'}:{state:'sent',providerId:'email'}},async()=>s,time);await jobs.record(s,'independent-reminders','block');await jobs.queue();while(await jobs.deliverOne()){}const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});await db.task.update({where:{id:task.id},data:{remindAt:new Date(clock.getTime()-1000)}});await db.outbox.updateMany({where:{taskId:task.id,channelId:email.id},data:{dispatchedAt:new Date(clock.getTime()-2000)}});jobs.queueCursor='';await jobs.queue();assert.equal(await db.outbox.count({where:{taskId:task.id,channelId:email.id,phase:'reminder'}}),1);assert.equal(await db.outbox.count({where:{taskId:task.id,channelId:tg.id,phase:'reminder'}}),0);});
+ test('late initial send is urgent and does not immediately send a second reminder',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const now=Math.floor(clock.getTime()/1000),s=snapshot(buyer,seller,{startedAt:now-1000,initialDeadline:now+100}),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'urgent-once','block');await jobs.queue();const before=sends.length;while(await jobs.deliverOne()){}assert.ok(sends.slice(before).some(x=>x.text.includes('紧急提醒')));jobs.queueCursor='';await jobs.queue();const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});assert.equal(await db.outbox.count({where:{taskId:task.id}}),1);});
+ test('reorg recovery resumes only cancelled never-dispatched work',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'unsent-reorg','old');await jobs.queue();await db.chainEvent.update({where:{id:'unsent-reorg'},data:{canonical:false}});await db.task.updateMany({where:{sourceEventId:'unsent-reorg'},data:{state:'orphaned'}});while(await jobs.deliverOne()){}const before=sends.length;await jobs.record(s,'unsent-reorg','new');while(await jobs.deliverOne()){}assert.equal(sends.length-before,1);});
++test('real NST 18-decimal underlying prices are not rendered at token-cent scale',()=>{const s=snapshot(wallet(),wallet(),{price:parseEther('7.21').toString(),strike:parseEther('6.80').toString(),status:2});assert.equal(deriveIntents(null,s,'https://nst.test','price-test')[0].payload.price,'6.8 CNY');const updated={...s,status:4,feedVerified:true,feedCycle:'normal:1824'};assert.equal(deriveIntents(s,updated,'https://nst.test','price-test').find(x=>x.kind==='feed').payload.price,'7.21 CNY');});
+diff --git a/services/trade-alerts/src/chain.ts b/services/trade-alerts/src/chain.ts
+index 6836c005..2f700658 100644
+--- a/services/trade-alerts/src/chain.ts
++++ b/services/trade-alerts/src/chain.ts
+@@ -1,4 +1,4 @@
+-import { Contract, Interface, JsonRpcProvider, isAddress, formatUnits } from 'ethers';
++import { Contract, Interface, JsonRpcProvider, FetchRequest, isAddress, formatUnits } from 'ethers';
+ import type { PrismaClient } from '@prisma/client';
+ import type { Config } from './config';
+ import type { Jobs } from './jobs';
+@@ -7,17 +7,22 @@ import abi from './generated/abi.json';
+ import { hash } from './crypto';
+ const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
+ export class ChainReader {
+-  provider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;
++  provider:JsonRpcProvider;stateProvider:JsonRpcProvider;core:Contract;feed:Contract;risk:Contract|null;
+   constructor(public db:PrismaClient,public config:Config){
+-    this.provider=new JsonRpcProvider(config.chain.rpc,config.chain.id,{staticNetwork:true,cacheTimeout:-1});
+-    this.core=new Contract(config.chain.core,abi.core,this.provider);this.feed=new Contract(config.chain.feed,abi.feed,this.provider);
+-    this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.provider):null;
++    const request=new FetchRequest(config.chain.rpc);request.timeout=10000;
++    request.setThrottleParams({maxAttempts:2,slotInterval:1000});
++    // Public endpoints may reject JSON-RPC batches even when individual methods work.
++    this.provider=new JsonRpcProvider(request,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});
++    if(config.chain.stateRpc&&config.chain.stateRpc!==config.chain.rpc){const state=new FetchRequest(config.chain.stateRpc);state.timeout=10000;state.setThrottleParams({maxAttempts:2,slotInterval:1000});this.stateProvider=new JsonRpcProvider(state,config.chain.id,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});}else this.stateProvider=this.provider;
++    this.core=new Contract(config.chain.core,abi.core,this.stateProvider);this.feed=new Contract(config.chain.feed,abi.feed,this.stateProvider);
++    this.risk=isAddress(config.chain.marginReader)?new Contract(config.chain.marginReader,abi.risk,this.stateProvider):null;
+   }
+-  async finalizedBlock(){const block=await this.provider.getBlockNumber()-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}
++  destroy(){this.provider.destroy();if(this.stateProvider!==this.provider)this.stateProvider.destroy();}
++  async finalizedBlock(){const heights=await Promise.all(this.stateProvider===this.provider?[this.provider.getBlockNumber()]:[this.provider.getBlockNumber(),this.stateProvider.getBlockNumber()]);const block=Math.min(...heights)-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}
+   async read(orderId:number,blockTag?:number):Promise<Snapshot>{
+-    if(Number(await this.provider.send('eth_chainId',[]))!==this.config.chain.id)throw Error('RPC_CHAIN_MISMATCH');
++    const ids=await Promise.all(this.stateProvider===this.provider?[this.provider.send('eth_chainId',[])]:[this.provider.send('eth_chainId',[]),this.stateProvider.send('eth_chainId',[])]);if(ids.some(id=>Number(id)!==this.config.chain.id))throw Error('RPC_CHAIN_MISMATCH');
+     const height=blockTag??await this.finalizedBlock(),overrides={blockTag:height};
+-    const [raw,block]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height)]);if(!block)throw Error('BLOCK_MISSING');
++    const [raw,block,stateBlock]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height),this.stateProvider.getBlock(height)]);if(!block||!stateBlock)throw Error('BLOCK_MISSING');if(block.hash!==stateBlock.hash)throw Error('RPC_BLOCK_MISMATCH');
+     const order=raw.toObject(),id=`${this.config.chain.id}:${this.config.chain.core.toLowerCase()}:${orderId}`;
+     if(Number(order.orderId)!==orderId)throw Error('ORDER_STATE_MISMATCH');
+     const [old,category,windows]=await Promise.all([this.db.orderSnapshot.findUnique({where:{id}}),this.core.getOrderAssetCategory(orderId,overrides).catch(()=>''),this.readWindows(orderId,height)]);
+@@ -35,7 +40,7 @@ export class ChainReader {
+         if(request.finalized&&[1,2].includes(Number(request.feedType))&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){feedCycle=`normal:${requestId}`;break;}
+       }
+       if(this.config.chain.volume&&isAddress(this.config.chain.volume)){
+-        const volume=new Contract(this.config.chain.volume,abi.volume,this.provider),ids=await volume.getOrderVolumeRequests(orderId,overrides);
++        const volume=new Contract(this.config.chain.volume,abi.volume,this.stateProvider),ids=await volume.getOrderVolumeRequests(orderId,overrides);
+         const candidates=Array.from(ids).slice(-10).reverse();for(const requestId of candidates){const request=await volume.getRequest(requestId,overrides);if(Number(request.status)===5&&Number(request.feedType)!==0&&BigInt(request.finalPrice)===BigInt(order.lastFeedPrice)){if(!feedCycle||Number(request.submittedAt)>Number(risk?.lastFeedTime||0))feedCycle=`volume:${requestId}`;break;}}
+       }
+     }
+@@ -43,12 +48,12 @@ export class ChainReader {
+     // Monetary amounts are read from chain, never inferred from a notification.
+     const settlementToken=String(order.settlementToken),tokenAddress=isAddress(settlementToken)&&!/^0x0{40}$/i.test(settlementToken)?settlementToken:null;
+     if(!tokenAddress)throw Error('ORDER_SETTLEMENT_TOKEN_UNKNOWN');
+-    const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.provider).decimals(overrides));
++    const decimals=Number(await new Contract(tokenAddress,['function decimals() view returns(uint8)'],this.stateProvider).decimals(overrides));
+     const marginDeadline=Number(order.marginCallDeadline||0),initialDeadline=windows?Number(windows[1]):0;
+     let finalDeadline=0;
+     if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
+-      const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.provider);
+-      const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.provider);
++      const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);
++      const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.stateProvider);
+       // Current NST final-feed timeout is expiry + the on-chain configured window, not request time.
+       finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
+     }
+@@ -59,8 +64,8 @@ export class ChainReader {
+     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+     catch(error:any){
+       if(error.code!=='CALL_EXCEPTION')throw error;
+-      const slot=await this.provider.getStorage(this.config.chain.core,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',height);
+-      const implementation=BigInt(slot)===0n?this.config.chain.core:'0x'+slot.slice(-40),code=await this.provider.getCode(implementation,height),selector=this.core.interface.getFunction('getInitialWindowDeadlines')!.selector.slice(2);
++      const provider=this.stateProvider||this.provider,slot=await provider.getStorage(this.config.chain.core,'0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',height);
++      const implementation=BigInt(slot)===0n?this.config.chain.core:'0x'+slot.slice(-40),code=await provider.getCode(implementation,height),selector=this.core.interface.getFunction('getInitialWindowDeadlines')!.selector.slice(2);
+       if(code==='0x'||code.toLowerCase().includes(selector.toLowerCase()))throw Error('INITIAL_WINDOW_READ_FAILED');
+       return null;
+     }
+@@ -96,7 +101,7 @@ export class Indexer {
+           const request=await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber});if([1,2].includes(Number(request.feedType))&&request.finalized)group.feedProof={cycle:`normal:${parsed.args.requestId}`,price:String(request.finalPrice)};
+         }
+         if(!failures.has(log.transactionHash)&&['PriceApproved','PriceModified'].includes(parsed.name)&&source.address.toLowerCase()===config.chain.volume.toLowerCase()){
+-          const volume=new Contract(config.chain.volume,abi.volume,provider),request=await volume.getRequest(parsed.args.requestId,{blockTag:log.blockNumber});if(Number(request.status)===5&&Number(request.feedType)!==0)group.feedProof={cycle:`volume:${parsed.args.requestId}`,price:String(request.finalPrice)};
++          const volume=new Contract(config.chain.volume,abi.volume,this.reader.stateProvider||provider),request=await volume.getRequest(parsed.args.requestId,{blockTag:log.blockNumber});if(Number(request.status)===5&&Number(request.feedType)!==0)group.feedProof={cycle:`volume:${parsed.args.requestId}`,price:String(request.finalPrice)};
+         }
+         groups.set(key,group);
+       }
+@@ -113,7 +118,7 @@ export class Indexer {
+   async bootstrap(height:number){
+     const channels=await this.db.channel.findMany({where:{state:'active'},select:{wallet:true,version:true}});if(!channels.length)return;
+     const fingerprint=hash(json(channels));if(fingerprint!==this.bootFingerprint){this.bootFingerprint=fingerprint;this.bootPosition=1;}
+-    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));
++    const book=new Contract(await this.reader.core.orderBook({blockTag:height}),abi.book,this.reader.stateProvider||this.reader.provider),end=Number(await book.nextOrderId({blockTag:height})),wallets=new Set(channels.map(c=>c.wallet));
+     for(let i=0;i<10&&this.bootPosition<end;i++,this.bootPosition++){
+       const raw=await this.reader.core.getOrder(this.bootPosition,{blockTag:height});if(!wallets.has(String(raw.buyer).toLowerCase())&&!wallets.has(String(raw.seller).toLowerCase()))continue;
+       const snapshot=await this.reader.read(this.bootPosition,height);if(![2,4,5].includes(snapshot.status))continue;
+diff --git a/services/trade-alerts/test/indexer.test.cjs b/services/trade-alerts/test/indexer.test.cjs
+index f5265135..15b7072a 100644
+--- a/services/trade-alerts/test/indexer.test.cjs
++++ b/services/trade-alerts/test/indexer.test.cjs
+@@ -11,3 +11,7 @@ test('indexer scans only confirmed bounded blocks and proven NST price generates
+ test('CallbackFailed in the transaction suppresses false price-write notifications',async()=>{const f=fixture(2,true);await f.indexer.tick();assert.equal(await db.task.count({where:{snapshotId:f.snapshot.id,kind:'feed'}}),0);});
+ test('block hash mismatch invalidates orphan tasks before cursor resumes',async()=>{const f=fixture(3);await f.indexer.tick();const cursor=await db.chainCursor.findFirst({where:{id:{contains:addr(103)}}});await db.chainCursor.update({where:{id:cursor.id},data:{blockHash:'orphan-block'}});await f.indexer.tick();assert.equal((await db.chainCursor.findUnique({where:{id:cursor.id}})).blockHash,'hash-103');assert.equal(await db.task.count({where:{snapshotId:f.snapshot.id,kind:'feed'}}),2);});
+ test('legacy missing deadline view is distinct from transient failure on supported view',async()=>{const{ChainReader}=require('../dist/chain'),read=ChainReader.prototype.readWindows;const core={getInitialWindowDeadlines:async()=>{throw Object.assign(Error('reverted'),{code:'CALL_EXCEPTION'})},interface:{getFunction:()=>({selector:'0x12345678'})}};const fake={config:{chain:{core:addr(9)}},core,provider:{getStorage:async()=> '0x'+'0'.repeat(64),getCode:async()=> '0xabcdef'}};assert.equal(await read.call(fake,1,100),null);fake.provider.getCode=async()=> '0xabcdef12345678';await assert.rejects(read.call(fake,1,100),/INITIAL_WINDOW_READ_FAILED/);fake.core.getInitialWindowDeadlines=async()=>{throw Object.assign(Error('rpc down'),{code:'NETWORK_ERROR'})};await assert.rejects(read.call(fake,1,100),/rpc down/);});
++test('RPC requests have bounded timeout and do not require unsupported JSON-RPC batching',()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://rpc.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),reader=new ChainReader(db,c);try{assert.equal(reader.provider._getConnection().timeout,10000);assert.equal(reader.provider._getOption('batchMaxCount'),1);}finally{reader.provider.destroy();}});
++test('split RPCs use the lower confirmed height and reject mismatched chain identity',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{assert.notEqual(r.provider,r.stateProvider);assert.equal(r.core.runner,r.stateProvider);r.provider.getBlockNumber=async()=>100;r.stateProvider.getBlockNumber=async()=>98;assert.equal(await r.finalizedBlock(),95);r.provider.send=async()=>97;r.stateProvider.send=async()=>56;await assert.rejects(r.read(1,95),/RPC_CHAIN_MISMATCH/);}finally{r.destroy();}});
++test('split RPC state is accepted only when both providers agree on the exact block hash',async()=>{const{ChainReader}=require('../dist/chain'),c=loadConfig({ALERTS_RPC_URL:'https://logs.test',ALERTS_STATE_RPC_URL:'https://state.test',ALERTS_CORE_ADDRESS:addr(1),ALERTS_FEED_ADDRESS:addr(2)}),r=new ChainReader(db,c);try{r.provider.send=async()=>97;r.stateProvider.send=async()=>97;r.provider.getBlock=async()=>({hash:'canonical-A'});r.stateProvider.getBlock=async()=>({hash:'fork-B'});r.core={getOrder:async()=>({})};await assert.rejects(r.read(1,95),/RPC_BLOCK_MISMATCH/);}finally{r.destroy();}});
++test('bootstrap OrderBook reads also use the state RPC rather than the log-only provider',async()=>{await db.channel.create({data:{wallet:addr(778),kind:'email',encrypted:'test-only',masked:'test'}});let calls=0;const reader={config:loadConfig({}),core:{orderBook:async()=>addr(779)},provider:{call:async()=>{throw Error('WRONG_LOG_PROVIDER')}},stateProvider:{call:async()=>{calls++;return new Interface(abi.book).encodeFunctionResult('nextOrderId',[1n]);}}};await new Indexer(db,reader,{}).bootstrap(100);assert.equal(calls,1);});
+diff --git a/services/trade-alerts/src/config.ts b/services/trade-alerts/src/config.ts
+index ce88dc50..ef5590a4 100644
+--- a/services/trade-alerts/src/config.ts
++++ b/services/trade-alerts/src/config.ts
+@@ -10,7 +10,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
+   const tg = { token: env.TG_BOT_TOKEN || '', username: env.TG_BOT_USERNAME || '' };
+   const encryptionKey = env.CONTACT_ENCRYPTION_KEY || '';
+   const signingKey = (env.ATTESTATION_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+-  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };
++  const chain = { id: Number(env.ALERTS_CHAIN_ID || 97), rpc: env.ALERTS_RPC_URL || '', stateRpc: env.ALERTS_STATE_RPC_URL || env.ALERTS_RPC_URL || '', core: env.ALERTS_CORE_ADDRESS || '', settlement: env.ALERTS_SETTLEMENT_ADDRESS || '', feed: env.ALERTS_FEED_ADDRESS || '', volume: env.ALERTS_VOLUME_ADDRESS || '', marginReader: env.ALERTS_MARGIN_READER_ADDRESS || '', startBlock: env.ALERTS_START_BLOCK ? Number(env.ALERTS_START_BLOCK) : null, confirmations: Number(env.ALERTS_CONFIRMATIONS || 3), batch: Number(env.ALERTS_BLOCK_BATCH || 100) };
+   let cryptoReady = false;
+   try { const key = crypto.createPrivateKey(signingKey); cryptoReady = /^[0-9a-f]{64}$/i.test(encryptionKey) && key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1'; } catch {}
+   const emailReady = !!(smtp.host && smtp.user && smtp.password && smtp.from);
+diff --git a/services/trade-alerts/src/worker.ts b/services/trade-alerts/src/worker.ts
+index f3bdb84e..cf0d6fc8 100644
+--- a/services/trade-alerts/src/worker.ts
++++ b/services/trade-alerts/src/worker.ts
+@@ -17,6 +17,6 @@ export async function startWorker(){
+   // Keep a referenced heartbeat even when unconfigured, with no outbound calls.
+   const keepAlive=setInterval(()=>{},30000);
+   console.log(JSON.stringify({service:'nst-alerts-worker',enabled:config.enabled,ready:config.ready,telegram:telegramEnabled}));
+-  await Promise.all([chainLoop(),telegramLoop()]);clearInterval(keepAlive);await db.$disconnect();reader?.provider.destroy();
++  await Promise.all([chainLoop(),telegramLoop()]);clearInterval(keepAlive);await db.$disconnect();reader?.destroy();
+ }
+ if(require.main===module)startWorker().catch(()=>{console.error('NST_ALERTS_WORKER_START_FAILED');process.exitCode=1;});
+diff --git a/services/trade-alerts/src/api.ts b/services/trade-alerts/src/api.ts
+index c6f4bd7b..bafc1d2b 100644
+--- a/services/trade-alerts/src/api.ts
++++ b/services/trade-alerts/src/api.ts
+@@ -39,5 +39,5 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports
+   app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});
+   return app;
+ }
+-async function main(){const config=loadConfig();await initializeDatabase();let reader:ChainReader|null=null;if(config.ready)reader=new ChainReader(db,config);const app=createApp(db,config,createTransports(config),async id=>{if(!reader)throw Object.assign(Error('CHAIN_NOT_CONFIGURED'),{status:503});return reader.read(id);});const server=app.listen(config.port,config.host,()=>console.log(JSON.stringify({service:'nst-alerts-api',port:config.port,enabled:config.enabled,required:config.required,ready:config.ready})));const stop=()=>server.close(()=>{void db.$disconnect();});process.on('SIGINT',stop);process.on('SIGTERM',stop);}
++async function main(){const config=loadConfig();await initializeDatabase();let reader:ChainReader|null=null;if(config.ready)reader=new ChainReader(db,config);const app=createApp(db,config,createTransports(config),async id=>{if(!reader)throw Object.assign(Error('CHAIN_NOT_CONFIGURED'),{status:503});return reader.read(id);});const server=app.listen(config.port,config.host,()=>console.log(JSON.stringify({service:'nst-alerts-api',port:config.port,enabled:config.enabled,required:config.required,ready:config.ready})));const stop=()=>server.close(()=>{reader?.destroy();void db.$disconnect();});process.on('SIGINT',stop);process.on('SIGTERM',stop);}
+ if(require.main===module)main().catch(()=>{console.error('NST_ALERTS_API_START_FAILED');process.exitCode=1;});
+diff --git a/services/trade-alerts/.env.example b/services/trade-alerts/.env.example
+index b77833b3..0523bab4 100644
+--- a/services/trade-alerts/.env.example
++++ b/services/trade-alerts/.env.example
+@@ -20,6 +20,8 @@ TG_BOT_TOKEN=
+ TG_BOT_USERNAME=
+ ALERTS_CHAIN_ID=97
+ ALERTS_RPC_URL=
++# Optional confirmed-state endpoint; defaults to ALERTS_RPC_URL.
++ALERTS_STATE_RPC_URL=
+ ALERTS_CORE_ADDRESS=
+ ALERTS_SETTLEMENT_ADDRESS=
+ ALERTS_FEED_ADDRESS=
+diff --git a/services/trade-alerts/README.md b/services/trade-alerts/README.md
+index 83d249dd..80d79d3c 100644
+--- a/services/trade-alerts/README.md
++++ b/services/trade-alerts/README.md
+@@ -32,6 +32,7 @@ Vite 已将 `/nst-api` 代理到本地 API。将 `frontend/.env.alerts.example`
+ - SMTP 主机、端口、TLS、账号、授权密码、发信地址；配置 SPF/DKIM/DMARC，真实验证验证码与交易邮件可接收。SMTP 接受不表示已读或保证进入收件箱。
+ - 专属机器人 Token / 用户名，先用官方 BotFather 创建；Worker 核对 `getMe` 身份并检查没有 Webhook，不自动删除其他机器人 Webhook。
+ - RPC、Core / Settlement / Feed 合约白名单、可选 Volume / MarginRiskReader、明确的启用区块。仅 chainId 97，默认三确认、100 区块一批，不扫描创世历史。RPC 必须支持所需历史区块读取。
++- `ALERTS_RPC_URL` 负责日志与区块读取；可用 `ALERTS_STATE_RPC_URL` 单独配置确认区块的状态读取，默认沿用前者。两端均核对 chainId，取较低链高减去确认数，并核对同高度区块哈希；不会使用 `latest` 状态假冒确认状态。每个请求超时十秒，禁用不兼容的 JSON-RPC 批处理。
+ - 未配置 MarginRiskReader 时补足金额明确为待核验，不用锁定保证金伪装风险比率；API/Worker 不参与链上扣罚。
+ 
+ 先保持 `ALERTS_ENABLED=false`、`ALERTS_BINDING_REQUIRED=false`、`ALERTS_LIVE_ACCEPTANCE_CONFIRMED=false`。配置完成后可先开启 `ALERTS_ENABLED=true` 做自愿绑定与测试；至少一个渠道真实验收后，再将另外两个标志设为 true，并使用固定公钥和 `VITE_ALERTS_ENABLED=true` 构建前端。
+@@ -58,6 +59,10 @@ Worker 独立于浏览器。事件 / 快照 / 待办同事务落库，Outbox 唯
+ 
+ 默认未知标的币种显示 `--`；A 股按交易所元数据显示 CNY。金额只使用相关链上记录，不将池内结算记为钱包到账。旧订单无确认期限则不添加期限或催办。
+ 
++NST 标的价格和喂价字段按实际合约的 18 位精度格式化，与前端转换规则一致；不能按两位小数直接缩放原始整数。
++
++公共节点可能限流或只保留短期状态。长时间停机后的历史回补需要支持相应历史状态的节点；读取失败会停止该批同步，不能通过跳过业务游标或回退到未确认状态来宣称成功。2026-10-25 的 #232 验收证明取消事件、双渠道投递、重复事件及短时间重启去重；不代表初始喂价、追保、行权、结算及长期停机回补均已完成真实业务验收。
++
+ ## 部署、备份和回滚
+ 
+ API 和 Worker 使用专属目录、服务账号和数据库。运行 `node scripts/backup.cjs` 做一致性 SQLite 备份（不可只复制 WAL 模式下的主文件）；然后 `npm ci`、生成客户端、`npm run migrate`、`npm run build`。使用 `nginx.conf.example` 配置同源 HTTPS 代理，保持 `/nst/` 路由不变。

@@ -1,0 +1,12 @@
+{
+  "files": [
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": "9a410a88b954398fe39a7c94713bb4dadc19a31a2ad775d9e132dc08f6f8d799"
+    },
+    {
+      "file": "test/tg-binding-button.test.cjs",
+      "before": null
+    }
+  ]
+}

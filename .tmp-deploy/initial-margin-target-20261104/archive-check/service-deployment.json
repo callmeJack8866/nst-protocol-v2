@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "script": "deploy-initial-margin-target-service.sh",
+  "scriptSha256": "5d4b241014a3de7c878ec454e45a575d65acb9828e8405d71a6fdb3279b34f44",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-initial-margin-target-service.sh",
+  "assets": [
+    "initial-margin-target-service-20261104.tgz",
+    "initial-margin-target-service.sha256",
+    "initial-margin-target-service-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ntest/indexer.test.cjs: OK\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-11-04T10-49-16-516Z.db bytes=360448\nsrc/domain.ts: OK\nsrc/chain.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ntest/indexer.test.cjs: OK\ntest/initial-margin-target.test.cjs: OK\n{\"status\":\"ok\",\"enabled\":true,\"required\":false,\"ready\":true}/etc/nst-alerts/alerts.env: OK\n/opt/nst/app/frontend/index.html: OK\n\nINITIAL_MARGIN_TARGET_SERVICE_DEPLOYED DB/config retained\n",
+  "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

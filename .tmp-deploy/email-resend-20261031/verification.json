@@ -1,0 +1,417 @@
+{
+  "createdAt": "2026-10-31T04:58:35.006Z",
+  "scope": "Email verification resend countdown only; no backend, contracts, fees, or binding-policy changes",
+  "commands": [
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "-e",
+        "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify({file:process.argv[1],countdownUI:s.includes('秒后可重新发送'),walletScopedPersistentDeadline:s.includes('nst-alerts:email-resend:')}));",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\original\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\"file\":\"F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\email-resend-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\",\"countdownUI\":false,\"walletScopedPersistentDeadline\":false}\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "-e",
+        "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify({file:process.argv[1],countdownUI:s.includes('秒后可重新发送'),walletScopedPersistentDeadline:s.includes('nst-alerts:email-resend:')}));",
+        "F:\\Unstandardized_Products\\NST\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\"file\":\"F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\",\"countdownUI\":true,\"walletScopedPersistentDeadline\":true}\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\rollback.bat"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\r\n  \"host\": \"165.154.40.91\",\r\n  \"sshFingerprint\": \"SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE\",\r\n  \"sshConnectSeconds\": 0.859,\r\n  \"script\": \"rollback-email-resend.sh\",\r\n  \"scriptSha256\": \"8f977e60fe37fc8f6c69d9f6fbe5f1d17d0e093bbc8d7574d3026f41af5c7a0c\",\r\n  \"command\": \"sudo bash /tmp/nst-https-ip-20261025-rollback-email-resend.sh --check\",\r\n  \"assets\": [],\r\n  \"downloads\": [],\r\n  \"exitStatus\": 0,\r\n  \"stdout\": \"index.html: OK\\nindex.html: OK\\nEMAIL_RESEND_ROLLBACK_READY no mutation\\n\",\r\n  \"stderr\": \"\"\r\n}\r\nRollback exit: 0\r\nPress any key to continue . . . \r\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\original\\frontend\\src\\components\\TradeAlerts.tsx",
+        "F:\\Unstandardized_Products\\NST\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\email-resend-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\nindex f023938f..9478f4b9 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\email-resend-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\n@@ -3,11 +3,48 @@ import { useWalletContext } from '../context/WalletContext';\n import { ALERT_CHANGED, ALERT_REQUIRED, alertsEnabled, alertsRequest, clearAlertProof, loginAlerts, readAlertStatus, saveAlertStatus, type AlertPolicy, type AlertStatus } from '../services/tradeAlerts';\n import { ActionButton } from './UI';\n const errorText=(error:any)=>({AUTH_REQUIRED:'请先用当前钱包验证提醒身份。',CODE_INVALID:'验证码不正确。',CODE_EXPIRED:'验证码已过期，请重新获取。',CODE_ATTEMPTS_EXCEEDED:'验证码尝试次数已用完，请重新获取。',RATE_LIMITED:'操作过于频繁，请稍后再试。',EMAIL_NOT_CONFIGURED:'邮件服务尚未配置。',TG_NOT_CONFIGURED:'TG 官方机器人尚未配置。',TG_LINK_EXPIRED:'TG 绑定链接已过期，请重新发起。',NO_ACTIVE_CHANNEL:'请先完成渠道验证。'} as Record<string,string>)[error?.message]||'提醒服务暂未完成，请检查渠道或稍后重试；已有订单操作始终可用。';\n+const EMAIL_RESEND_WAIT_MS=60_000; // Matches the existing wallet-scoped API cooldown.\n+export function emailResendRemaining(deadline:number,now=Date.now()){\n+  return Number.isFinite(deadline)?Math.max(0,Math.ceil((deadline-now)/1000)):0;\n+}\n+export function useEmailResendCooldown(wallet:string|null){\n+  const key=wallet?`nst-alerts:email-resend:${wallet.toLowerCase()}`:'';\n+  const deadlines=useRef(new Map<string,number>());\n+  const read=()=>{if(!key)return 0;try{const stored=Number(localStorage.getItem(key));if(Number.isFinite(stored)&&stored>0)return stored;}catch{}return deadlines.current.get(key)||0;};\n+  const[state,setState]=useState(()=>({key,deadline:read(),now:Date.now()}));\n+  useEffect(()=>{\n+    const tick=()=>setState({key,deadline:read(),now:Date.now()});\n+    tick();if(!key)return;\n+    const timer=window.setInterval(tick,1000);\n+    const onStorage=(event:StorageEvent)=>{if(event.key===key||event.key===null)tick();};\n+    window.addEventListener('storage',onStorage);\n+    return()=>{window.clearInterval(timer);window.removeEventListener('storage',onStorage);};\n+  },[key]);\n+  const start=()=>{if(!key)return;const deadline=Date.now()+EMAIL_RESEND_WAIT_MS;deadlines.current.set(key,deadline);try{localStorage.setItem(key,String(deadline));}catch{}setState({key,deadline,now:Date.now()});};\n+  return {remaining:emailResendRemaining(state.key===key?state.deadline:read(),state.key===key?state.now:Date.now()),start};\n+}\n export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){\n   const{account,provider}=useWalletContext();const[policy,setPolicy]=useState<AlertPolicy|null>(null),[status,setStatus]=useState<AlertStatus|null>(null),[email,setEmail]=useState(''),[code,setCode]=useState(''),[challenge,setChallenge]=useState(''),[tg,setTg]=useState<{id:string;url:string}|null>(null),[tgPending,setTgPending]=useState<{received:boolean;masked:string|null}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[records,setRecords]=useState<any[]>([]);\n   const session=useRef('');session.current=account?.toLowerCase()||'';\n+  const emailCooldown=useEmailResendCooldown(account);\n   useEffect(()=>{setStatus(null);setEmail('');setCode('');setChallenge('');setTg(null);setTgPending(null);setRecords([]);setMessage('');setBusy(false);const wallet=account?.toLowerCase()||'';let gone=false;void alertsRequest<AlertPolicy>('/policy').then(p=>{if(!gone)setPolicy(p);}).catch(()=>{if(!gone)setMessage('提醒服务尚未连接；资源准备完成后开放。');});if(wallet)void readAlertStatus(wallet).then(s=>{if(!gone)setStatus(s);}).catch(()=>{});return()=>{gone=true;};},[account]);\n   const run=async(fn:()=>Promise<void>)=>{if(busy)return;const wallet=session.current;setBusy(true);setMessage('');try{await fn();}catch(error){if(session.current===wallet)setMessage(errorText(error));}finally{if(session.current===wallet)setBusy(false);}};\n+  const sendEmailCode=()=>{\n+    const wallet=account;if(!wallet||emailCooldown.remaining>0)return;\n+    void run(async()=>{\n+      try{\n+        const response=await alertsRequest('/channels/email/start',wallet,'POST',{email});\n+        if(session.current===wallet.toLowerCase()){\n+          emailCooldown.start();setChallenge(response.id);setCode('');\n+          setMessage(response.deliveryState==='unknown'?'验证码发送结果未确认；如已收到仍可输入验证，10 分钟有效。请等待倒计时结束后再重发。':'邮件服务已接受验证码请求，10 分钟有效；请检查收件箱及垃圾邮件。');\n+        }\n+      }catch(error:any){\n+        // A lost response may already have consumed the server-side send window.\n+        if(session.current===wallet.toLowerCase()&&(!error.status||error.status===429||error.status>=500))emailCooldown.start();\n+        throw error;\n+      }\n+    });\n+  };\n   const update=(wallet:string,next:AlertStatus)=>{if(session.current!==wallet.toLowerCase())return;saveAlertStatus(wallet,next);setStatus(next);setMessage(next.ready?'交易提醒已开启。请返回原订单核对条款，再次确认提交。':'当前没有有效提醒渠道；已有订单操作不受影响。');};\n   if(!account||!provider)return <p className=\"text-sm text-muted-foreground\">连接钱包后管理交易提醒。</p>;\n   return <section id=\"trade-alerts\" className=\"space-y-4 rounded-xl border border-border p-4\">\n@@ -20,7 +57,7 @@ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){\n     {!status&&<ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{await loginAlerts(wallet,provider);const next=await readAlertStatus(wallet);update(wallet,next);});}}>用钱包验证提醒身份（不发交易）</ActionButton>}\n     {status&&<>\n       <div className=\"space-y-2\">{status.channels.map(c=><div key={c.id} className=\"flex flex-wrap items-center gap-2 rounded-lg border border-border p-3\"><span>{c.kind==='email'?'邮箱':'TG'} · {c.masked} · {c.state==='active'?'已验证':c.state==='invalid'?'渠道失效':'已解绑'}</span><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy||c.state!=='active'} onClick={()=>{const wallet=account;void run(async()=>{await alertsRequest(`/channels/${c.kind}/test`,wallet,'POST',{});if(session.current===wallet.toLowerCase())setMessage('测试提醒已排队，等待后台发送；这不代表已送达。');});}}>发送测试提醒</ActionButton><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy||c.state==='unbound'} onClick={()=>{if(!window.confirm('解绑后已有订单仍可处理；若无其他有效渠道，后续新交易需重新绑定。确认解绑？'))return;const wallet=account;clearAlertProof(wallet);void run(async()=>update(wallet,await alertsRequest(`/channels/${c.kind}`,wallet,'DELETE')));}}>解绑</ActionButton></div>)}</div>\n-      <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换邮箱</h3><input aria-label=\"提醒邮箱\" className=\"nst-input\" value={email} onChange={e=>setEmail(e.target.value)} type=\"email\" placeholder=\"邮箱地址\" disabled={!policy?.emailReady||busy}/><ActionButton size=\"sm\" disabled={busy||!policy?.emailReady||!email} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/email/start',wallet,'POST',{email});if(session.current===wallet.toLowerCase()){setChallenge(response.id);setMessage(response.deliveryState==='unknown'?'验证码发送结果未确认；如已收到仍可输入验证，10 分钟有效。请勿连续重发。':'邮件服务已接受验证码请求，10 分钟有效；请检查邮箱，这不保证进入收件箱。');}});}}>发送验证码</ActionButton>{!policy?.emailReady&&<p className=\"text-xs text-muted-foreground\">邮件发信服务未配置。</p>}{challenge&&<div className=\"flex gap-2\"><input aria-label=\"邮箱验证码\" className=\"nst-input min-w-0\" value={code} onChange={e=>setCode(e.target.value)} inputMode=\"numeric\" maxLength={6} placeholder=\"六位验证码\"/><ActionButton disabled={busy||code.length!==6} onClick={()=>{const wallet=account;void run(async()=>{const next=await alertsRequest<AlertStatus>('/channels/email/verify',wallet,'POST',{id:challenge,code});update(wallet,next);if(session.current===wallet.toLowerCase()){setCode('');setEmail('');setChallenge('');}});}}>验证</ActionButton></div>}</div>\n+      <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换邮箱</h3><input aria-label=\"提醒邮箱\" className=\"nst-input\" value={email} onChange={e=>setEmail(e.target.value)} type=\"email\" placeholder=\"邮箱地址\" disabled={!policy?.emailReady||busy}/><ActionButton size=\"sm\" disabled={busy||!policy?.emailReady||!email||emailCooldown.remaining>0} onClick={sendEmailCode}>{emailCooldown.remaining>0?`${emailCooldown.remaining} 秒后可重新发送`:challenge?'重新发送验证码':'发送验证码'}</ActionButton>{emailCooldown.remaining>0&&<p className=\"text-xs text-muted-foreground\">重发等待期间仍可输入验证码，验证码 10 分钟内有效。</p>}{!policy?.emailReady&&<p className=\"text-xs text-muted-foreground\">邮件发信服务未配置。</p>}{challenge&&<div className=\"flex gap-2\"><input aria-label=\"邮箱验证码\" className=\"nst-input min-w-0\" value={code} onChange={e=>setCode(e.target.value)} inputMode=\"numeric\" maxLength={6} placeholder=\"六位验证码\"/><ActionButton disabled={busy||code.length!==6} onClick={()=>{const wallet=account;void run(async()=>{const next=await alertsRequest<AlertStatus>('/channels/email/verify',wallet,'POST',{id:challenge,code});update(wallet,next);if(session.current===wallet.toLowerCase()){setCode('');setEmail('');setChallenge('');}});}}>验证</ActionButton></div>}</div>\n       <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换 TG</h3><ActionButton size=\"sm\" disabled={busy||!policy?.telegramReady} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/telegram/start',wallet,'POST',{});if(session.current===wallet.toLowerCase()){setTg(response);setTgPending(null);}});}}>生成官方机器人绑定链接</ActionButton>{!policy?.telegramReady&&<p className=\"text-xs text-muted-foreground\">官方机器人未配置。</p>}{tg&&<><a className=\"block break-all text-primary underline\" href={tg.url} target=\"_blank\" rel=\"noreferrer\">打开 @{policy?.botUsername}，点击 Start 完成私聊确认</a><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{const pending=await alertsRequest(`/channels/telegram/${tg.id}`,wallet);if(session.current===wallet.toLowerCase())setTgPending(pending);});}}>我已打开机器人，检查绑定账号</ActionButton>{tgPending?.received&&<div className=\"space-y-2\"><p>请核对 TG 账号：{tgPending.masked}。确认这就是你的账号后再绑定。</p><ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{update(wallet,await alertsRequest('/channels/telegram/confirm',wallet,'POST',{id:tg.id}));if(session.current===wallet.toLowerCase())setTg(null);});}}>确认绑定此 TG 账号</ActionButton></div>}{tgPending&&!tgPending.received&&<p className=\"text-xs\">尚未收到机器人私聊确认，请在 TG 中点击 Start。</p>}</>}</div>\n       <ActionButton size=\"sm\" variant=\"ghost\" disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{const result=await alertsRequest('/deliveries',wallet);if(session.current===wallet.toLowerCase())setRecords(result.records);});}}>查看最近发送记录</ActionButton>\n       {records.map(r=><p key={r.id} className=\"break-all text-xs\">{r.state==='sent'?'发送已确认':r.state==='unknown'?'结果未确认':r.state==='failed'?'发送失败':r.state==='cancelled'?'待办已停止':'排队或处理中'} · {r.errorCode||'无错误记录'}</p>)}\n",
+      "stderr": "",
+      "exitStatus": 1,
+      "expected": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-20261025\\empty-file",
+        "F:\\Unstandardized_Products\\NST\\test\\email-resend-cooldown.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-20261025\\\\empty-file\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\test\\\\email-resend-cooldown.test.cjs\"\nindex e69de29b..1803e647 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-20261025\\\\empty-file\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\test\\\\email-resend-cooldown.test.cjs\"\n@@ -0,0 +1,24 @@\n+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');\n+const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript');\n+const file=path.resolve('frontend/src/components/TradeAlerts.tsx');\n+const wallet='0x'+'1'.repeat(40),other='0x'+'2'.repeat(40);\n+function harness({storageBroken=false,sendError=null}={}){\n+  let now=1_000_000,cursor=0,dirty=false,subject,slots=[],pending=[],timers=new Set(),storageListeners=new Set(),store=new Map(),currentWallet=wallet;\n+  const original={window:global.window,localStorage:global.localStorage,now:Date.now};\n+  Date.now=()=>now;\n+  global.localStorage={getItem:k=>{if(storageBroken)throw Error('blocked');return store.get(k)||null;},setItem:(k,v)=>{if(storageBroken)throw Error('blocked');store.set(k,v);}};\n+  global.window={setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn),addEventListener:(name,fn)=>{if(name==='storage')storageListeners.add(fn);},removeEventListener:(name,fn)=>storageListeners.delete(fn)};\n+  const react={useRef:value=>{const i=cursor++;return slots[i]??(slots[i]={current:value});},useState:init=>{const i=cursor++;if(!(i in slots))slots[i]=typeof init==='function'?init():init;return[slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;dirty=true;}];},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((d,j)=>d!==old.deps[j])){slots[i]={deps};pending.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};\n+  let sends=0;const ActionButton=()=>null;\n+  const api={alertsRequest:async route=>{if(route==='/policy')return{ready:true,emailReady:true,telegramReady:true,workerHealthy:true,required:false};if(route==='/channels/email/start'){sends++;if(sendError)throw sendError;return{id:'challenge-'+sends,deliveryState:'sent'};}throw Error(route);},readAlertStatus:async()=>({ready:false,channels:[]}),saveAlertStatus:()=>{}};\n+  const source=fs.readFileSync(file,'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;\n+  const m={exports:{}};new Function('require','module','exports',compiled)(name=>name==='react'?react:name==='../context/WalletContext'?{useWalletContext:()=>({account:currentWallet,provider:{}})}:name==='../services/tradeAlerts'?api:name==='./UI'?{ActionButton}:req(name),m,m.exports);\n+  function render(fn=subject){subject=fn;let value,turns=0;do{dirty=false;cursor=0;value=subject();const work=pending;pending=[];work.forEach(fn=>fn());assert.ok(++turns<20);}while(dirty);return value;}\n+  return{ui:m.exports,ActionButton,render,advance:ms=>{now+=ms;[...timers].forEach(fn=>fn());},setWallet:value=>{currentWallet=value;},store,get now(){return now;},get sends(){return sends;},get timers(){return timers.size;},async flush(){await new Promise(resolve=>setImmediate(resolve));},resetHooks(){for(const s of slots)s?.cleanup?.();slots=[];},close(){for(const s of slots)s?.cleanup?.();global.window=original.window;global.localStorage=original.localStorage;Date.now=original.now;}};\n+}\n+function nodes(element,predicate,found=[]){if(!element||typeof element!=='object')return found;if(predicate(element))found.push(element);for(const child of[element.props?.children].flat(Infinity))nodes(child,predicate,found);return found;}\n+test('cooldown counts 60 to 59 to 1 then 0 using elapsed time, not timer tick count',()=>{const h=harness();try{let r=h.render(()=>h.ui.useEmailResendCooldown(wallet));assert.equal(r.remaining,0);r.start();r=h.render();assert.equal(r.remaining,60);h.advance(1001);assert.equal(h.render().remaining,59);h.advance(58_000);assert.equal(h.render().remaining,1);h.advance(20_000);assert.equal(h.render().remaining,0);}finally{h.close();}});\n+test('same wallet retains cooldown after remount and casing changes; different wallet is isolated',()=>{const h=harness();try{let account=wallet;h.render(()=>h.ui.useEmailResendCooldown(account)).start();h.advance(12_000);h.resetHooks();assert.equal(h.render().remaining,48);account=other;assert.equal(h.render().remaining,0);h.render().start();account=wallet.toUpperCase();assert.equal(h.render().remaining,48);h.advance(48_000);assert.equal(h.render().remaining,0);}finally{h.close();}});\n+test('storage restrictions keep the live countdown and unmount clears timers',()=>{const h=harness({storageBroken:true});try{h.render(()=>h.ui.useEmailResendCooldown(wallet)).start();h.advance(15_000);assert.equal(h.render().remaining,45);assert.equal(h.timers,1);h.resetHooks();assert.equal(h.timers,0);}finally{h.close();}});\n+test('send button is disabled during wait, does not resend, and becomes resend after deadline',async()=>{const h=harness();try{let tree=h.render(()=>h.ui.TradeAlertSettings({}));await h.flush();tree=h.render();nodes(tree,n=>n.type==='input'&&n.props['aria-label']==='提醒邮箱')[0].props.onChange({target:{value:'test@example.test'}});tree=h.render();let button=nodes(tree,n=>n.type===h.ActionButton&&n.props.children==='发送验证码')[0];assert.equal(button.props.disabled,false);button.props.onClick();await h.flush();tree=h.render();button=nodes(tree,n=>n.type===h.ActionButton&&String(n.props.children).includes('秒后可重新发送'))[0];assert.equal(button.props.children,'60 秒后可重新发送');assert.equal(button.props.disabled,true);button.props.onClick();await h.flush();assert.equal(h.sends,1);assert.ok(nodes(tree,n=>n.type==='input'&&n.props['aria-label']==='邮箱验证码').length);h.advance(60_000);tree=h.render();button=nodes(tree,n=>n.type===h.ActionButton&&n.props.children==='重新发送验证码')[0];assert.equal(button.props.disabled,false);button.props.onClick();await h.flush();assert.equal(h.sends,2);}finally{h.close();}});\n+for(const [label,error] of [['rate limited',Object.assign(Error('RATE_LIMITED'),{status:429})],['response lost',Error('timeout')]])test(`${label} also starts wait instead of allowing immediate duplicate send`,async()=>{const h=harness({sendError:error});try{h.render(()=>h.ui.TradeAlertSettings({}));await h.flush();let tree=h.render();nodes(tree,n=>n.type==='input'&&n.props['aria-label']==='提醒邮箱')[0].props.onChange({target:{value:'test@example.test'}});tree=h.render();nodes(tree,n=>n.type===h.ActionButton&&n.props.children==='发送验证码')[0].props.onClick();await h.flush();tree=h.render();const b=nodes(tree,n=>n.type===h.ActionButton&&n.props.children==='60 秒后可重新发送')[0];assert.equal(b.props.disabled,true);assert.equal(h.sends,1);}finally{h.close();}});\n",
+      "stderr": "",
+      "exitStatus": 1,
+      "expected": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031"
+      },
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031"
+      },
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\frontend-email-resend.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\archive-check"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    }
+  ],
+  "http": [
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/index-CqtrrLDC.js",
+      "status": 200,
+      "sha256": "997b89557dd9830d54349297f4fbe149b0d4ecdb7bab9b798c13918016a5a557"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/index-DoLr-B-H.css",
+      "status": 200,
+      "sha256": "40710fb1f918f0ec27c79341df97b513a5de8eea265bb616dd78ab015279651e"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCaretDown-ddSjwcwm.js",
+      "status": 200,
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCheckCircle-C_i-3asS.js",
+      "status": 200,
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCircle-Bl4O7lLB.js",
+      "status": 200,
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhXCircle-DhIu27cf.js",
+      "status": 200,
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/property-CnFDNXw5.js",
+      "status": 200,
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/index.html",
+      "status": 200,
+      "sha256": "f1325f871d86641f37f7756b890af726784e07738517ac7a23964da3b8cbf8c5"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/vite.svg",
+      "status": 200,
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "evidence": {
+    "build": {
+      "commands": [
+        {
+          "command": [
+            "E:\\nodejs\\node.exe",
+            "--test",
+            "test/email-resend-cooldown.test.cjs",
+            "test/trade-alerts-ui.test.cjs"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "✔ cooldown counts 60 to 59 to 1 then 0 using elapsed time, not timer tick count (155.1629ms)\n✔ same wallet retains cooldown after remount and casing changes; different wallet is isolated (56.3866ms)\n✔ storage restrictions keep the live countdown and unmount clears timers (59.1505ms)\n✔ send button is disabled during wait, does not resend, and becomes resend after deadline (63.9953ms)\n✔ rate limited also starts wait instead of allowing immediate duplicate send (55.1081ms)\n✔ response lost also starts wait instead of allowing immediate duplicate send (28.2989ms)\n✔ disabled rollout never queries service, signs or blocks trading (34.2176ms)\n✔ P-256 proof validates only correct wallet, audience, expiry, chain and untouched signature (24.0496ms)\n✔ missing channel opens binding dialog without touching wallet (2.7576ms)\n✔ temporarily offline service accepts only a valid wallet-scoped five-minute proof (10.0491ms)\n✔ explicit unbound status clears proof; no offline fallback for a known invalid binding (0.8593ms)\n✔ status refresh does not emit a recursive changed event (0.6228ms)\n✔ real createBuyerRFQ callback checks reminders before signer/contracts or token approval (78.6346ms)\n✔ real createSellerOrder callback checks reminders before signer/contracts or token approval (39.7352ms)\n✔ real submitQuote callback checks reminders before signer/contracts or token approval (29.166ms)\n✔ real acceptSellerOrder callback checks reminders before signer/contracts or token approval (27.2783ms)\n✔ existing order confirmations, margin, exercise, cancellation and settlement remain ungated (18.1202ms)\n✔ binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft (1.7842ms)\n✔ alert links focus related order and network but never invoke a wallet action (1.8054ms)\n✔ profile settings and order status explain verification, failure, read status and existing-order access (49.8686ms)\n✔ compatibility quote replacement checks binding before cancelling the old quote and preserves its draft (1.0576ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 863.8057\n",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 977
+        },
+        {
+          "command": [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            "npm.cmd run build"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\baseline\\frontend",
+          "inputs": {
+            "VITE_ALERTS_ENABLED": "true",
+            "VITE_NOTIFICATION_API_URL": "/nst-api",
+            "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+          },
+          "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DoLr-B-H.css           101.52 kB │ gzip:  16.47 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CTWb_iC-.js          1,268.15 kB │ gzip: 378.81 kB\n✓ built in 3.86s\n",
+          "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+          "exitStatus": 0,
+          "elapsedMs": 12722
+        },
+        {
+          "command": [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            "npm.cmd run build"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\candidate\\frontend",
+          "inputs": {
+            "VITE_ALERTS_ENABLED": "true",
+            "VITE_NOTIFICATION_API_URL": "/nst-api",
+            "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+          },
+          "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DoLr-B-H.css           101.52 kB │ gzip:  16.47 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CqtrrLDC.js          1,269.50 kB │ gzip: 379.23 kB\n✓ built in 3.15s\n",
+          "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+          "exitStatus": 0,
+          "elapsedMs": 10508
+        },
+        {
+          "command": [
+            "tar.exe",
+            "-xzf",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\frontend-before-resend-20261031.tgz",
+            "-C",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\live-before"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 52
+        },
+        {
+          "command": [
+            "tar.exe",
+            "-czf",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\frontend-email-resend.tgz",
+            "-C",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\candidate\\frontend\\dist",
+            "."
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 51
+        }
+      ],
+      "policyBefore": {
+        "enabled": true,
+        "required": false,
+        "ready": true,
+        "emailReady": true,
+        "telegramReady": true,
+        "botUsername": "NSTTEST1bot",
+        "workerHealthy": false,
+        "publicJwk": {
+          "kty": "EC",
+          "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+          "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+          "crv": "P-256"
+        }
+      }
+    },
+    "inspect-email-resend-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "inspect-email-resend.sh",
+      "scriptSha256": "2efd1b9709dcdfaafd0eed2bfca0e37615089e045c4b3647725c9845c99c5927",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-email-resend.sh",
+      "assets": [],
+      "downloads": [
+        {
+          "file": "frontend-before-resend-20261031.tgz",
+          "sha256": "4e7ae3b4dd84e192e8f7836ba2e8d55f4590886534dd1a02094cffd33f0ab205"
+        }
+      ],
+      "exitStatus": 0,
+      "stdout": "0df1f8f5d8af55aefeb1f2dcdb738a167a82e0a2dfed19679636c4aeaaa4cce3  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+      "stderr": ""
+    },
+    "deploy-email-resend-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 5.906,
+      "script": "deploy-email-resend.sh",
+      "scriptSha256": "a5e8ab7640296ebee3b25f3618d4a9e05e5c8fc2ecc22c95f29bc0171b9d2cad",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-email-resend.sh",
+      "assets": [
+        "frontend-email-resend-20261031.tgz",
+        "frontend-email-resend-20261031.sha256",
+        "email-resend-index-before.sha256"
+      ],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nassets/index-CqtrrLDC.js: OK\nassets/index-DoLr-B-H.css: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nEMAIL_RESEND_DEPLOYED backend and binding policy unchanged\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    "rollback-email-resend-rehearsal.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "rollback-email-resend.sh",
+      "scriptSha256": "8f977e60fe37fc8f6c69d9f6fbe5f1d17d0e093bbc8d7574d3026f41af5c7a0c",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-email-resend.sh --apply",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nindex.html: OK\nEMAIL_RESEND_ROLLED_BACK frontend only\n",
+      "stderr": ""
+    },
+    "resume-email-resend-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.843,
+      "script": "resume-email-resend.sh",
+      "scriptSha256": "3e8063f2697ae79abffd517486abb47820bf9f1a5a03d8836ab9786011e915b7",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-resume-email-resend.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nindex.html: OK\nEMAIL_RESEND_RESUMED frontend only\n",
+      "stderr": ""
+    }
+  },
+  "policyAfter": {
+    "enabled": true,
+    "required": false,
+    "ready": true,
+    "emailReady": true,
+    "telegramReady": true,
+    "botUsername": "NSTTEST1bot",
+    "workerHealthy": false,
+    "publicJwk": {
+      "kty": "EC",
+      "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+      "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+      "crv": "P-256"
+    }
+  },
+  "policyBefore": {
+    "enabled": true,
+    "required": false,
+    "ready": true,
+    "emailReady": true,
+    "telegramReady": true,
+    "botUsername": "NSTTEST1bot",
+    "workerHealthy": false,
+    "publicJwk": {
+      "kty": "EC",
+      "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+      "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+      "crv": "P-256"
+    }
+  },
+  "files": [
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": "4febee3bcab57e2f7d4f4b1740d5349d5b88535088364ea507c2329c1d6eb1e1",
+      "after": "9a410a88b954398fe39a7c94713bb4dadc19a31a2ad775d9e132dc08f6f8d799"
+    },
+    {
+      "file": "test/email-resend-cooldown.test.cjs",
+      "before": null,
+      "after": "cf84b10b748cc284a0a54cc20dad8846f05af9e57dbc431746ab1fa810bdffa3"
+    }
+  ],
+  "result": "PASS",
+  "tests": 21,
+  "archiveSha256": "a34b03572de2eef53c9bda62f9c390967af7aa516cd57d5766520cad43e12bdc",
+  "rollbacksRehearsed": true,
+  "limitation": "Initial worker health probe reported false; deployment probe reported true without a backend restart. No live email was sent by this change verification.",
+  "roles": {
+    "modified": "frontend-email-resend.tgz",
+    "patch": "change.patch",
+    "verification": "verification.json",
+    "rollback": "rollback.bat"
+  }
+}

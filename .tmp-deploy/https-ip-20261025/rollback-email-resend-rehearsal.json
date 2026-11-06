@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "rollback-email-resend.sh",
+  "scriptSha256": "8f977e60fe37fc8f6c69d9f6fbe5f1d17d0e093bbc8d7574d3026f41af5c7a0c",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-email-resend.sh --apply",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nEMAIL_RESEND_ROLLED_BACK frontend only\n",
+  "stderr": ""
+}

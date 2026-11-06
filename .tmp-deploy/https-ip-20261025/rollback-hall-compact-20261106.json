@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "rollback-hall-compact-20261106.sh",
+  "scriptSha256": "3450c65d11741c2341a90f322d46d36ca27f986cd2375aa57cf5143e4f16a9d5",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-hall-compact-20261106.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BCVkf_-W.js: OK\nassets/index-DPXKbyEa.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BvL3kC7E.js: OK\nassets/index-Dfd88cvj.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nHALL_COMPACT_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

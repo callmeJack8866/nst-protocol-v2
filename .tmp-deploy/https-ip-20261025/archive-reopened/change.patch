@@ -1,0 +1,71 @@
+diff --git a/etc/nginx/sites-enabled/feedengine b/etc/nginx/sites-enabled/feedengine
+--- a/etc/nginx/sites-enabled/feedengine
++++ b/etc/nginx/sites-enabled/feedengine
+@@ -1,9 +1,18 @@
+ server {
+     listen 80 default_server;
+     listen [::]:80 default_server;
++    listen 443 ssl default_server;
+     server_name 165.154.40.91 _;
++    ssl_certificate /etc/nst-ip-acme/production/live/nst-public-ip/fullchain.pem;
++    ssl_certificate_key /etc/nst-ip-acme/production/live/nst-public-ip/privkey.pem;
++    ssl_protocols TLSv1.2 TLSv1.3;
+     root /opt/feedengine/app/feed-engine/dist;
+     index index.html;
++    location ^~ /.well-known/acme-challenge/ {
++        root /var/lib/nst-ip-acme/www;
++        default_type text/plain;
++        try_files $uri =404;
++    }
+     location = /health { proxy_pass http://127.0.0.1:3001/health; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+     location /api/ { proxy_pass http://127.0.0.1:3001/api/; proxy_http_version 1.1; proxy_connect_timeout 10s; proxy_send_timeout 240s; proxy_read_timeout 240s; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+     location /socket.io/ { proxy_pass http://127.0.0.1:3001/socket.io/; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
+@@ -13,6 +22,8 @@ server {
+     location = /nst/index.html {
+         alias /opt/nst/app/frontend/index.html;
+         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
++        # Upgrade the existing bundle's same-IP http API references without publishing new frontend code.
++        add_header Content-Security-Policy "upgrade-insecure-requests" always;
+     }
+     location /nst/ {
+         alias /opt/nst/app/frontend/;
+diff --git a/etc/systemd/system/nst-ip-cert-renew.service b/etc/systemd/system/nst-ip-cert-renew.service
+new file mode 100644
+--- /dev/null
++++ b/etc/systemd/system/nst-ip-cert-renew.service
+@@ -0,0 +1,10 @@
++[Unit]
++Description=Renew NST public IP TLS certificate only
++Wants=network-online.target
++After=network-online.target nginx.service
++
++[Service]
++Type=oneshot
++UMask=0077
++ExecStart=/opt/nst-ip-acme/venv/bin/certbot renew --quiet --no-random-sleep-on-renew --cert-name nst-public-ip --config-dir /etc/nst-ip-acme/production --work-dir /var/lib/nst-ip-acme/work --logs-dir /var/log/nst-ip-acme/production --deploy-hook /opt/nst-ip-acme/reload-nginx.sh
++TimeoutStartSec=240
+diff --git a/etc/systemd/system/nst-ip-cert-renew.timer b/etc/systemd/system/nst-ip-cert-renew.timer
+new file mode 100644
+--- /dev/null
++++ b/etc/systemd/system/nst-ip-cert-renew.timer
+@@ -0,0 +1,11 @@
++[Unit]
++Description=Check NST short-lived IP TLS certificate twice daily
++
++[Timer]
++OnCalendar=*-*-* 00,12:00:00 UTC
++RandomizedDelaySec=30m
++Persistent=true
++Unit=nst-ip-cert-renew.service
++
++[Install]
++WantedBy=timers.target
+diff --git a/opt/nst-ip-acme/reload-nginx.sh b/opt/nst-ip-acme/reload-nginx.sh
+new file mode 100644
+--- /dev/null
++++ b/opt/nst-ip-acme/reload-nginx.sh
+@@ -0,0 +1,4 @@
++#!/bin/bash
++set -euo pipefail
++/usr/sbin/nginx -t
++/usr/bin/systemctl reload nginx

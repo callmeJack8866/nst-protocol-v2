@@ -1,0 +1,6 @@
+{
+  "action": "OTP_SUBJECT_ACCEPTANCE",
+  "subject": "NST 邮箱绑定验证码",
+  "smtpState": "sent",
+  "oneDispatch": true
+}

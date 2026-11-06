@@ -1,0 +1,20 @@
+{
+  "id": "TG-SERVER-20261025130508",
+  "required": false,
+  "smtp": "authenticated_from_server",
+  "telegram": {
+    "delivery": "not_attempted",
+    "recipientConfirmed": false,
+    "identityVerified": true,
+    "username": "NSTTEST1bot",
+    "webhookAbsent": true,
+    "availablePrivateStarts": 0,
+    "stage": "getUpdates",
+    "errorType": "ValueError",
+    "errorCode": "START_OR_CHAT_CONFIRMATION_REQUIRED"
+  },
+  "finishedAt": "2026-10-25T13:05:21.940810+00:00",
+  "exitStatus": 1,
+  "sshConnectSeconds": 1.656,
+  "secretsPersistedOnServer": false
+}

@@ -1,0 +1,30 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "export.sh",
+  "scriptSha256": "c3894143fbac91c8d78792a75fb477427b00362e28502a9a64b8f94786af2aa4",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-export.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "feedengine.original",
+      "sha256": "51b69ba47d7fd641fd15da2fd8991b2dc57e9172dcafec6a18f05690cc2ba946"
+    },
+    {
+      "file": "feedengine.live",
+      "sha256": "5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac"
+    },
+    {
+      "file": "public-fullchain.pem",
+      "sha256": "f77ad48925184797ed96f5bd90bada289f115d0a6d98e7d5b39045b33776f8b5"
+    },
+    {
+      "file": "frontend-baseline.sha256",
+      "sha256": "6ad098eb0b0de9142757d110df900f3dd93ad93ef41a1cc0b87f087ec0738a80"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac  /etc/nginx/sites-enabled/feedengine\n2541fef98219a0d8b195a2410c958100c9097e07b269c76f5acb931731c688ca  /etc/systemd/system/nst-ip-cert-renew.service\n4a76e16a40ab514db152461e84398c4de1529725a489362b42144f6c1fc41722  /etc/systemd/system/nst-ip-cert-renew.timer\nc3aebef20a86c2ffa2708af3a139f43692890ea8136626832faad976090b7129  /opt/nst-ip-acme/reload-nginx.sh\nnotBefore=Oct 25 11:38:01 2026 GMT\nnotAfter=Nov  1 03:38:00 2026 GMT\nX509v3 Subject Alternative Name: critical\n    IP Address:165.154.40.91\nPUBLIC_ARTIFACTS_EXPORTED no private keys\n",
+  "stderr": ""
+}

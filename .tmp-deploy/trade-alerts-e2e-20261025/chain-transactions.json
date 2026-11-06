@@ -1,0 +1,61 @@
+{
+  "chainId": 97,
+  "testWallet": "0xFd6D2ee40c52880BA6f23423e39cea5011a46A5A",
+  "orderId": 232,
+  "creationFeeUSDT": "1.0",
+  "lockedReserveUSDT": "0.55",
+  "refundObservedUSDT": "0.55",
+  "transactions": {
+    "fund-native": {
+      "hash": "0x1a702f00c7781fd81214d8e2348c2ee97c6d69e2c3d47aaab349fff9ce490ea3",
+      "state": "confirmed",
+      "blockNumber": 138859455,
+      "gasUsed": "21000",
+      "gasPrice": "100000000"
+    },
+    "fund-token": {
+      "hash": "0x687ebfeb8a40fa45f200b04c38470b4a3d2fd1ba622e8a42dfd706b86ac31070",
+      "state": "confirmed",
+      "blockNumber": 138859462,
+      "gasUsed": "51309",
+      "gasPrice": "100000000"
+    },
+    "approve-exact": {
+      "hash": "0x750ad49984e10a8116c35ec3bf747bdb355e001c122bd41055c4f15bf87a2ff8",
+      "state": "confirmed",
+      "blockNumber": 138860085,
+      "gasUsed": "45981",
+      "gasPrice": "100000000"
+    },
+    "create-rfq": {
+      "hash": "0x74e0a9b6b56b61f5dfc1b9b78fa695cf25defa26fb9fd6306db50417a26f6a7a",
+      "state": "confirmed",
+      "blockNumber": 138860095,
+      "gasUsed": "842592",
+      "gasPrice": "100000000"
+    },
+    "cancel-rfq": {
+      "hash": "0x1d00324f5932e25361b912c912e8315f0af51f53ce685e4409c89ce0fc9d4112",
+      "state": "confirmed",
+      "blockNumber": 138860320,
+      "gasUsed": "282743",
+      "gasPrice": "100000000"
+    },
+    "return-token": {
+      "hash": "0x973a2cbec3d1f8004b43cdcd69ec460aaf9ec4fc3e6611f25fc4cfb3572bb9bd",
+      "state": "confirmed",
+      "blockNumber": 138861144,
+      "gasUsed": "29409",
+      "gasPrice": "100000000"
+    },
+    "return-native": {
+      "hash": "0x8bdc9443f3722d66449647e3685852ddf3d3f7eb9bdb9245bbc051344760f3f1",
+      "state": "confirmed",
+      "blockNumber": 138861161,
+      "gasUsed": "21000",
+      "gasPrice": "100000000"
+    }
+  },
+  "finalTokenBalance": "0",
+  "finalNativeBalance": "0"
+}

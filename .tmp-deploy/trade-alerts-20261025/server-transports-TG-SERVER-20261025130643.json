@@ -1,0 +1,19 @@
+{
+  "id": "TG-SERVER-20261025130643",
+  "required": false,
+  "smtp": "authenticated_from_server",
+  "telegram": {
+    "delivery": "sent",
+    "recipientConfirmed": false,
+    "identityVerified": true,
+    "username": "NSTTEST1bot",
+    "webhookAbsent": true,
+    "availablePrivateStarts": 1,
+    "recipientMask": "@No***",
+    "providerId": "2"
+  },
+  "finishedAt": "2026-10-25T13:06:49.207548+00:00",
+  "exitStatus": 0,
+  "sshConnectSeconds": 0.531,
+  "secretsPersistedOnServer": false
+}

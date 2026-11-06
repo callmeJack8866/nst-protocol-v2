@@ -1,0 +1,24 @@
+{
+  "manifest": [
+    {
+      "file": "etc/nginx/sites-enabled/feedengine",
+      "before": "51b69ba47d7fd641fd15da2fd8991b2dc57e9172dcafec6a18f05690cc2ba946",
+      "after": "5a8afecd3b59e943687eb37f5fe4eb0306e4e43cc21ad9c1d2dc80b751d61aac"
+    },
+    {
+      "file": "etc/systemd/system/nst-ip-cert-renew.service",
+      "before": null,
+      "after": "2541fef98219a0d8b195a2410c958100c9097e07b269c76f5acb931731c688ca"
+    },
+    {
+      "file": "etc/systemd/system/nst-ip-cert-renew.timer",
+      "before": null,
+      "after": "4a76e16a40ab514db152461e84398c4de1529725a489362b42144f6c1fc41722"
+    },
+    {
+      "file": "opt/nst-ip-acme/reload-nginx.sh",
+      "before": null,
+      "after": "c3aebef20a86c2ffa2708af3a139f43692890ea8136626832faad976090b7129"
+    }
+  ]
+}

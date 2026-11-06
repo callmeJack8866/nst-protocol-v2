@@ -1,0 +1,22 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.64,
+  "script": "apply-alert-split-rpc.sh",
+  "scriptSha256": "9cc9b9ce2e345f53b4fad4e58ba4b1ee45c3fcbc9f606c7f5e22760b0e4ab3f8",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-apply-alert-split-rpc.sh",
+  "assets": [
+    "config.ts",
+    "config.js",
+    "chain.ts",
+    "chain.js",
+    "worker.ts",
+    "worker.js",
+    "api.ts",
+    "api.js"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"logRpc\":\"bsc-testnet.drpc.org\",\"stateRpc\":\"bsc-testnet-dataseed.bnbchain.org\",\"required\":false}\nactive\nactive\n",
+  "stderr": ""
+}

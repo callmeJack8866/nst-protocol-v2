@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "prepare-alerts-reliability.sh",
+  "scriptSha256": "ac21a7aef4b21d3f5817706a740b3f2e5857b025a14e69c6cfa0df56328b8131",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-prepare-alerts-reliability.sh",
+  "assets": [
+    "alerts-reliability-service.tgz",
+    "alerts-reliability-service.sha256",
+    "alerts-reliability-service-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 1,
+  "stdout": "src/worker.ts: OK\nsrc/bindings.ts: OK\nsrc/transports.ts: OK\nsrc/chain.ts: OK\nsrc/config.ts: OK\nsrc/api.ts: OK\n.env.example: OK\ndist/api.js: OK\ndist/bindings.js: OK\ndist/chain.js: OK\ndist/config.js: OK\ndist/crypto.js: OK\ndist/domain.js: OK\ndist/generated/abi.json: OK\ndist/jobs.js: OK\ndist/store.js: OK\ndist/transports.js: OK\ndist/worker.js: OK\npackage-lock.json: OK\npackage.json: OK\nprisma/migrations/202610250001_init/migration.sql: OK\nprisma/migrations/migration_lock.toml: OK\nprisma/schema.prisma: OK\nREADME.md: OK\nscripts/backup.cjs: OK\nscripts/generate-keys.cjs: OK\nscripts/sync-abi.cjs: OK\nsrc/api.ts: OK\nsrc/bindings.ts: OK\nsrc/chain.ts: OK\nsrc/config.ts: OK\nsrc/crypto.ts: OK\nsrc/domain.ts: OK\nsrc/generated/abi.json: OK\nsrc/jobs.ts: OK\nsrc/store.ts: OK\nsrc/transports.ts: OK\nsrc/worker.ts: OK\ntest/api.test.cjs: OK\ntest/indexer.test.cjs: OK\ntest/service.test.cjs: OK\ntest/transports.test.cjs: OK\ntest/worker.test.cjs: OK\ntsconfig.json: OK\n{\"preflight\":0,\"scannedTo\":139104494,\"finalizedBlock\":139940033,\"behind\":true,\"lag\":835539}\n{\"preflight\":1,\"scannedTo\":139154494,\"finalizedBlock\":139940052,\"behind\":true,\"lag\":785558}\n{\"preflight\":2,\"scannedTo\":139204494,\"finalizedBlock\":139940068,\"behind\":true,\"lag\":735574}\n{\"preflight\":3,\"scannedTo\":139254494,\"finalizedBlock\":139940072,\"behind\":true,\"lag\":685578}\n{\"preflight\":4,\"scannedTo\":139304494,\"finalizedBlock\":139940075,\"behind\":true,\"lag\":635581}\n{\"service\":\"nst-alerts-worker\",\"stage\":\"preflight\",\"code\":\"SERVER_ERROR\"}\n",
+  "stderr": "RELIABILITY_PREFLIGHT_FAILED\n"
+}

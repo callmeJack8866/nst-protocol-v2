@@ -1,0 +1,34 @@
+{
+  "wide": [
+    {
+      "columns": "184.945px 172.617px 246.594px 217.828px",
+      "height": 133,
+      "overflow": false,
+      "width": 854
+    },
+    {
+      "columns": "184.945px 172.617px 246.594px 217.828px",
+      "height": 133,
+      "overflow": false,
+      "width": 854
+    }
+  ],
+  "narrow": [
+    {
+      "columns": "176px 176px",
+      "height": 258,
+      "overflow": false,
+      "width": 384
+    },
+    {
+      "columns": "176px 176px",
+      "height": 221,
+      "overflow": false,
+      "width": 384
+    }
+  ],
+  "buyerNotice": "买方详情已触发",
+  "sellerNotice": "卖方选择成交已触发（预览）",
+  "ownQuoteEnabled": false,
+  "errors": []
+}

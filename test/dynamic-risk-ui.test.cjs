@@ -33,7 +33,7 @@ const seller = { ...decodedSeller, riskStatus: 'margin_call', currentMarginRateB
 const read = { buyer, seller, orderKey: utils.getHoldingRiskReadKey(order), blockNumber: 134626896 };
 const source = fs.readFileSync(sourcePath, 'utf8');
 const ast = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const names = ['toNumber', 'formatMoney', 'formatUsdtAmount', 'getOrderSide', 'getRiskAdjustedMarginAmount', 'getHoldingRiskStatus', 'getRiskStatusText', 'buildHoldingSideSnapshot', 'buildHoldingSnapshot', 'SnapshotLine', 'MarginRiskScale', 'HoldingMarginColumn', 'MarginCallProgress', 'HoldingOrderPanels'];
+const names = ['toNumber', 'formatMoney', 'formatUsdtAmount', 'getOrderSide', 'getRiskAdjustedMarginAmount', 'getHoldingRiskStatus', 'getRiskStatusText', 'buildHoldingSideSnapshot', 'buildHoldingSnapshot', 'SnapshotLine', 'MarginRiskScale', 'HoldingMarginColumn', 'MarginOverviewAlert', 'MarginCallProgress', 'HoldingOrderPanels'];
 const code = names.map(name => {
   const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
   assert.ok(node, `Actual source function ${name}`); return node.getText(ast);
@@ -63,9 +63,9 @@ function build(viewer, data = read, current = order) {
   const floating = pnl.calculatePositionPnl({ side: viewer, notionalAmount: 100, strikePrice: 6.8, marketPrice: 7.21, direction: 0, premiumAmount: 0 }).floating;
   return components.buildHoldingSnapshot(current, current[viewer], 4, { floating, net: floating, verified: true }, [], [], [], data, 0, 600, 1791033600);
 }
-function html(snapshot, current = order) {
+function html(snapshot, current = order, Panel = components.HoldingOrderPanels) {
   const noop = () => {};
-  return renderToStaticMarkup(React.createElement(components.HoldingOrderPanels, { order: current, snapshot, feedRecords: [], feeRecords: [], currentTime: 1791033600,
+  return renderToStaticMarkup(React.createElement(Panel, { order: current, snapshot, feedRecords: [], feeRecords: [], currentTime: 1791033600,
     busy: false, dynamicFeedPending: false, onInitialFeed: noop, onDynamicFeed: noop, onOpenMargin: noop, onRetryRisk: noop,
     onBuyerReasonChange: noop, onSellerReasonChange: noop, onExercise: noop, onSellerExerciseRequest: noop, onSellerExerciseFeed: noop, onTimeoutFinalFeed: noop }));
 }
@@ -109,7 +109,7 @@ for (const viewer of ['buyer', 'seller']) test(`${viewer}: locked 10, risk 3.97%
 });
 test('reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage', () => {
   const failed = build('seller', { error: '链上风险读取失败（BAD_DATA）' });
-  assert.equal(failed.mySide.riskStatus, 'unknown'); assert.equal(failed.canAddMargin, false);
+  assert.equal(failed.mySide.riskStatus, 'unknown'); assert.equal(failed.canAddMargin, true);
   const output = html(failed);
   assert.ok(output.includes('BAD_DATA') && output.includes('重新读取风险') && output.includes('风险状态待核实'));
   assert.ok(!output.includes('已追加') && !output.includes('10.00%') && !output.includes('保证金状态正常'));
@@ -122,15 +122,31 @@ test('successful retry replaces error; 13 USDT pending state does not assert tha
   assert.ok(html(snapshot, updated).includes('6.97%'));
   assert.ok(!html(snapshot, updated).includes('已追加，待动态喂价确认'));
 });
-test('latest #216 price 8.00 risk 0% is liquidation, not a forced margin-call deposit button', () => {
+test('liquidation risk stays visible while LIVE seller deposits remain contract-permitted', () => {
   const updated = { ...order, lastFeedPrice: U(8), marginCallDeadline: 0, marginCallSide: 0 };
   const snapshot = build('seller', { buyer, seller: decodedSeller, orderKey: utils.getHoldingRiskReadKey(updated) }, updated);
-  assert.equal(snapshot.mySide.riskStatus, 'liquidation'); assert.equal(snapshot.canAddMargin, false);
+  assert.equal(snapshot.mySide.riskStatus, 'liquidation'); assert.equal(snapshot.canAddMargin, true);
+});
+for (const viewer of ['buyer', 'seller']) for (const detail of [false, true]) test(`${viewer}: seller liquidation is prominent in ${detail ? 'margin details' : 'order overview'} with original deadline`, () => {
+  const updated = { ...order, lastFeedPrice: U(8), marginCallDeadline: 1791033600 + 43200 };
+  const sellerRisk = { ...decodedSeller, riskStatus: 'liquidation', marginCallDeadline: BigInt(updated.marginCallDeadline) };
+  const snapshot = build(viewer, { buyer, seller: sellerRisk, orderKey: utils.getHoldingRiskReadKey(updated) }, updated);
+  const detailDeps = { ...deps, useState: () => [detail, () => {}] };
+  const Panel = new Function(...Object.keys(detailDeps), `${js};return HoldingOrderPanels;`)(...Object.values(detailDeps));
+  const output = html(snapshot, updated, Panel);
+  assert.match(output, /卖方已触发强平线/);
+  assert.match(output, /role="alert"/);
+  assert.match(output, /border-rose-400\/70/);
+  assert.match(output, /aria-label="卖方剩余补款时间"/);
+  assert.match(output, /12:00:00/);
+  assert.ok(!output.includes('买方已触发强平线'));
+  assert.equal(snapshot.canAddMargin, viewer === 'seller');
 });
 test('read hook records per-order failures, pins order and both readers to one block, and wires retry', () => {
-  assert.ok(source.includes('getOrder(orderId, blockTag)') && source.includes('normalizeRiskSnapshot(buyer, true)'));
-  assert.ok(source.includes('orderKey: getHoldingRiskReadKey(freshOrder)') && source.includes('holdingRiskDataKey'));
-  assert.ok(source.includes('onRetryRisk={refreshOrders}') && source.includes('error: `链上风险读取失败'));
+  const reader = fs.readFileSync('frontend/src/utils/holdingRiskReader.ts', 'utf8');
+  assert.ok(reader.includes('source.order(orderId, blockTag)') && reader.includes('normalizeRiskSnapshot(buyer, true)'));
+  assert.ok(reader.includes('orderKey: getHoldingRiskReadKey(freshOrder)') && source.includes('holdingRiskDataKey'));
+  assert.ok(source.includes('onRetryRisk={() => void retryOrderRisk(orderId)}') && source.includes('error: `链上风险读取失败'));
 });
 if (process.env.RISK_PREVIEW_DIR) {
   const assets = '.tmp-deploy/dynamic-risk-20261003/stage/frontend/dist/assets';

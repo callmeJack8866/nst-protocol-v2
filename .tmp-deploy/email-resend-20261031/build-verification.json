@@ -1,0 +1,102 @@
+{
+  "commands": [
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "--test",
+        "test/email-resend-cooldown.test.cjs",
+        "test/trade-alerts-ui.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "✔ cooldown counts 60 to 59 to 1 then 0 using elapsed time, not timer tick count (155.1629ms)\n✔ same wallet retains cooldown after remount and casing changes; different wallet is isolated (56.3866ms)\n✔ storage restrictions keep the live countdown and unmount clears timers (59.1505ms)\n✔ send button is disabled during wait, does not resend, and becomes resend after deadline (63.9953ms)\n✔ rate limited also starts wait instead of allowing immediate duplicate send (55.1081ms)\n✔ response lost also starts wait instead of allowing immediate duplicate send (28.2989ms)\n✔ disabled rollout never queries service, signs or blocks trading (34.2176ms)\n✔ P-256 proof validates only correct wallet, audience, expiry, chain and untouched signature (24.0496ms)\n✔ missing channel opens binding dialog without touching wallet (2.7576ms)\n✔ temporarily offline service accepts only a valid wallet-scoped five-minute proof (10.0491ms)\n✔ explicit unbound status clears proof; no offline fallback for a known invalid binding (0.8593ms)\n✔ status refresh does not emit a recursive changed event (0.6228ms)\n✔ real createBuyerRFQ callback checks reminders before signer/contracts or token approval (78.6346ms)\n✔ real createSellerOrder callback checks reminders before signer/contracts or token approval (39.7352ms)\n✔ real submitQuote callback checks reminders before signer/contracts or token approval (29.166ms)\n✔ real acceptSellerOrder callback checks reminders before signer/contracts or token approval (27.2783ms)\n✔ existing order confirmations, margin, exercise, cancellation and settlement remain ungated (18.1202ms)\n✔ binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft (1.7842ms)\n✔ alert links focus related order and network but never invoke a wallet action (1.8054ms)\n✔ profile settings and order status explain verification, failure, read status and existing-order access (49.8686ms)\n✔ compatibility quote replacement checks binding before cancelling the old quote and preserves its draft (1.0576ms)\nℹ tests 21\nℹ suites 0\nℹ pass 21\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 863.8057\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 977
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm.cmd run build"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\baseline\\frontend",
+      "inputs": {
+        "VITE_ALERTS_ENABLED": "true",
+        "VITE_NOTIFICATION_API_URL": "/nst-api",
+        "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+      },
+      "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DoLr-B-H.css           101.52 kB │ gzip:  16.47 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CTWb_iC-.js          1,268.15 kB │ gzip: 378.81 kB\n✓ built in 3.86s\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exitStatus": 0,
+      "elapsedMs": 12722
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm.cmd run build"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\candidate\\frontend",
+      "inputs": {
+        "VITE_ALERTS_ENABLED": "true",
+        "VITE_NOTIFICATION_API_URL": "/nst-api",
+        "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+      },
+      "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DoLr-B-H.css           101.52 kB │ gzip:  16.47 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CqtrrLDC.js          1,269.50 kB │ gzip: 379.23 kB\n✓ built in 3.15s\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exitStatus": 0,
+      "elapsedMs": 10508
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\frontend-before-resend-20261031.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\live-before"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 52
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-czf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\frontend-email-resend.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\email-resend-20261031\\candidate\\frontend\\dist",
+        "."
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 51
+    }
+  ],
+  "policyBefore": {
+    "enabled": true,
+    "required": false,
+    "ready": true,
+    "emailReady": true,
+    "telegramReady": true,
+    "botUsername": "NSTTEST1bot",
+    "workerHealthy": false,
+    "publicJwk": {
+      "kty": "EC",
+      "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+      "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+      "crv": "P-256"
+    }
+  }
+}

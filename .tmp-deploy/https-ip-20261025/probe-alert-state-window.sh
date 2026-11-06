@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+cd /opt/nst-alerts/current
+/usr/bin/node --dns-result-order=ipv4first -e 'const c=require("./dist/config").loadConfig();async function rpc(method,params){const r=await fetch(c.chain.stateRpc||c.chain.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(8000)});return{http:r.status,...await r.json()};}(async()=>{const h=(await rpc("eth_blockNumber",[])).result;for(const tag of["latest","0x"+(BigInt(h)-3n).toString(16),"0x846c929"]){const x=await rpc("eth_call",[{to:c.chain.core,data:"0xd09ef241"+"e7".padStart(64,"0")},tag]);console.log(JSON.stringify({block:tag,http:x.http,bytes:x.result?.length,error:x.error?.code,message:x.error?.message?.slice(0,100)}));}})().catch(e=>console.log(JSON.stringify({error:e.code||e.name})))'

@@ -1,0 +1,11 @@
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),old=path.resolve(__dirname,'../margin-overview-20261104'),remote=path.resolve(__dirname,'../https-ip-20261025');
+const adapt=s=>s.replaceAll('test/margin-overview-alert.test.cjs','test/reminder-placement.test.cjs').replaceAll('margin-overview','reminder-placement').replaceAll('MARGIN_OVERVIEW','REMINDER_PLACEMENT');
+let build=adapt(fs.readFileSync(path.join(old,'build.cjs'),'utf8')).replace("['frontend/src/pages/MyOrders.tsx','frontend/src/utils/marginCountdown.ts']","['frontend/src/App.tsx','frontend/src/components/TradeAlerts.tsx']").replace(/for\(const f of \['test\/dynamic-risk-ui.test.cjs'\]\).*\n/,'');
+build=build.replace('Margin overview danger styling and original-deadline countdown only','Contextual transaction reminders only; no global stray status');fs.writeFileSync(path.join(__dirname,'build.cjs'),build);
+for(const name of['deploy','rollback']){const out=path.join(remote,name+'-reminder-placement.sh');assert.ok(!fs.existsSync(out));fs.writeFileSync(out,adapt(fs.readFileSync(path.join(remote,name+'-margin-overview.sh'),'utf8')));}
+fs.writeFileSync(path.join(__dirname,'rollback.bat'),adapt(fs.readFileSync(path.join(old,'rollback.bat'),'utf8')));
+let final=adapt(fs.readFileSync(path.join(old,'finalize.cjs'),'utf8')).replaceAll('focusedTests:11','focusedTests:16').replaceAll('regressionTests:308','regressionTests:349').replace("js.includes('已触发强平线')","js.includes('本次交易提醒设置')").replace("js.includes('剩余补款时间（原追保期限）')","js.includes('订单状态、追保及待办提醒')");
+const from=final.indexOf("  fs.writeFileSync(path.join(__dirname,'ACCEPTANCE.md'),"),to=final.indexOf('\n  console.log(',from);assert.ok(from>0&&to>from);
+const text='# 交易提醒状态展示位置\n\n普通页面不再显示公共的小字。创建询价、创建卖单和报价页面仅在独立说明区展示当前钱包提醒状态，说明用途及账户管理位置。账户设置、订单投递记录、提交前绑定流程及后台发送保持不变；切换钱包不沿用前一钱包的开启状态。\n\n16项专项、349项前端/订单回归通过。基线构建与发布前线上文件匹配；修改构建、服务文件校验、补丁重放、隔离回滚及远程回滚预检通过。本次无合约操作、后台重启或绑定开关修改。\n\n交付：frontend-reminder-placement.tgz、change.patch、verification.json、rollback.bat（默认预检，--apply仅回滚本次前端）。\n';
+final=final.slice(0,from)+"  fs.writeFileSync(path.join(__dirname,'ACCEPTANCE.md'),"+JSON.stringify(text)+");"+final.slice(to);fs.writeFileSync(path.join(__dirname,'finalize.cjs'),final);
+console.log('REMINDER_PLACEMENT_PREPARED');

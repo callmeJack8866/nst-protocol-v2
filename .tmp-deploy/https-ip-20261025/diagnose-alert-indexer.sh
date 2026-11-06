@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+journalctl -u nst-alerts-worker.service -n 8 --no-pager -o cat
+cd /opt/nst-alerts/current
+runuser -u nstalerts -- /usr/bin/node --dns-result-order=ipv4first -e 'const c=require("./dist/config").loadConfig();async function rpc(method,params){const r=await fetch(c.chain.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(8000)}),x=await r.json();console.log(JSON.stringify({method,http:r.status,errorCode:x.error?.code,errorMessage:x.error?.message?.slice(0,130),result:typeof x.result==="string"?x.result.slice(0,50):Array.isArray(x.result)?{length:x.result.length}:undefined}));return x.result;}(async()=>{const n=await rpc("eth_blockNumber",[]);await rpc("eth_getCode",[c.chain.core,"latest"]);if(n)await rpc("eth_getLogs",[{address:c.chain.core,fromBlock:"0x"+(BigInt(n)-2n).toString(16),toBlock:n}]);})().catch(e=>console.log(JSON.stringify({error:e.code||e.name,cause:e.cause?.code})))'

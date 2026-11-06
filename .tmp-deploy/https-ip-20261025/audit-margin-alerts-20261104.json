@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.984,
+  "script": "audit-margin-alerts.sh",
+  "scriptSha256": "aaba8e60c8eba6bf1de6637e866571f546b27739b98e1a1cd73602803668b658",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-audit-margin-alerts.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\nsrc/jobs.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ndist/jobs.js: OK\ntest/margin-reminders.test.cjs: OK\n/etc/nst-alerts/alerts.env: OK\n/opt/nst/app/frontend/index.html: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n{\"oldDeliveriesPreserved\":43,\"order239\":{\"chainRead\":true,\"block\":140745900,\"window\":43200,\"deadline\":1793744180,\"buyerWarningHasTwelveHours\":true,\"buyerDeadlineMatches\":true,\"oldOrderResent\":false},\"bindingRequired\":false,\"noTransactions\":true}\nactive\nactive\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nMARGIN_ALERTS_AUDIT_VERIFIED\n",
+  "stderr": ""
+}

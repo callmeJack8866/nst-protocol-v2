@@ -1,0 +1,198 @@
+{
+  "serviceFiles": [
+    {
+      "file": ".env.example",
+      "sha256": "593c14d5ab4aa7601b206d76c6d9c1527b7b448bf9ade537bebbff5fb38a991f"
+    },
+    {
+      "file": "dist/api.js",
+      "sha256": "255502a33f30a4c029ec168b15be8024791a50632b36a27bdad3d7d23b28c603"
+    },
+    {
+      "file": "dist/bindings.js",
+      "sha256": "67f170ad00600bec420066c4eb23a615383fad64ce9f671a6874def3da2d2101"
+    },
+    {
+      "file": "dist/chain.js",
+      "sha256": "dc64d08bff5da7ca35e36bc3929d48a0b5a9b04d5a488f775ec154c3bcbb0a70"
+    },
+    {
+      "file": "dist/config.js",
+      "sha256": "c23a810b33103631d3fe8e3ac350de4dba50ee870ccbe8e38934edaf45abcb35"
+    },
+    {
+      "file": "dist/crypto.js",
+      "sha256": "67410b1d722e307eb2b0158a805eed640def8704e4b57c88bddfdfbd13d8eb8f"
+    },
+    {
+      "file": "dist/domain.js",
+      "sha256": "5ccc4aa03e2c8382e358b617884926679e171d5625667becf73aa90e3e54f141"
+    },
+    {
+      "file": "dist/generated/abi.json",
+      "sha256": "676787f817bcbe8852d658b02b2a05908d2a67ea31a95c0a4456f3c45c5ea8d1"
+    },
+    {
+      "file": "dist/jobs.js",
+      "sha256": "893ce19c953cbebc08fca62fa1824060fe0c39a82dc127e6c2b57e0cf45e05bf"
+    },
+    {
+      "file": "dist/store.js",
+      "sha256": "9161d09158474f3b9b353b4a3ba99735648aba165f27e77078439ecd862c32b8"
+    },
+    {
+      "file": "dist/transports.js",
+      "sha256": "483c3e88186ee11c32cc94b0b2cad91d919f7e621b4862b0fabbbc32355a3075"
+    },
+    {
+      "file": "dist/worker.js",
+      "sha256": "ac04fee4b9b000aee84723fc5fee834c55c96c8d25034b31eecc028f7622ade0"
+    },
+    {
+      "file": "package-lock.json",
+      "sha256": "91980d71d690a773879af09461c46f640e54f6db8b69d494bd9b91b485e5d12c"
+    },
+    {
+      "file": "package.json",
+      "sha256": "0e5661a951e183854278be71c3ba6c75917d90ac1d31c5b52a87cb287208c850"
+    },
+    {
+      "file": "prisma/migrations/202610250001_init/migration.sql",
+      "sha256": "28210d11c3ed504a91ad8dd7b6f6cf8216c6f03c82eba966998eca9294405945"
+    },
+    {
+      "file": "prisma/migrations/migration_lock.toml",
+      "sha256": "5bd63ee987f5ad53bfa5709a067052f2b8a897f5250c191b8b80271251e2571b"
+    },
+    {
+      "file": "prisma/schema.prisma",
+      "sha256": "e0e46f66e8d4eed38fa615f4e22bf0342274753468d82df1b22f652723bd1a8b"
+    },
+    {
+      "file": "README.md",
+      "sha256": "a2dfc9e39ef61fcc45a3fa4f49cb618f700c7078ea810220a25dd0e25e901319"
+    },
+    {
+      "file": "scripts/backup.cjs",
+      "sha256": "c42086522de7afce12beb1d471b67ac3ceef2c3f8fe042fe996f4d72eb33b426"
+    },
+    {
+      "file": "scripts/generate-keys.cjs",
+      "sha256": "aa3ccc05f74e6f733c9715a2c0db45da6dc05ea23c6a2497c99010b101aa19f6"
+    },
+    {
+      "file": "scripts/sync-abi.cjs",
+      "sha256": "9053af3f84efe62a56b62067ad733fdbffa5068afa2fdeece3e728b180e3d550"
+    },
+    {
+      "file": "src/api.ts",
+      "sha256": "dacff2b3141d1e8d81538fce09bc52bf992cf18e8b233827fbabfa5f7b7a3a6c"
+    },
+    {
+      "file": "src/bindings.ts",
+      "sha256": "36f0e134f6d34ce954a8ad7c7cc3151d34fb959148c32a565cc57174a4752bf1"
+    },
+    {
+      "file": "src/chain.ts",
+      "sha256": "7e25c840627be86b028c81ee9d0268e79cbc295080c3450997f24bc581f0a7af"
+    },
+    {
+      "file": "src/config.ts",
+      "sha256": "0be217a3a1998cbeb159f006508c80eef0ca0f9e2d9b5d398ae44f820c5b07c5"
+    },
+    {
+      "file": "src/crypto.ts",
+      "sha256": "62d89f51b27ca6a39d662dd2918d6d603498efc1a1ef3a5aba1ccf28ce121df6"
+    },
+    {
+      "file": "src/domain.ts",
+      "sha256": "e360d052c43c3e60805a32e4d83d297408259cebfcaf76cec57af496ac261cf7"
+    },
+    {
+      "file": "src/generated/abi.json",
+      "sha256": "68003484070f8bf6c9cb02827812631c097c4e421db24e3b16f8539fa824cefe"
+    },
+    {
+      "file": "src/jobs.ts",
+      "sha256": "2a06139992e405bd05054a09b6cb57ea00dc91edd6fe68084c5113de7ccdd744"
+    },
+    {
+      "file": "src/store.ts",
+      "sha256": "a4bfd9336c46cd533e4305b7ed58c6174008d60eb05905dd916854d0c1ba2e1f"
+    },
+    {
+      "file": "src/transports.ts",
+      "sha256": "4d53b936dbe9fe1a3bef5e85f11e8956b4bf63a1cd2e674d35e9ac4586b3ce5a"
+    },
+    {
+      "file": "src/worker.ts",
+      "sha256": "918199dab4bac853b4b736c3131e5504341c90b7ce84bdaa7f27203bf7743b2e"
+    },
+    {
+      "file": "test/api.test.cjs",
+      "sha256": "b4cfd2239e6bafcd2430b2d92d90231681977fce5e9fb44edce05c80571c2538"
+    },
+    {
+      "file": "test/indexer.test.cjs",
+      "sha256": "ebbca00456044ad43019edf21b35a9dc425aee85fc3d5350a5f8a4d7a59ea16c"
+    },
+    {
+      "file": "test/service.test.cjs",
+      "sha256": "e18bfcfdf33a2f3687afd89975ecd438420d76cfeeb008228fe38827cddc3574"
+    },
+    {
+      "file": "test/transports.test.cjs",
+      "sha256": "82a2d9a86a5541870d4c0a8885eaf7f3b9fa5d5797de7426c8ff23063a87ea6d"
+    },
+    {
+      "file": "test/worker.test.cjs",
+      "sha256": "b1e6d597a050659e2d3687b7bcd19ab128e344b5027d752e57adf44751893a21"
+    },
+    {
+      "file": "tsconfig.json",
+      "sha256": "75f899f41f8eba182a1758607569af3c4ab29afa19f5aac289ab2902074b8124"
+    }
+  ],
+  "frontendFiles": [
+    {
+      "file": "assets/index-cj8NQ9r6.css",
+      "sha256": "d79e3f3defed9f31be640233e9921a941124b6034f29171eef83ab7a9deeb130"
+    },
+    {
+      "file": "assets/index-Ds2htT9H.js",
+      "sha256": "d881632511cfd2ce724768232d0cc0422e418e2fc0d9c29826753e6cbd038873"
+    },
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "14f2de10ee18002e2a9badf288d3c9e3a660293a9d8d95784e43e04adbd6bc53"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "baselineIndex": "12d33c5461ced32cc68e3e05286fb60387be569e408f21f3640629e987f732a6",
+  "candidateIndex": "14f2de10ee18002e2a9badf288d3c9e3a660293a9d8d95784e43e04adbd6bc53",
+  "baselineExact": true,
+  "mandatoryBinding": false
+}

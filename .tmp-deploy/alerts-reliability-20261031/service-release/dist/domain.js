@@ -1,0 +1,64 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.reminderTime = reminderTime;
+exports.deriveIntents = deriveIntents;
+exports.taskStillValid = taskStillValid;
+exports.renderMessage = renderMessage;
+const ethers_1 = require("ethers");
+const amount = (raw, decimals) => raw === undefined ? '待核验' : `${(0, ethers_1.formatUnits)(raw, decimals)} USDT`;
+const validWallet = (s) => /^0x[0-9a-f]{40}$/i.test(s) && !/^0x0{40}$/i.test(s);
+function reminderTime(start, deadline) { return deadline - Math.min(600, Math.floor((deadline - start) / 2)); }
+function deriveIntents(previous, s, web, eventCycle, initial = false) {
+    const rows = [];
+    const add = (kind, wallet, cycle, actionable, title, action, responsible, deadline = null, extra = {}) => { if (!validWallet(wallet))
+        return; rows.push({ kind, wallet: wallet.toLowerCase(), cycle, actionable, startedAt: s.startedAt, deadline, payload: { orderId: s.orderId, asset: `${s.name} (${s.code})`, title, action, responsible, deadline, link: `${web.replace(/\/$/, '')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`, status: s.status, ...extra } }); };
+    const price = `${(0, ethers_1.formatUnits)(s.price, 18)} ${s.quoteCurrency}`;
+    if (!initial)
+        for (const quote of s.cancelledQuotes || []) {
+            if (previous?.cancelledQuotes?.some(q => q.quoteId === quote.quoteId))
+                continue;
+            add('quote_result', quote.wallet, `quote:${quote.quoteId}`, false, `报价 #${quote.quoteId} 已取消`, '查看本次报价实际退款与服务费记录', '报价卖方', null, { funds: s.outcomes || '实际资金情况待核验' });
+        }
+    if (s.status === 2 && BigInt(s.strike) > 0n) {
+        add('initial_confirm', s.seller, s.initialCycle, true, '初始喂价已回传，等待确认', '核对初始价格并确认或拒绝成交', '卖方', s.initialDeadline || null, { price: `${(0, ethers_1.formatUnits)(s.strike, 18)} ${s.quoteCurrency}` });
+        add('initial_wait', s.buyer, s.initialCycle, false, '初始喂价已回传', '等待已选卖方确认或拒绝；当前无需提交交易', '卖方', null, { price: `${(0, ethers_1.formatUnits)(s.strike, 18)} ${s.quoteCurrency}` });
+    }
+    const marginActive = s.marginDeadline > 0 && s.marginSide !== 2 && s.status === 4;
+    if (marginActive)
+        add('margin', s.seller, String(s.marginDeadline), true, '保证金不足，追保中', `请追加保证金；需补足 ${amount(s.requiredMargin, s.decimals)}，单次最低追加 ${s.minimumMargin === '0' ? '大于 0 USDT' : amount(s.minimumMargin, s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。`, '卖方', s.marginDeadline, { price, expectedDeadline: s.marginDeadline });
+    if (s.status === 5) {
+        add('exercise', s.seller, previous?.status === 5 ? previous.initialCycle + ':final' : s.initialCycle + ':final', true, s.exerciseRequested ? '买方行权申请已提交' : '订单等待终期喂价', '查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理', '卖方', s.finalDeadline || null);
+    }
+    const changedFeed = s.feedVerified === true;
+    if (changedFeed && !initial) {
+        if (!marginActive)
+            add('feed', s.seller, s.feedCycle, false, s.status === 5 || s.status === 6 ? '行权喂价已更新至 NST' : '动态喂价已更新至 NST', '查看最新价格及订单风险状态', '买卖双方', null, { price, feedCycle: s.feedCycle });
+        add('feed', s.buyer, s.feedCycle, false, s.status === 5 || s.status === 6 ? '行权喂价已更新至 NST' : '动态喂价已更新至 NST', '查看最新价格和是否需要处理', '买卖双方', null, { price, feedCycle: s.feedCycle });
+    }
+    if (previous && previous.marginDeadline > 0 && !s.marginDeadline && s.status === 4 && !initial) {
+        for (const wallet of [s.buyer, s.seller])
+            add('margin_resolved', wallet, eventCycle, false, '追保已解除', '保证金风险已由链上状态确认恢复；查看订单', '买卖双方', null, { price });
+    }
+    if (!initial && previous?.status !== s.status && [4, 8, 9, 10].includes(s.status)) {
+        const title = { 4: '合约已生效', 8: '订单已结算', 9: '订单已强平', 10: '订单已取消' }[s.status];
+        for (const wallet of [s.buyer, s.seller])
+            add('result', wallet, eventCycle, false, title, '查看实际处理结果及资金记录', '买卖双方', null, { funds: s.outcomes || '实际资金情况待核验' });
+    }
+    return rows;
+}
+function taskStillValid(kind, payload, s, cycle) {
+    if (kind === 'test')
+        return true;
+    if (kind === 'initial_confirm' || kind === 'initial_wait')
+        return s.status === 2 && s.initialCycle === cycle;
+    if (kind === 'margin')
+        return s.status === 4 && s.marginSide !== 2 && s.marginDeadline === payload.expectedDeadline;
+    if (kind === 'exercise')
+        return s.status === 5;
+    if (kind === 'quote_result')
+        return (s.cancelledQuotes || []).some(q => `quote:${q.quoteId}` === cycle);
+    if (kind === 'feed')
+        return s.feedCycle === payload.feedCycle && ![8, 9, 10].includes(s.status);
+    return s.status === payload.status;
+}
+function renderMessage(payload, phase) { return `订单 #${payload.orderId} · ${payload.asset}\n${phase === 'urgent' ? '紧急提醒（首次与临期合并）：' : phase === 'reminder' ? '临近截止提醒：' : ''}${payload.title}${payload.price ? `\n标的价格：${payload.price}` : ''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline ? new Date(payload.deadline * 1000).toISOString() + '（UTC）' : '链上未设置该步骤截止时间'}${payload.funds ? `\n资金情况：${payload.funds}` : ''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`; }

@@ -1,0 +1,43 @@
+import express, { type Request, type Response, type NextFunction } from 'express';
+import type { PrismaClient } from '@prisma/client';
+import { loadConfig, type Config } from './config';
+import { db, initializeDatabase, limit } from './store';
+import { Bindings } from './bindings';
+import { createTransports, type Transports } from './transports';
+import { ChainReader } from './chain';
+import { Jobs } from './jobs';
+import { hash, publicJwk } from './crypto';
+import type { ReadSnapshot } from './jobs';
+export function createApp(client:PrismaClient,config:Config,transport:Transports,read:ReadSnapshot){
+  const app=express(),bindings=new Bindings(client,config,transport),jobs=new Jobs(client,config,transport,read);
+  app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(express.json({limit:'8kb'}));
+  app.use((req,res,next)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');const origin=req.headers.origin;if(origin&&!config.origins.includes(origin))return res.status(403).json({code:'ORIGIN_NOT_ALLOWED'});next();});
+  const route=(fn:(req:Request,res:Response)=>Promise<any>)=>(req:Request,res:Response,next:NextFunction)=>{Promise.resolve(fn(req,res)).catch(next);};
+  // Express auth wrapper explicitly advances only after successful authentication.
+  const protectedRoute=(fn:(wallet:string,req:Request,res:Response)=>Promise<any>)=>route(async(req,res)=>{const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];if(!token)throw Object.assign(Error('AUTH_REQUIRED'),{status:401});const wallet=await bindings.authenticate(token);await limit(client,`api:${wallet}`,300,60);return fn(wallet,req,res);});
+  app.get('/health',route(async(_req,res)=>{await client.$queryRaw`SELECT 1`;res.json({status:'ok',enabled:config.enabled,required:config.required,ready:config.ready});}));
+  app.get('/v1/policy',route(async(_req,res)=>{const heartbeat=await client.rateLimit.findUnique({where:{key:'worker-heartbeat'}});res.json({enabled:config.enabled,required:config.required,ready:config.ready,emailReady:config.emailReady&&config.cryptoReady,telegramReady:config.tgReady&&config.cryptoReady,botUsername:config.tgReady?config.tg.username:null,workerHealthy:!!heartbeat&&heartbeat.expiresAt>new Date(),publicJwk:config.cryptoReady?publicJwk(config.signingKey):null});}));
+  app.post('/v1/auth/challenge',route(async(req,res)=>{res.json(await bindings.authChallenge(String(req.body.address||''),req.ip||''));}));
+  app.post('/v1/auth/verify',route(async(req,res)=>{await limit(client,`login:${hash(req.ip||'')}`,60,3600);res.json(await bindings.login(String(req.body.id||''),String(req.body.message||''),String(req.body.signature||'')));}));
+  app.post('/v1/auth/logout',protectedRoute(async(_wallet,req,res)=>{await client.session.deleteMany({where:{digest:hash(req.headers.authorization!.slice(7))}});res.json({success:true});}));
+  app.get('/v1/channels',protectedRoute(async(wallet,_req,res)=>res.json(await bindings.status(wallet))));
+  app.post('/v1/channels/email/start',protectedRoute(async(wallet,req,res)=>res.json(await bindings.emailStart(wallet,String(req.body.email||''),req.ip||''))));
+  app.post('/v1/channels/email/verify',protectedRoute(async(wallet,req,res)=>res.json(await bindings.emailVerify(wallet,String(req.body.id||''),String(req.body.code||'')))));
+  app.post('/v1/channels/telegram/start',protectedRoute(async(wallet,_req,res)=>res.json(await bindings.telegramStart(wallet))));
+  app.get('/v1/channels/telegram/:id',protectedRoute(async(wallet,req,res)=>res.json(await bindings.telegramPending(wallet,String(req.params.id)))));
+  app.post('/v1/channels/telegram/confirm',protectedRoute(async(wallet,req,res)=>res.json(await bindings.telegramConfirm(wallet,String(req.body.id||'')))));
+  app.delete('/v1/channels/:kind',protectedRoute(async(wallet,req,res)=>res.json(await bindings.unlink(wallet,String(req.params.kind)))));
+  app.post('/v1/channels/:kind/test',protectedRoute(async(wallet,req,res)=>{await limit(client,`test:${wallet}`,3,300);res.status(202).json(await jobs.test(wallet,String(req.params.kind)));}));
+  app.get('/v1/deliveries',protectedRoute(async(wallet,_req,res)=>{const tasks=await client.task.findMany({where:{wallet},orderBy:{createdAt:'desc'},take:30});const rows=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}},orderBy:{createdAt:'desc'},take:60});res.json({records:rows.map(r=>({id:r.id,taskId:r.taskId,state:r.state,phase:r.phase,errorCode:r.errorCode,createdAt:r.createdAt,attempts:r.attempts}))});}));
+  app.get('/v1/orders/:chainId/:orderId',protectedRoute(async(wallet,req,res)=>{
+    const chainId=Number(req.params.chainId),orderId=Number(req.params.orderId);if(chainId!==97||chainId!==config.chain.id||!Number.isSafeInteger(orderId)||orderId<=0)throw Object.assign(Error('INVALID_ORDER'),{status:400});
+    const snapshot=await read(orderId),principal=snapshot.buyer===wallet||snapshot.seller===wallet;
+    if(!principal&&!(snapshot as any).quoteSellers?.includes(wallet))throw Object.assign(Error('ORDER_PARTICIPANT_REQUIRED'),{status:403});
+    const tasks=await client.task.findMany({where:{snapshotId:snapshot.id,...(!principal?{wallet}:{})},orderBy:{createdAt:'desc'},take:30}),outbox=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}}}),channels=await client.channel.findMany({where:{wallet},select:{id:true,kind:true}});
+    res.json({orderId,chainId,status:snapshot.status,records:tasks.map(t=>{const p=JSON.parse(t.payload),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;return{kind:t.kind,recipient:self?'self':'counterparty',state:t.state,title:p.title,action:p.action,responsible:p.responsible,deadline:t.deadline,deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.errorCode})):undefined,summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};})});
+  }));
+  app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});
+  return app;
+}
+async function main(){const config=loadConfig();await initializeDatabase();let reader:ChainReader|null=null;if(config.ready)reader=new ChainReader(db,config);const app=createApp(db,config,createTransports(config),async id=>{if(!reader)throw Object.assign(Error('CHAIN_NOT_CONFIGURED'),{status:503});return reader.read(id);});const server=app.listen(config.port,config.host,()=>console.log(JSON.stringify({service:'nst-alerts-api',port:config.port,enabled:config.enabled,required:config.required,ready:config.ready})));const stop=()=>server.close(()=>{reader?.destroy();void db.$disconnect();});process.on('SIGINT',stop);process.on('SIGTERM',stop);}
+if(require.main===module)main().catch(()=>{console.error('NST_ALERTS_API_START_FAILED');process.exitCode=1;});

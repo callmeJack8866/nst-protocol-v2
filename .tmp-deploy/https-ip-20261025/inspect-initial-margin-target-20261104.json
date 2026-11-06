@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.078,
+  "script": "inspect-initial-margin-target.sh",
+  "scriptSha256": "fa9324816be334b831f027b6013d99a0eaf16321aa36e9329f3cf12ca713cdfc",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-initial-margin-target.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "frontend-before-initial-margin-target-20261104.tgz",
+      "sha256": "a113a172a464beded8603e4fef56d3eb30060a3c4fbd451fb80122f8a8af4e2a"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "e8b6c4875f4cd08d90402faf43ecd95518b329eaa7af658e3303d545cba0269b  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+  "stderr": ""
+}

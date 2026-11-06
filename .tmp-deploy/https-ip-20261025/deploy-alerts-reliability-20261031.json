@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "deploy-alerts-reliability.sh",
+  "scriptSha256": "8eeeac686444acafa8247a538b65261e55563e7d0378cfb2ce536e2fdce408d5",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-alerts-reliability.sh",
+  "assets": [
+    "alerts-reliability-frontend.tgz",
+    "alerts-reliability-frontend.sha256",
+    "alerts-reliability-web-before.sha256",
+    "alerts-reliability-service-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/worker.ts: OK\nsrc/bindings.ts: OK\nsrc/transports.ts: OK\nsrc/chain.ts: OK\nsrc/config.ts: OK\nsrc/api.ts: OK\nsrc/jobs.ts: OK\nsrc/domain.ts: OK\nindex.html: OK\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-10-31T05-36-27-648Z.db bytes=208896\nassets/index-cj8NQ9r6.css: OK\nassets/index-Ds2htT9H.js: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"chainHealthy\":false,\"deliveryHealthy\":true,\"telegramHealthy\":false,\"syncLagBlocks\":null,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nALERTS_RELIABILITY_DEPLOYED DB/cursors retained; only two alert services restarted\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\ncurl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

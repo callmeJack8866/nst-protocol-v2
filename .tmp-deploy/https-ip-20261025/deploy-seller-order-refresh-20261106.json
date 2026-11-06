@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.985,
+  "script": "deploy-seller-order-refresh-20261106.sh",
+  "scriptSha256": "9f4c38ae7be88026fc5bc0f703a7465ad410b4c5d8775edec6ab71a6223c5df4",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-seller-order-refresh-20261106.sh",
+  "assets": [
+    "frontend-seller-order-refresh-20261106.tgz",
+    "seller-order-refresh-20261106.sha256",
+    "seller-order-refresh-20261106-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DPXKbyEa.css: OK\nassets/index-bXwhL8KH.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BCVkf_-W.js: OK\nassets/index-DPXKbyEa.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nSELLER_ORDER_REFRESH_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

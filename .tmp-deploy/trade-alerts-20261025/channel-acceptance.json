@@ -1,0 +1,32 @@
+{
+  "verifiedAt": "2026-10-25T13:15:30.183Z",
+  "email": {
+    "authenticatedFromServer": true,
+    "testId": "SMTP-20261025130151-53d8de",
+    "recipientConfirmed": true
+  },
+  "telegram": {
+    "bot": "NSTTEST1bot",
+    "identityVerified": true,
+    "testId": "TG-SERVER-20261025130643",
+    "messageId": "2",
+    "recipientConfirmed": true
+  },
+  "chain": {
+    "chainId": 97,
+    "readOnlyPreflightPassed": true,
+    "confirmedBlock": 138851292,
+    "eventReplayPassed": false,
+    "eventReplayReason": "FINALIZATION_EVENT_NOT_FOUND_IN_BOUNDED_WINDOW",
+    "liveEndToEndAcceptance": false
+  },
+  "serviceEnabled": false,
+  "mandatoryBindingEnabled": false,
+  "notDeployed": true,
+  "transactionsSent": 0,
+  "remaining": [
+    "Deploy isolated API and Worker without mandatory binding",
+    "Validate fresh chain event through persisted task and real recipient delivery",
+    "Publish notification-only frontend delta after released baseline reconciliation"
+  ]
+}

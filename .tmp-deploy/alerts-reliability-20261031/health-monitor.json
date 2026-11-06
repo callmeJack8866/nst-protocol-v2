@@ -1,0 +1,576 @@
+{
+  "records": [
+    {
+      "at": "2026-10-31T05:37:14.939Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": false,
+      "syncLagBlocks": null,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:20.496Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": false,
+      "syncLagBlocks": 837513,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:26.033Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": false,
+      "syncLagBlocks": 837513,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:31.558Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": false,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:37.110Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": false,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:42.635Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:48.174Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:53.720Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:37:59.245Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:04.745Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:10.277Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 787545,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:15.783Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 737642,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:21.316Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 737642,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:26.868Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 737642,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:32.393Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 687674,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:37.941Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:43.490Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:48.978Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:38:54.535Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:00.103Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:05.750Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:11.308Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:16.857Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:22.417Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:27.950Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:33.505Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:39.071Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:44.636Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:50.198Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:39:55.742Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:01.298Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:06.856Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:12.420Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:17.951Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:23.512Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:29.012Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 587692,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:34.569Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 487953,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:40.107Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 437962,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:45.675Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 387971,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:51.208Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 387971,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:40:56.789Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 387971,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:02.307Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 387971,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:07.920Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 338027,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:13.459Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 288036,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:19.012Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 238044,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:24.584Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 138062,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:30.134Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 88071,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:35.658Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:41.218Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:46.769Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:52.322Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:41:57.914Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:42:03.461Z",
+      "status": 200,
+      "workerHealthy": false,
+      "chainHealthy": false,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 38080,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:42:09.018Z",
+      "status": 200,
+      "workerHealthy": true,
+      "chainHealthy": true,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 0,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:42:14.548Z",
+      "status": 200,
+      "workerHealthy": true,
+      "chainHealthy": true,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 0,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:42:20.076Z",
+      "status": 200,
+      "workerHealthy": true,
+      "chainHealthy": true,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 0,
+      "required": false
+    },
+    {
+      "at": "2026-10-31T05:42:25.629Z",
+      "status": 200,
+      "workerHealthy": true,
+      "chainHealthy": true,
+      "deliveryHealthy": true,
+      "telegramHealthy": true,
+      "syncLagBlocks": 0,
+      "required": false
+    }
+  ],
+  "consecutive": 4,
+  "result": "PASS"
+}

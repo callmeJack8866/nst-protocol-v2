@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "inspect-tg-button.sh",
+  "scriptSha256": "3a4d5c62a26022f06c69cb19ac7ce3c615f808373533852537cb726e775526f5",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-tg-button.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "frontend-before-tg-button-20261031.tgz",
+      "sha256": "5988637288935bdfa6f10310bb6609de403a157b879208baedc39864b4d06838"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "f1325f871d86641f37f7756b890af726784e07738517ac7a23964da3b8cbf8c5  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+  "stderr": ""
+}

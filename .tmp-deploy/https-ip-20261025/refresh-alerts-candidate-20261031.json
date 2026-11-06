@@ -1,0 +1,16 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "script": "refresh-alerts-candidate.sh",
+  "scriptSha256": "8e838efeb8a34e6946b6c984330a8c95da2295939e112713feb697e10afd3174",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-refresh-alerts-candidate.sh",
+  "assets": [
+    "alerts-reliability-service.tgz",
+    "alerts-reliability-service.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": ".env.example: OK\ndist/api.js: OK\ndist/bindings.js: OK\ndist/chain.js: OK\ndist/config.js: OK\ndist/crypto.js: OK\ndist/domain.js: OK\ndist/generated/abi.json: OK\ndist/jobs.js: OK\ndist/store.js: OK\ndist/transports.js: OK\ndist/worker.js: OK\npackage-lock.json: OK\npackage.json: OK\nprisma/migrations/202610250001_init/migration.sql: OK\nprisma/migrations/migration_lock.toml: OK\nprisma/schema.prisma: OK\nREADME.md: OK\nscripts/backup.cjs: OK\nscripts/generate-keys.cjs: OK\nscripts/sync-abi.cjs: OK\nsrc/api.ts: OK\nsrc/bindings.ts: OK\nsrc/chain.ts: OK\nsrc/config.ts: OK\nsrc/crypto.ts: OK\nsrc/domain.ts: OK\nsrc/generated/abi.json: OK\nsrc/jobs.ts: OK\nsrc/store.ts: OK\nsrc/transports.ts: OK\nsrc/worker.ts: OK\ntest/api.test.cjs: OK\ntest/indexer.test.cjs: OK\ntest/service.test.cjs: OK\ntest/transports.test.cjs: OK\ntest/worker.test.cjs: OK\ntsconfig.json: OK\nUNPUBLISHED_CANDIDATE_REFRESHED live service unchanged\n",
+  "stderr": ""
+}

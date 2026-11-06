@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.859,
+  "script": "deploy-margin-alerts.sh",
+  "scriptSha256": "bb694a290cdb99e907f440a6d7423cf54e9500a3c2624f6c861d101200d32a4c",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-margin-alerts.sh",
+  "assets": [
+    "margin-alerts-20261104.tgz",
+    "margin-alerts-20261104.sha256",
+    "margin-alerts-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "src/domain.ts: OK\nsrc/chain.ts: OK\nsrc/jobs.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ndist/jobs.js: OK\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-11-04T09-58-45-844Z.db bytes=323584\nsrc/domain.ts: OK\nsrc/chain.ts: OK\nsrc/jobs.ts: OK\ndist/domain.js: OK\ndist/chain.js: OK\ndist/jobs.js: OK\ntest/margin-reminders.test.cjs: OK\nDELIVERED_ROWS_PRESERVED_BASELINE 43\n{\"status\":\"ok\",\"enabled\":true,\"required\":false,\"ready\":true}/etc/nst-alerts/alerts.env: OK\n/opt/nst/app/frontend/index.html: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\nactive\nactive\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"chainHealthy\":false,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nMARGIN_ALERTS_DEPLOYED config/web/contracts/DB/cursors retained\n",
+  "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\n"
+}

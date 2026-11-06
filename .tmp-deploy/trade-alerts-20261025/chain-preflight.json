@@ -1,0 +1,44 @@
+{
+  "command": "node .tmp-deploy/trade-alerts-20261025/preflight-chain.cjs",
+  "startedAt": "2026-10-25T13:11:02.137Z",
+  "readOnly": true,
+  "transactionsSent": 0,
+  "notificationsSent": 0,
+  "chainId": 97,
+  "confirmedBlock": 138851292,
+  "confirmations": 3,
+  "contracts": {
+    "OptionsCore": {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "hasCode": true
+    },
+    "OptionsSettlement": {
+      "address": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+      "hasCode": true
+    },
+    "FeedProtocol": {
+      "address": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "hasCode": true
+    },
+    "VolumeBasedFeed": {
+      "address": "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6",
+      "hasCode": true
+    },
+    "MarginRiskReader": {
+      "address": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "hasCode": true
+    }
+  },
+  "latestOrderId": 230,
+  "snapshot": {
+    "orderId": 230,
+    "status": 0,
+    "quoteCurrency": "CNY",
+    "requiredMargin": "0",
+    "marginRate": "0",
+    "initialDeadline": 0,
+    "marginDeadline": 0
+  },
+  "exitStatus": 0,
+  "finishedAt": "2026-10-25T13:11:12.892Z"
+}

@@ -51,11 +51,14 @@ function renderHall(account,quotes,error=''){
   if(id.endsWith('/buyerHallQuotes'))return helper;
   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
+  if(id.endsWith('/useAlertDraft'))return {useAlertDraft:()=>()=>{}};
+  if(id.endsWith('/tradeAlerts'))return {requireTradingChannel:async()=>{}};
   if(id.endsWith('/useSeatManager'))return {useSeatManager:()=>({})};
   if(id.endsWith('/WalletContext'))return {useWalletContext:()=>({account,chainId:97,connect:()=>{},switchAccount:()=>{}})};
   if(id.endsWith('/UI'))return {ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children),EmptyState:pass,LoadingState:pass,PageHeader:pass,PillTab:()=>null,SectionCard:pass};
   if(id.endsWith('/Toast'))return {useToast:()=>({showToast:()=>{}})};
   if(id.endsWith('/OrderDetailModal'))return {default:({actions})=>React.createElement('article',{'data-detail':true},actions)};
+  if(id.endsWith('/HallOrderCard'))return load(read('frontend/src/components/HallOrderCard.tsx'),dep=>dep.endsWith('.css')?{}:req(dep));
   if(id.endsWith('/QuoteSubmissionConfirmModal'))return {default:()=>null};
   if(id.endsWith('/quoteRouting'))return {};
   if(id.endsWith('/assetPresets'))return {orderMatchesAssetPresetSearch:()=>true};

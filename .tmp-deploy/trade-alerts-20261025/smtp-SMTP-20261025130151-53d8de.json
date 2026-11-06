@@ -1,0 +1,17 @@
+{
+  "id": "SMTP-20261025130151-53d8de",
+  "kind": "real_smtp_self_test",
+  "startedAt": "2026-10-25T13:01:51.514Z",
+  "enabled": false,
+  "required": false,
+  "verification": "authenticated",
+  "delivery": "sent",
+  "recipientConfirmed": false,
+  "destination": "m***@gmail.com",
+  "host": "smtp.gmail.com",
+  "port": 465,
+  "secure": true,
+  "code": null,
+  "providerId": "<fe02f877-0e03-ee03-f0d8-a4f9fec1601e@gmail.com>",
+  "finishedAt": "2026-10-25T13:01:58.238Z"
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.843,
+  "script": "resume-email-resend.sh",
+  "scriptSha256": "3e8063f2697ae79abffd517486abb47820bf9f1a5a03d8836ab9786011e915b7",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-resume-email-resend.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nEMAIL_RESEND_RESUMED frontend only\n",
+  "stderr": ""
+}

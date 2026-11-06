@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.063,
+  "script": "inspect-margin-retry-web.sh",
+  "scriptSha256": "0ea07d02d15a38959b4376ce1a5c82547f49df7f0d328ce144f80e1086588c1a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-margin-retry-web.sh",
+  "assets": [],
+  "downloads": [
+    {
+      "file": "frontend-before-margin-retry-20261104.tgz",
+      "sha256": "8edaf21f760138100dbfc2d141755414b6966fc73c94205600483936a58cf2d1"
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "c4fb64cb7e7d7694123ceae3e4a47ceeb4c97afa14daff4747b96d56210c7975  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+  "stderr": ""
+}

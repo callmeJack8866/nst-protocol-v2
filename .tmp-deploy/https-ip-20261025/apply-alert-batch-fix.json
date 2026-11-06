@@ -1,0 +1,16 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.531,
+  "script": "apply-alert-rpc-fix.sh",
+  "scriptSha256": "fae5ff912798d93af4aba5eba1b17710361f4b0468a141935baf93a10df99f70",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-apply-alert-rpc-fix.sh",
+  "assets": [
+    "chain.ts",
+    "chain.js"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\n{\"required\": false, \"ready\": true, \"workerHealthy\": false}\nactive\nactive\n",
+  "stderr": "cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead\ncp: warning: behavior of -n is non-portable and may change in future; use --update=none instead\ncp: warning: behavior of -n is non-portable and may change in future; use --update=none instead\ncurl: (7) Failed to connect to 127.0.0.1 port 3012 after 0 ms: Couldn't connect to server\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/usr/lib/python3.12/json/__init__.py\", line 293, in load\n    return loads(fp.read(),\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/__init__.py\", line 346, in loads\n    return _default_decoder.decode(s)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 337, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 355, in raw_decode\n    raise JSONDecodeError(\"Expecting value\", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n"
+}

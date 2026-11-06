@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.984,
+  "script": "inspect-margin-retry.sh",
+  "scriptSha256": "c55279784e709ab9e95b34eae3b070ba125d3cd083127ce99ebc1558c10c87b8",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-margin-retry.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"block\":140747596,\"order239\":{\"status\":4,\"risk\":4,\"readerCanAdd\":false,\"deadline\":1793744180,\"minimum\":\"300000000000000000\",\"staticCall\":{\"ok\":true}},\"settlementImplementation\":\"0x0d9c023b4e66e18b63bfceb048f4a96ed8b89cef\",\"codeHash\":\"0x346a28539e222f81e959b49a590df438d72231375d7d8e3c62316fef7ebdcf04\",\"readOnly\":true,\"transactions\":0}\nFUNDING_239_HTTP 401\n",
+  "stderr": ""
+}

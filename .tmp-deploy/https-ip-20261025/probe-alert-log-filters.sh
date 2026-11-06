@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+cd /opt/nst-alerts/current
+/usr/bin/node --dns-result-order=ipv4first -e 'const c=require("./dist/config").loadConfig();async function call(method,params){const r=await fetch(c.chain.rpc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(8000)});const text=await r.text();return{http:r.status,body:JSON.parse(text)};}(async()=>{const h=(await call("eth_blockNumber",[])).body.result;for(const address of[c.chain.core,[c.chain.core,c.chain.settlement,c.chain.feed,c.chain.volume]]){const x=await call("eth_getLogs",[{address,fromBlock:"0x"+(BigInt(h)-99n).toString(16),toBlock:h}]);console.log(JSON.stringify({addressArray:Array.isArray(address),http:x.http,error:x.body.error?.code,message:x.body.error?.message?.slice(0,200),logs:x.body.result?.length}));}})().catch(e=>console.log(JSON.stringify({error:e.name,code:e.code})))'

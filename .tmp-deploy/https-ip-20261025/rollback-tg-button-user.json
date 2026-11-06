@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.89,
+  "script": "rollback-tg-button.sh",
+  "scriptSha256": "c60ab22fedafca22d7ac11f3a75dcbde69c6bea7f05b7690c4f9f809217387cd",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-tg-button.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nTG_BUTTON_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

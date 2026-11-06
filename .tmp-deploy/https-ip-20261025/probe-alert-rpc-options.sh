@@ -1,0 +1,3 @@
+#!/bin/bash
+set -eu
+/usr/bin/node --dns-result-order=ipv4first -e 'const endpoints=["https://bsc-testnet-dataseed.bnbchain.org","https://data-seed-prebsc-1-s1.bnbchain.org:8545"];(async()=>{await Promise.all(endpoints.map(async url=>{const started=Date.now();try{const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_chainId",params:[]}),signal:AbortSignal.timeout(8000)}),x=await r.json();console.log(JSON.stringify({endpoint:url,http:r.status,chainId:x.result?Number(BigInt(x.result)):null,errorCode:x.error?.code,milliseconds:Date.now()-started}));}catch(e){console.log(JSON.stringify({endpoint:url,error:e.name,cause:e.cause?.code}));}}));})()'

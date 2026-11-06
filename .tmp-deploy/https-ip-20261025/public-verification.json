@@ -1,0 +1,183 @@
+{
+  "command": "node .tmp-deploy/https-ip-20261025/verify-public.cjs",
+  "exitStatus": 0,
+  "records": [
+    {
+      "url": "https://165.154.40.91/nst/orders",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:12 GMT",
+        "content-type": "text/html",
+        "content-length": "467",
+        "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad47b23-1d3\"",
+        "cache-control": "no-cache, no-store, must-revalidate",
+        "content-security-policy": "upgrade-insecure-requests",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 2055,
+      "tls": {
+        "authorized": true,
+        "authorizationError": null,
+        "issuer": {
+          "C": "US",
+          "O": "Let's Encrypt",
+          "CN": "YE2"
+        },
+        "subjectAltName": "IP Address:165.154.40.91",
+        "validFrom": "Oct 25 11:38:01 2026 GMT",
+        "validTo": "Nov  1 03:38:00 2026 GMT",
+        "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+      },
+      "bytes": 467
+    },
+    {
+      "url": "https://165.154.40.91/nst/assets/index-xY9vAy1j.js",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:13 GMT",
+        "content-type": "application/javascript",
+        "content-length": "1251434",
+        "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad47b23-13186a\"",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 2092,
+      "tls": {
+        "authorized": true,
+        "authorizationError": null,
+        "issuer": {
+          "C": "US",
+          "O": "Let's Encrypt",
+          "CN": "YE2"
+        },
+        "subjectAltName": "IP Address:165.154.40.91",
+        "validFrom": "Oct 25 11:38:01 2026 GMT",
+        "validTo": "Nov  1 03:38:00 2026 GMT",
+        "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+      },
+      "bytes": 1251434
+    },
+    {
+      "url": "https://165.154.40.91/nst/assets/index-Ca0o_Vrz.css",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:15 GMT",
+        "content-type": "text/css",
+        "content-length": "101430",
+        "last-modified": "Sun, 18 Oct 2026 06:59:38 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad46e5a-18c36\"",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 852,
+      "tls": {
+        "authorized": true,
+        "authorizationError": null,
+        "issuer": {
+          "C": "US",
+          "O": "Let's Encrypt",
+          "CN": "YE2"
+        },
+        "subjectAltName": "IP Address:165.154.40.91",
+        "validFrom": "Oct 25 11:38:01 2026 GMT",
+        "validTo": "Nov  1 03:38:00 2026 GMT",
+        "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+      },
+      "bytes": 101430
+    },
+    {
+      "url": "http://165.154.40.91/nst/orders",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:16 GMT",
+        "content-type": "text/html",
+        "content-length": "467",
+        "last-modified": "Sun, 18 Oct 2026 07:54:11 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad47b23-1d3\"",
+        "cache-control": "no-cache, no-store, must-revalidate",
+        "content-security-policy": "upgrade-insecure-requests",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 784,
+      "tls": null,
+      "bytes": 467
+    },
+    {
+      "url": "https://165.154.40.91/health",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:17 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "content-length": "106",
+        "connection": "keep-alive",
+        "vary": "Origin",
+        "access-control-allow-credentials": "true",
+        "content-security-policy": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests",
+        "cross-origin-resource-policy": "cross-origin",
+        "origin-agent-cluster": "?1",
+        "referrer-policy": "no-referrer",
+        "strict-transport-security": "max-age=15552000; includeSubDomains",
+        "x-content-type-options": "nosniff",
+        "x-dns-prefetch-control": "off",
+        "x-download-options": "noopen",
+        "x-frame-options": "SAMEORIGIN",
+        "x-permitted-cross-domain-policies": "none",
+        "x-xss-protection": "0",
+        "etag": "W/\"6a-NMRBXnn4/g85GF3VEgn32QDdKCI\""
+      },
+      "milliseconds": 646,
+      "tls": {
+        "authorized": true,
+        "authorizationError": null,
+        "issuer": {
+          "C": "US",
+          "O": "Let's Encrypt",
+          "CN": "YE2"
+        },
+        "subjectAltName": "IP Address:165.154.40.91",
+        "validFrom": "Oct 25 11:38:01 2026 GMT",
+        "validTo": "Nov  1 03:38:00 2026 GMT",
+        "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+      },
+      "bytes": 106
+    },
+    {
+      "url": "https://165.154.40.91/nst-api/health",
+      "status": 200,
+      "headers": {
+        "server": "nginx/1.24.0 (Ubuntu)",
+        "date": "Sun, 25 Oct 2026 12:39:17 GMT",
+        "content-type": "text/html",
+        "content-length": "952",
+        "last-modified": "Sun, 18 Oct 2026 09:01:42 GMT",
+        "connection": "keep-alive",
+        "etag": "\"6ad48af6-3b8\"",
+        "accept-ranges": "bytes"
+      },
+      "milliseconds": 663,
+      "tls": {
+        "authorized": true,
+        "authorizationError": null,
+        "issuer": {
+          "C": "US",
+          "O": "Let's Encrypt",
+          "CN": "YE2"
+        },
+        "subjectAltName": "IP Address:165.154.40.91",
+        "validFrom": "Oct 25 11:38:01 2026 GMT",
+        "validTo": "Nov  1 03:38:00 2026 GMT",
+        "fingerprint256": "45:30:D7:D6:4B:63:C0:7F:91:A4:EB:6D:8E:29:94:0C:44:F4:86:7B:33:A3:F3:31:DE:82:D0:58:6B:8C:CD:6E"
+      },
+      "bytes": 952
+    }
+  ]
+}

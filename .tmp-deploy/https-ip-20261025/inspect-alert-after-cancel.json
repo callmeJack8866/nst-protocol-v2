@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.703,
+  "script": "inspect-alert-e2e.sh",
+  "scriptSha256": "9cc251fceaf6380d547d57c4376952bc3295a9a2e8fd42546e2a8bb9ed430d54",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-e2e.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"snapshot\":{\"id\":\"97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:232\",\"blockNumber\":138860320,\"status\":10},\"events\":[{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:566abc7eed281b1a194a05120945477d04ce83f5cdba335b530d4bfe8b9d4c5d\",\"blockNumber\":138860095,\"blockHash\":\"0xf496dad821baff8a3ad1d34193b480a38f0fd4da1e20d5898591a267eee13e66\",\"canonical\":true},{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\",\"blockNumber\":138860320,\"blockHash\":\"0x93113441523b0503294537d82e4fbaa0f35bc7d58c958aeb2b3bdcd7f440324e\",\"canonical\":true}],\"tasks\":[{\"id\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"kind\":\"result\",\"cycle\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\",\"state\":\"active\",\"sourceEventId\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:b9a55fb1d4877b2b5cf5bfa882332c8c3d1408af47b4d3b1ea3ac7a56f04135a\"}],\"outbox\":[{\"id\":\"cmvnwy8yj0002tcuksrvghg6s\",\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"channelId\":\"cmvnvj13x000g6vjxj4ovvq2s\",\"phase\":\"initial\",\"state\":\"sent\",\"attempts\":1,\"providerId\":\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"errorCode\":null},{\"id\":\"cmvnwy8yn0003tcukifeocy3n\",\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"channelId\":\"cmvnwouy80006iewzhqlfgatd\",\"phase\":\"initial\",\"state\":\"sent\",\"attempts\":1,\"providerId\":\"7\",\"errorCode\":null}],\"attemptCount\":2}\n",
+  "stderr": ""
+}

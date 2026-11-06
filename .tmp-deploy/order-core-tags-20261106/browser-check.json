@@ -1,0 +1,59 @@
+{
+  "desktop": {
+    "numberSize": "10px",
+    "overflow": false,
+    "overlaps": false,
+    "tags": [
+      [
+        "买单",
+        "12px",
+        "650"
+      ],
+      [
+        "差价结构",
+        "12px",
+        "650"
+      ],
+      [
+        "看跌",
+        "12px",
+        "650"
+      ],
+      [
+        "询价中",
+        "12px",
+        "650"
+      ]
+    ],
+    "width": 818
+  },
+  "narrow": {
+    "numberSize": "10px",
+    "overflow": false,
+    "overlaps": false,
+    "tags": [
+      [
+        "买单",
+        "12px",
+        "650"
+      ],
+      [
+        "差价结构",
+        "12px",
+        "650"
+      ],
+      [
+        "看跌",
+        "12px",
+        "650"
+      ],
+      [
+        "询价中",
+        "12px",
+        "650"
+      ]
+    ],
+    "width": 348
+  },
+  "errors": []
+}

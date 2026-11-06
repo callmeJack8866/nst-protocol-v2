@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.86,
+  "script": "rollback-initial-margin-target-web.sh",
+  "scriptSha256": "ca938c85c4f993978172d521b955090ddff8ac090a57e483bada7be240c68855",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-initial-margin-target-web.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nINITIAL_MARGIN_TARGET_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

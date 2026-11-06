@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.812,
+  "script": "rollback-margin-overview.sh",
+  "scriptSha256": "56fb33dfbafe366e88165c9750a18a939fb71a2698b1689d07c61a9863ace7b6",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-margin-overview.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nindex.html: OK\nMARGIN_OVERVIEW_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

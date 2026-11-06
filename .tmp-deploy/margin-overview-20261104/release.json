@@ -1,0 +1,65 @@
+{
+  "baselineExact": true,
+  "indexBefore": "9ed1b10ed38b2c4afa38b279ffcf19131c1a06cd3c5ec2a1d9d2e46f2a428a0c",
+  "indexAfter": "c4fb64cb7e7d7694123ceae3e4a47ceeb4c97afa14daff4747b96d56210c7975",
+  "files": [
+    {
+      "file": "assets/index-D9_h6hIc.js",
+      "sha256": "7e02f69e62f23430aba62054152b0df63737f89d68421e2575b75d6ca98a892e"
+    },
+    {
+      "file": "assets/index-DPXKbyEa.css",
+      "sha256": "84d06dc01ff46077864c7b2f088c0aca3ca1b2d3fdc311a0dbea7495e53a114d"
+    },
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "c4fb64cb7e7d7694123ceae3e4a47ceeb4c97afa14daff4747b96d56210c7975"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "manifest": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "5e972d9622e79103b9db6e8cbeab53cedfd5f7384ac1a323da33e6cb0d2de992",
+      "after": "25b90f57e9a1f2e76256d5b3ba9ea796ac4259c610bda7083ee17ec576d1d375"
+    },
+    {
+      "file": "frontend/src/utils/marginCountdown.ts",
+      "before": "64a3458345c233ac67600c0962fe0e5be6b1d6d6345b141feb73e154c915fbba",
+      "after": "33ca92530acf0d3e1bb9e477d580cd1ad70114d2f60717942496b4f72693fbd6"
+    },
+    {
+      "file": "test/dynamic-risk-ui.test.cjs",
+      "before": "cab29bbd0d9d5df5ffff84d00ff16e7fae7018cdcb2047c1a279708bf8183529",
+      "after": "4833ecba691e851a603028d81987ffc43717443d27d5344f89fbbee1de66a6db"
+    },
+    {
+      "file": "test/margin-overview-alert.test.cjs",
+      "before": null,
+      "after": "52b866c3801d0e65d9a20e2e20172a075df5c0d9ddb7291bbb5bd21800aa06f7"
+    }
+  ]
+}

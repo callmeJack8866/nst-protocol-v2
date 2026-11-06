@@ -393,24 +393,27 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             const balance = await f.usdt.balanceOf(f.seller.address);
             const vaultBalance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
             await expect(f.optionsSettlement.connect(f.seller).addMargin(id, deficit)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
-            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.emit(f.optionsSettlement, 'MarginChanged');
-            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - UNITS(3));
-            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + UNITS(3));
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(3))).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            const restore = (UNITS('7.21') - UNITS('6.8')) * UNITS(100) / UNITS('6.8');
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore - 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore)).to.emit(f.optionsSettlement, 'MarginChanged');
+            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance - restore);
+            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(vaultBalance + restore);
             let order = await f.optionsCore.getOrder(id);
-            expect(order.currentMargin).to.equal(UNITS(13));
+            expect(order.currentMargin).to.equal(UNITS(10) + restore);
             expect(order.marginCallDeadline).to.equal(original.marginCallDeadline);
             let updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
             expect(updated.riskStatus).to.equal(2);
-            expect(updated.currentMarginRateBp).to.equal(697);
+            expect(updated.currentMarginRateBp).to.equal(1000);
             await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS('7.21'));
             order = await f.optionsCore.getOrder(id);
             updated = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
             expect(order.marginCallDeadline).to.equal(0);
             expect(updated.riskStatus).to.equal(0);
-            expect(updated.currentMarginRateBp).to.equal(697);
+            expect(updated.currentMarginRateBp).to.equal(1000);
             expect(updated.canAddMargin).to.equal(true);
             expect(updated.needDynamicFeedConfirm).to.equal(false);
-            console.log('REPLAY_216_OK: locked 10; risk 3.97%; add 3 credited; deadline retained; Feed confirms risk 6.97% and clears deadline');
+            console.log('REPLAY_216_INITIAL_TARGET_OK: partial rejected; exact initial risk rate restored; original deadline retained; later Feed confirms');
         });
         it("adds margin during a normal LIVE position and updates vault and risk", async function () {
             const { optionsCore, optionsSettlement, marginRiskReader, usdt, admin, buyer, seller } = await loadFixture(deployFixture);
@@ -440,7 +443,7 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(1200));
         });
 
-        it("keeps the original deadline after partial top-ups and insufficient Dynamic feed", async function () {
+        it("rejects partial top-ups, retains the original deadline and rechecks later price losses", async function () {
             const { optionsCore, optionsSettlement, marginCallManager, marginRiskReader, admin, buyer, seller } = await loadFixture(deployFixture);
             const id = await createMatchedOrder(optionsCore, buyer, seller, 10000, 1200, 1000, 100);
             await makeOrderLive(optionsCore, admin, id);
@@ -448,18 +451,21 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await marginCallManager.triggerMarginCall(id, false);
             const deadline = (await optionsCore.getOrder(id)).marginCallDeadline;
             await time.increase(60);
-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
-            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
+            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(100))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
+            expect((await optionsCore.getOrder(id)).currentMargin).to.equal(UNITS(950));
+            await optionsSettlement.connect(seller).addMargin(id, UNITS(250));
+            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(610));
             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
-            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(UNITS(150));
-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+            const loss = UNITS(10) * UNITS(10000) / UNITS(600);
+            expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).requiredToMarginCallLine).to.equal(loss);
+            await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(100))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
             await expect(optionsSettlement.connect(seller).addMargin(id, UNITS(50)))
                 .to.be.revertedWithCustomError(optionsSettlement, "AdditionalMarginBelowMinimum");
             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
-            await optionsSettlement.connect(seller).addMargin(id, UNITS(100));
+            await optionsSettlement.connect(seller).addMargin(id, loss);
             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
             expect((await marginRiskReader.getMarginRiskSnapshot(id, false)).riskStatus).to.equal(2);
-            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(600));
+            await optionsCore.connect(admin).processFeedCallback(id, 1, UNITS(610));
             expect((await optionsCore.getOrder(id)).marginCallDeadline).to.equal(0);
         });
 
@@ -471,6 +477,43 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await expect(optionsSettlement.connect(buyer).addMargin(id, 1n)).to.be.revertedWithCustomError(optionsSettlement, "NotSeller");
             await expect(optionsSettlement.connect(seller).addMargin(id, 0n)).to.be.revertedWithCustomError(optionsSettlement, "AmountMustBePositive");
             await optionsSettlement.connect(seller).addMargin(id, 1n);
+        });
+        it('requires the full negative-equity deficit and preserves the old deadline at the exact boundary', async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller, 10, 1000, 1000, 300, 500);
+            await makeOrderLive(f.optionsCore, f.admin, id, 6.8);
+            await f.optionsCore.connect(f.admin).processFeedCallback(id, 1, UNITS(40));
+            const deadline = (await time.latest()) + 43200;
+            await f.optionsCore.connect(f.admin).updateOrderMarginCallState(id, deadline, 1);
+            const restore = (UNITS(40) - UNITS('6.8')) * UNITS(10) / UNITS('6.8');
+            const balance = await f.usdt.balanceOf(f.seller.address);
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, UNITS(1))).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            await expect(f.optionsSettlement.connect(f.seller).addMargin(id, restore - 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            expect(await f.usdt.balanceOf(f.seller.address)).to.equal(balance);
+            await f.optionsSettlement.connect(f.seller).addMargin(id, restore);
+            expect((await f.optionsCore.getOrder(id)).marginCallDeadline).to.equal(deadline);
+            const risk = await f.marginRiskReader.getMarginRiskSnapshot(id, false);
+            expect(risk.currentMarginRateBp).to.equal(1000);
+            expect(risk.needDynamicFeedConfirm).to.equal(true);
+        });
+        it('rehearses implementation rollback without changing orders, funds, roles or deadlines', async function () {
+            const f = await loadFixture(deployFixture);
+            const id = await createMatchedOrder(f.optionsCore, f.buyer, f.seller);
+            await makeOrderLive(f.optionsCore, f.admin, id);
+            await f.optionsCore.connect(f.admin).updateOrderMargin(id, UNITS(2900));
+            await expect(f.optionsSettlement.connect(f.seller).addMargin.staticCall(id, 1n)).to.be.revertedWithCustomError(f.optionsSettlement, 'AdditionalMarginBelowMinimum');
+            const before = await f.optionsCore.getOrder(id), balance = await f.usdt.balanceOf(await f.vaultManager.getAddress());
+            const original = await upgrades.erc1967.getImplementationAddress(await f.optionsSettlement.getAddress());
+            const artifact = require('../.tmp-deploy/initial-margin-target-20261104/baseline-settlement-artifact.json');
+            const baseline = await new ethers.ContractFactory(artifact.abi, artifact.bytecode, f.admin).deploy();
+            await baseline.waitForDeployment();
+            await f.optionsSettlement.upgradeTo(await baseline.getAddress());
+            await expect(f.optionsSettlement.connect(f.seller).addMargin.staticCall(id, 1n)).not.to.be.reverted;
+            expect((await f.optionsCore.getOrder(id)).toArray()).to.deep.equal(before.toArray());
+            expect(await f.usdt.balanceOf(await f.vaultManager.getAddress())).to.equal(balance);
+            expect(await f.optionsSettlement.hasRole(ethers.ZeroHash, f.admin.address)).to.equal(true);
+            await f.optionsSettlement.upgradeTo(original);
+            expect(await upgrades.erc1967.getImplementationAddress(await f.optionsSettlement.getAddress())).to.equal(original);
         });
     });
 
@@ -668,11 +711,11 @@ describe("MarginRiskChain — 动态喂价→追保→强平", function () {
             await marginCallManager.triggerMarginCall(orderId, false);
 
             // 只补 50 USDT（总量 950 < minRequired=1000）→ 不够
-            await optionsSettlement.connect(seller).addMargin(orderId, UNITS(50));
+            await expect(optionsSettlement.connect(seller).addMargin(orderId, UNITS(50))).to.be.revertedWithCustomError(optionsSettlement, 'AdditionalMarginBelowMinimum');
 
             const order = await optionsCore.getOrder(orderId);
             expect(order.marginCallDeadline).to.be.gt(0); // 仍有效
-            expect(order.currentMargin).to.equal(UNITS(950));
+            expect(order.currentMargin).to.equal(UNITS(900));
         });
     });
 

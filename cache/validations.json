@@ -567,6 +567,4495 @@
       "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable": {
         "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:9",
         "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          }
+        ],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:17",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol:StorageSlotUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\StorageSlotUpgradeable.sol:34",
+        "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/StringsUpgradeable.sol:StringsUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\StringsUpgradeable.sol:12",
+        "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/math/MathUpgradeable.sol:MathUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/math/SignedMathUpgradeable.sol:SignedMathUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:23",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\IERC165Upgradeable.sol:15",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/math/MathUpgradeable.sol:MathUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\math\\MathUpgradeable.sol:9",
+        "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/math/SignedMathUpgradeable.sol:SignedMathUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\math\\SignedMathUpgradeable.sol:9",
+        "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/interfaces/IERC1363.sol:IERC1363": {
+        "src": "@openzeppelin\\contracts\\interfaces\\IERC1363.sol:16",
+        "inherit": [
+          "@openzeppelin/contracts/utils/introspection/IERC165.sol:IERC165",
+          "@openzeppelin/contracts/token/ERC20/IERC20.sol:IERC20"
+        ],
+        "libraries": [],
+        "methods": [
+          "transferAndCall(address,uint256)",
+          "transferAndCall(address,uint256,bytes)",
+          "transferFromAndCall(address,address,uint256)",
+          "transferFromAndCall(address,address,uint256,bytes)",
+          "approveAndCall(address,uint256)",
+          "approveAndCall(address,uint256,bytes)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/token/ERC20/IERC20.sol:IERC20": {
+        "src": "@openzeppelin\\contracts\\token\\ERC20\\IERC20.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "totalSupply()",
+          "balanceOf(address)",
+          "transfer(address,uint256)",
+          "allowance(address,address)",
+          "approve(address,uint256)",
+          "transferFrom(address,address,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20": {
+        "src": "@openzeppelin\\contracts\\token\\ERC20\\utils\\SafeERC20.sol:18",
+        "version": {
+          "withMetadata": "419fee843828c6f0d695437c0fb1ff3b96990c9b2c0cccb526f5063806690048",
+          "withoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568",
+          "linkedWithoutMetadata": "ef51aca7aca5d0718cb96883d326646a1b17e1d1087661f068995ef31477e568"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/utils/introspection/IERC165.sol:IERC165": {
+        "src": "@openzeppelin\\contracts\\utils\\introspection\\IERC165.sol:15",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/Config.sol:Config": {
+        "src": "contracts\\core\\Config.sol:14",
+        "version": {
+          "withMetadata": "f64b97ba5756cd7d1d4878a061a39bd23bcbbfd5ad9d3c689d5bf303e52a0ef1",
+          "withoutMetadata": "33a23d0c5d5c17021ff8184b95ba96b33b0ac5170ae49819c00a406f1b543ff9",
+          "linkedWithoutMetadata": "33a23d0c5d5c17021ff8184b95ba96b33b0ac5170ae49819c00a406f1b543ff9"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "()",
+          "initialize(address)",
+          "pause()",
+          "unpause()",
+          "setRfqValidityPeriod(uint256)",
+          "setQuoteValidityPeriod(uint256)",
+          "setCreationFee(uint256)",
+          "setTradingFeeRate(uint256)",
+          "setArbitrationFee(uint256)",
+          "setMinMarginRate(uint256)",
+          "setMinFeederStake(uint256)",
+          "setUsdtAddress(address)",
+          "setVaultManagerAddress(address)",
+          "setOptionsCoreAddress(address)",
+          "setFeedProtocolAddress(address)",
+          "setSeatManagerAddress(address)",
+          "setPointsManagerAddress(address)",
+          "getFeedFee(uint8)",
+          "getMarginCallDeadline(bool)",
+          "getArbitrationWindow(bool)",
+          "getDiscountedFee(uint256)",
+          "setNstDiscountRate(uint256)",
+          "setNstDiscountEnabled(bool)",
+          "setTeamWallet(address)",
+          "setFoundationWallet(address)",
+          "setDaoTreasury(address)",
+          "setBuybackWallet(address)",
+          "setGrowthNodeWallet(address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "rfqValidityPeriod",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:28"
+            },
+            {
+              "label": "quoteValidityPeriod",
+              "offset": 0,
+              "slot": "302",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:29"
+            },
+            {
+              "label": "initialFeedDeadline",
+              "offset": 0,
+              "slot": "303",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:30"
+            },
+            {
+              "label": "closingFeedDeadline",
+              "offset": 0,
+              "slot": "304",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:31"
+            },
+            {
+              "label": "defaultMarginCallDeadline",
+              "offset": 0,
+              "slot": "305",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:32"
+            },
+            {
+              "label": "cryptoMarginCallDeadline",
+              "offset": 0,
+              "slot": "306",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:34"
+            },
+            {
+              "label": "settlementArbitrationWindow",
+              "offset": 0,
+              "slot": "307",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:36"
+            },
+            {
+              "label": "defaultArbitrationWindow",
+              "offset": 0,
+              "slot": "308",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:37"
+            },
+            {
+              "label": "creationFee",
+              "offset": 0,
+              "slot": "309",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:40"
+            },
+            {
+              "label": "tradingFeeRate",
+              "offset": 0,
+              "slot": "310",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:42"
+            },
+            {
+              "label": "arbitrationFee",
+              "offset": 0,
+              "slot": "311",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:43"
+            },
+            {
+              "label": "nstDiscount",
+              "offset": 0,
+              "slot": "312",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:44"
+            },
+            {
+              "label": "feedFee_5_3",
+              "offset": 0,
+              "slot": "313",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:46"
+            },
+            {
+              "label": "feedFee_7_5",
+              "offset": 0,
+              "slot": "314",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:47"
+            },
+            {
+              "label": "feedFee_10_7",
+              "offset": 0,
+              "slot": "315",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:49"
+            },
+            {
+              "label": "feedPlatformShare",
+              "offset": 0,
+              "slot": "316",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:50"
+            },
+            {
+              "label": "feedFeederShare",
+              "offset": 0,
+              "slot": "317",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:51"
+            },
+            {
+              "label": "minMarginRate",
+              "offset": 0,
+              "slot": "318",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:56"
+            },
+            {
+              "label": "seatSellerInitialMargin",
+              "offset": 0,
+              "slot": "319",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:57"
+            },
+            {
+              "label": "minFeederStake",
+              "offset": 0,
+              "slot": "320",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:60"
+            },
+            {
+              "label": "maxQuotesPerBuyerOrder",
+              "offset": 0,
+              "slot": "321",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:62"
+            },
+            {
+              "label": "maxQuotesPerSellerOrder",
+              "offset": 0,
+              "slot": "322",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:63"
+            },
+            {
+              "label": "maxConsecutiveDays",
+              "offset": 0,
+              "slot": "323",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:65"
+            },
+            {
+              "label": "defaultDailyLimitPercent",
+              "offset": 0,
+              "slot": "324",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:66"
+            },
+            {
+              "label": "minExerciseDelay",
+              "offset": 0,
+              "slot": "325",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:68"
+            },
+            {
+              "label": "maxExerciseDelay",
+              "offset": 0,
+              "slot": "326",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:69"
+            },
+            {
+              "label": "minArbitrationWindow",
+              "offset": 0,
+              "slot": "327",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:72"
+            },
+            {
+              "label": "maxArbitrationWindow",
+              "offset": 0,
+              "slot": "328",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:73"
+            },
+            {
+              "label": "minMarginCallDeadline",
+              "offset": 0,
+              "slot": "329",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:75"
+            },
+            {
+              "label": "maxMarginCallDeadline",
+              "offset": 0,
+              "slot": "330",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:76"
+            },
+            {
+              "label": "pointsMultiplier",
+              "offset": 0,
+              "slot": "331",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:78"
+            },
+            {
+              "label": "initialFeedPenaltyRate",
+              "offset": 0,
+              "slot": "332",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:80"
+            },
+            {
+              "label": "closingFeedPenaltyRate",
+              "offset": 0,
+              "slot": "333",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:82"
+            },
+            {
+              "label": "nodeRewardShare",
+              "offset": 0,
+              "slot": "334",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:85"
+            },
+            {
+              "label": "tokenBuybackShare",
+              "offset": 0,
+              "slot": "335",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:86"
+            },
+            {
+              "label": "lpPoolShare",
+              "offset": 0,
+              "slot": "336",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:90"
+            },
+            {
+              "label": "teamFundShare",
+              "offset": 0,
+              "slot": "337",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:92"
+            },
+            {
+              "label": "foundationShare",
+              "offset": 0,
+              "slot": "338",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:94"
+            },
+            {
+              "label": "daoShare",
+              "offset": 0,
+              "slot": "339",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:96"
+            },
+            {
+              "label": "growthNodeShare",
+              "offset": 0,
+              "slot": "340",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:97"
+            },
+            {
+              "label": "nstDiscountRate",
+              "offset": 0,
+              "slot": "341",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:101"
+            },
+            {
+              "label": "nstDiscountEnabled",
+              "offset": 0,
+              "slot": "342",
+              "type": "t_bool",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:104"
+            },
+            {
+              "label": "usdtAddress",
+              "offset": 1,
+              "slot": "342",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:109"
+            },
+            {
+              "label": "usdcAddress",
+              "offset": 0,
+              "slot": "343",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:110"
+            },
+            {
+              "label": "nstTokenAddress",
+              "offset": 0,
+              "slot": "344",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:111"
+            },
+            {
+              "label": "vaultManagerAddress",
+              "offset": 0,
+              "slot": "345",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:114"
+            },
+            {
+              "label": "optionsCoreAddress",
+              "offset": 0,
+              "slot": "346",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:115"
+            },
+            {
+              "label": "feedProtocolAddress",
+              "offset": 0,
+              "slot": "347",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:117"
+            },
+            {
+              "label": "seatManagerAddress",
+              "offset": 0,
+              "slot": "348",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:118"
+            },
+            {
+              "label": "pointsManagerAddress",
+              "offset": 0,
+              "slot": "349",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:121"
+            },
+            {
+              "label": "teamWallet",
+              "offset": 0,
+              "slot": "350",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:124"
+            },
+            {
+              "label": "foundationWallet",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:127"
+            },
+            {
+              "label": "daoTreasury",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:127"
+            },
+            {
+              "label": "buybackWallet",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:128"
+            },
+            {
+              "label": "growthNodeWallet",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:129"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlement.sol:IOptionsCoreForSettlement": {
+        "src": "contracts\\core\\OptionsSettlement.sol:21",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "getInitialWindowDeadlines(uint256)",
+          "cancelInitialWindowTimeout(uint256)",
+          "getOrder(uint256)",
+          "updateOrderStatus(uint256,uint8)",
+          "updateOrderMargin(uint256,uint256)",
+          "updateBuyerMargin(uint256,uint256)",
+          "updateOrderPrice(uint256,uint256)",
+          "updateOrderSettledAt(uint256,uint256)",
+          "updateOrderMarginCallDeadline(uint256,uint256)",
+          "updateOrderDividend(uint256,uint256)",
+          "updateOrderStrikePrice(uint256,uint256)",
+          "updateOrderFinalFeedRequestedAt(uint256,uint256)",
+          "updateOrderPremiumAccounting(uint256,uint256,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlement.sol:ISettlementConfirmationForSettlement": {
+        "src": "contracts\\core\\OptionsSettlement.sol:40",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "canSettle(uint256)",
+          "hasConfirmed(uint256,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlement.sol:OptionsSettlement": {
+        "src": "contracts\\core\\OptionsSettlement.sol:50",
+        "version": {
+          "withMetadata": "c1bc0dd48b06f7394876a5d3494dfd3af36fa22e0eab2ac53e87c35e47188f85",
+          "withoutMetadata": "c80d244f44f63feea39119c0fe957df2d4ae91f0197b44c9d46234eb02bea81f",
+          "linkedWithoutMetadata": "c80d244f44f63feea39119c0fe957df2d4ae91f0197b44c9d46234eb02bea81f"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable",
+          "contracts/interfaces/IOptionsSettlement.sol:IOptionsSettlement"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20"
+        ],
+        "methods": [
+          "()",
+          "initialize(address,address,address,address,address)",
+          "setSettlementConfirmation(address)",
+          "setSeatManager(address)",
+          "earlyExercise(uint256)",
+          "settleSellerDefault(uint256,bool)",
+          "settle(uint256)",
+          "getSeatSettlementTopUp(uint256)",
+          "topUpSeatSettlement(uint256,uint256)",
+          "addMargin(uint256,uint256)",
+          "withdrawExcessMargin(uint256,uint256)",
+          "addBuyerMargin(uint256,uint256)",
+          "withdrawBuyerExcessMargin(uint256,uint256)",
+          "recordDividend(uint256,uint256)",
+          "initiateArbitration(uint256)",
+          "resolveArbitration(uint256,uint256,address[])",
+          "forceLiquidate(uint256)",
+          "initialFeedTimeoutPenaltyRateBp()",
+          "cancelOrderDueToFeedTimeout(uint256)",
+          "cancelOrderDueFinalFeedTimeout(uint256)",
+          "finalizeStaleExerciseToPendingSettlement(uint256)",
+          "forceLiquidateMarginCall(uint256)",
+          "setOptionsCore(address)",
+          "setConfig(address)",
+          "pause()",
+          "unpause()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "202",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "optionsCore",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_contract(IOptionsCoreForSettlement)4827",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:99"
+            },
+            {
+              "label": "config",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_contract(Config)4716",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:103"
+            },
+            {
+              "label": "vaultManager",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_contract(VaultManager)11354",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:104"
+            },
+            {
+              "label": "usdt",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_contract(IERC20)3210",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:105"
+            },
+            {
+              "label": "arbitrationInitiator",
+              "offset": 0,
+              "slot": "355",
+              "type": "t_mapping(t_uint256,t_address)",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:634"
+            },
+            {
+              "label": "settlementConfirmation",
+              "offset": 0,
+              "slot": "356",
+              "type": "t_contract(ISettlementConfirmationForSettlement)4844",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:637"
+            },
+            {
+              "label": "seatManager",
+              "offset": 0,
+              "slot": "357",
+              "type": "t_contract(ISeatManager)9206",
+              "contract": "OptionsSettlement",
+              "src": "contracts\\core\\OptionsSettlement.sol:637"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_contract(Config)4716": {
+              "label": "contract Config",
+              "numberOfBytes": "20"
+            },
+            "t_contract(IERC20)3210": {
+              "label": "contract IERC20",
+              "numberOfBytes": "20"
+            },
+            "t_contract(IOptionsCoreForSettlement)4827": {
+              "label": "contract IOptionsCoreForSettlement",
+              "numberOfBytes": "20"
+            },
+            "t_contract(ISeatManager)9206": {
+              "label": "contract ISeatManager",
+              "numberOfBytes": "20"
+            },
+            "t_contract(ISettlementConfirmationForSettlement)4844": {
+              "label": "contract ISettlementConfirmationForSettlement",
+              "numberOfBytes": "20"
+            },
+            "t_contract(VaultManager)11354": {
+              "label": "contract VaultManager",
+              "numberOfBytes": "20"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_uint256,t_address)": {
+              "label": "mapping(uint256 => address)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/interfaces/IOptionsSettlement.sol:IOptionsSettlement": {
+        "src": "contracts\\interfaces\\IOptionsSettlement.sol:12",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "settle(uint256)",
+          "setSettlementConfirmation(address)",
+          "setSeatManager(address)",
+          "getSeatSettlementTopUp(uint256)",
+          "topUpSeatSettlement(uint256,uint256)",
+          "earlyExercise(uint256)",
+          "settleSellerDefault(uint256,bool)",
+          "addMargin(uint256,uint256)",
+          "withdrawExcessMargin(uint256,uint256)",
+          "addBuyerMargin(uint256,uint256)",
+          "withdrawBuyerExcessMargin(uint256,uint256)",
+          "recordDividend(uint256,uint256)",
+          "forceLiquidate(uint256)",
+          "cancelOrderDueToFeedTimeout(uint256)",
+          "cancelOrderDueFinalFeedTimeout(uint256)",
+          "finalizeStaleExerciseToPendingSettlement(uint256)",
+          "forceLiquidateMarginCall(uint256)",
+          "initiateArbitration(uint256)",
+          "resolveArbitration(uint256,uint256,address[])"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/interfaces/ISeatManager.sol:ISeatManager": {
+        "src": "contracts\\interfaces\\ISeatManager.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "isValidSeat(address)",
+          "canTakeOrder(address,uint256)",
+          "updateExposure(address,uint256,bool)",
+          "receivingWalletOf(address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/vault/VaultManager.sol:IPointsManager": {
+        "src": "contracts\\vault\\VaultManager.sol:18",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "recordPoints(address,uint256,string)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/vault/VaultManager.sol:VaultManager": {
+        "src": "contracts\\vault\\VaultManager.sol:26",
+        "version": {
+          "withMetadata": "f1e364bf344f2c3ed677cba4aa329f483f56fb52b8394b72a7aa10bee6eb5abe",
+          "withoutMetadata": "9fde1cc5ea3cb960b4b7d9fdd14d40f38aa18f7f950ad25bcb74eb83d87db49a",
+          "linkedWithoutMetadata": "9fde1cc5ea3cb960b4b7d9fdd14d40f38aa18f7f950ad25bcb74eb83d87db49a"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20"
+        ],
+        "methods": [
+          "()",
+          "initialize(address,address)",
+          "depositMargin(address,address,uint256)",
+          "withdrawMargin(address,address,uint256)",
+          "transferMargin(address,address,address,uint256,string)",
+          "collectFee(address,address,uint256,string)",
+          "collectFeeWithNstDiscount(address,address,uint256,string)",
+          "refundPremium(address,uint256)",
+          "refundMargin(address,uint256)",
+          "transferToTreasury(uint256)",
+          "penaltyToTreasury(address,address,uint256)",
+          "distributeProfits(address,uint256)",
+          "transferToFeedProtocol(address,uint256,address)",
+          "depositToLPPool(address,uint256)",
+          "withdrawFromLPPool(address,uint256,address)",
+          "depositToInteractPool(address,uint256)",
+          "withdrawFromInteractPool(address,uint256,address)",
+          "depositToDonationPool(address,uint256)",
+          "withdrawFromDonationPool(address,uint256,address)",
+          "batchDistributeNodeRewards(address,address[],uint256[])",
+          "allocateProfitToSubPools(address,uint256,uint256,uint256)",
+          "transferReward(address,uint256)",
+          "getUserMarginBalance(address,address)",
+          "getTotalMarginPool(address)",
+          "getProfitPoolBalance(address)",
+          "setConfig(address)",
+          "grantOperatorRole(address)",
+          "pause()",
+          "unpause()",
+          "adminSetMarginBalance(address,address,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "202",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "config",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_contract(Config)4716",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:57"
+            },
+            {
+              "label": "marginPoolBalance",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:57"
+            },
+            {
+              "label": "profitPoolBalance",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:59"
+            },
+            {
+              "label": "lpPoolBalance",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:60"
+            },
+            {
+              "label": "interactPoolBalance",
+              "offset": 0,
+              "slot": "355",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:63"
+            },
+            {
+              "label": "donationPoolBalance",
+              "offset": 0,
+              "slot": "356",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:63"
+            },
+            {
+              "label": "userMarginBalance",
+              "offset": 0,
+              "slot": "357",
+              "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:67"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_contract(Config)4716": {
+              "label": "contract Config",
+              "numberOfBytes": "20"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_mapping(t_address,t_uint256))": {
+              "label": "mapping(address => mapping(address => uint256))",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_uint256)": {
+              "label": "mapping(address => uint256)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      }
+    },
+    {
+      "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:51",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/StringsUpgradeable.sol:StringsUpgradeable"
+        ],
+        "methods": [
+          "supportsInterface(bytes4)",
+          "hasRole(bytes32,address)",
+          "getRoleAdmin(bytes32)",
+          "grantRole(bytes32,address)",
+          "revokeRole(bytes32,address)",
+          "renounceRole(bytes32,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\access\\IAccessControlUpgradeable.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "hasRole(bytes32,address)",
+          "getRoleAdmin(bytes32)",
+          "grantRole(bytes32,address)",
+          "revokeRole(bytes32,address)",
+          "renounceRole(bytes32,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\interfaces\\IERC1967Upgradeable.sol:11",
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\interfaces\\draft-IERC1822Upgradeable.sol:10",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "proxiableUUID()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:19",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol:StorageSlotUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          }
+        ],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/beacon/IBeaconUpgradeable.sol:IBeaconUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\beacon\\IBeaconUpgradeable.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "implementation()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:58",
+        "inherit": [],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            }
+          ],
+          "types": {
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:22",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "proxiableUUID()",
+          "upgradeTo(address)",
+          "upgradeToAndCall(address,bytes)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:18",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "paused()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "52",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:23",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "2",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:9",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          }
+        ],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:17",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol:StorageSlotUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\StorageSlotUpgradeable.sol:34",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/StringsUpgradeable.sol:StringsUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\StringsUpgradeable.sol:12",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/math/MathUpgradeable.sol:MathUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/math/SignedMathUpgradeable.sol:SignedMathUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:23",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\IERC165Upgradeable.sol:15",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/math/MathUpgradeable.sol:MathUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\math\\MathUpgradeable.sol:9",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/math/SignedMathUpgradeable.sol:SignedMathUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\math\\SignedMathUpgradeable.sol:9",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/interfaces/IERC1363.sol:IERC1363": {
+        "src": "@openzeppelin\\contracts\\interfaces\\IERC1363.sol:16",
+        "inherit": [
+          "@openzeppelin/contracts/utils/introspection/IERC165.sol:IERC165",
+          "@openzeppelin/contracts/token/ERC20/IERC20.sol:IERC20"
+        ],
+        "libraries": [],
+        "methods": [
+          "transferAndCall(address,uint256)",
+          "transferAndCall(address,uint256,bytes)",
+          "transferFromAndCall(address,address,uint256)",
+          "transferFromAndCall(address,address,uint256,bytes)",
+          "approveAndCall(address,uint256)",
+          "approveAndCall(address,uint256,bytes)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/token/ERC20/IERC20.sol:IERC20": {
+        "src": "@openzeppelin\\contracts\\token\\ERC20\\IERC20.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "totalSupply()",
+          "balanceOf(address)",
+          "transfer(address,uint256)",
+          "allowance(address,address)",
+          "approve(address,uint256)",
+          "transferFrom(address,address,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20": {
+        "src": "@openzeppelin\\contracts\\token\\ERC20\\utils\\SafeERC20.sol:18",
+        "version": {
+          "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
+          "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
+          "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"
+        },
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts/utils/introspection/IERC165.sol:IERC165": {
+        "src": "@openzeppelin\\contracts\\utils\\introspection\\IERC165.sol:15",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "supportsInterface(bytes4)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/Config.sol:Config": {
+        "src": "contracts\\core\\Config.sol:14",
+        "version": {
+          "withMetadata": "ccfe6740ab6a3ad3621eec476ed89f3cfe720ebdd7c2f35954b8673a8a53c04a",
+          "withoutMetadata": "fce9975ae0ec12924300c6f572bb405eac85d49794b476e8666b091f5351d523",
+          "linkedWithoutMetadata": "fce9975ae0ec12924300c6f572bb405eac85d49794b476e8666b091f5351d523"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "()",
+          "initialize(address)",
+          "pause()",
+          "unpause()",
+          "setRfqValidityPeriod(uint256)",
+          "setQuoteValidityPeriod(uint256)",
+          "setCreationFee(uint256)",
+          "setTradingFeeRate(uint256)",
+          "setArbitrationFee(uint256)",
+          "setMinMarginRate(uint256)",
+          "setMinFeederStake(uint256)",
+          "setUsdtAddress(address)",
+          "setVaultManagerAddress(address)",
+          "setOptionsCoreAddress(address)",
+          "setFeedProtocolAddress(address)",
+          "setSeatManagerAddress(address)",
+          "setPointsManagerAddress(address)",
+          "getFeedFee(uint8)",
+          "getMarginCallDeadline(bool)",
+          "getArbitrationWindow(bool)",
+          "getDiscountedFee(uint256)",
+          "setNstDiscountRate(uint256)",
+          "setNstDiscountEnabled(bool)",
+          "setTeamWallet(address)",
+          "setFoundationWallet(address)",
+          "setDaoTreasury(address)",
+          "setBuybackWallet(address)",
+          "setGrowthNodeWallet(address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "rfqValidityPeriod",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:28"
+            },
+            {
+              "label": "quoteValidityPeriod",
+              "offset": 0,
+              "slot": "302",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:29"
+            },
+            {
+              "label": "initialFeedDeadline",
+              "offset": 0,
+              "slot": "303",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:30"
+            },
+            {
+              "label": "closingFeedDeadline",
+              "offset": 0,
+              "slot": "304",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:31"
+            },
+            {
+              "label": "defaultMarginCallDeadline",
+              "offset": 0,
+              "slot": "305",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:32"
+            },
+            {
+              "label": "cryptoMarginCallDeadline",
+              "offset": 0,
+              "slot": "306",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:34"
+            },
+            {
+              "label": "settlementArbitrationWindow",
+              "offset": 0,
+              "slot": "307",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:36"
+            },
+            {
+              "label": "defaultArbitrationWindow",
+              "offset": 0,
+              "slot": "308",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:37"
+            },
+            {
+              "label": "creationFee",
+              "offset": 0,
+              "slot": "309",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:40"
+            },
+            {
+              "label": "tradingFeeRate",
+              "offset": 0,
+              "slot": "310",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:42"
+            },
+            {
+              "label": "arbitrationFee",
+              "offset": 0,
+              "slot": "311",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:43"
+            },
+            {
+              "label": "nstDiscount",
+              "offset": 0,
+              "slot": "312",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:44"
+            },
+            {
+              "label": "feedFee_5_3",
+              "offset": 0,
+              "slot": "313",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:46"
+            },
+            {
+              "label": "feedFee_7_5",
+              "offset": 0,
+              "slot": "314",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:47"
+            },
+            {
+              "label": "feedFee_10_7",
+              "offset": 0,
+              "slot": "315",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:49"
+            },
+            {
+              "label": "feedPlatformShare",
+              "offset": 0,
+              "slot": "316",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:50"
+            },
+            {
+              "label": "feedFeederShare",
+              "offset": 0,
+              "slot": "317",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:51"
+            },
+            {
+              "label": "minMarginRate",
+              "offset": 0,
+              "slot": "318",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:56"
+            },
+            {
+              "label": "seatSellerInitialMargin",
+              "offset": 0,
+              "slot": "319",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:57"
+            },
+            {
+              "label": "minFeederStake",
+              "offset": 0,
+              "slot": "320",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:60"
+            },
+            {
+              "label": "maxQuotesPerBuyerOrder",
+              "offset": 0,
+              "slot": "321",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:62"
+            },
+            {
+              "label": "maxQuotesPerSellerOrder",
+              "offset": 0,
+              "slot": "322",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:63"
+            },
+            {
+              "label": "maxConsecutiveDays",
+              "offset": 0,
+              "slot": "323",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:65"
+            },
+            {
+              "label": "defaultDailyLimitPercent",
+              "offset": 0,
+              "slot": "324",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:66"
+            },
+            {
+              "label": "minExerciseDelay",
+              "offset": 0,
+              "slot": "325",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:68"
+            },
+            {
+              "label": "maxExerciseDelay",
+              "offset": 0,
+              "slot": "326",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:69"
+            },
+            {
+              "label": "minArbitrationWindow",
+              "offset": 0,
+              "slot": "327",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:72"
+            },
+            {
+              "label": "maxArbitrationWindow",
+              "offset": 0,
+              "slot": "328",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:73"
+            },
+            {
+              "label": "minMarginCallDeadline",
+              "offset": 0,
+              "slot": "329",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:75"
+            },
+            {
+              "label": "maxMarginCallDeadline",
+              "offset": 0,
+              "slot": "330",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:76"
+            },
+            {
+              "label": "pointsMultiplier",
+              "offset": 0,
+              "slot": "331",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:78"
+            },
+            {
+              "label": "initialFeedPenaltyRate",
+              "offset": 0,
+              "slot": "332",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:80"
+            },
+            {
+              "label": "closingFeedPenaltyRate",
+              "offset": 0,
+              "slot": "333",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:82"
+            },
+            {
+              "label": "nodeRewardShare",
+              "offset": 0,
+              "slot": "334",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:85"
+            },
+            {
+              "label": "tokenBuybackShare",
+              "offset": 0,
+              "slot": "335",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:86"
+            },
+            {
+              "label": "lpPoolShare",
+              "offset": 0,
+              "slot": "336",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:90"
+            },
+            {
+              "label": "teamFundShare",
+              "offset": 0,
+              "slot": "337",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:92"
+            },
+            {
+              "label": "foundationShare",
+              "offset": 0,
+              "slot": "338",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:94"
+            },
+            {
+              "label": "daoShare",
+              "offset": 0,
+              "slot": "339",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:96"
+            },
+            {
+              "label": "growthNodeShare",
+              "offset": 0,
+              "slot": "340",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:97"
+            },
+            {
+              "label": "nstDiscountRate",
+              "offset": 0,
+              "slot": "341",
+              "type": "t_uint256",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:101"
+            },
+            {
+              "label": "nstDiscountEnabled",
+              "offset": 0,
+              "slot": "342",
+              "type": "t_bool",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:104"
+            },
+            {
+              "label": "usdtAddress",
+              "offset": 1,
+              "slot": "342",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:109"
+            },
+            {
+              "label": "usdcAddress",
+              "offset": 0,
+              "slot": "343",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:110"
+            },
+            {
+              "label": "nstTokenAddress",
+              "offset": 0,
+              "slot": "344",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:111"
+            },
+            {
+              "label": "vaultManagerAddress",
+              "offset": 0,
+              "slot": "345",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:114"
+            },
+            {
+              "label": "optionsCoreAddress",
+              "offset": 0,
+              "slot": "346",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:115"
+            },
+            {
+              "label": "feedProtocolAddress",
+              "offset": 0,
+              "slot": "347",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:117"
+            },
+            {
+              "label": "seatManagerAddress",
+              "offset": 0,
+              "slot": "348",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:118"
+            },
+            {
+              "label": "pointsManagerAddress",
+              "offset": 0,
+              "slot": "349",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:121"
+            },
+            {
+              "label": "teamWallet",
+              "offset": 0,
+              "slot": "350",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:124"
+            },
+            {
+              "label": "foundationWallet",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:127"
+            },
+            {
+              "label": "daoTreasury",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:127"
+            },
+            {
+              "label": "buybackWallet",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:128"
+            },
+            {
+              "label": "growthNodeWallet",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_address",
+              "contract": "Config",
+              "src": "contracts\\core\\Config.sol:129"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlementExerciseV2.sol:IOptionsCoreForSettlement": {
+        "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:20",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "getInitialWindowDeadlines(uint256)",
+          "cancelInitialWindowTimeout(uint256)",
+          "getOrder(uint256)",
+          "updateOrderStatus(uint256,uint8)",
+          "updateOrderMargin(uint256,uint256)",
+          "updateBuyerMargin(uint256,uint256)",
+          "updateOrderPrice(uint256,uint256)",
+          "updateOrderSettledAt(uint256,uint256)",
+          "updateOrderMarginCallDeadline(uint256,uint256)",
+          "updateOrderDividend(uint256,uint256)",
+          "updateOrderStrikePrice(uint256,uint256)",
+          "updateOrderFinalFeedRequestedAt(uint256,uint256)",
+          "updateOrderPremiumAccounting(uint256,uint256,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlementExerciseV2.sol:ISettlementConfirmationForSettlement": {
+        "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:39",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "canSettle(uint256)",
+          "hasConfirmed(uint256,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/core/OptionsSettlementExerciseV2.sol:OptionsSettlementExerciseV2": {
+        "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:49",
+        "version": {
+          "withMetadata": "c7af9990103f099cb129ae5b982153f03f02e7b25c51162507585a32ff2521a8",
+          "withoutMetadata": "e4d149e8a820fb2111905239ff0a901faf9ebfbaa92b8fa55cba153958ea4b3d",
+          "linkedWithoutMetadata": "e4d149e8a820fb2111905239ff0a901faf9ebfbaa92b8fa55cba153958ea4b3d"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable",
+          "contracts/interfaces/IOptionsSettlementExerciseV2.sol:IOptionsSettlementExerciseV2"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20"
+        ],
+        "methods": [
+          "()",
+          "initialize(address,address,address,address,address)",
+          "setSettlementConfirmation(address)",
+          "earlyExercise(uint256)",
+          "settleSellerDefault(uint256,bool)",
+          "settle(uint256)",
+          "addMargin(uint256,uint256)",
+          "withdrawExcessMargin(uint256,uint256)",
+          "addBuyerMargin(uint256,uint256)",
+          "withdrawBuyerExcessMargin(uint256,uint256)",
+          "recordDividend(uint256,uint256)",
+          "initiateArbitration(uint256)",
+          "resolveArbitration(uint256,uint256,address[])",
+          "forceLiquidate(uint256)",
+          "initialFeedTimeoutPenaltyRateBp()",
+          "cancelOrderDueToFeedTimeout(uint256)",
+          "cancelOrderDueFinalFeedTimeout(uint256)",
+          "finalizeStaleExerciseToPendingSettlement(uint256)",
+          "forceLiquidateMarginCall(uint256)",
+          "setOptionsCore(address)",
+          "setConfig(address)",
+          "pause()",
+          "unpause()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "202",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "optionsCore",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_contract(IOptionsCoreForSettlement)4826",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:96"
+            },
+            {
+              "label": "config",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_contract(Config)4716",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:100"
+            },
+            {
+              "label": "vaultManager",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_contract(VaultManager)10756",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:101"
+            },
+            {
+              "label": "usdt",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_contract(IERC20)3210",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:102"
+            },
+            {
+              "label": "arbitrationInitiator",
+              "offset": 0,
+              "slot": "355",
+              "type": "t_mapping(t_uint256,t_address)",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:530"
+            },
+            {
+              "label": "settlementConfirmation",
+              "offset": 0,
+              "slot": "356",
+              "type": "t_contract(ISettlementConfirmationForSettlement)4843",
+              "contract": "OptionsSettlementExerciseV2",
+              "src": "contracts\\core\\OptionsSettlementExerciseV2.sol:531"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_contract(Config)4716": {
+              "label": "contract Config",
+              "numberOfBytes": "20"
+            },
+            "t_contract(IERC20)3210": {
+              "label": "contract IERC20",
+              "numberOfBytes": "20"
+            },
+            "t_contract(IOptionsCoreForSettlement)4826": {
+              "label": "contract IOptionsCoreForSettlement",
+              "numberOfBytes": "20"
+            },
+            "t_contract(ISettlementConfirmationForSettlement)4843": {
+              "label": "contract ISettlementConfirmationForSettlement",
+              "numberOfBytes": "20"
+            },
+            "t_contract(VaultManager)10756": {
+              "label": "contract VaultManager",
+              "numberOfBytes": "20"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_uint256,t_address)": {
+              "label": "mapping(uint256 => address)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/interfaces/IOptionsSettlementExerciseV2.sol:IOptionsSettlementExerciseV2": {
+        "src": "contracts\\interfaces\\IOptionsSettlementExerciseV2.sol:12",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "settle(uint256)",
+          "setSettlementConfirmation(address)",
+          "earlyExercise(uint256)",
+          "settleSellerDefault(uint256,bool)",
+          "addMargin(uint256,uint256)",
+          "withdrawExcessMargin(uint256,uint256)",
+          "addBuyerMargin(uint256,uint256)",
+          "withdrawBuyerExcessMargin(uint256,uint256)",
+          "recordDividend(uint256,uint256)",
+          "forceLiquidate(uint256)",
+          "cancelOrderDueToFeedTimeout(uint256)",
+          "cancelOrderDueFinalFeedTimeout(uint256)",
+          "finalizeStaleExerciseToPendingSettlement(uint256)",
+          "forceLiquidateMarginCall(uint256)",
+          "initiateArbitration(uint256)",
+          "resolveArbitration(uint256,uint256,address[])"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/vault/VaultManager.sol:IPointsManager": {
+        "src": "contracts\\vault\\VaultManager.sol:18",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "recordPoints(address,uint256,string)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "contracts/vault/VaultManager.sol:VaultManager": {
+        "src": "contracts\\vault\\VaultManager.sol:26",
+        "version": {
+          "withMetadata": "8198083219ea8def001523c3c226377885e26cb47f1e0f8db984433b1946be53",
+          "withoutMetadata": "afe1ba21ad72eb1aec058d8ffab08f7f4c3e2c511e5f5c5896756bb70e5612bd",
+          "linkedWithoutMetadata": "afe1ba21ad72eb1aec058d8ffab08f7f4c3e2c511e5f5c5896756bb70e5612bd"
+        },
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+          "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol:SafeERC20"
+        ],
+        "methods": [
+          "()",
+          "initialize(address,address)",
+          "depositMargin(address,address,uint256)",
+          "withdrawMargin(address,address,uint256)",
+          "transferMargin(address,address,address,uint256,string)",
+          "collectFee(address,address,uint256,string)",
+          "collectFeeWithNstDiscount(address,address,uint256,string)",
+          "refundPremium(address,uint256)",
+          "refundMargin(address,uint256)",
+          "transferToTreasury(uint256)",
+          "penaltyToTreasury(address,address,uint256)",
+          "distributeProfits(address,uint256)",
+          "transferToFeedProtocol(address,uint256,address)",
+          "depositToLPPool(address,uint256)",
+          "withdrawFromLPPool(address,uint256,address)",
+          "depositToInteractPool(address,uint256)",
+          "withdrawFromInteractPool(address,uint256,address)",
+          "depositToDonationPool(address,uint256)",
+          "withdrawFromDonationPool(address,uint256,address)",
+          "batchDistributeNodeRewards(address,address[],uint256[])",
+          "allocateProfitToSubPools(address,uint256,uint256,uint256)",
+          "transferReward(address,uint256)",
+          "getUserMarginBalance(address,address)",
+          "getTotalMarginPool(address)",
+          "getProfitPoolBalance(address)",
+          "setConfig(address)",
+          "grantOperatorRole(address)",
+          "pause()",
+          "unpause()",
+          "adminSetMarginBalance(address,address,uint256)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "151",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "152",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "201",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "202",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "251",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "301",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            },
+            {
+              "label": "config",
+              "offset": 0,
+              "slot": "351",
+              "type": "t_contract(Config)4716",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:57"
+            },
+            {
+              "label": "marginPoolBalance",
+              "offset": 0,
+              "slot": "352",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:57"
+            },
+            {
+              "label": "profitPoolBalance",
+              "offset": 0,
+              "slot": "353",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:59"
+            },
+            {
+              "label": "lpPoolBalance",
+              "offset": 0,
+              "slot": "354",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:60"
+            },
+            {
+              "label": "interactPoolBalance",
+              "offset": 0,
+              "slot": "355",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:63"
+            },
+            {
+              "label": "donationPoolBalance",
+              "offset": 0,
+              "slot": "356",
+              "type": "t_mapping(t_address,t_uint256)",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:63"
+            },
+            {
+              "label": "userMarginBalance",
+              "offset": 0,
+              "slot": "357",
+              "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))",
+              "contract": "VaultManager",
+              "src": "contracts\\vault\\VaultManager.sol:67"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_contract(Config)4716": {
+              "label": "contract Config",
+              "numberOfBytes": "20"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_mapping(t_address,t_uint256))": {
+              "label": "mapping(address => mapping(address => uint256))",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_uint256)": {
+              "label": "mapping(address => uint256)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      }
+    },
+    {
+      "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:AccessControlUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:51",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/introspection/ERC165Upgradeable.sol:ERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/introspection/IERC165Upgradeable.sol:IERC165Upgradeable",
+          "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/StringsUpgradeable.sol:StringsUpgradeable"
+        ],
+        "methods": [
+          "supportsInterface(bytes4)",
+          "hasRole(bytes32,address)",
+          "getRoleAdmin(bytes32)",
+          "grantRole(bytes32,address)",
+          "revokeRole(bytes32,address)",
+          "renounceRole(bytes32,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC165Upgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\introspection\\ERC165Upgradeable.sol:41"
+            },
+            {
+              "label": "_roles",
+              "offset": 0,
+              "slot": "101",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)23_storage)",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:57"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "102",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "AccessControlUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\access\\AccessControlUpgradeable.sol:260"
+            }
+          ],
+          "types": {
+            "t_address": {
+              "label": "address",
+              "numberOfBytes": "20"
+            },
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_bytes32": {
+              "label": "bytes32",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_address,t_bool)": {
+              "label": "mapping(address => bool)",
+              "numberOfBytes": "32"
+            },
+            "t_mapping(t_bytes32,t_struct(RoleData)23_storage)": {
+              "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+              "numberOfBytes": "32"
+            },
+            "t_struct(RoleData)23_storage": {
+              "label": "struct AccessControlUpgradeable.RoleData",
+              "members": [
+                {
+                  "label": "members",
+                  "type": "t_mapping(t_address,t_bool)",
+                  "offset": 0,
+                  "slot": "0"
+                },
+                {
+                  "label": "adminRole",
+                  "type": "t_bytes32",
+                  "offset": 0,
+                  "slot": "1"
+                }
+              ],
+              "numberOfBytes": "64"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/access/IAccessControlUpgradeable.sol:IAccessControlUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\access\\IAccessControlUpgradeable.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "hasRole(bytes32,address)",
+          "getRoleAdmin(bytes32)",
+          "grantRole(bytes32,address)",
+          "revokeRole(bytes32,address)",
+          "renounceRole(bytes32,address)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\interfaces\\IERC1967Upgradeable.sol:11",
+        "inherit": [],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\interfaces\\draft-IERC1822Upgradeable.sol:10",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "proxiableUUID()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:19",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol:StorageSlotUpgradeable",
+          "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          },
+          {
+            "kind": "delegatecall",
+            "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:185"
+          }
+        ],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/beacon/IBeaconUpgradeable.sol:IBeaconUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\beacon\\IBeaconUpgradeable.sol:9",
+        "inherit": [],
+        "libraries": [],
+        "methods": [
+          "implementation()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [],
+          "types": {},
+          "layoutVersion": "1.2",
+          "flat": false,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:58",
+        "inherit": [],
+        "libraries": [
+          "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable"
+        ],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            }
+          ],
+          "types": {
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:22",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/ERC1967/ERC1967UpgradeUpgradeable.sol:ERC1967UpgradeUpgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/IERC1967Upgradeable.sol:IERC1967Upgradeable",
+          "@openzeppelin/contracts-upgradeable/interfaces/draft-IERC1822Upgradeable.sol:IERC1822ProxiableUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "proxiableUUID()",
+          "upgradeTo(address)",
+          "upgradeToAndCall(address,bytes)"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ERC1967UpgradeUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\ERC1967\\ERC1967UpgradeUpgradeable.sol:169"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "UUPSUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\UUPSUpgradeable.sol:111"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:PausableUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:18",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:ContextUpgradeable",
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [
+          "paused()"
+        ],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_array(t_uint256)50_storage",
+              "contract": "ContextUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\utils\\ContextUpgradeable.sol:40"
+            },
+            {
+              "label": "_paused",
+              "offset": 0,
+              "slot": "51",
+              "type": "t_bool",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:29"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "52",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "PausableUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\PausableUpgradeable.sol:116"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_array(t_uint256)50_storage": {
+              "label": "uint256[50]",
+              "numberOfBytes": "1600"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:23",
+        "inherit": [
+          "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:Initializable"
+        ],
+        "libraries": [],
+        "methods": [],
+        "linkReferences": [],
+        "errors": [],
+        "layout": {
+          "storage": [
+            {
+              "label": "_initialized",
+              "offset": 0,
+              "slot": "0",
+              "type": "t_uint8",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:63",
+              "retypedFrom": "bool"
+            },
+            {
+              "label": "_initializing",
+              "offset": 1,
+              "slot": "0",
+              "type": "t_bool",
+              "contract": "Initializable",
+              "src": "@openzeppelin\\contracts-upgradeable\\proxy\\utils\\Initializable.sol:68"
+            },
+            {
+              "label": "_status",
+              "offset": 0,
+              "slot": "1",
+              "type": "t_uint256",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:38"
+            },
+            {
+              "label": "__gap",
+              "offset": 0,
+              "slot": "2",
+              "type": "t_array(t_uint256)49_storage",
+              "contract": "ReentrancyGuardUpgradeable",
+              "src": "@openzeppelin\\contracts-upgradeable\\security\\ReentrancyGuardUpgradeable.sol:88"
+            }
+          ],
+          "types": {
+            "t_array(t_uint256)49_storage": {
+              "label": "uint256[49]",
+              "numberOfBytes": "1568"
+            },
+            "t_bool": {
+              "label": "bool",
+              "numberOfBytes": "1"
+            },
+            "t_uint256": {
+              "label": "uint256",
+              "numberOfBytes": "32"
+            },
+            "t_uint8": {
+              "label": "uint8",
+              "numberOfBytes": "1"
+            }
+          },
+          "layoutVersion": "1.2",
+          "flat": true,
+          "namespaces": {}
+        },
+        "solcVersion": "0.8.20"
+      },
+      "@openzeppelin/contracts-upgradeable/utils/AddressUpgradeable.sol:AddressUpgradeable": {
+        "src": "@openzeppelin\\contracts-upgradeable\\utils\\AddressUpgradeable.sol:9",
+        "version": {
           "withMetadata": "6bc3982627df9f7032e7391abc4cc0599c06130e7923cdf37500ed9841519336",
           "withoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a",
           "linkedWithoutMetadata": "b439ef2dc130613df21b415c6ddc5eae0f04b95d064290231427fa81c8067c4a"

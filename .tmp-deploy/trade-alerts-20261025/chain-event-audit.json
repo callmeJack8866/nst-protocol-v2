@@ -1,0 +1,12 @@
+{
+  "command": "node .tmp-deploy/trade-alerts-20261025/audit-chain-events.cjs",
+  "startedAt": "2026-10-25T13:13:24.986Z",
+  "mode": "isolated_historical_event_replay",
+  "notificationsSent": 0,
+  "transactionsSent": 0,
+  "liveEndToEndAcceptance": false,
+  "exitStatus": 1,
+  "errorCode": "EVENT_AUDIT_FAILED",
+  "reason": "FINALIZATION_EVENT_NOT_FOUND_IN_BOUNDED_WINDOW",
+  "finishedAt": "2026-10-25T13:13:56.802Z"
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.844,
+  "script": "diagnose-alert-indexer.sh",
+  "scriptSha256": "102d325399cb5f2da6b48c34c3a14aec2b97c9f0d2473ccd8e1aec60e879c490",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-diagnose-alert-indexer.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "NST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\nNST_ALERTS_WORKER_TICK_FAILED\n{\"method\":\"eth_blockNumber\",\"http\":200,\"result\":\"0x846c516\"}\n{\"method\":\"eth_getCode\",\"http\":200,\"result\":\"0x6080604052600a600c565b005b60186014601a565b605156\"}\n{\"method\":\"eth_getLogs\",\"http\":200,\"errorCode\":-32005,\"errorMessage\":\"limit exceeded\"}\n",
+  "stderr": ""
+}

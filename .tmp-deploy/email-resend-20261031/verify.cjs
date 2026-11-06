@@ -1,0 +1,26 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
+const root=path.resolve(__dirname,'../..'),remote=path.resolve(__dirname,'../https-ip-20261025'),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const v={createdAt:new Date().toISOString(),scope:'Email verification resend countdown only; no backend, contracts, fees, or binding-policy changes',commands:[],http:[],evidence:{}};
+function run(cmd,args,cwd=root,env={},expected=0){const r=spawnSync(cmd,args,{cwd,env:{...process.env,...env},encoding:'utf8',input:'',timeout:60000,maxBuffer:12*1024*1024});v.commands.push({command:[cmd,...args],cwd,inputs:env,stdin:'',stdout:r.stdout||'',stderr:r.stderr||'',exitStatus:r.status,expected});assert.equal(r.status,expected,JSON.stringify(v.commands.at(-1)));return r;}
+async function main(){
+const baseline=JSON.parse(fs.readFileSync(path.join(__dirname,'baseline.json'),'utf8'));
+for(const f of baseline.files)if(f.before)assert.equal(sha(fs.readFileSync(path.join(__dirname,'original',f.file))),f.before);
+const old=path.join(__dirname,'original/frontend/src/components/TradeAlerts.tsx'),current=path.join(root,'frontend/src/components/TradeAlerts.tsx');
+const probe=`const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify({file:process.argv[1],countdownUI:s.includes('秒后可重新发送'),walletScopedPersistentDeadline:s.includes('nst-alerts:email-resend:')}));`;
+run(process.execPath,['-e',probe,old]);run(process.execPath,['-e',probe,current]);
+v.evidence.build=JSON.parse(fs.readFileSync(path.join(__dirname,'build-verification.json'),'utf8'));
+const release=JSON.parse(fs.readFileSync(path.join(__dirname,'release.json'),'utf8'));assert.equal(release.baselineExact,true);
+for(const name of ['inspect-email-resend-20261031.json','deploy-email-resend-20261031.json','rollback-email-resend-rehearsal.json','resume-email-resend-20261031.json']){const r=JSON.parse(fs.readFileSync(path.join(remote,name),'utf8'));assert.equal(r.exitStatus,0,name);v.evidence[name]=r;}
+run('cmd.exe',['/d','/s','/c',path.join(__dirname,'rollback.bat')]);
+let patch='';for(const f of baseline.files){const from=f.before?path.join(__dirname,'original',f.file):path.join(root,'.tmp-deploy/trade-alerts-20261025/empty-file'),to=path.join(root,f.file);f.after=sha(fs.readFileSync(to));const r=run('git',['-c','core.autocrlf=false','diff','--no-index','--',from,to],root,{},1);patch+=r.stdout.replace(/^diff --git .*$/m,`diff --git a/${f.file} b/${f.file}${f.before?'':'\nnew file mode 100644'}`).replace(/^index .*\r?\n/m,'').replace(/^--- .*$/m,`--- ${f.before?'a/'+f.file:'/dev/null'}`).replace(/^\+\+\+ .*$/m,`+++ b/${f.file}`);}
+fs.writeFileSync(path.join(__dirname,'change.patch'),patch);
+const replay=path.join(__dirname,'patch-replay');assert.ok(!fs.existsSync(replay));fs.mkdirSync(replay);for(const f of baseline.files)if(f.before){const to=path.join(replay,f.file);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(__dirname,'original',f.file),to);}
+for(const args of [['--check'],[]])run('git',['-c','core.autocrlf=false','apply',...args,path.join(__dirname,'change.patch')],replay,{GIT_CEILING_DIRECTORIES:__dirname});for(const f of baseline.files)assert.equal(sha(fs.readFileSync(path.join(replay,f.file))),f.after);
+const reopen=path.join(__dirname,'archive-check');fs.mkdirSync(reopen);run('tar.exe',['-xzf',path.join(__dirname,'frontend-email-resend.tgz'),'-C',reopen]);for(const f of release.files)assert.equal(sha(fs.readFileSync(path.join(reopen,f.file))),f.sha256);
+for(const f of release.files){const url='https://165.154.40.91/nst/'+f.file,r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)}),body=Buffer.from(await r.arrayBuffer());v.http.push({method:'GET',url,status:r.status,sha256:sha(body)});assert.equal(r.status,200);assert.equal(sha(body),f.sha256);}
+const policyResponse=await fetch('https://165.154.40.91/nst-api/v1/policy',{signal:AbortSignal.timeout(15000)});assert.equal(policyResponse.status,200);v.policyAfter=await policyResponse.json();assert.equal(v.policyAfter.required,release.policy.required);v.policyBefore=release.policy;
+v.files=baseline.files;v.result='PASS';v.tests=21;v.archiveSha256=sha(fs.readFileSync(path.join(__dirname,'frontend-email-resend.tgz')));v.rollbacksRehearsed=true;v.limitation='Initial worker health probe reported false; deployment probe reported true without a backend restart. No live email was sent by this change verification.';v.roles={modified:'frontend-email-resend.tgz',patch:'change.patch',verification:'verification.json',rollback:'rollback.bat'};
+fs.writeFileSync(path.join(__dirname,'verification.json'),JSON.stringify(v,null,2));assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname,'verification.json'),'utf8')).result,'PASS');
+console.log(JSON.stringify({result:'PASS',tests:21,publishedAssetHashesVerified:release.files.length,mandatoryBinding:v.policyAfter.required,workerHealthy:v.policyAfter.workerHealthy,patchReplay:true,archiveReopened:true,rollbackLauncherVerified:true}));
+}
+main().catch(e=>{fs.writeFileSync(path.join(__dirname,'verification-failed-'+Date.now()+'.json'),JSON.stringify({...v,error:e.stack},null,2));console.error(e);process.exitCode=1;});

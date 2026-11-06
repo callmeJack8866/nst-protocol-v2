@@ -1,0 +1,17 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.968,
+  "script": "deploy-initial-margin-target-web.sh",
+  "scriptSha256": "8f997370a41ec0048e7591fcc9ef891ecf38f6a695edff68e48052c9cc0fbe56",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-initial-margin-target-web.sh",
+  "assets": [
+    "frontend-initial-margin-target-20261104.tgz",
+    "initial-margin-target-20261104.sha256",
+    "initial-margin-target-before.sha256"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "index.html: OK\nassets/index-DBddJgxH.js: OK\nassets/index-DPXKbyEa.css: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nINITIAL_MARGIN_TARGET_DEPLOYED frontend only; services/config unchanged\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   base: '/nst/',
   server: {
+    proxy: { '/nst-api': { target: 'http://127.0.0.1:3012', changeOrigin: false, rewrite: path => path.replace(/^\/nst-api/, '') } },
     port: 5173,
     strictPort: true,
     host: true

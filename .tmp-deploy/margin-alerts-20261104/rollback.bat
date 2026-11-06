@@ -1,0 +1,7 @@
+@echo off
+setlocal
+cd /d "%~dp0\..\.."
+set "mode=--check"
+if "%~1"=="--apply" set "mode=--apply"
+python .tmp-deploy\https-ip-20261025\remote.py .tmp-deploy\https-ip-20261025\rollback-margin-alerts.sh --record rollback-margin-alerts-20261104.json --arg=%mode%
+exit /b %errorlevel%

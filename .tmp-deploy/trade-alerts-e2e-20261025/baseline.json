@@ -1,0 +1,40 @@
+{
+  "manifest": [
+    {
+      "file": "services/trade-alerts/src/domain.ts",
+      "before": "90241f786377a49c5a82509e6f44bee57d9f6680ea24d0f090d30599d3e8db79"
+    },
+    {
+      "file": "services/trade-alerts/test/service.test.cjs",
+      "before": "065ea80816248e0c98bb44f490aac5ffc7f40100e5638d1b4a5cd780496d8f90"
+    },
+    {
+      "file": "services/trade-alerts/src/chain.ts",
+      "before": "22d4bcdd3987d2139bee7aa7d952b57b13dd17b9032ad8637d2285bc455fb1b5"
+    },
+    {
+      "file": "services/trade-alerts/test/indexer.test.cjs",
+      "before": "2063e8bfcaa2d37de15e0c5aea01095284b94e56b195925df95a88f06e0e0d8d"
+    },
+    {
+      "file": "services/trade-alerts/src/config.ts",
+      "before": "cc68a775e94d84ee0fb6b5353c2b1f2002567406d597f6fae88fcb4557f02fdc"
+    },
+    {
+      "file": "services/trade-alerts/src/worker.ts",
+      "before": "1ef874fad03710031b7fbaf9445d713e870140a65908443d9fe732bf88b39bad"
+    },
+    {
+      "file": "services/trade-alerts/src/api.ts",
+      "before": "284a918ad57c55b474375414e8611109ed87934d48ca640e47a4307918ff89d9"
+    },
+    {
+      "file": "services/trade-alerts/.env.example",
+      "before": "2b70a0ea7e2b87f52ac7365b1a0a3aef5fafec0cf6cd6505c19941514beef458"
+    },
+    {
+      "file": "services/trade-alerts/README.md",
+      "before": "b84c71cc70d63068e50441ebae45c762312ad46ea30d1d8912ac831b71f2ec1a"
+    }
+  ]
+}

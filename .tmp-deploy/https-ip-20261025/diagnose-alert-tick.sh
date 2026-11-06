@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+systemctl stop nst-alerts-worker.service
+trap 'systemctl start nst-alerts-worker.service' EXIT
+cd /opt/nst-alerts/current
+runuser -u nstalerts -- /usr/bin/node --dns-result-order=ipv4first -e 'const c=require("./dist/config").loadConfig(),{db}=require("./dist/store"),{ChainReader,Indexer}=require("./dist/chain"),{Jobs}=require("./dist/jobs");const r=new ChainReader(db,c);r.provider.on("debug",x=>{if(x.action==="sendRpcPayload")console.log(JSON.stringify({request:Array.isArray(x.payload)?x.payload.map(p=>p.method):x.payload.method,block:x.payload.params?.[0]?.fromBlock||x.payload.params?.[0]}));});const j=new Jobs(db,c,{send:async()=>{throw Error("DIAGNOSTIC_NO_SEND")},telegram:async()=>{throw Error("DIAGNOSTIC_NO_SEND")}},id=>r.read(id));(async()=>{try{await new Indexer(db,r,j).tick();console.log("SINGLE_INDEXER_TICK_OK");}catch(e){console.log(JSON.stringify({code:e.code,rpcCode:e.error?.code||e.info?.error?.code,method:e.payload?.method,short:e.shortMessage,rpcMessage:String(e.error?.message||e.info?.error?.message||"").replace(/https?:\/\/\S+/g,"RPC").slice(0,180),selector:e.transaction?.data?.slice(0,10),body:e.response?.bodyText?.slice(0,300)}));}finally{await db.$disconnect();r.provider.destroy();}})()'

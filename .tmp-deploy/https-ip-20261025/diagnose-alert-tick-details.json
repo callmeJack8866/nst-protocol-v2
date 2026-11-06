@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "diagnose-alert-tick.sh",
+  "scriptSha256": "31f48ae11c90fc902a62e4736b86e2bf9216052f258ba9424233b0a2dfa9cb51",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-diagnose-alert-tick.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"request\":\"eth_blockNumber\"}\n{\"request\":\"eth_getBlockByNumber\",\"block\":\"0x846c91e\"}\n{\"request\":\"eth_getLogs\",\"block\":\"0x846c91f\"}\n{\"request\":\"eth_chainId\"}\n{\"request\":\"eth_getBlockByNumber\",\"block\":\"0x846c929\"}\n{\"request\":\"eth_call\",\"block\":{\"to\":\"0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\",\"data\":\"0xd09ef24100000000000000000000000000000000000000000000000000000000000000e7\"}}\n{\"code\":\"SERVER_ERROR\",\"short\":\"server response 400 Bad Request\",\"rpcMessage\":\"\",\"body\":\"{\\\"id\\\":6,\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"message\\\":\\\"Unknown state. First available state is 1\\\",\\\"code\\\":27}}\"}\n",
+  "stderr": ""
+}

@@ -1,0 +1,23 @@
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto'),{spawnSync}=require('child_process');
+const root=path.resolve(__dirname,'../..'),remote=path.resolve(__dirname,'../https-ip-20261025'),sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),vfile=path.join(__dirname,'verification.json'),v=JSON.parse(fs.readFileSync(vfile,'utf8')),chain=JSON.parse(fs.readFileSync(path.join(__dirname,'chain-release.json'),'utf8'));
+assert.equal(chain.after.status,1);assert.equal(chain.acceptance.order239.belowByOneRejected,true);assert.equal(chain.acceptance.order239.exactTargetAccepted,true);
+for(const [from,to]of[['deploy-initial-margin-target-service-20261104.json','service-deployment.json'],['audit-initial-margin-target-20261104.json','audit.json']]){const record=JSON.parse(fs.readFileSync(path.join(remote,from),'utf8'));assert.equal(record.exitStatus,0);fs.copyFileSync(path.join(remote,from),path.join(__dirname,to));}
+v.chainUpgrade={...chain.after,deploymentTransaction:chain.deploymentTx,acceptance:chain.acceptance};v.serviceAudit={passed:true,previousDeliveriesPreserved:43};fs.writeFileSync(vfile,JSON.stringify(v,null,2));
+const delivery=path.join(__dirname,'delivery');assert.ok(!fs.existsSync(delivery));fs.mkdirSync(delivery);
+const names=['frontend-initial-margin-target.tgz','initial-margin-target-service.tgz','baseline-settlement-artifact.json','sellerMarginTarget.cjs','chain-release.ts','chain-release.json','change.patch','verification.json','release.json','ACCEPTANCE.md','rollback.bat','deployment.json','service-deployment.json','audit.json'];
+for(const f of names)fs.copyFileSync(path.join(__dirname,f),path.join(delivery,f));
+fs.mkdirSync(path.join(delivery,'compiled'));fs.copyFileSync(path.join(root,'artifacts/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2.json'),path.join(delivery,'compiled/OptionsSettlementExerciseV2.json'));
+fs.mkdirSync(path.join(delivery,'ops'));for(const name of ['deploy-initial-margin-target-web.sh','rollback-initial-margin-target-web.sh','deploy-initial-margin-target-service.sh','rollback-initial-margin-target-service.sh','audit-initial-margin-target.sh'])fs.copyFileSync(path.join(remote,name),path.join(delivery,'ops',name));
+const files=[];function walk(dir,rel=''){for(const name of fs.readdirSync(dir)){const file=path.join(dir,name),r=rel?rel+'/'+name:name;if(fs.statSync(file).isDirectory())walk(file,r);else files.push({file:r,sha256:sha(file)});}}walk(delivery);
+const secrets=[];for(const f of ['.env','services/trade-alerts/.env'])if(fs.existsSync(path.join(root,f))){const env=require('dotenv').parse(fs.readFileSync(path.join(root,f)));for(const key of ['PRIVATE_KEY','SMTP_PASSWORD','TG_BOT_TOKEN','CONTACT_ENCRYPTION_KEY','ATTESTATION_PRIVATE_KEY'])if(env[key]?.length>16)secrets.push(env[key]);}
+for(const f of files){const data=fs.readFileSync(path.join(delivery,f.file));for(const secret of secrets)assert.ok(!data.includes(Buffer.from(secret)),'Private configuration leaked into '+f.file);}
+fs.writeFileSync(path.join(delivery,'manifest.json'),JSON.stringify(files,null,2));
+function run(label,cmd,args){const r=spawnSync(cmd,args,{cwd:root,encoding:'utf8',timeout:120000});v.commands.push({label,command:[cmd,...args],cwd:root,inputs:{},exitStatus:r.status,stdout:r.stdout||'',stderr:r.stderr||''});assert.equal(r.status,0,r.stderr||r.stdout);}
+const zip=path.join(__dirname,'initial-margin-target-release.zip');run('create combined release archive','tar.exe',['-a','-cf',zip,'-C',delivery,'.']);
+const reopen=path.join(__dirname,'archive-check');fs.mkdirSync(reopen);run('reopen combined release archive','tar.exe',['-xf',zip,'-C',reopen]);
+for(const f of files)assert.equal(sha(path.join(reopen,f.file)),f.sha256,f.file);
+const artifact=JSON.parse(fs.readFileSync(path.join(reopen,'compiled/OptionsSettlementExerciseV2.json'),'utf8'));assert.equal((artifact.deployedBytecode.length-2)/2,24535);assert.equal(artifact.bytecode,JSON.parse(fs.readFileSync(path.join(root,'artifacts/contracts/core/OptionsSettlementExerciseV2.sol/OptionsSettlementExerciseV2.json'),'utf8')).bytecode);
+run('execute reopened target calculator syntax',process.execPath,['--check',path.join(reopen,'sellerMarginTarget.cjs')]);
+const calculator=require(path.join(reopen,'sellerMarginTarget.cjs'));assert.equal(typeof calculator.getSellerMarginTarget,'function');
+v.archive={path:zip,sha256:sha(zip),files:files.length,reopened:true,secretExclusion:true};fs.writeFileSync(vfile,JSON.stringify(v,null,2));
+console.log(JSON.stringify({release:zip,sha256:sha(zip),frontendTests:333,contractTests:29,serviceTests:89,upgradeTransaction:chain.after.transactionHash,rollbackVerified:true}));

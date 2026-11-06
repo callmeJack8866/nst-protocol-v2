@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.875,
+  "script": "stop-stale-alerts-preflight.sh",
+  "scriptSha256": "011c661e1a8a3a3f29b3ae7073e551c2795075e0c9963c41988c72e0140585c3",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-stop-stale-alerts-preflight.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "LIVE_ALERT_SERVICES_UNTOUCHED\n",
+  "stderr": ""
+}

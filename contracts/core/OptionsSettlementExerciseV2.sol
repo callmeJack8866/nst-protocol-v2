@@ -423,6 +423,9 @@ contract OptionsSettlementExerciseV2 is IOptionsSettlementExerciseV2, Initializa
 
         uint256 oldMargin = order.currentMargin;
         uint256 newMargin = order.currentMargin + amount;
+        // Preserve the original deadline; restoration is confirmed by a later Feed.
+        order.currentMargin = newMargin;
+        if (_calcSellerRiskMargin(order) < order.initialMargin) revert AdditionalMarginBelowMinimum();
         // 閫氳繃 VaultManager 姝ｅ紡鍏ヨ处锛堝崠鏂逛繚璇侀噾璐︽埛锛?
         vaultManager.depositMargin(msg.sender, address(usdt), amount);
         optionsCore.updateOrderMargin(orderId, newMargin);

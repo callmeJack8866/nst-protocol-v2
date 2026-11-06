@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.938,
+  "script": "verify-alert-replay-restart.sh",
+  "scriptSha256": "77370562eb986607ff05ca8367bb1454b8c80e1fec1e5253312795c5e2f1dbbd",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-alert-replay-restart.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"duplicateCanonicalReplays\":2,\"outboxRows\":2,\"attempts\":[1,1],\"providerIds\":[\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"7\"],\"noResend\":true}\nactive\nactive\n{\"required\": false, \"workerHealthy\": true}\n{\"restartVerified\":true,\"taskId\":\"52ba628c3f9813fa3f51e809601927d364de7051e5db211c83ffbee1f9803992\",\"outboxRows\":2,\"totalAttempts\":2,\"providerIds\":[\"<23d3d28d-ffef-f2b3-eca3-342e0a8d05e0@gmail.com>\",\"7\"]}\nSQLITE_BACKUP_VERIFIED /var/lib/nst-alerts/backups/alerts-2026-10-25T14-25-16-024Z.db bytes=147456\n/opt/nst/app/frontend/assets/property-CnFDNXw5.js: OK\n/opt/nst/app/frontend/assets/index-O3wDZk_v.js: OK\nREAL_REPLAY_AND_RESTART_NO_DUPLICATES_VERIFIED\n",
+  "stderr": ""
+}

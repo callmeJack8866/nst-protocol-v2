@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.953,
+  "script": "inspect-alerts-preflight-load.sh",
+  "scriptSha256": "a30f5337e65e6c0c01895082c55b4f992968939796b52f2bc7821314c8bc920d",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alerts-preflight-load.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"channels\":4,\"wallets\":2,\"snapshots\":21,\"cursor\":{\"id\":\"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\",\"blockNumber\":139942252,\"blockHash\":\"0xaf7378b178ee82fd1edf579108e68e3258eba762e8ea491c5f5b1bf0816696fa\"},\"orders\":[{\"orderId\":118,\"status\":4,\"feedCycle\":\"\",\"price\":\"60000000000000000000000\"},{\"orderId\":133,\"status\":4,\"feedCycle\":\"\",\"price\":\"52000000000000000000000\"},{\"orderId\":135,\"status\":4,\"feedCycle\":\"\",\"price\":\"52000000000000000000000\"},{\"orderId\":139,\"status\":4,\"feedCycle\":\"\",\"price\":\"60000000000000000000000\"},{\"orderId\":140,\"status\":4,\"feedCycle\":\"\",\"price\":\"123450000000000000000\"},{\"orderId\":144,\"status\":4,\"feedCycle\":\"\",\"price\":\"24000000000000000000\"},{\"orderId\":145,\"status\":4,\"feedCycle\":\"\",\"price\":\"22450000000000000000\"},{\"orderId\":152,\"status\":4,\"feedCycle\":\"\",\"price\":\"22450000000000000000\"},{\"orderId\":155,\"status\":4,\"feedCycle\":\"\",\"price\":\"40000000000000000000\"},{\"orderId\":161,\"status\":4,\"feedCycle\":\"\",\"price\":\"39555000000000000000\"},{\"orderId\":186,\"status\":4,\"feedCycle\":\"\",\"price\":\"12880000000000000000\"},{\"orderId\":192,\"status\":4,\"feedCycle\":\"\",\"price\":\"4360000000000000000\"},{\"orderId\":201,\"status\":4,\"feedCycle\":\"\",\"price\":\"61990000000000000000\"},{\"orderId\":202,\"status\":4,\"feedCycle\":\"\",\"price\":\"6800000000000000000\"},{\"orderId\":208,\"status\":4,\"feedCycle\":\"\",\"price\":\"6800000000000000000\"},{\"orderId\":216,\"status\":4,\"feedCycle\":\"normal:1817\",\"price\":\"8000000000000000000\"},{\"orderId\":224,\"status\":4,\"feedCycle\":\"normal:1824\",\"price\":\"3460000000000000000000\"},{\"orderId\":225,\"status\":4,\"feedCycle\":\"\",\"price\":\"4880000000000000000\"},{\"orderId\":232,\"status\":10,\"feedCycle\":\"\",\"price\":\"0\"},{\"orderId\":233,\"status\":0,\"feedCycle\":\"\",\"price\":\"0\"}]}\n",
+  "stderr": ""
+}

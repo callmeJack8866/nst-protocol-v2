@@ -1,0 +1,11 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.562,
+  "script": "apply-acme.sh",
+  "scriptSha256": "a6160366432269f64980e1160d135f36490e2ed2a2fdd4a94c7357bd02304ca1",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-apply-acme.sh",
+  "exitStatus": 1,
+  "stdout": "",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

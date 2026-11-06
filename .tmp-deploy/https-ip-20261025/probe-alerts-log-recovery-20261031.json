@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "probe-alerts-log-recovery.sh",
+  "scriptSha256": "55841cb326a2e77107cf78d439b11bcc8807330f3d311b0e1da62fdd19bc803e",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alerts-log-recovery.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"label\":\"logs-topics\",\"http\":400,\"elapsedMs\":168,\"count\":null,\"error\":{\"code\":35,\"message\":\"ranges over 10000 blocks are not supported on free plan\"}}\n{\"label\":\"publicnode-logs\",\"http\":200,\"elapsedMs\":206,\"count\":0,\"error\":null}\n{\"label\":\"state-logs\",\"http\":200,\"elapsedMs\":348,\"count\":null,\"error\":{\"code\":-32005,\"message\":\"limit exceeded\"}}\n{\"label\":\"logs-all\",\"http\":500,\"elapsedMs\":1008,\"count\":null,\"error\":{\"code\":19,\"message\":\"Temporary internal error. Please retry, trace-id: 4a705c6079b7e4e99ac30481158d753e\"}}\n{\"label\":\"logs-single\",\"http\":500,\"elapsedMs\":985,\"count\":null,\"error\":{\"code\":19,\"message\":\"Temporary internal error. Please retry, trace-id: bc7eda9b217d66ed3e859dfee390c415\"}}\n",
+  "stderr": ""
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.594,
+  "script": "export-alert-final-audit.sh",
+  "scriptSha256": "d99fc974fdd310b3201d42599a9e1973ad11f83e00ef1936ea68c8cb3e828eb6",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-export-alert-final-audit.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "828c3d737cb6ba8488c4b2cf50210d1b1d7c62a3e8e048f4783a53fd00296fda  src/config.ts\ndb67d2f32b9cddaaa1f12521655042955f091985645e17afb53f9fa1a4d59b91  src/chain.ts\n9199f744dc7ac8746df85d9e8d2656238a8690ef280de179fbbbb0e88db04848  src/domain.ts\n8db633c7037022edfa9c710f620946672374da604eaed529e76c3b35322b79d2  src/api.ts\n9e0ef8f68bfc007e256cf002bcee4b62b185499b4c8ed8946e7201e290a953b6  src/worker.ts\ndadd6a266a745943d31bc50f1778d26a02d621a901460bf06fb0ac45faeaf05c  dist/config.js\nda5e3f6cd6d48698e1508cf4b6a1b079ae60195146ff93cd54c88f96c78604ac  dist/chain.js\n5ccc4aa03e2c8382e358b617884926679e171d5625667becf73aa90e3e54f141  dist/domain.js\n94aa18dca3e0f478225fac5cf737532fdbaae12b7bd91e7102c09eed54e0cb8f  dist/api.js\n409cfa32b8e4ba72897232748776ce4b830bc16be2ffd4a8ae5c3507aff4ca8d  dist/worker.js\nab5b96be9bf64b248ac38a122abf9fc913359eee819afd18371f0ebadbd5c7a1  /etc/nginx/sites-enabled/feedengine\nf59b2b86bf21346fdb872ca3a5fd85982e211048bc64a9023cce4e386cf04759  /etc/nginx/sites-available/ageofmagic.org\n{\"enabled\":true,\"required\":false,\"hasFundingKey\":false,\"boundKinds\":[\"email\",\"telegram\"],\"contactValuesEncrypted\":true}\nSTAGING_SECRET_REMOVED canonical config retained\nenabled\nenabled\nNST_HTTPS=200\nNST_HTTP=200\nOTHER_SITE_HTTPS=200\n",
+  "stderr": ""
+}

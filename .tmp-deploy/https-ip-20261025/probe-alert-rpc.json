@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.562,
+  "script": "probe-alert-rpc.sh",
+  "scriptSha256": "8165be05de811f2b3c8270f3446ea9716e85be1d159fb73845c62cf5c5c05ba8",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-probe-alert-rpc.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"rpcHost\":\"bsc-testnet-rpc.publicnode.com\",\"rpcPort\":\"443\"}\n{\"http\":429,\"errorCode\":-32005}\n",
+  "stderr": ""
+}

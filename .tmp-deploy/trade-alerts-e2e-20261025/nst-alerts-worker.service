@@ -1,0 +1,24 @@
+[Unit]
+Description=NST trade alerts confirmed-chain worker
+After=network-online.target nst-alerts-api.service
+Wants=network-online.target
+
+[Service]
+User=nstalerts
+Group=nstalerts
+WorkingDirectory=/opt/nst-alerts/current
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+ExecStart=/usr/bin/node /opt/nst-alerts/current/dist/worker.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nst-alerts
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,39 @@
+{
+  "files": [
+    {
+      "file": "src/domain.ts",
+      "before": "e360d052c43c3e60805a32e4d83d297408259cebfcaf76cec57af496ac261cf7",
+      "after": "0e54224bbbf7d68311f31926e397bd2dd63e379296f436623a21a3e56283cd0d"
+    },
+    {
+      "file": "src/chain.ts",
+      "before": "7e25c840627be86b028c81ee9d0268e79cbc295080c3450997f24bc581f0a7af",
+      "after": "3b630ad1907d31363fb6092b9c0dc2d2301893c78b105e68215dd8c8952bb37f"
+    },
+    {
+      "file": "src/jobs.ts",
+      "before": "2a06139992e405bd05054a09b6cb57ea00dc91edd6fe68084c5113de7ccdd744",
+      "after": "898095dfa27d20b4bee9d1d2979badf9242a917bf07373af2bcccb76ab683d0d"
+    },
+    {
+      "file": "dist/domain.js",
+      "before": "5ccc4aa03e2c8382e358b617884926679e171d5625667becf73aa90e3e54f141",
+      "after": "85ca96a3164f5f34cd630ea2454795de4924487dc261176a8ab7932578607e59"
+    },
+    {
+      "file": "dist/chain.js",
+      "before": "dc64d08bff5da7ca35e36bc3929d48a0b5a9b04d5a488f775ec154c3bcbb0a70",
+      "after": "16f9aa0ee75357c0cb4d4c65bb3eb46621275e6a898c0dcf5c9878d6c2b5090b"
+    },
+    {
+      "file": "dist/jobs.js",
+      "before": "893ce19c953cbebc08fca62fa1824060fe0c39a82dc127e6c2b57e0cf45e05bf",
+      "after": "9f286439c0a90b79e27cc6b9854b81d1325870f3a4839efaee912bb6d2513dac"
+    },
+    {
+      "file": "test/margin-reminders.test.cjs",
+      "before": null,
+      "after": "183a69f65fdb226fe9d6c7ca3fe3917786aaa869df437f7b422386e04caf535e"
+    }
+  ]
+}

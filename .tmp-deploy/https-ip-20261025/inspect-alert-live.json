@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.61,
+  "script": "inspect-alert-live.sh",
+  "scriptSha256": "51dd0b0736f2e0bd97fcc092fbc27063c626638f9db130e23bfe0e9535b6321f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-alert-live.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "Result=success\nNRestarts=0\nActiveState=active\nSubState=running\n\nResult=success\nNRestarts=0\nActiveState=active\nSubState=running\nStarted nst-alerts-worker.service - NST trade alerts confirmed-chain worker.\n{\"service\":\"nst-alerts-worker\",\"enabled\":true,\"ready\":true,\"telegram\":true}\n{\"method\":\"getMe\",\"ok\":true,\"bot\":\"NSTTEST1bot\",\"webhookPresent\":false}\n{\"method\":\"getWebhookInfo\",\"ok\":true,\"webhookPresent\":false}\n",
+  "stderr": ""
+}

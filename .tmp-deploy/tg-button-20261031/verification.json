@@ -1,0 +1,418 @@
+{
+  "createdAt": "2026-10-31T05:01:06.206Z",
+  "scope": "TG binding check button visibility and pending state only; no backend, contracts, fees, or binding-policy changes",
+  "commands": [
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "-e",
+        "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify({file:process.argv[1],filledCheckButton:s.includes('disabled={busy||tgChecking}'),checkingState:s.includes('正在检查绑定账号...')}));",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\original\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\"file\":\"F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\tg-button-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\",\"filledCheckButton\":false,\"checkingState\":false}\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "E:\\nodejs\\node.exe",
+        "-e",
+        "const fs=require('fs');const s=fs.readFileSync(process.argv[1],'utf8');console.log(JSON.stringify({file:process.argv[1],filledCheckButton:s.includes('disabled={busy||tgChecking}'),checkingState:s.includes('正在检查绑定账号...')}));",
+        "F:\\Unstandardized_Products\\NST\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\"file\":\"F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\",\"filledCheckButton\":true,\"checkingState\":true}\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\rollback.bat"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "{\r\n  \"host\": \"165.154.40.91\",\r\n  \"sshFingerprint\": \"SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE\",\r\n  \"sshConnectSeconds\": 0.89,\r\n  \"script\": \"rollback-tg-button.sh\",\r\n  \"scriptSha256\": \"c60ab22fedafca22d7ac11f3a75dcbde69c6bea7f05b7690c4f9f809217387cd\",\r\n  \"command\": \"sudo bash /tmp/nst-https-ip-20261025-rollback-tg-button.sh --check\",\r\n  \"assets\": [],\r\n  \"downloads\": [],\r\n  \"exitStatus\": 0,\r\n  \"stdout\": \"index.html: OK\\nindex.html: OK\\nTG_BUTTON_ROLLBACK_READY no mutation\\n\",\r\n  \"stderr\": \"\"\r\n}\r\nRollback exit: 0\r\nPress any key to continue . . . \r\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\original\\frontend\\src\\components\\TradeAlerts.tsx",
+        "F:\\Unstandardized_Products\\NST\\frontend\\src\\components\\TradeAlerts.tsx"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\tg-button-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\nindex 9478f4b9..62fcb50d 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\tg-button-20261031\\\\original\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\frontend\\\\src\\\\components\\\\TradeAlerts.tsx\"\n@@ -27,6 +27,8 @@ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){\n   const{account,provider}=useWalletContext();const[policy,setPolicy]=useState<AlertPolicy|null>(null),[status,setStatus]=useState<AlertStatus|null>(null),[email,setEmail]=useState(''),[code,setCode]=useState(''),[challenge,setChallenge]=useState(''),[tg,setTg]=useState<{id:string;url:string}|null>(null),[tgPending,setTgPending]=useState<{received:boolean;masked:string|null}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[records,setRecords]=useState<any[]>([]);\n   const session=useRef('');session.current=account?.toLowerCase()||'';\n   const emailCooldown=useEmailResendCooldown(account);\n+  const[tgChecking,setTgChecking]=useState(false);\n+  useEffect(()=>{setTgChecking(false);},[account]);\n   useEffect(()=>{setStatus(null);setEmail('');setCode('');setChallenge('');setTg(null);setTgPending(null);setRecords([]);setMessage('');setBusy(false);const wallet=account?.toLowerCase()||'';let gone=false;void alertsRequest<AlertPolicy>('/policy').then(p=>{if(!gone)setPolicy(p);}).catch(()=>{if(!gone)setMessage('提醒服务尚未连接；资源准备完成后开放。');});if(wallet)void readAlertStatus(wallet).then(s=>{if(!gone)setStatus(s);}).catch(()=>{});return()=>{gone=true;};},[account]);\n   const run=async(fn:()=>Promise<void>)=>{if(busy)return;const wallet=session.current;setBusy(true);setMessage('');try{await fn();}catch(error){if(session.current===wallet)setMessage(errorText(error));}finally{if(session.current===wallet)setBusy(false);}};\n   const sendEmailCode=()=>{\n@@ -58,7 +60,7 @@ export function TradeAlertSettings({onComplete}:{onComplete?:()=>void}){\n     {status&&<>\n       <div className=\"space-y-2\">{status.channels.map(c=><div key={c.id} className=\"flex flex-wrap items-center gap-2 rounded-lg border border-border p-3\"><span>{c.kind==='email'?'邮箱':'TG'} · {c.masked} · {c.state==='active'?'已验证':c.state==='invalid'?'渠道失效':'已解绑'}</span><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy||c.state!=='active'} onClick={()=>{const wallet=account;void run(async()=>{await alertsRequest(`/channels/${c.kind}/test`,wallet,'POST',{});if(session.current===wallet.toLowerCase())setMessage('测试提醒已排队，等待后台发送；这不代表已送达。');});}}>发送测试提醒</ActionButton><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy||c.state==='unbound'} onClick={()=>{if(!window.confirm('解绑后已有订单仍可处理；若无其他有效渠道，后续新交易需重新绑定。确认解绑？'))return;const wallet=account;clearAlertProof(wallet);void run(async()=>update(wallet,await alertsRequest(`/channels/${c.kind}`,wallet,'DELETE')));}}>解绑</ActionButton></div>)}</div>\n       <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换邮箱</h3><input aria-label=\"提醒邮箱\" className=\"nst-input\" value={email} onChange={e=>setEmail(e.target.value)} type=\"email\" placeholder=\"邮箱地址\" disabled={!policy?.emailReady||busy}/><ActionButton size=\"sm\" disabled={busy||!policy?.emailReady||!email||emailCooldown.remaining>0} onClick={sendEmailCode}>{emailCooldown.remaining>0?`${emailCooldown.remaining} 秒后可重新发送`:challenge?'重新发送验证码':'发送验证码'}</ActionButton>{emailCooldown.remaining>0&&<p className=\"text-xs text-muted-foreground\">重发等待期间仍可输入验证码，验证码 10 分钟内有效。</p>}{!policy?.emailReady&&<p className=\"text-xs text-muted-foreground\">邮件发信服务未配置。</p>}{challenge&&<div className=\"flex gap-2\"><input aria-label=\"邮箱验证码\" className=\"nst-input min-w-0\" value={code} onChange={e=>setCode(e.target.value)} inputMode=\"numeric\" maxLength={6} placeholder=\"六位验证码\"/><ActionButton disabled={busy||code.length!==6} onClick={()=>{const wallet=account;void run(async()=>{const next=await alertsRequest<AlertStatus>('/channels/email/verify',wallet,'POST',{id:challenge,code});update(wallet,next);if(session.current===wallet.toLowerCase()){setCode('');setEmail('');setChallenge('');}});}}>验证</ActionButton></div>}</div>\n-      <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换 TG</h3><ActionButton size=\"sm\" disabled={busy||!policy?.telegramReady} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/telegram/start',wallet,'POST',{});if(session.current===wallet.toLowerCase()){setTg(response);setTgPending(null);}});}}>生成官方机器人绑定链接</ActionButton>{!policy?.telegramReady&&<p className=\"text-xs text-muted-foreground\">官方机器人未配置。</p>}{tg&&<><a className=\"block break-all text-primary underline\" href={tg.url} target=\"_blank\" rel=\"noreferrer\">打开 @{policy?.botUsername}，点击 Start 完成私聊确认</a><ActionButton size=\"sm\" variant=\"ghost\" disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{const pending=await alertsRequest(`/channels/telegram/${tg.id}`,wallet);if(session.current===wallet.toLowerCase())setTgPending(pending);});}}>我已打开机器人，检查绑定账号</ActionButton>{tgPending?.received&&<div className=\"space-y-2\"><p>请核对 TG 账号：{tgPending.masked}。确认这就是你的账号后再绑定。</p><ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{update(wallet,await alertsRequest('/channels/telegram/confirm',wallet,'POST',{id:tg.id}));if(session.current===wallet.toLowerCase())setTg(null);});}}>确认绑定此 TG 账号</ActionButton></div>}{tgPending&&!tgPending.received&&<p className=\"text-xs\">尚未收到机器人私聊确认，请在 TG 中点击 Start。</p>}</>}</div>\n+      <div className=\"space-y-2 rounded-lg border border-border p-3\"><h3 className=\"font-semibold\">绑定 / 更换 TG</h3><ActionButton size=\"sm\" disabled={busy||!policy?.telegramReady} onClick={()=>{const wallet=account;void run(async()=>{const response=await alertsRequest('/channels/telegram/start',wallet,'POST',{});if(session.current===wallet.toLowerCase()){setTg(response);setTgPending(null);}});}}>生成官方机器人绑定链接</ActionButton>{!policy?.telegramReady&&<p className=\"text-xs text-muted-foreground\">官方机器人未配置。</p>}{tg&&<><a className=\"block break-all text-primary underline\" href={tg.url} target=\"_blank\" rel=\"noreferrer\">打开 @{policy?.botUsername}，点击 Start 完成私聊确认</a><ActionButton size=\"sm\" variant=\"primary\" className=\"border border-primary/60 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background\" disabled={busy||tgChecking} onClick={()=>{const wallet=account;void run(async()=>{setTgChecking(true);try{const pending=await alertsRequest(`/channels/telegram/${tg.id}`,wallet);if(session.current===wallet.toLowerCase())setTgPending(pending);}finally{if(session.current===wallet.toLowerCase())setTgChecking(false);}});}}>{tgChecking?'正在检查绑定账号...':'我已打开机器人，检查绑定账号'}</ActionButton>{tgPending?.received&&<div className=\"space-y-2\"><p>请核对 TG 账号：{tgPending.masked}。确认这就是你的账号后再绑定。</p><ActionButton disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{update(wallet,await alertsRequest('/channels/telegram/confirm',wallet,'POST',{id:tg.id}));if(session.current===wallet.toLowerCase())setTg(null);});}}>确认绑定此 TG 账号</ActionButton></div>}{tgPending&&!tgPending.received&&<p className=\"text-xs\">尚未收到机器人私聊确认，请在 TG 中点击 Start。</p>}</>}</div>\n       <ActionButton size=\"sm\" variant=\"ghost\" disabled={busy} onClick={()=>{const wallet=account;void run(async()=>{const result=await alertsRequest('/deliveries',wallet);if(session.current===wallet.toLowerCase())setRecords(result.records);});}}>查看最近发送记录</ActionButton>\n       {records.map(r=><p key={r.id} className=\"break-all text-xs\">{r.state==='sent'?'发送已确认':r.state==='unknown'?'结果未确认':r.state==='failed'?'发送失败':r.state==='cancelled'?'待办已停止':'排队或处理中'} · {r.errorCode||'无错误记录'}</p>)}\n     </>}\n",
+      "stderr": "",
+      "exitStatus": 1,
+      "expected": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "diff",
+        "--no-index",
+        "--",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\trade-alerts-20261025\\empty-file",
+        "F:\\Unstandardized_Products\\NST\\test\\tg-binding-button.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "diff --git \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-20261025\\\\empty-file\" \"b/F:\\\\Unstandardized_Products\\\\NST\\\\test\\\\tg-binding-button.test.cjs\"\nindex e69de29b..34dba001 100644\n--- \"a/F:\\\\Unstandardized_Products\\\\NST\\\\.tmp-deploy\\\\trade-alerts-20261025\\\\empty-file\"\n+++ \"b/F:\\\\Unstandardized_Products\\\\NST\\\\test\\\\tg-binding-button.test.cjs\"\n@@ -0,0 +1,10 @@\n+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');\n+const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');\n+const source=fs.readFileSync('frontend/src/components/TradeAlerts.tsx','utf8'),ast=ts.createSourceFile('TradeAlerts.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let node;\n+function visit(n){if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='ActionButton'&&n.getText(ast).includes('我已打开机器人，检查绑定账号'))node=n;ts.forEachChild(n,visit);}visit(ast);assert.ok(node);\n+const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync('frontend/src/components/UI.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(req,m,m.exports);\n+const expression=ts.transpileModule('const result='+node.getText(ast),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;\n+function button(extra={}){const vars={ActionButton:m.exports.ActionButton,busy:false,tgChecking:false,account:'0x1111',tg:{id:'challenge'},session:{current:'0x1111'},run:async fn=>fn(),alertsRequest:async()=>({received:true}),setTgPending:()=>{},setTgChecking:()=>{},...extra};return new Function('require','exports',...Object.keys(vars),expression+';return result;')(req,{},...Object.values(vars));}\n+test('TG check button has a filled primary style and visible border before hover',()=>{const el=button(),html=renderToStaticMarkup(el);assert.equal(el.props.variant,'primary');assert.match(html,/class=\"btn-primary /);assert.match(html,/border-primary\\/60/);assert.match(html,/>我已打开机器人，检查绑定账号<\\/button>/);assert.match(html,/type=\"button\"/);});\n+test('keyboard focus remains visible; pending is labelled and disabled without changing the binding API',()=>{const el=button({tgChecking:true}),html=renderToStaticMarkup(el);assert.match(el.props.className,/focus-visible:ring-2/);assert.match(el.props.className,/focus-visible:ring-offset-background/);assert.equal(el.props.disabled,true);assert.match(html,/正在检查绑定账号/);assert.match(html,/disabled=\"\"/);assert.equal(button({busy:true}).props.disabled,true);});\n+test('check action shows pending until the existing wallet-scoped request returns',async()=>{let resolve,pending,states=[],calls=[];const response=new Promise(r=>resolve=r);const el=button({alertsRequest:(route,wallet)=>{calls.push([route,wallet]);return response;},setTgChecking:v=>states.push(v),setTgPending:v=>pending=v});el.props.onClick();assert.deepEqual(states,[true]);assert.deepEqual(calls,[['/channels/telegram/challenge','0x1111']]);resolve({received:true,masked:'TG ***1234'});await new Promise(r=>setImmediate(r));assert.deepEqual(states,[true,false]);assert.equal(pending.received,true);});\n",
+      "stderr": "",
+      "exitStatus": 1,
+      "expected": 1
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--check",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031"
+      },
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\patch-replay",
+      "inputs": {
+        "GIT_CEILING_DIRECTORIES": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031"
+      },
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    },
+    {
+      "command": [
+        "tar.exe",
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\frontend-tg-button.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\archive-check"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdin": "",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "expected": 0
+    }
+  ],
+  "http": [
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/index-aItHP0cD.js",
+      "status": 200,
+      "sha256": "a6610bbd664f6227b60788651588a54e242b5ab8919dd221a3a452ddb5e5fac7"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/index-cj8NQ9r6.css",
+      "status": 200,
+      "sha256": "d79e3f3defed9f31be640233e9921a941124b6034f29171eef83ab7a9deeb130"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCaretDown-ddSjwcwm.js",
+      "status": 200,
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCheckCircle-C_i-3asS.js",
+      "status": 200,
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhCircle-Bl4O7lLB.js",
+      "status": 200,
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/PhXCircle-DhIu27cf.js",
+      "status": 200,
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/assets/property-CnFDNXw5.js",
+      "status": 200,
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/index.html",
+      "status": 200,
+      "sha256": "12d33c5461ced32cc68e3e05286fb60387be569e408f21f3640629e987f732a6"
+    },
+    {
+      "method": "GET",
+      "url": "https://165.154.40.91/nst/vite.svg",
+      "status": 200,
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "evidence": {
+    "build": {
+      "commands": [
+        {
+          "command": [
+            "E:\\nodejs\\node.exe",
+            "--test",
+            "test/tg-binding-button.test.cjs",
+            "test/email-resend-cooldown.test.cjs",
+            "test/trade-alerts-ui.test.cjs"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "✔ cooldown counts 60 to 59 to 1 then 0 using elapsed time, not timer tick count (111.1115ms)\n✔ same wallet retains cooldown after remount and casing changes; different wallet is isolated (39.6273ms)\n✔ storage restrictions keep the live countdown and unmount clears timers (30.3311ms)\n✔ send button is disabled during wait, does not resend, and becomes resend after deadline (31.6608ms)\n✔ rate limited also starts wait instead of allowing immediate duplicate send (34.9883ms)\n✔ response lost also starts wait instead of allowing immediate duplicate send (20.9889ms)\n✔ TG check button has a filled primary style and visible border before hover (6.8213ms)\n✔ keyboard focus remains visible; pending is labelled and disabled without changing the binding API (0.6782ms)\n✔ check action shows pending until the existing wallet-scoped request returns (3.9027ms)\n✔ disabled rollout never queries service, signs or blocks trading (23.3233ms)\n✔ P-256 proof validates only correct wallet, audience, expiry, chain and untouched signature (9.1681ms)\n✔ missing channel opens binding dialog without touching wallet (1.2828ms)\n✔ temporarily offline service accepts only a valid wallet-scoped five-minute proof (1.8033ms)\n✔ explicit unbound status clears proof; no offline fallback for a known invalid binding (0.3953ms)\n✔ status refresh does not emit a recursive changed event (0.3229ms)\n✔ real createBuyerRFQ callback checks reminders before signer/contracts or token approval (46.1131ms)\n✔ real createSellerOrder callback checks reminders before signer/contracts or token approval (25.0242ms)\n✔ real submitQuote callback checks reminders before signer/contracts or token approval (19.4501ms)\n✔ real acceptSellerOrder callback checks reminders before signer/contracts or token approval (17.4919ms)\n✔ existing order confirmations, margin, exercise, cancellation and settlement remain ungated (12.8172ms)\n✔ binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft (1.4532ms)\n✔ alert links focus related order and network but never invoke a wallet action (1.7395ms)\n✔ profile settings and order status explain verification, failure, read status and existing-order access (41.185ms)\n✔ compatibility quote replacement checks binding before cancelling the old quote and preserves its draft (0.525ms)\nℹ tests 24\nℹ suites 0\nℹ pass 24\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 647.6722\n",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 738
+        },
+        {
+          "command": [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            "npm.cmd run build"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\baseline\\frontend",
+          "inputs": {
+            "VITE_ALERTS_ENABLED": "true",
+            "VITE_NOTIFICATION_API_URL": "/nst-api",
+            "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+          },
+          "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-DoLr-B-H.css           101.52 kB │ gzip:  16.47 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-CqtrrLDC.js          1,269.50 kB │ gzip: 379.23 kB\n✓ built in 2.92s\n",
+          "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+          "exitStatus": 0,
+          "elapsedMs": 9184
+        },
+        {
+          "command": [
+            "cmd.exe",
+            "/d",
+            "/s",
+            "/c",
+            "npm.cmd run build"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\candidate\\frontend",
+          "inputs": {
+            "VITE_ALERTS_ENABLED": "true",
+            "VITE_NOTIFICATION_API_URL": "/nst-api",
+            "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+          },
+          "stdout": "\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 316 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.29 kB\ndist/assets/index-cj8NQ9r6.css           101.92 kB │ gzip:  16.53 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-aItHP0cD.js          1,269.83 kB │ gzip: 379.34 kB\n✓ built in 2.89s\n",
+          "stderr": "Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+          "exitStatus": 0,
+          "elapsedMs": 8928
+        },
+        {
+          "command": [
+            "tar.exe",
+            "-xzf",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\https-ip-20261025\\frontend-before-tg-button-20261031.tgz",
+            "-C",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\live-before"
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 52
+        },
+        {
+          "command": [
+            "tar.exe",
+            "-czf",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\frontend-tg-button.tgz",
+            "-C",
+            "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\tg-button-20261031\\candidate\\frontend\\dist",
+            "."
+          ],
+          "cwd": "F:\\Unstandardized_Products\\NST",
+          "inputs": {},
+          "stdout": "",
+          "stderr": "",
+          "exitStatus": 0,
+          "elapsedMs": 51
+        }
+      ],
+      "policyBefore": {
+        "enabled": true,
+        "required": false,
+        "ready": true,
+        "emailReady": true,
+        "telegramReady": true,
+        "botUsername": "NSTTEST1bot",
+        "workerHealthy": false,
+        "publicJwk": {
+          "kty": "EC",
+          "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+          "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+          "crv": "P-256"
+        }
+      }
+    },
+    "inspect-tg-button-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "inspect-tg-button.sh",
+      "scriptSha256": "3a4d5c62a26022f06c69cb19ac7ce3c615f808373533852537cb726e775526f5",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-tg-button.sh",
+      "assets": [],
+      "downloads": [
+        {
+          "file": "frontend-before-tg-button-20261031.tgz",
+          "sha256": "5988637288935bdfa6f10310bb6609de403a157b879208baedc39864b4d06838"
+        }
+      ],
+      "exitStatus": 0,
+      "stdout": "f1325f871d86641f37f7756b890af726784e07738517ac7a23964da3b8cbf8c5  /opt/nst/app/frontend/index.html\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n",
+      "stderr": ""
+    },
+    "deploy-tg-button-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "deploy-tg-button.sh",
+      "scriptSha256": "a8faf145391e8f74ae06ab866cbe2750de101fc6b400afa861832eee893f451d",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-tg-button.sh",
+      "assets": [
+        "frontend-tg-button-20261031.tgz",
+        "frontend-tg-button-20261031.sha256",
+        "tg-button-index-before.sha256"
+      ],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nassets/index-aItHP0cD.js: OK\nassets/index-cj8NQ9r6.css: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\nTG_BUTTON_DEPLOYED backend and binding policy unchanged\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+    },
+    "rollback-tg-button-rehearsal.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "rollback-tg-button.sh",
+      "scriptSha256": "c60ab22fedafca22d7ac11f3a75dcbde69c6bea7f05b7690c4f9f809217387cd",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-tg-button.sh --apply",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nindex.html: OK\nTG_BUTTON_ROLLED_BACK frontend only\n",
+      "stderr": ""
+    },
+    "resume-tg-button-20261031.json": {
+      "host": "165.154.40.91",
+      "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+      "sshConnectSeconds": 0.875,
+      "script": "resume-tg-button.sh",
+      "scriptSha256": "7fcb969ccec982cb696db0fe0ecbaaa57564f9ced8c5f4fcb1b3462eadb1202d",
+      "command": "sudo bash /tmp/nst-https-ip-20261025-resume-tg-button.sh",
+      "assets": [],
+      "downloads": [],
+      "exitStatus": 0,
+      "stdout": "index.html: OK\nindex.html: OK\nTG_BUTTON_RESUMED frontend only\n",
+      "stderr": ""
+    }
+  },
+  "policyAfter": {
+    "enabled": true,
+    "required": false,
+    "ready": true,
+    "emailReady": true,
+    "telegramReady": true,
+    "botUsername": "NSTTEST1bot",
+    "workerHealthy": false,
+    "publicJwk": {
+      "kty": "EC",
+      "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+      "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+      "crv": "P-256"
+    }
+  },
+  "policyBefore": {
+    "enabled": true,
+    "required": false,
+    "ready": true,
+    "emailReady": true,
+    "telegramReady": true,
+    "botUsername": "NSTTEST1bot",
+    "workerHealthy": false,
+    "publicJwk": {
+      "kty": "EC",
+      "x": "ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4",
+      "y": "woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA",
+      "crv": "P-256"
+    }
+  },
+  "files": [
+    {
+      "file": "frontend/src/components/TradeAlerts.tsx",
+      "before": "9a410a88b954398fe39a7c94713bb4dadc19a31a2ad775d9e132dc08f6f8d799",
+      "after": "65bd6c1d43713cb873518f5b19185ccc38670f06b921b50fb987552306808b88"
+    },
+    {
+      "file": "test/tg-binding-button.test.cjs",
+      "before": null,
+      "after": "b9f775c38c7eb0bc48dd6c5a381a0ed91c012da1b27e15c3301f0e5073ec0dc6"
+    }
+  ],
+  "result": "PASS",
+  "tests": 24,
+  "archiveSha256": "eb5c3b596ac91e6bdebcb121ddeff3542b45a92700bb35c0a16efd8d5e1a188f",
+  "rollbacksRehearsed": true,
+  "limitation": "Frontend-only release; no live TG bind or message is generated by verification. Backend process and alert enforcement remain untouched.",
+  "roles": {
+    "modified": "frontend-tg-button.tgz",
+    "patch": "change.patch",
+    "verification": "verification.json",
+    "rollback": "rollback.bat"
+  }
+}

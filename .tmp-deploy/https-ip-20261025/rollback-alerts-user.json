@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.5,
+  "script": "rollback-alerts.sh",
+  "scriptSha256": "9ee40e5723445cfeff234b5e6aedef0c3e1590c5839574875421a85f8f6e27fe",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alerts.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "/etc/nginx/sites-enabled/feedengine: OK\nALERT_ROLLBACK_PREFLIGHT_OK no mutation\n",
+  "stderr": ""
+}
