@@ -1,0 +1,36 @@
+{
+  "chainId": 97,
+  "block": 141501815,
+  "timestamp": 1794126696,
+  "broadcast": false,
+  "records": [
+    {
+      "requestId": "1843",
+      "orderId": "242",
+      "feedType": "1",
+      "tier": "3",
+      "deadline": "1794065629",
+      "createdAt": "1794065029",
+      "totalFeeders": "1",
+      "submittedCount": "0",
+      "finalPrice": "0",
+      "finalized": false,
+      "requester": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "failureReason": ""
+    },
+    {
+      "requestId": "1844",
+      "orderId": "242",
+      "feedType": "1",
+      "tier": "3",
+      "deadline": "1794073326",
+      "createdAt": "1794072726",
+      "totalFeeders": "1",
+      "submittedCount": "0",
+      "finalPrice": "7500000000000000000",
+      "finalized": true,
+      "requester": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "failureReason": ""
+    }
+  ]
+}

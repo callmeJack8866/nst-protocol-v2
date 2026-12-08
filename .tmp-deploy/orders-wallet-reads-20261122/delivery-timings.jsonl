@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T09:27:09.769225+00:00", "label": "orders-wallet-reads-20261122-build", "seconds": 14.35, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\orders-wallet-reads-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

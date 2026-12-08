@@ -1,0 +1,175 @@
+{
+  "chainId": 97,
+  "block": 145944881,
+  "records": [
+    {
+      "orderId": 255,
+      "status": 6,
+      "requestId": 1870,
+      "createdAt": 1795122159,
+      "feedDeadline": 1795122759,
+      "settledAt": 1795122515,
+      "lastFeedPrice": "7.73",
+      "price": "7.73",
+      "priceRaw": "7730000000000000000",
+      "submittedCount": 0,
+      "totalFeeders": 1,
+      "profile": {
+        "id": "04bbca95-5f1a-4872-b7f7-fceda6cbd0cb",
+        "status": "SETTLED",
+        "feedType": "SETTLEMENT",
+        "requiredFeeders": 1,
+        "consensusThreshold": "1/1",
+        "finalPrice": 7.73,
+        "settledAt": "2026-11-19T21:08:36.131Z",
+        "validNodes": 1
+      },
+      "ledger": {
+        "complete": true,
+        "synchronizing": false
+      },
+      "ledgerEvents": [
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "255",
+            "oldStatus": "3",
+            "newStatus": "2",
+            "timestamp": "1795118893"
+          },
+          "transactionHash": "0x8c2bec31ec483f2819a925b9cd3c9d47b4ce44ca2004ab9bc8ad2ec87f9f6320",
+          "blockNumber": 143699972,
+          "index": 1
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "255",
+            "oldStatus": "2",
+            "newStatus": "4",
+            "timestamp": "1795119151"
+          },
+          "transactionHash": "0xcc404103b8a9e5e7ca0514bfbe34523b150a1dd5d6e49f9602c5f7ceb0f8c1de",
+          "blockNumber": 143700543,
+          "index": 0
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "settlement",
+          "args": {
+            "orderId": "255",
+            "oldStatus": "4",
+            "newStatus": "5",
+            "reason": "ex",
+            "timestamp": "1795121492"
+          },
+          "transactionHash": "0xd44bb4d91d61effdb9f9881c2d770678677d48a3b70a70b4e1f39dc25c1a9902",
+          "blockNumber": 143705729,
+          "index": 0
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "255",
+            "oldStatus": "5",
+            "newStatus": "6",
+            "timestamp": "1795122515"
+          },
+          "transactionHash": "0xa93bd763363c77733beb874f2c8817571e74f23f57520e59e6583e70c3e5f96e",
+          "blockNumber": 143707991,
+          "index": 1
+        }
+      ],
+      "txHash": "0xa93bd763363c77733beb874f2c8817571e74f23f57520e59e6583e70c3e5f96e",
+      "verifiedAtBlock": 143707991
+    },
+    {
+      "orderId": 257,
+      "status": 6,
+      "requestId": 1875,
+      "createdAt": 1795816603,
+      "feedDeadline": 1795817203,
+      "settledAt": 1795816901,
+      "lastFeedPrice": "7.73",
+      "price": "7.73",
+      "priceRaw": "7730000000000000000",
+      "submittedCount": 0,
+      "totalFeeders": 1,
+      "profile": {
+        "id": "857b53de-87c6-406f-a114-d6cebc704284",
+        "status": "SETTLED",
+        "feedType": "SETTLEMENT",
+        "requiredFeeders": 1,
+        "consensusThreshold": "1/1",
+        "finalPrice": 7.73,
+        "settledAt": "2026-11-27T22:01:42.879Z",
+        "validNodes": 1
+      },
+      "ledger": {
+        "complete": true,
+        "synchronizing": true
+      },
+      "ledgerEvents": [
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "257",
+            "oldStatus": "3",
+            "newStatus": "2",
+            "timestamp": "1795813433"
+          },
+          "transactionHash": "0xebccc8b6376c2040e939a2b00c06de56f3be27051bbc902a6ab9fca1896eccd0",
+          "blockNumber": 145239814,
+          "index": 1
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "257",
+            "oldStatus": "2",
+            "newStatus": "4",
+            "timestamp": "1795813681"
+          },
+          "transactionHash": "0x368015ec6a3e32ab6fc4694d2cec43a5f5036e576dc14bc5f514506a26a7c5de",
+          "blockNumber": 145240364,
+          "index": 0
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "settlement",
+          "args": {
+            "orderId": "257",
+            "oldStatus": "4",
+            "newStatus": "5",
+            "reason": "ex",
+            "timestamp": "1795815980"
+          },
+          "transactionHash": "0x76f156aecafc2e93349c998de1dbdd5f9df0705f8702a57bbdcaea506fada681",
+          "blockNumber": 145245469,
+          "index": 1
+        },
+        {
+          "name": "OrderStatusChanged",
+          "source": "core",
+          "args": {
+            "orderId": "257",
+            "oldStatus": "5",
+            "newStatus": "6",
+            "timestamp": "1795816901"
+          },
+          "transactionHash": "0x8c2ed61f0af5d3364ec481007760806bdf02b71d4de00abf50bd642dd978c924",
+          "blockNumber": 145247512,
+          "index": 1
+        }
+      ],
+      "txHash": "0x8c2ed61f0af5d3364ec481007760806bdf02b71d4de00abf50bd642dd978c924",
+      "verifiedAtBlock": 145247512
+    }
+  ],
+  "chainWrites": 0
+}

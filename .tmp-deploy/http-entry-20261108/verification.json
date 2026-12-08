@@ -1,0 +1,601 @@
+{
+  "scope": "Canonical HTTPS redirect for NST web paths only",
+  "commands": [
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-0.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-0.body",
+        "http://165.154.40.91/nst/market"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-1.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-1.body",
+        "http://165.154.40.91/nst/orders?chainId=97&orderId=240&task=margin"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-2.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-2.body",
+        "http://165.154.40.91/nst"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-3.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-3.body",
+        "http://165.154.40.91/nst/?source=old"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-4.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-4.body",
+        "http://165.154.40.91/nst/index.html"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-5.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-http-5.body",
+        "http://165.154.40.91/nst/assets/index-C7DsKx5m.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-0.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-0.body",
+        "https://165.154.40.91/nst/market"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-1.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-1.body",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-2.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\before-content-2.body",
+        "http://165.154.40.91/"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/http-entry-20261108/replay",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--directory=.tmp-deploy/http-entry-20261108/replay",
+        "--reverse",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-0.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-0.body",
+        "http://165.154.40.91/nst/market"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-1.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-1.body",
+        "http://165.154.40.91/nst/orders?chainId=97&orderId=240&task=margin"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-2.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-2.body",
+        "http://165.154.40.91/nst"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-3.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-3.body",
+        "http://165.154.40.91/nst/?source=old"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-4.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-4.body",
+        "http://165.154.40.91/nst/index.html"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-5.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-http-5.body",
+        "http://165.154.40.91/nst/assets/index-C7DsKx5m.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-0.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-0.body",
+        "https://165.154.40.91/nst/market"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-1.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-1.body",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-sS",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "10",
+        "--retry",
+        "1",
+        "-D",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-2.headers",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\http-entry-20261108\\after-content-2.body",
+        "http://165.154.40.91/"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "before": [
+    {
+      "uri": "/nst/market",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:17 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst/orders?chainId=97&orderId=240&task=margin",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:18 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst",
+      "status": 301,
+      "headers": "HTTP/1.1 301 Moved Permanently\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:18 GMT\r\nContent-Type: text/html\r\nContent-Length: 178\r\nLocation: http://165.154.40.91/nst/\r\nConnection: keep-alive\r\n\r\n",
+      "location": "http://165.154.40.91/nst/",
+      "bodySha256": "7cb59ce037656d9a4e8ee9194bc31dfc540cbc8fd5b19c64439a89631cde3715"
+    },
+    {
+      "uri": "/nst/?source=old",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:18 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst/index.html",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:19 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst/assets/index-C7DsKx5m.js",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:19 GMT\r\nContent-Type: application/javascript\r\nContent-Length: 1277738\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-137f2a\"\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "b94af4ab6e64391f8fa08569064178284d198e721e83775e82b9264b696df275"
+    },
+    {
+      "uri": "/nst/market",
+      "scheme": "https",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:20 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst/orders",
+      "scheme": "https",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:21 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/",
+      "scheme": "http",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:53:21 GMT\r\nContent-Type: text/html\r\nContent-Length: 952\r\nLast-Modified: Sat, 07 Nov 2026 08:05:33 GMT\r\nConnection: keep-alive\r\nETag: \"6aeedbcd-3b8\"\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "3231c46748bda0cd02644773f96c8e1b74a7e550e79a3c4f7d25f875945d57ce"
+    }
+  ],
+  "configHashes": {
+    "before": "ab5b96be9bf64b248ac38a122abf9fc913359eee819afd18371f0ebadbd5c7a1",
+    "after": "e4242b4486b3fbdef616b4767848fdfe21aec727ba4bbb16be37dc8cb5bfe96d"
+  },
+  "after": [
+    {
+      "uri": "/nst/market",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:18 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/market\r\n\r\n",
+      "location": "https://165.154.40.91/nst/market",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst/orders?chainId=97&orderId=240&task=margin",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:18 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/orders?chainId=97&orderId=240&task=margin\r\n\r\n",
+      "location": "https://165.154.40.91/nst/orders?chainId=97&orderId=240&task=margin",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:19 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/\r\n\r\n",
+      "location": "https://165.154.40.91/nst/",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst/?source=old",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:19 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/?source=old\r\n\r\n",
+      "location": "https://165.154.40.91/nst/?source=old",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst/index.html",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:20 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/index.html\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\n\r\n",
+      "location": "https://165.154.40.91/nst/index.html",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst/assets/index-C7DsKx5m.js",
+      "status": 308,
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:20 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/assets/index-C7DsKx5m.js\r\n\r\n",
+      "location": "https://165.154.40.91/nst/assets/index-C7DsKx5m.js",
+      "bodySha256": "28da607988b832b48dac9f539ac377f7e06baa161155b17371ff8cb1ad5be0bc"
+    },
+    {
+      "uri": "/nst/market",
+      "scheme": "https",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:20 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/nst/orders",
+      "scheme": "https",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:21 GMT\r\nContent-Type: text/html\r\nContent-Length: 467\r\nLast-Modified: Sat, 07 Nov 2026 07:32:37 GMT\r\nConnection: keep-alive\r\nETag: \"6aeed415-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "0c5bd6f60f4a385aa53f9b570219e2f983db69c3111b34b2b81ff75240568549"
+    },
+    {
+      "uri": "/",
+      "scheme": "http",
+      "status": 200,
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Sun, 08 Nov 2026 05:55:22 GMT\r\nContent-Type: text/html\r\nContent-Length: 952\r\nLast-Modified: Sat, 07 Nov 2026 08:05:33 GMT\r\nConnection: keep-alive\r\nETag: \"6aeedbcd-3b8\"\r\nAccept-Ranges: bytes\r\n\r\n",
+      "bodySha256": "3231c46748bda0cd02644773f96c8e1b74a7e550e79a3c4f7d25f875945d57ce"
+    }
+  ],
+  "remote": {
+    "host": "165.154.40.91",
+    "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+    "sshConnectSeconds": 0.813,
+    "script": "deploy-http-entry-20261108.sh",
+    "scriptSha256": "82a8ab05c4d550b895d51d75d3c30a23a9c267e9eed2edd6ccdba046f4a9661b",
+    "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-http-entry-20261108.sh",
+    "assets": [
+      "feedengine-http-entry-20261108.conf",
+      "http-entry-baseline-20261108.conf",
+      "http-entry-candidate-20261108.conf",
+      "rollback-http-entry-20261108.sh"
+    ],
+    "downloads": [],
+    "exitStatus": 0,
+    "stdout": "/etc/nginx/sites-enabled/feedengine: OK\n/tmp/nst-https-ip-20261025-feedengine-http-entry-20261108.conf: OK\n/var/backups/nst-http-entry-20261108/original.conf: OK\nHTTP status after reload: 308\nLocation: https://165.154.40.91/nst/market?source=old\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n/var/backups/nst-http-entry-20261108/original.conf: OK\n/etc/nginx/sites-enabled/feedengine: OK\nHTTP_ENTRY_ROLLBACK_READY no mutation\nHTTP_ENTRY_FIXED only NST web redirects; frontend/configured backends unchanged\n",
+    "stderr": "nginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf test is successful\nnginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-candidate-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-candidate-20261108.conf test is successful\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\nnginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf test is successful\n"
+  },
+  "verified": true,
+  "browser": {
+    "url": "https://165.154.40.91/nst/market",
+    "headingVisible": true,
+    "errors": []
+  }
+}

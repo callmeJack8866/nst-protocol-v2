@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.797,
+  "assets": [
+    "frontend-option-buyer-funding-copy-20261108.tgz",
+    "option-buyer-funding-copy-20261108.sha256",
+    "option-buyer-funding-copy-20261108-before.sha256",
+    "deploy-option-buyer-funding-copy-20261108.sh",
+    "rollback-option-buyer-funding-copy-20261108.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-option-buyer-funding-copy-20261108 && tar -xf - -C /tmp/nst-stream-option-buyer-funding-copy-20261108 && test \"$(sha256sum /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-frontend-option-buyer-funding-copy-20261108.tgz | cut -d ' ' -f1)\" = f996564c9d104c430e9a7519f718677c0fd30c38cf42c9ffe76a20d0cc27ec08 && test \"$(sha256sum /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-option-buyer-funding-copy-20261108.sha256 | cut -d ' ' -f1)\" = 06aa1fa4ca94ab08370823f48a9a3bb5b3d0dbb3aabb6fc507203423c7dc9ee8 && test \"$(sha256sum /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-option-buyer-funding-copy-20261108-before.sha256 | cut -d ' ' -f1)\" = df71e1ed8415d0e9675ac077893ef2507fa5ae159b7ad3a85544c955f990e722 && test \"$(sha256sum /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-deploy-option-buyer-funding-copy-20261108.sh | cut -d ' ' -f1)\" = a3d3dbe4c84b04cb146bb73b07252415ac0c73a75fd17d3ab8ef6a255c1d0451 && test \"$(sha256sum /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-rollback-option-buyer-funding-copy-20261108.sh | cut -d ' ' -f1)\" = fb8b8688c0e7ec840e36a192d54dedd0291e713a7a84e99ee85892cbb202edd4 && mv -f /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-frontend-option-buyer-funding-copy-20261108.tgz /tmp/nst-https-ip-20261025-frontend-option-buyer-funding-copy-20261108.tgz && mv -f /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-option-buyer-funding-copy-20261108.sha256 /tmp/nst-https-ip-20261025-option-buyer-funding-copy-20261108.sha256 && mv -f /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-option-buyer-funding-copy-20261108-before.sha256 /tmp/nst-https-ip-20261025-option-buyer-funding-copy-20261108-before.sha256 && mv -f /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-deploy-option-buyer-funding-copy-20261108.sh /tmp/nst-https-ip-20261025-deploy-option-buyer-funding-copy-20261108.sh && mv -f /tmp/nst-stream-option-buyer-funding-copy-20261108/nst-https-ip-20261025-rollback-option-buyer-funding-copy-20261108.sh /tmp/nst-https-ip-20261025-rollback-option-buyer-funding-copy-20261108.sh && rmdir /tmp/nst-stream-option-buyer-funding-copy-20261108",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-option-buyer-funding-copy-20261108.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DY375zGy.css: OK\nassets/index-jO9q7ide.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nOPTION_BUYER_FUNDING_COPY_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-option-buyer-funding-copy-20261108.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DY375zGy.css: OK\nassets/index-jO9q7ide.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nOPTION_BUYER_FUNDING_COPY_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DY375zGy.css: OK\nassets/index-jO9q7ide.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nOPTION_BUYER_FUNDING_COPY_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

@@ -1,0 +1,616 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index d0b6b7fe..b1484c62 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -4238,6 +4238,7 @@ export function MyOrders() {
+   const [buyerOrders, setBuyerOrders] = useState<any[]>([]);
+   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+   const [loading, setLoading] = useState(true);
++  const [orderListIncomplete, setOrderListIncomplete] = useState(false);
+   const [quoteReadStateByOrder, setQuoteReadStateByOrder] = useState<Record<number, BuyerQuoteReadPhase>>({});
+   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+   const [holdingFilter, setHoldingFilter] = useState<HoldingFilter>('all');
+@@ -4437,22 +4438,25 @@ export function MyOrders() {
+ 
+   useEffect(() => {
+     const generation = ++ordersLoadGenerationRef.current;
+-    const accountKey = isConnected && account
+-      ? `${chainId || targetChain.chainId}:${account.toLowerCase()}`
++    const accountKey = isConnected && account && chainId === targetChain.chainId
++      ? `${chainId}:${account.toLowerCase()}`
+       : '';
++    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
++    let incomplete = false;
+     const isCurrentRequest = () => (
+       ordersLoadGenerationRef.current === generation
+       && activeOrdersAccountRef.current === accountKey
+     );
+ 
+     const load = async () => {
+-      if (!isConnected || !account) {
++      if (!accountKey || !account) {
+         activeOrdersAccountRef.current = '';
+         baseOrdersReadyAccountRef.current = '';
+         setBuyerOrders([]);
+         setSellerOrders([]);
+         setQuoteReadStateByOrder({});
+         setManualRefreshing(false);
++        setOrderListIncomplete(false);
+         setLoading(false);
+         return;
+       }
+@@ -4464,8 +4468,16 @@ export function MyOrders() {
+         setBuyerOrders([]);
+         setSellerOrders([]);
+         setQuoteReadStateByOrder({});
+-        setLoading(true);
+       }
++      setLoading(true);
++      deadlineTimer = setTimeout(() => {
++        if (!isCurrentRequest()) return;
++        // Do not let a timed-out generation fill the next wallet or restart scans.
++        ++ordersLoadGenerationRef.current;
++        setOrderListIncomplete(true);
++        setManualRefreshing(false);
++        setLoading(false);
++      }, 45_000);
+ 
+       const readOrdersSafely = async (
+         ids: number[],
+@@ -4476,7 +4488,7 @@ export function MyOrders() {
+         const orders: any[] = [];
+         for (let start = 0; start < ids.length && isCurrentRequest(); start += SELLER_ORDER_READ_BATCH_SIZE) {
+           const batchIds = ids.slice(start, start + SELLER_ORDER_READ_BATCH_SIZE);
+-          const results = await Promise.allSettled(batchIds.map((id) => getOrder(Number(id))));
++          const results = await Promise.allSettled(batchIds.map((id) => getOrder(Number(id), undefined, true)));
+           if (!isCurrentRequest()) break;
+           const batch: any[] = [];
+           results.forEach((result, index) => {
+@@ -4485,37 +4497,41 @@ export function MyOrders() {
+           });
+           orders.push(...batch);
+           if (batch.length > 0) onBatch?.(batch);
++          else break;
++        }
++        if (failedIds.length > 0) {
++          incomplete = true;
++          console.warn(`Skipped unreadable ${side} orders:`, failedIds);
+         }
+-        if (failedIds.length > 0) console.warn(`Skipped unreadable ${side} orders:`, failedIds);
+         return orders;
+       };
+ 
+       const loadBuyerBase = async () => {
+-        const buyerIds = await getBuyerOrders();
+-        const rawBuyerData = await readOrdersSafely(buyerIds, 'buyer');
+-        if (!isCurrentRequest()) return;
+-
++        const buyerIds = [...new Set(await getBuyerOrders(true))].sort((a, b) => b - a);
+         const rawBuyerById = new Map<number, any>();
+-        rawBuyerData.forEach((order) => {
+-          const plainOrder = toPlainOrder(order);
+-          const orderId = getOrderId(plainOrder);
+-          if (orderId && !rawBuyerById.has(orderId)) rawBuyerById.set(orderId, plainOrder);
+-        });
+-        const visibleBuyerOrders = Array.from(rawBuyerById.values())
+-          .filter((order) => {
++        const publish = (batch: any[]) => {
++          if (!isCurrentRequest()) return;
++          const visibleBatch = batch.map(toPlainOrder).filter(order => {
+             const buyer = String(readOrderField(order, 'buyer', 1) || ZERO_ADDRESS);
+-            return isSameAddress(buyer, account) && toNumber(order.notionalUSDT) > 0;
+-          })
+-          .filter((order) => !isLegacyActiveInquiryOrQuote(order));
+-
+-        setBuyerOrders((previous) => {
+-          const previousById = new Map(previous.map((order) => [Number(order.orderId), order]));
+-          return visibleBuyerOrders.map((order) => {
+-            const previousOrder = previousById.get(Number(order.orderId));
+-            const enrichedOrder = previousOrder?.quotes ? { ...order, quotes: previousOrder.quotes } : order;
+-            return previousOrder ? mergeAuthoritativeOrderSnapshot(previousOrder, enrichedOrder) : enrichedOrder;
++            return getOrderId(order) && isSameAddress(buyer, account) && toNumber(order.notionalUSDT) > 0 && !isLegacyActiveInquiryOrQuote(order);
+           });
+-        });
++          visibleBatch.forEach(order => rawBuyerById.set(getOrderId(order), order));
++          setBuyerOrders(previous => {
++            const next = new Map(previous.map(order => [Number(order.orderId), order]));
++            for (const order of visibleBatch) {
++              const id = getOrderId(order), existing = next.get(id);
++              const enriched = existing?.quotes ? { ...order, quotes: existing.quotes } : order;
++              next.set(id, existing ? mergeAuthoritativeOrderSnapshot(existing, enriched) : enriched);
++            }
++            return [...next.values()];
++          });
++        };
++        const rawBuyerData = await readOrdersSafely(buyerIds, 'buyer', publish);
++        if (!isCurrentRequest()) return;
++        const visibleBuyerOrders = [...rawBuyerById.values()];
++        if (rawBuyerData.length === buyerIds.length) {
++          setBuyerOrders(previous => previous.filter(order => rawBuyerById.has(Number(order.orderId))));
++        }
+ 
+         const quoteLifecycleOrders = visibleBuyerOrders.filter((order) => {
+           const status = getStatusValue(order);
+@@ -4536,10 +4552,10 @@ export function MyOrders() {
+           quoteLifecycleOrders.forEach((order) => { next[Number(order.orderId)] = 'loading'; });
+           return next;
+         });
+-        await Promise.allSettled(quoteLifecycleOrders.map(async (order) => {
++        const loadQuotes = async (order: any) => {
+           const orderId = Number(order.orderId);
+           try {
+-            const quotes = await getQuotesForOrder(orderId);
++            const quotes = await getQuotesForOrder(orderId, true);
+             if (!isCurrentRequest()) return;
+             setBuyerOrders((previous) => previous.map((item) => (
+               Number(item.orderId) === orderId ? { ...item, quotes } : item
+@@ -4549,12 +4565,15 @@ export function MyOrders() {
+             console.warn(`Failed to load quotes for buyer order #${orderId}:`, err);
+             if (isCurrentRequest()) setQuoteReadStateByOrder((previous) => ({ ...previous, [orderId]: 'error' }));
+           }
+-        }));
++        };
++        for (let start = 0; start < quoteLifecycleOrders.length && isCurrentRequest(); start += SELLER_ORDER_READ_BATCH_SIZE) {
++          await Promise.allSettled(quoteLifecycleOrders.slice(start, start + SELLER_ORDER_READ_BATCH_SIZE).map(loadQuotes));
++        }
+       };
+ 
+       const loadSellerBase = async () => {
+         let sellerIndexError: unknown;
+-        const newestSellerIds = getSellerOrders().then((ids) => [...new Set([...ids].reverse())]).catch((err: unknown) => {
++        const newestSellerIds = getSellerOrders(true).then((ids) => [...new Set(ids)].sort((a, b) => b - a)).catch((err: unknown) => {
+           sellerIndexError = err;
+           return [];
+         });
+@@ -4586,15 +4605,19 @@ export function MyOrders() {
+         ]);
+         if (results[0].status === 'rejected') throw results[0].reason;
+         if (results[1].status === 'rejected') throw results[1].reason;
++        if (results[0].value !== true) incomplete = true;
+         if (sellerIndexError) throw sellerIndexError;
+       };
+ 
+       const baseResults = await Promise.allSettled([loadBuyerBase(), loadSellerBase()]);
++      clearTimeout(deadlineTimer);
+       baseResults.forEach((result) => {
+         if (result.status === 'rejected') console.error('Failed to load base orders:', result.reason);
+       });
+       if (isCurrentRequest()) {
+-        baseOrdersReadyAccountRef.current = accountKey;
++        const failed = incomplete || baseResults.some(result => result.status === 'rejected');
++        baseOrdersReadyAccountRef.current = failed ? '' : accountKey;
++        setOrderListIncomplete(failed);
+         setManualRefreshing(false);
+         setLoading(false);
+       }
+@@ -4602,6 +4625,7 @@ export function MyOrders() {
+ 
+     void load();
+     return () => {
++      clearTimeout(deadlineTimer);
+       if (ordersLoadGenerationRef.current === generation) ++ordersLoadGenerationRef.current;
+     };
+   }, [account, chainId, getBuyerOrders, getOrder, getQuotesForOrder, getSellerOrders, getSellerQuotedOrders, isConnected, refreshKey, targetChain.chainId]);
+@@ -6366,6 +6390,10 @@ export function MyOrders() {
+     );
+   }
+ 
++  if (chainId !== targetChain.chainId) {
++    return <SectionCard><p role="status">请切换到 {targetChain.name} 后查看此网络的订单。</p></SectionCard>;
++  }
++
+   const arbitrationOrder = arbitrationOrderId === null
+     ? null
+     : [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === arbitrationOrderId) || null;
+@@ -6423,11 +6451,18 @@ export function MyOrders() {
+         <OrderDetailModal open={cancelTermsOpen} order={cancelResult.terms} origin={cancelResult.context.kind === 'buyer-rfq' ? 'buyer' : 'seller'} originalTermsOnly title="取消前原始条款（只读）" onClose={() => setCancelTermsOpen(false)} />
+       </>}
+ 
++      {(orderListIncomplete || loading && sourceOrders.length > 0) && (
++        <div role="status" className="rounded-xl border border-amber-400/25 px-4 py-3 text-sm text-amber-200">
++          {loading ? '正在同步链上订单，已读取的记录会先显示。' : sourceOrders.length > 0
++            ? '部分订单暂未读取成功，已保留当前钱包已读取的记录。可点击「刷新订单」重试。'
++            : '链上订单暂未读取成功，这不代表当前钱包没有订单。可点击「刷新订单」重试。'}
++        </div>
++      )}
+       {(loading || manualRefreshing) && orders.length === 0 ? (
+         <SectionCard>
+           <div className="py-10 text-center text-sm text-muted-foreground">正在同步链上订单...</div>
+         </SectionCard>
+-      ) : orders.length === 0 ? (
++      ) : orders.length === 0 && orderListIncomplete ? null : orders.length === 0 ? (
+         <EmptyState
+           title="当前筛选下暂无订单"
+           message={`当前钱包 ${formatShortAddress(account || undefined)} 在 ${targetChain.name} 下没有可展示订单。若订单是用其他钱包创建的，请切换到对应钱包后刷新。`}
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 8d2b1ce7..853d8500 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -1,5 +1,6 @@
+ ﻿import { useState, useCallback } from 'react';
+-import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
++import { Contract, JsonRpcProvider, formatUnits, parseUnits, type ContractRunner } from 'ethers';
++import { createRpcOrderListRunner } from '../services/orderListRpc';
+ import { prepareQuoteStep } from '../utils/quoteTransaction';
+ import type { QuoteProgress } from '../utils/quoteTransaction';
+ import { useWalletContext } from '../context/WalletContext';
+@@ -56,6 +57,9 @@ async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feed
+ const targetReadOptionsCore = targetOptionsCoreAddress
+     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
+     : null;
++const listReadChain = getTargetChainConfig();
++const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls]);
++const orderListCore = targetOptionsCoreAddress ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, orderListRunner) : null;
+ const ORDER_READ_BATCH_SIZE = 12;
+ const QUOTE_INDEX_READ_BATCH_SIZE = 8;
+ const OrderBookQuoteIndexABI = [
+@@ -170,11 +174,14 @@ const readSellerQuotedOrderIds = async (
+     sellerAddress: string,
+     onBatch: (orderIds: number[]) => Promise<void>,
+     isCurrent: () => boolean,
++    runner: ContractRunner = targetReadProvider,
+ ) => {
+     const orderBookAddress = await readOptionsCore.orderBook();
+     if (!isCurrent()) return;
+-    const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, targetReadProvider);
++    const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, runner);
+     const nextQuoteId = Number(await orderBook.nextQuoteId());
++    if (!Number.isSafeInteger(nextQuoteId) || nextQuoteId < 1) throw Error('ORDER_LIST_QUOTE_INDEX_INVALID');
++    let complete = true;
+     // Resolve this wallet's newest quotes before reading older global entries.
+     for (let end = nextQuoteId - 1; end > 0 && isCurrent(); end -= QUOTE_INDEX_READ_BATCH_SIZE) {
+         const ids = Array.from({ length: Math.min(end, QUOTE_INDEX_READ_BATCH_SIZE) }, (_, index) => end - index);
+@@ -186,12 +193,15 @@ const readSellerQuotedOrderIds = async (
+             }
+         }));
+         if (!isCurrent()) return;
++        if (quotes.every(quote => quote === null)) return false;
++        if (quotes.some(quote => quote === null)) complete = false;
+         const orderIds = selectSellerQuotedOrderIds(
+             quotes.filter((quote): quote is Record<string, unknown> => quote !== null),
+             sellerAddress,
+         );
+         if (orderIds.length > 0) await onBatch(orderIds);
+     }
++    return complete;
+ };
+ 
+ const formatTokenAmount = (value: bigint, decimals: number | bigint) => {
+@@ -461,6 +471,7 @@ export function useUSDT() {
+ // Options Core Operations Hook
+ export function useOptions() {
+     const { account, chainId, provider, optionsCore, optionsSettlement, usdt, isConnected } = useWalletContext();
++    const readCore = targetReadOptionsCore ?? optionsCore;
+     const [loading, setLoading] = useState(false);
+     const [error, setError] = useState<string | null>(null);
+     const checkPublicationFunding = useCallback(async (params: PublicationFundingParams) => {
+@@ -773,14 +784,15 @@ export function useOptions() {
+         }
+     }, [account, getRuntimeContracts, getVaultManagerAddress, checkPublicationFunding]);
+ 
+-    const getOrder = useCallback(async (orderId: number, blockTag?: number) => {
+-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
++    const getOrder = useCallback(async (orderId: number, blockTag?: number, listRead = false) => {
++        const readOptionsCore = listRead ? orderListCore : readCore;
+         if (!readOptionsCore) throw new Error('Contract not initialized');
+         return readOrderWithAssetCategory(readOptionsCore, orderId, blockTag);
+-    }, [optionsCore]);
++    }, [readCore]);
+ 
+-    const getBuyerOrders = useCallback(async () => {
+-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
++    const getBuyerOrders = useCallback(async (listRead = false): Promise<number[]> => {
++        const readOptionsCore = listRead ? orderListCore : readCore;
++        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
+         if (!readOptionsCore || !account) return [];
+         try {
+             const orderIds = await readOptionsCore.getBuyerOrders(account);
+@@ -789,10 +801,11 @@ export function useOptions() {
+             console.error('Fetch buyer orders error:', err);
+             throw err;
+         }
+-    }, [optionsCore, account]);
++    }, [readCore, account]);
+ 
+-    const getSellerOrders = useCallback(async () => {
+-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
++    const getSellerOrders = useCallback(async (listRead = false): Promise<number[]> => {
++        const readOptionsCore = listRead ? orderListCore : readCore;
++        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
+         if (!readOptionsCore || !account) return [];
+         try {
+             const orderIds = await readOptionsCore.getSellerOrders(account);
+@@ -801,7 +814,7 @@ export function useOptions() {
+             console.error('Fetch seller orders error:', err);
+             throw err;
+         }
+-    }, [optionsCore, account]);
++    }, [readCore, account]);
+ 
+     // Fetch public buyer RFQs. RFQ_CREATED and QUOTING remain public until the
+     // quote capacity is full; MATCHED orders are excluded by status.
+@@ -1137,8 +1150,9 @@ export function useOptions() {
+     }, [account, getRuntimeContracts, getVaultManagerAddress]);
+ 
+     // Get all quotes for a specific order
+-    const getQuotesForOrder = useCallback(async (orderId: number) => {
+-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
++    const getQuotesForOrder = useCallback(async (orderId: number, listRead = false) => {
++        const readOptionsCore = listRead ? orderListCore : readCore;
++        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
+         if (!readOptionsCore) return [];
+         try {
+             const quotes = await readQuotesSafely(readOptionsCore, orderId);
+@@ -1180,15 +1194,16 @@ export function useOptions() {
+             console.error('Fetch quotes error:', err);
+             throw err;
+         }
+-    }, [optionsCore]);
++    }, [readCore]);
+ 
+     const getSellerQuotedOrders = useCallback(async (
+         candidateOrderIds: Promise<number[]>,
+         onBatch: (orders: Record<string, unknown>[]) => void,
+         isCurrent: () => boolean,
+     ) => {
+-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+-        if (!readOptionsCore || !account || !isCurrent()) return;
++        const readOptionsCore = orderListCore;
++        if (!readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
++        if (!account || !isCurrent()) return;
+         try {
+             const sellerAddress = account.toLowerCase();
+             const readQuotedOrder = async (orderId: number) => {
+@@ -1294,52 +1309,47 @@ export function useOptions() {
+ 	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 19),
+ 	                        sellerQuotePending: true,
+ 	                    };
+-	                } catch {
+-	                    // Skip orders that cannot be read.
+-                        return null;
++                } catch {
++                    return undefined; // Unverified is distinct from a confirmed absent quote.
+                 }
+             };
+ 
+             const seen = new Set<number>();
++            const failed = new Set<number>();
+             const publishQuotedOrders = async (orderIds: number[]) => {
+                 const unread = [...new Set(orderIds)].filter((id) => !seen.has(id));
+                 for (let start = 0; start < unread.length && isCurrent(); start += 4) {
+                     const batch = unread.slice(start, start + 4);
+                     const results = await Promise.all(batch.map(readQuotedOrder));
+                     if (!isCurrent()) return;
+-                    const orders = results.filter((order) => order !== null);
+-                    // A failed read can still be recovered by a later quote/candidate.
+-                    orders.forEach((order) => seen.add(order.orderId));
++                    const orders = results.filter((order) => order != null);
++                    results.forEach((order, i) => {
++                        const id = batch[i];
++                        if (order === undefined) failed.add(id);
++                        else { failed.delete(id); seen.add(id); }
++                    });
+                     if (orders.length > 0) onBatch(orders);
+                 }
+             };
+ 
+-            let foundIndexedQuotes = false;
++            let complete = false;
+             try {
+-                await readSellerQuotedOrderIds(readOptionsCore, sellerAddress, async (ids) => {
+-                    foundIndexedQuotes = true;
+-                    await publishQuotedOrders(ids);
+-                }, isCurrent);
++                complete = (await readSellerQuotedOrderIds(readOptionsCore, sellerAddress, publishQuotedOrders, isCurrent, orderListRunner)) === true;
+             } catch (err) {
+-                console.warn('Fetch seller quote index error, falling back to order scan:', err);
++                console.warn('Seller quote index read incomplete:', err);
+             }
+             if (!isCurrent()) return;
+-            const candidateIds = await candidateOrderIds;
+-            if (!isCurrent()) return;
+-            if (candidateIds.length > 0) {
+-                await publishQuotedOrders(candidateIds);
+-            } else if (!foundIndexedQuotes) {
+-                const totalOrders = Number(await readOptionsCore.nextOrderId());
+-                await publishQuotedOrders(Array.from(
+-                    { length: Math.max(0, totalOrders - 1) },
+-                    (_, index) => totalOrders - index - 1,
+-                ));
++            if (!complete || failed.size > 0) {
++                const candidateIds = await candidateOrderIds;
++                if (!isCurrent()) return;
++                await publishQuotedOrders([...failed, ...(!complete ? candidateIds : [])]);
+             }
++            return complete && failed.size === 0;
+         } catch (err) {
+             console.error('Fetch seller quoted orders error:', err);
+             throw err;
+         }
+-    }, [account, optionsCore]);
++    }, [account]);
+ 
+     const getUserOrdersByScan = useCallback(async () => {
+         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+diff --git a/test/seller-order-refresh.test.cjs b/test/seller-order-refresh.test.cjs
+index a04863c2..97ec9c89 100644
+--- a/test/seller-order-refresh.test.cjs
++++ b/test/seller-order-refresh.test.cjs
+@@ -72,7 +72,7 @@ test('a superseded wallet refresh stops reading older quote batches', async () =
+   assert.equal(calls.length, 8);
+ });
+ 
+-function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {}) {
++function pageHarness({ failSellerIndex = false, delaySellerIndex = false, failAllDetails = false, chainId = 97, cached = [], sameWallet = false } = {}) {
+   const ast = parse('frontend/src/pages/MyOrders.tsx');
+   let effect;
+   function visit(node) {
+@@ -87,13 +87,14 @@ function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {})
+   const quoted = deferred();
+   const readIds = [];
+   const merges = (before, fresh) => [...new Map([...before, ...fresh].map((o) => [o.orderId, o])).values()];
+-  let sellerOrders = [];
++  let sellerOrders = cached, incomplete = false, ready = '', timeout;
+   let loading = true;
+   const run = compile('return ' + effect.getText(ast) + ';', {
+-    ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: { current: '' },
+-    baseOrdersReadyAccountRef: { current: '' }, isConnected: true, account: 'wallet', chainId: 97,
++    ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: { current: sameWallet ? '97:wallet' : '' },
++    baseOrdersReadyAccountRef: { set current(value) { ready = value; } }, isConnected: true, account: 'wallet', chainId,
+     targetChain: { chainId: 97 }, SELLER_ORDER_READ_BATCH_SIZE: 4,
+     setBuyerOrders() {}, setQuoteReadStateByOrder() {}, setManualRefreshing() {}, setLoading: (value) => { loading = value; },
++    setOrderListIncomplete: value => { incomplete = value; }, setTimeout: (fn, ms) => { assert.equal(ms, 45000); timeout = fn; return 1; }, clearTimeout: () => {},
+     setSellerOrders: (value) => { sellerOrders = typeof value === 'function' ? value(sellerOrders) : value; },
+     getBuyerOrders: async () => [],
+     getSellerOrders: async () => {
+@@ -103,19 +104,20 @@ function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {})
+     },
+     getOrder: async (orderId) => {
+       readIds.push(orderId);
++      if (failAllDetails) throw Error('READ_FAILED');
+       if (orderId === 230) await stall.promise;
+       return { orderId };
+     },
+     getSellerQuotedOrders: async (_ids, publish) => {
+       await quoted.promise;
+       if (publish) publish([{ orderId: 240 }]);
+-      return [{ orderId: 240 }];
++      return true;
+     },
+     toPlainOrder: (o) => o, getOrderId: (o) => o.orderId, isLegacyActiveInquiryOrQuote: () => false,
+     getStatusValue: () => -1, ORDER_STATUS: {}, mergeSellerOrderSnapshots: merges,
+     console: { error() {}, warn() {} },
+   });
+-  return { run, stall, index, quoted, readIds, ids: () => sellerOrders.map((o) => o.orderId), loading: () => loading };
++  return { run, stall, index, quoted, readIds, ids: () => sellerOrders.map((o) => o.orderId), loading: () => loading, incomplete: () => incomplete, ready: () => ready, expire: () => timeout() };
+ }
+ 
+ test('quote and newest direct orders render without waiting for historical direct reads', async () => {
+@@ -180,3 +182,21 @@ test('effect cleanup discards late seller batches', async () => {
+     await flush();
+   }
+ });
++
++test('failed details preserves same-wallet known orders and stops after the first wholly failed batch', async () => {
++  const h = pageHarness({ failAllDetails: true, sameWallet: true, cached: [{orderId: 233}] });
++  h.run(); h.quoted.resolve(); await flush();
++  assert.deepEqual(h.ids(), [233, 240]); assert.equal(h.incomplete(), true); assert.equal(h.ready(), '');
++  assert.deepEqual(h.readIds, [234, 233, 232, 231]); assert.equal(h.loading(), false);
++});
++test('wallet switch clears prior wallet rows; timeout keeps completed new batches and rejects late responses', async () => {
++  const h = pageHarness({ cached: [{orderId: 987}] });
++  h.run(); h.quoted.resolve(); await flush();
++  assert.ok(!h.ids().includes(987)); assert.ok(h.ids().includes(240)); h.expire();
++  const ids = h.ids(); assert.equal(h.loading(), false); assert.equal(h.incomplete(), true);
++  h.stall.resolve(); await flush(); assert.deepEqual(h.ids(), ids); assert.ok(!h.ids().includes(230));
++});
++test('wrong chain never dispatches list RPC work or displays cached rows', async () => {
++  const h = pageHarness({ chainId: 56, cached: [{orderId: 987}] });
++  h.run(); await flush(); assert.deepEqual(h.ids(), []); assert.deepEqual(h.readIds, []); assert.equal(h.loading(), false);
++});
+diff --git a/test/buyer-quote-sync.test.cjs b/test/buyer-quote-sync.test.cjs
+index 3b81c946..648e7f7d 100644
+--- a/test/buyer-quote-sync.test.cjs
++++ b/test/buyer-quote-sync.test.cjs
+@@ -10,8 +10,8 @@ function harness({cached=[],initial=false,ids=[245]}={}){
+  function visit(n){if(ts.isCallExpression(n)&&n.expression.getText(ast)==='useEffect'&&n.arguments[0]?.getText(ast).includes('const loadSellerBase ='))effect=n.arguments[0];ts.forEachChild(n,visit);}visit(ast);assert.ok(effect);
+  const key='97:wallet',active={current:initial?'':key},generation={current:0},base={current:initial?'':key},calls=new Map(ids.map(id=>[id,deferred()]));let orders=cached,states={},loading=false;
+  const vars={ordersLoadGenerationRef:generation,activeOrdersAccountRef:active,baseOrdersReadyAccountRef:base,isConnected:true,account:'wallet',chainId:97,targetChain:{chainId:97},SELLER_ORDER_READ_BATCH_SIZE:4,
+- setBuyerOrders:x=>{orders=typeof x==='function'?x(orders):x;},setSellerOrders:()=>{},setQuoteReadStateByOrder:x=>{states=typeof x==='function'?x(states):x;},setManualRefreshing:()=>{},setLoading:x=>{loading=x;},
+- getBuyerOrders:async()=>ids,getSellerOrders:async()=>[],getSellerQuotedOrders:async()=>[],getOrder:async id=>({orderId:id,status:1,buyer:'wallet',notionalUSDT:1n}),getQuotesForOrder:id=>calls.get(id).promise,
++ setBuyerOrders:x=>{orders=typeof x==='function'?x(orders):x;},setSellerOrders:()=>{},setQuoteReadStateByOrder:x=>{states=typeof x==='function'?x(states):x;},setManualRefreshing:()=>{},setLoading:x=>{loading=x;},setOrderListIncomplete:()=>{},
++ getBuyerOrders:async()=>ids,getSellerOrders:async()=>[],getSellerQuotedOrders:async()=>true,getOrder:async id=>({orderId:id,status:1,buyer:'wallet',notionalUSDT:1n}),getQuotesForOrder:id=>calls.get(id).promise,
+  toPlainOrder:o=>o,getOrderId:o=>o.orderId,readOrderField:(o,k)=>o[k],ZERO_ADDRESS:'zero',toNumber:Number,isSameAddress:(a,b)=>a===b,isLegacyActiveInquiryOrQuote:()=>false,getStatusValue:o=>o.status,ORDER_STATUS:{RFQ_CREATED:0,QUOTING:1,MATCHED:2,WAITING_INITIAL_FEED:3,LIVE:4},mergeAuthoritativeOrderSnapshot:(a,b)=>({...a,...b}),mergeSellerOrderSnapshots:(a,b)=>[...a,...b],console:{warn(){},error(){}}};
+  const code=ts.transpileModule('const run='+effect.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,run=new Function(...Object.keys(vars),code+';return run;')(...Object.values(vars));
+  return{run,calls,active,generation,orders:()=>orders,states:()=>states,loading:()=>loading};
+diff --git a/frontend/src/services/orderListRpc.ts b/frontend/src/services/orderListRpc.ts
+new file mode 100644
+index 00000000..2e38323e
+--- /dev/null
++++ b/frontend/src/services/orderListRpc.ts
+@@ -0,0 +1,54 @@
++import { FetchRequest, JsonRpcProvider, type ContractRunner, type TransactionRequest } from 'ethers';
++
++type ReadSource = {
++  chainId(): Promise<unknown>;
++  call(tx: TransactionRequest): Promise<string>;
++};
++
++export function createOrderListRunner(
++  chainId: number, sources: readonly ReadSource[], timeoutMs = 4_000, cooldownMs = 15_000,
++): ContractRunner {
++  const nodes = sources.map(source => ({ source, cooldownUntil: 0, verified: undefined as Promise<void> | undefined }));
++  const bounded = async <T>(read: () => Promise<T>): Promise<T> => {
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    try {
++      return await Promise.race([read(), new Promise<never>((_, reject) => {
++        timer = setTimeout(() => reject(Error('ORDER_LIST_RPC_TIMEOUT')), timeoutMs);
++      })]);
++    } finally {
++      if (timer !== undefined) clearTimeout(timer);
++    }
++  };
++  return {
++    provider: null,
++    async call(tx) {
++      const available = nodes.filter(node => node.cooldownUntil <= Date.now());
++      for (const node of available) {
++        if (node.cooldownUntil > Date.now()) continue;
++        try {
++          node.verified ??= bounded(async () => {
++            if (Number(await node.source.chainId()) !== chainId) throw Error('ORDER_LIST_RPC_WRONG_CHAIN');
++          });
++          await node.verified;
++          return await bounded(() => node.source.call(tx));
++        } catch (error) {
++          const e = error as { code?: string; data?: unknown };
++          if (e?.code === 'CALL_EXCEPTION' && typeof e.data === 'string' && e.data.startsWith('0x')) throw error;
++          node.verified = undefined;
++          node.cooldownUntil = Date.now() + cooldownMs;
++        }
++      }
++      throw Error('ORDER_LIST_RPC_UNAVAILABLE');
++    },
++  };
++}
++
++export function createRpcOrderListRunner(chainId: number, urls: string[]) {
++  return createOrderListRunner(chainId, [...new Set(urls.filter(Boolean))].slice(0, 2).map(url => {
++    const request = new FetchRequest(url);
++    request.timeout = 4_000;
++    request.setThrottleParams({ maxAttempts: 1, slotInterval: 1_000 });
++    const rpc = new JsonRpcProvider(request, chainId, { staticNetwork: true, batchMaxCount: 1 });
++    return { chainId: () => rpc.send('eth_chainId', []), call: tx => rpc.call(tx) };
++  }));
++}
+diff --git a/test/order-list-rpc.test.cjs b/test/order-list-rpc.test.cjs
+new file mode 100644
+index 00000000..00bc8f25
+--- /dev/null
++++ b/test/order-list-rpc.test.cjs
+@@ -0,0 +1,25 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),root=process.env.ORDER_LIST_TEST_ROOT||'.',source=f=>fs.readFileSync(path.join(root,'frontend/src',f),'utf8');
++const code=ts.transpileModule(source('services/orderListRpc.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,m={exports:{}};
++new Function('require','module','exports',code)(req,m,m.exports);
++const {createOrderListRunner}=m.exports, tx={to:'0x0000000000000000000000000000000000000001',data:'0x1234'};
++const node=(call,chainId=async()=>97)=>({chainId,call});
++test('stalled primary times out, same read reaches fallback, and cooldown prevents another stalled primary',async()=>{
++ let primary=0,backup=0;const r=createOrderListRunner(97,[node(()=>{primary++;return new Promise(()=>{});}),node(async x=>{assert.equal(x,tx);backup++;return '0x01';})],15,60_000);
++ assert.equal(await r.call(tx),'0x01');assert.equal(await r.call(tx),'0x01');assert.deepEqual([primary,backup],[1,2]);assert.equal(r.sendTransaction,undefined);
++});
++test('wrong-chain node never receives a call; correct node handles reads',async()=>{let called=0;const r=createOrderListRunner(97,[node(async()=>{called++;return '0x99';},async()=>56),node(async()=> '0x01')]);assert.equal(await r.call(tx),'0x01');assert.equal(called,0);});
++test('healthy primary validates once for concurrent reads; explicit revert is not retried on backup',async()=>{let checks=0,backup=0;const e=Object.assign(Error('revert'),{code:'CALL_EXCEPTION',data:'0x01'}),r=createOrderListRunner(97,[node(async x=>{if(x.data==='0x99')throw e;return '0x01';},async()=>{checks++;return 97;}),node(async()=>{backup++;return '0x02';})]);assert.deepEqual(await Promise.all([r.call(tx),r.call(tx)]),['0x01','0x01']);await assert.rejects(r.call({...tx,data:'0x99'}),x=>x===e);assert.deepEqual([checks,backup],[1,0]);});
++test('rate-limited sources fail explicitly, never returning encoded empty',async()=>{const r=createOrderListRunner(97,[node(async()=>{throw Error('429');}),node(async()=>{throw Error('limit exceeded');})]);await assert.rejects(r.call(tx),/^Error: ORDER_LIST_RPC_UNAVAILABLE$/);});
++test('failure UI takes precedence over genuine empty and successful selector does not depend on wallet signer',()=>{
++ const page=source('pages/MyOrders.tsx'),hook=source('hooks/useContracts.ts');
++ assert.match(page,/orders\.length === 0 && orderListIncomplete \? null/);
++ assert.match(page,/这不代表当前钱包没有订单/);
++ assert.match(page,/getOrder\(Number\(id\), undefined, true\)/);
++ for(const key of['getOrder','getBuyerOrders','getSellerOrders','getQuotesForOrder']) {
++   const start=hook.indexOf('const '+key+' ='),section=hook.slice(start,hook.indexOf('\n    }, [',start)+35);
++   assert.match(section,/listRead \? orderListCore : readCore/);assert.match(section,/\}, \[readCore/);
++ }
++ const seller=hook.slice(hook.indexOf('const getSellerQuotedOrders ='),hook.indexOf('const getUserOrdersByScan ='));
++ assert.doesNotMatch(seller,/nextOrderId\(/); assert.match(seller,/return complete && failed.size === 0/);
++});

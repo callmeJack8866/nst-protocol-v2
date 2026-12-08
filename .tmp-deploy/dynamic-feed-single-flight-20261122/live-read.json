@@ -1,0 +1,13 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "orderId": 254,
+  "duplicateSelector": "0x90022e81",
+  "gate": {
+    "state": "expired-unsealed",
+    "requestId": 1866,
+    "deadline": 1795114883,
+    "blockNumber": 144193126
+  },
+  "chainWrites": 0
+}

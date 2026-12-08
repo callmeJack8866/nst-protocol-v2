@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "actualModalMarkup": true,
+  "rows": [
+    {
+      "value": "0",
+      "warn": true,
+      "disabled": true
+    },
+    {
+      "value": "2.99",
+      "warn": true,
+      "disabled": true
+    },
+    {
+      "value": "",
+      "warn": false,
+      "disabled": true
+    },
+    {
+      "value": "3",
+      "warn": false,
+      "disabled": false
+    },
+    {
+      "value": "3.01",
+      "warn": false,
+      "disabled": false
+    }
+  ],
+  "submissions": 0
+}

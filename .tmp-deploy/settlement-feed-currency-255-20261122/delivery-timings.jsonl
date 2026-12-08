@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T11:26:51.407098+00:00", "label": "settlement-feed-currency-255-20261122-build", "seconds": 14.788, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\settlement-feed-currency-255-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

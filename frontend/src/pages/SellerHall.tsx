@@ -9,28 +9,15 @@ import OrderDetailModal from '../components/OrderDetailModal';
 import HallOrderCard from '../components/HallOrderCard';
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
-
-function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
-  if (value === null || value === undefined || value === '') return '--';
-
-  const raw = String(value).trim();
-  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
-  if (!Number.isFinite(parsed)) return raw || '--';
-
-  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
-  const formatted = parsed.toLocaleString('en-US', {
-    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
-    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
-  });
-
-  return `${prefix}${formatted}`;
-}
+import { formatReferencePrice } from '../utils/underlyingPrice';
 
 interface SellerOrder {
   orderId: number;
   seller: string;
   underlyingName: string;
   underlyingCode: string;
+  assetCategory?: string;
+  quoteCurrency?: string;
   market: string;
   country: string;
   refPrice: string;
@@ -389,7 +376,7 @@ export function SellerHall() {
                     { label: '卖方初始保证金率', value: getInitialMarginRate(order), highlight: true },
                     { label: '结算币种', value: getSettlementCurrency(order) },
                     { label: '合约期限', value: getContractDays(order) },
-                    { label: '当前参考价格', value: formatReferencePrice(order.refPrice) },
+                    { label: '标的当前参考价', value: formatReferencePrice(order.refPrice, order) },
                     { label: '合约到期日', value: formatDateOnly(order.expiryTimestamp) },
                   ]}
                   requirement={getSellerRequirementLabel(order.sellerType)}

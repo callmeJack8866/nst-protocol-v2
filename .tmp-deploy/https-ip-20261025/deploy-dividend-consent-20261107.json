@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.813,
+  "assets": [
+    "frontend-dividend-consent-20261107.tgz",
+    "dividend-consent-20261107.sha256",
+    "dividend-consent-20261107-before.sha256",
+    "deploy-dividend-consent-20261107.sh",
+    "rollback-dividend-consent-20261107.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-dividend-consent-20261107 && tar -xf - -C /tmp/nst-stream-dividend-consent-20261107 && test \"$(sha256sum /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-frontend-dividend-consent-20261107.tgz | cut -d ' ' -f1)\" = b18cfa2dfcf933cec0b9f395fa8761327778f627f10b133276bf29b5b127147e && test \"$(sha256sum /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-dividend-consent-20261107.sha256 | cut -d ' ' -f1)\" = 2d2dfb0da9ac5669ae5ea670f502c02a11f7e9dc8478ae49dd9397eef7f26ed1 && test \"$(sha256sum /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-dividend-consent-20261107-before.sha256 | cut -d ' ' -f1)\" = 65859e74b413405dbe74d4790df791c4528d8d5ae74f26b5f7409056c99b0c87 && test \"$(sha256sum /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-deploy-dividend-consent-20261107.sh | cut -d ' ' -f1)\" = 47421e686168e28d0bdb7230b6fc6d564782d4e2ee3bd569f42c5aae106976f5 && test \"$(sha256sum /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-rollback-dividend-consent-20261107.sh | cut -d ' ' -f1)\" = 75c8393bb41802e3c3115edc0ba85ec2530fad5f048c8b13af8c3a72b75dd7d7 && mv -f /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-frontend-dividend-consent-20261107.tgz /tmp/nst-https-ip-20261025-frontend-dividend-consent-20261107.tgz && mv -f /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-dividend-consent-20261107.sha256 /tmp/nst-https-ip-20261025-dividend-consent-20261107.sha256 && mv -f /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-dividend-consent-20261107-before.sha256 /tmp/nst-https-ip-20261025-dividend-consent-20261107-before.sha256 && mv -f /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-deploy-dividend-consent-20261107.sh /tmp/nst-https-ip-20261025-deploy-dividend-consent-20261107.sh && mv -f /tmp/nst-stream-dividend-consent-20261107/nst-https-ip-20261025-rollback-dividend-consent-20261107.sh /tmp/nst-https-ip-20261025-rollback-dividend-consent-20261107.sh && rmdir /tmp/nst-stream-dividend-consent-20261107",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-dividend-consent-20261107.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CWK_RwEv.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C7DsKx5m.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nDIVIDEND_CONSENT_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-dividend-consent-20261107.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CWK_RwEv.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C7DsKx5m.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nDIVIDEND_CONSENT_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CWK_RwEv.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C7DsKx5m.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nDIVIDEND_CONSENT_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

@@ -1,0 +1,133 @@
+{
+  "tag": "exercise-deadline-255-20261122",
+  "oldRelease": "/opt/nst-alerts/releases/20261111-alert-status245-v1",
+  "release": "/opt/nst-alerts/releases/20261122-exercise-deadline255-v1",
+  "alerts": [
+    {
+      "file": "src/api.ts",
+      "before": "64a5bda5743c3b42041316bc83e82946e548e01b55640cafb41fe476694ba240",
+      "after": "1a236f0342ea8d870fbf32353770d16faa415c4db17ac706fd9b762de6777a53"
+    },
+    {
+      "file": "dist/api.js",
+      "before": "8d652ef6e1a89048e29f4dfb6d4bf1b0aa81c5da6bf9fbee70e11f16337c4ba4",
+      "after": "6f8bcde39668fba367d1520077a94e53472fa23b493b13b5d9c420274726e5f3"
+    },
+    {
+      "file": "src/domain.ts",
+      "before": "f5330bb8160bc6722f203b4334c8a7a94707b58b5d97999097ee5ec385024bf4",
+      "after": "dbeaabfd4cfa40058a893fffae381ab79683d2db4951980e7cf6771e6ce3bac7"
+    },
+    {
+      "file": "dist/domain.js",
+      "before": "14143edd60893781f57eb882162bad95069ba4077ac66142ab546c5b39a91d1d",
+      "after": "a33cc9109e8794a99f650ee6aae6a3323cc78a5f1b76a822d06c33c0d33ee629"
+    },
+    {
+      "file": "src/chain.ts",
+      "before": "a131bff86263ca7220ad66e4803d50c3a909bf626e2e776451f6697bfd63da7b",
+      "after": "5229128c495289600cad669a343d32a509ff3e23ff16727fad3b7d9fbed1b169"
+    },
+    {
+      "file": "dist/chain.js",
+      "before": "7a31d7ec34165bb0a5659bd94f1a7106aca3e32864fca4ba940cbd0bc0d67220",
+      "after": "b48394f4e0cc808ee00ef34d4d6b4a913b6f9e454b4b9567b723e90184579495"
+    },
+    {
+      "file": "test/exercise-deadline-255.test.cjs",
+      "before": null,
+      "after": "69821adb4088eecb40edfc4bdd9d5a416bbc734ea901354eca7a46d7790516c8"
+    },
+    {
+      "file": "tools/repair-255.py",
+      "before": null,
+      "after": "21bd5caa212c12a9869e2f652d1d0b40ebbaa1c8bb0be865ca047148e71030de"
+    },
+    {
+      "file": "tools/smoke-255.cjs",
+      "before": null,
+      "after": "65fc594a060346c3cb15f1c534b7cb0d8d605bf2ea758376455718394a7fd60e"
+    },
+    {
+      "file": "tools/chain-evidence.json",
+      "before": null,
+      "after": "71301eea332668032903d2a40f195683cfc38d53774ba945905ead4224474467"
+    }
+  ],
+  "frontBefore": [
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/index-B3zlLJnl.js",
+      "sha256": "6a1064a31c384a5f91a991fb04d9e99fe709c2d12e034cf3c0ebda25c74a19a7"
+    },
+    {
+      "file": "assets/index-DR2D8H31.css",
+      "sha256": "d743fe3f44b12cba39196e9461cc90f70cae6a52e398ad4bc49a9a983fbc96f0"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "d7bb99df4a5039680c3c66cc28c3978a82644959172e69f9356ec22170de4503"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "frontAfter": [
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/index-B3OJ2Xub.js",
+      "sha256": "3e0500236ca9acfb1d96b47fe9ca2a9e1963f00709a57a3225845a6cc3b2c4a5"
+    },
+    {
+      "file": "assets/index-DR2D8H31.css",
+      "sha256": "d743fe3f44b12cba39196e9461cc90f70cae6a52e398ad4bc49a9a983fbc96f0"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "5a3ad379d59ca02b27c080078eead7ed5f0868ea2707f2202a11d51fd0884982"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ]
+}

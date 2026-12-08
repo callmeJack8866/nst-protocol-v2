@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.453,
+  "script": "rollback-reference-price-20261111.sh",
+  "scriptSha256": "9d149b6519d9352a58b6a02ee7a3454c5977a0f2806712a847250032b2fb8ddd",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-reference-price-20261111.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-PKHwy0II.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CRyB_dup.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nREFERENCE_PRICE_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

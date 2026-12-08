@@ -1,0 +1,20 @@
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { Contract, FetchRequest, JsonRpcProvider } = require('ethers');
+const abi = require('../../services/trade-alerts/src/generated/abi.json');
+const config = require('../../deployed-addresses.bscTestnet.uups.json');
+const url = new FetchRequest('https://bsc-testnet-rpc.publicnode.com');
+url.timeout = 6500;
+url.setThrottleParams({ maxAttempts: 1 });
+const provider = new JsonRpcProvider(url, 97, { staticNetwork: true, batchMaxCount: 1 });
+(async () => {
+  const chainId = Number(await provider.send('eth_chainId', []));
+  assert.equal(chainId, 97);
+  const head = await provider.getBlock('latest'), at = { blockTag: head.number }, orderId = 260;
+  const core = new Contract(config.OptionsCore, abi.core, provider), feed = new Contract(config.FeedProtocol, abi.feed, provider);
+  const [order, deadlines, requestIds] = await Promise.all([core.getOrder(orderId, at), core.getInitialWindowDeadlines(orderId, at), feed.getOrderFeedRequests(orderId, at)]);
+  assert.equal(Number(order.orderId), orderId);
+  const latest = requestIds.length ? await feed.getFeedRequest(requestIds.at(-1), at) : null;
+  const record = { chainId, orderId, block: head.number, status: Number(order.status), matchedAt: Number(order.matchedAt), initialFeedDeadline: Number(deadlines.feedDeadline), sellerConfirmationDeadline: Number(deadlines.confirmationDeadline), price: order.strikePrice.toString(), latestFeed: latest ? { id: Number(latest.requestId), type: Number(latest.feedType), finalized: latest.finalized, price: latest.finalPrice.toString() } : null, chainWrites: 0 };
+  fs.writeFileSync(path.join(__dirname, 'chain-evidence.json'), JSON.stringify(record, null, 2) + '\n');
+  console.log(JSON.stringify(record));
+})().catch(error => { console.error(error.shortMessage ?? error.message); process.exitCode = 1; }).finally(() => provider.destroy());

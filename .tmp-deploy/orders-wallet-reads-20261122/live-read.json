@@ -1,0 +1,12 @@
+{
+  "verified": true,
+  "account": "10F4",
+  "chainId": 97,
+  "sellerIds": 44,
+  "buyerIds": 54,
+  "latestQuoteId": 159,
+  "backupRecoveredFromUnreachablePrimary": true,
+  "backupSellerIds": 44,
+  "rpcMs": 2734,
+  "chainWrites": 0
+}

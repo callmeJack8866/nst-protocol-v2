@@ -1,0 +1,28 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.86,
+  "assets": [
+    "frontend-order-core-tags-20261106.tgz",
+    "order-core-tags-20261106.sha256",
+    "order-core-tags-20261106-before.sha256",
+    "deploy-order-core-tags-20261106.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-order-core-tags-20261106 && tar -xf - -C /tmp/nst-stream-order-core-tags-20261106 && test \"$(sha256sum /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-frontend-order-core-tags-20261106.tgz | cut -d ' ' -f1)\" = da555c149ed9e777b4442671ffc888aa0847dc99d24cfcd83351480790222a9a && test \"$(sha256sum /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-order-core-tags-20261106.sha256 | cut -d ' ' -f1)\" = 65859e74b413405dbe74d4790df791c4528d8d5ae74f26b5f7409056c99b0c87 && test \"$(sha256sum /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-order-core-tags-20261106-before.sha256 | cut -d ' ' -f1)\" = 7f60dcd0fbe5b40d40bbb8b45ee2895b72a0bedb21a8e79f378a275a0d687423 && test \"$(sha256sum /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-deploy-order-core-tags-20261106.sh | cut -d ' ' -f1)\" = 514c278ef8352e6b45f006a643d3b86c6c883dedb42c398efc3bae5bdf984541 && mv -f /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-frontend-order-core-tags-20261106.tgz /tmp/nst-https-ip-20261025-frontend-order-core-tags-20261106.tgz && mv -f /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-order-core-tags-20261106.sha256 /tmp/nst-https-ip-20261025-order-core-tags-20261106.sha256 && mv -f /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-order-core-tags-20261106-before.sha256 /tmp/nst-https-ip-20261025-order-core-tags-20261106-before.sha256 && mv -f /tmp/nst-stream-order-core-tags-20261106/nst-https-ip-20261025-deploy-order-core-tags-20261106.sh /tmp/nst-https-ip-20261025-deploy-order-core-tags-20261106.sh && rmdir /tmp/nst-stream-order-core-tags-20261106",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-order-core-tags-20261106.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BvL3kC7E.js: OK\nassets/index-Dfd88cvj.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CWK_RwEv.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nORDER_CORE_TAGS_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BvL3kC7E.js: OK\nassets/index-Dfd88cvj.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CWK_RwEv.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\nORDER_CORE_TAGS_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

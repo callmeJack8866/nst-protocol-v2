@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "fixture": {
+    "liquidationRateBp": 100,
+    "marginCallRateBp": 500,
+    "initialMarginRateBp": 4000,
+    "currentMarginRateBp": 2387,
+    "riskStatus": "normal"
+  },
+  "actualScaleComponent": true,
+  "rows": [
+    {
+      "width": 320,
+      "dot": 184.5625,
+      "initialDot": 287,
+      "fill": 184.5625,
+      "currentLabel": 194.25,
+      "initialLabel": 262.75,
+      "xOverflow": false
+    },
+    {
+      "width": 390,
+      "dot": 226.34375,
+      "initialDot": 357,
+      "fill": 226.34375,
+      "currentLabel": 238,
+      "initialLabel": 324,
+      "xOverflow": false
+    },
+    {
+      "width": 600,
+      "dot": 351.65625,
+      "initialDot": 567,
+      "fill": 351.65625,
+      "currentLabel": 369.25,
+      "initialLabel": 507.75,
+      "xOverflow": false
+    }
+  ]
+}

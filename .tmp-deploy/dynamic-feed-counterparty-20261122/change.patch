@@ -1,0 +1,329 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 5cd531aa..e711c2ce 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -38,7 +38,7 @@ import { calculatePositionPnl } from '../../../shared/positionPnl.mts';
+ import { calculateHoldingFeeBreakdown, calculateHoldingNetPnl, type FundingRecord } from '../utils/holdingPnl';
+ import { HoldingFundingDetails } from '../components/HoldingFundingDetails';
+ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetails';
+-import { readDynamicFeedGate, isDuplicateDynamicFeedError, readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment, parseDynamicFeedPayment, assertSameQuote, withFeedReadTimeout, type DynamicFeedChoice, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
++import { createRpcDynamicFeedGateReader, pendingDynamicFeedMessage, isDuplicateDynamicFeedError, readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment, parseDynamicFeedPayment, assertSameQuote, withFeedReadTimeout, type DynamicFeedChoice, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
+ import { DynamicFeedChoices, DynamicFeedConfirmation } from '../components/DynamicFeedConfirmation';
+ import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
+ import { QuoteOrderHeading, QuoteOrderTag } from '../components/QuoteOrderHeading';
+@@ -4350,12 +4350,19 @@ export function MyOrders() {
+   const [dynamicPaymentHistory, setDynamicPaymentHistory] = useState<FeedPaymentResult[]>([]);
+   const dynamicPaymentBusy = useRef(false);
+   const dynamicPaymentGeneration = useRef(0);
++  const dynamicFeedGateReader = useRef<ReturnType<typeof createRpcDynamicFeedGateReader> | null>(null);
++  useEffect(() => {
++    const reader = createRpcDynamicFeedGateReader(targetChain.chainId, [targetChain.rpcUrl, ...targetChain.rpcFallbackUrls]);
++    dynamicFeedGateReader.current = reader;
++    return () => { dynamicFeedGateReader.current = null; reader.destroy(); };
++  }, [targetChain.chainId, targetChain.rpcUrl, targetChain.rpcFallbackUrls]);
+   const dynamicWalletSession = useRef({ account, chainId, provider });
+   dynamicWalletSession.current = { account, chainId, provider };
+   const dynamicHistoryKey = `nst-dynamic-feed-payments:${chainId}:${account?.toLowerCase()}`;
+   useEffect(() => {
+     dynamicPaymentGeneration.current += 1;
+     setDynamicPaymentOpen(false); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null); setDynamicPaymentChoices([]);
++    setDynamicPaymentInput(null); setDynamicPaymentProgress({ stage: 'checking' });
+     try {
+       const saved = JSON.parse(localStorage.getItem(dynamicHistoryKey) || '[]');
+       setDynamicPaymentHistory(Array.isArray(saved) ? saved.filter((r: FeedPaymentResult) => r.chainId === chainId && r.payer?.toLowerCase() === account?.toLowerCase()).slice(0, 20) : []);
+@@ -5538,9 +5545,11 @@ export function MyOrders() {
+   };
+ 
+   const requireDynamicFeedAvailable = async (input: Pick<DynamicFeedQuote, 'orderId' | 'chainId' | 'volume' | 'spender'>, assertCurrent: () => void) => {
+-    const gate = await withFeedReadTimeout(readDynamicFeedGate(readProvider, input), 10_000);
++    const reader = dynamicFeedGateReader.current;
++    if (!reader) throw Object.assign(Error('正在建立链上状态连接，请稍后查询原任务。'), { code: 'DYNAMIC_FEED_UNVERIFIED' });
++    const { gate, provider: termsProvider } = await reader.read(input, pendingDynamicFeeds[input.orderId]?.minimumBlock ?? 0);
+     assertCurrent();
+-    if (gate.state === 'ready') return;
++    if (gate.state === 'ready') return termsProvider;
+     const block = (message: string): never => { throw Object.assign(new Error(message), { code: 'DYNAMIC_FEED_BLOCKED' }); };
+     if (gate.state === 'expiry-mark-required') return block(`原跟量喂价 #${gate.requestId} 已到截止时间，尚待链上标记失效；暂不开放新任务。`);
+     if (gate.state === 'expired-unsealed') return block(`原动态喂价 #${gate.requestId} 已到截止时间，但链上迟到回传拦截尚未启用。为保留最新有效价格，暂不新建任务或扣费。`);
+@@ -5554,25 +5563,32 @@ export function MyOrders() {
+         watch();
+         return block(`原动态喂价 #${gate.requestId} 已回传，正在核对 NST 价格与风险。同步后再开放下一次。`);
+       }
+-      return;
++      return termsProvider;
+     }
+     watch();
+-    return block(`原动态喂价 #${gate.requestId} 等待回传，截止 ${formatFullDateTime(gate.deadline)}（北京时间）。请继续原 Feed 任务；查询状态不会再次收费。`);
++    return block(pendingDynamicFeedMessage(gate, `${formatFullDateTime(gate.deadline)}（北京时间）`));
+   };
+ 
+   const loadDynamicPaymentQuote = async (input = dynamicPaymentInput) => {
+     if (!input || !provider || dynamicPaymentBusy.current) return;
+     const generation = ++dynamicPaymentGeneration.current;
+-    setDynamicPaymentProgress({ stage: 'reading' }); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null);
++    setDynamicPaymentProgress({ stage: 'checking' }); setDynamicPaymentQuote(null); setDynamicPaymentConfirmation(null); setDynamicPaymentChoices([]);
++    const assertCurrent = () => {
++      const session = dynamicWalletSession.current;
++      if (generation !== dynamicPaymentGeneration.current || session.provider !== provider || session.chainId !== input.chainId || session.account?.toLowerCase() !== input.payer.toLowerCase()) throw Error('动态喂价会话已变更');
++    };
+     try {
+-      await requireDynamicFeedAvailable(input, () => { if (generation !== dynamicPaymentGeneration.current) throw Error('动态喂价会话已变更'); });
+-      const [quote, choices] = await withFeedReadTimeout(Promise.all([readDynamicFeedQuote(provider, input), input.volume ? Promise.resolve([]) : readDynamicFeedChoices(provider, input.chainId, input.spender)]));
+-      if (generation !== dynamicPaymentGeneration.current) return;
++      assertCurrent();
++      const termsProvider = await requireDynamicFeedAvailable(input, assertCurrent);
++      assertCurrent(); setDynamicPaymentProgress({ stage: 'reading' });
++      const [quote, choices] = await withFeedReadTimeout(Promise.all([readDynamicFeedQuote(termsProvider, input), input.volume ? Promise.resolve([]) : readDynamicFeedChoices(termsProvider, input.chainId, input.spender)]));
++      assertCurrent();
+       setDynamicPaymentChoices(choices); setDynamicPaymentQuote(quote); setDynamicPaymentProgress({ stage: 'ready' });
+     } catch (err: any) {
+-      if (generation === dynamicPaymentGeneration.current) setDynamicPaymentProgress(err?.code === 'DYNAMIC_FEED_BLOCKED'
+-        ? { stage: 'blocked', error: err.message }
+-        : { stage: 'error', error: '暂未核实原喂价状态或本次费用，请重新查询；尚未请求钱包。' });
++      try { assertCurrent(); } catch { return; }
++      setDynamicPaymentProgress(err?.code === 'DYNAMIC_FEED_BLOCKED' ? { stage: 'blocked', error: err.message }
++        : err?.code === 'DYNAMIC_FEED_UNVERIFIED' ? { stage: 'unverified', error: err.message }
++        : { stage: 'error', error: '本次喂价费用读取失败，请稍后重新核验。尚未请求钱包。' });
+     }
+   };
+ 
+@@ -5608,18 +5624,21 @@ export function MyOrders() {
+         try {
+           const key = `nst-dynamic-feed-payments:${quote.chainId}:${quote.payer.toLowerCase()}:pending`;
+           if (state.txHash) localStorage.setItem(key, JSON.stringify({ quote: { ...quote, amount: quote.amount.toString() }, progress: state }));
+-          else if (state.stage === 'error') localStorage.removeItem(key);
++          else if (state.stage === 'error' || state.stage === 'preparing') localStorage.removeItem(key);
+         } catch { /* keep the broadcast hash visible even without storage */ }
+         if (generation === dynamicPaymentGeneration.current) setDynamicPaymentProgress(state);
+-      }, assertSession, () => requireDynamicFeedAvailable(quote, assertSession));
++      }, assertSession, async () => { await requireDynamicFeedAvailable(quote, assertSession); });
+       assertSession(); completeDynamicPayment(quote, result);
+     } catch (err: any) {
+       if (generation === dynamicPaymentGeneration.current) {
+         // A broadcast hash is retained: never offer blind resubmission after a timeout.
+-        if (err?.code === 'DYNAMIC_FEED_BLOCKED' || isDuplicateDynamicFeedError(err)) {
++        if (!latest.txHash && err?.code === 'DYNAMIC_FEED_UNVERIFIED') {
++          setDynamicPaymentQuote(null);
++          setDynamicPaymentProgress({ stage: 'unverified', error: err.message });
++        } else if (!latest.txHash && (err?.code === 'DYNAMIC_FEED_BLOCKED' || isDuplicateDynamicFeedError(err))) {
+           setDynamicPaymentQuote(null);
+           setDynamicPaymentProgress({ stage: 'blocked', error: err?.code === 'DYNAMIC_FEED_BLOCKED'
+-            ? err.message : '原动态喂价仍有效。请查询并继续原任务；本次未创建新任务。' });
++            ? err.message : '该订单已有动态喂价等待价格回传，买卖双方暂不能发起新任务。请查询原任务状态（不收费）。' });
+         } else {
+           setDynamicPaymentProgress({ ...latest, stage: latest.txHash ? latest.stage : 'error', error: err?.code === 'ACTION_REJECTED' ? '已取消钱包确认；服务费未扣除。' : '交易结果暂未核实，请查看交易状态；请勿重复提交。' });
+         }
+@@ -5645,7 +5664,7 @@ export function MyOrders() {
+       }
+       completeDynamicPayment(quote, parseDynamicFeedPayment(receipt, quote));
+     } catch (err: any) {
+-      if (generation === dynamicPaymentGeneration.current) setDynamicPaymentProgress({ ...state, error: err?.message || '交易结果读取失败，请重新查询。' });
++      if (generation === dynamicPaymentGeneration.current) setDynamicPaymentProgress({ ...state, error: '交易结果暂未核实，请稍后重新查询；请勿重复提交。' });
+     } finally { dynamicPaymentBusy.current = false; }
+   };
+ 
+@@ -7545,17 +7564,17 @@ export function MyOrders() {
+         </div>
+       </Modal>
+ 
+-      <Modal open={dynamicPaymentOpen} title={`确认动态喂价 · #${dynamicPaymentInput?.orderId || ''}`} onClose={() => { if (!dynamicPaymentBusy.current && !['pending', 'approval_pending'].includes(dynamicPaymentProgress.stage)) setDynamicPaymentOpen(false); }}>
++      <Modal open={dynamicPaymentOpen} title={`动态喂价 · #${dynamicPaymentInput?.orderId || ''}`} onClose={() => { if (!dynamicPaymentBusy.current && !['pending', 'approval_pending'].includes(dynamicPaymentProgress.stage)) { dynamicPaymentGeneration.current += 1; setDynamicPaymentOpen(false); } }}>
+         <div className="space-y-4 max-h-[75vh] overflow-y-auto">
+           <DynamicFeedPaymentDetails quote={dynamicPaymentQuote} progress={dynamicPaymentProgress} result={dynamicPaymentProgress.result} explorer={getTargetChainConfig().blockExplorer} />
+-          {dynamicPaymentProgress.stage !== 'blocked' && !dynamicPaymentInput?.volume && <DynamicFeedChoices choices={dynamicPaymentChoices} selected={dynamicPaymentInput?.tier ?? 0} decimals={dynamicPaymentQuote?.decimals ?? 18}
++          {dynamicPaymentProgress.stage === 'ready' && !dynamicPaymentInput?.volume && <DynamicFeedChoices choices={dynamicPaymentChoices} selected={dynamicPaymentInput?.tier ?? 0} decimals={dynamicPaymentQuote?.decimals ?? 18}
+             disabled={dynamicPaymentBusy.current || !['ready', 'error'].includes(dynamicPaymentProgress.stage) || Boolean(dynamicPaymentProgress.txHash)}
+             onSelect={tier => { const input = { ...dynamicPaymentInput, tier }; setDynamicPaymentInput(input); void loadDynamicPaymentQuote(input); }} />}
+           {dynamicPaymentInput?.volume && dynamicPaymentProgress.stage === 'ready' && <>
+             <input className="nst-input" value={vbfSuggestedPrice} onChange={e => setVbfSuggestedPrice(e.target.value)} placeholder="建议成交价" />
+             <textarea className="nst-input" value={vbfEvidence} onChange={e => setVbfEvidence(e.target.value)} placeholder="成交依据" />
+           </>}
+-          {dynamicPaymentProgress.stage === 'blocked' && <ActionButton onClick={() => loadDynamicPaymentQuote()}>查询原任务状态（不收费）</ActionButton>}
++          {['blocked', 'unverified'].includes(dynamicPaymentProgress.stage) && <ActionButton onClick={() => loadDynamicPaymentQuote()}>查询原任务状态（不收费）</ActionButton>}
+           {dynamicPaymentProgress.stage === 'error' && !dynamicPaymentProgress.txHash && <ActionButton onClick={() => loadDynamicPaymentQuote()}>重新核验任务与费用</ActionButton>}
+           {dynamicPaymentProgress.txHash && dynamicPaymentProgress.stage !== 'success' && <ActionButton onClick={checkDynamicPaymentReceipt}>查询交易结果（不重复提交）</ActionButton>}
+           {dynamicPaymentProgress.stage === 'ready' && <ActionButton onClick={() => { if (dynamicPaymentQuote && !dynamicPaymentBusy.current) setDynamicPaymentConfirmation({ quote: dynamicPaymentQuote, price: vbfSuggestedPrice, evidence: vbfEvidence }); }} disabled={!dynamicPaymentQuote || (!dynamicPaymentInput?.volume && !dynamicPaymentChoices.some(choice => choice.available && choice.tier === dynamicPaymentInput?.tier)) || (dynamicPaymentInput?.volume && (!vbfSuggestedPrice || !vbfEvidence.trim()))}>确认并发起动态喂价</ActionButton>}
+diff --git a/frontend/src/utils/dynamicFeedPayment.ts b/frontend/src/utils/dynamicFeedPayment.ts
+index 0f99909c..8253ae50 100644
+--- a/frontend/src/utils/dynamicFeedPayment.ts
++++ b/frontend/src/utils/dynamicFeedPayment.ts
+@@ -1,6 +1,6 @@
+-import { Contract, Interface, formatUnits, keccak256 } from 'ethers';
++import { Contract, FetchRequest, Interface, JsonRpcProvider, formatUnits, keccak256 } from 'ethers';
+ 
+-export type FeedPaymentStage = 'reading' | 'ready' | 'preparing' | 'approval_wallet' | 'approval_pending' | 'wallet' | 'pending' | 'success' | 'blocked' | 'error';
++export type FeedPaymentStage = 'checking' | 'unverified' | 'reading' | 'ready' | 'preparing' | 'approval_wallet' | 'approval_pending' | 'wallet' | 'pending' | 'success' | 'blocked' | 'error';
+ export interface DynamicFeedQuote {
+   orderId: number; chainId: number; payer: string; role: string; token: string; spender: string;
+   core: string; volume: boolean; tier: number; amount: bigint; decimals: number; codeHash: string; blockNumber: number;
+@@ -23,7 +23,7 @@ export async function readDynamicFeedChoices(provider: any, chainId: number, spe
+       const totalFeeders = Number(config.totalFeeders), effectiveFeeds = Number(config.effectiveFeeds);
+       if (totalFeeders < 1 || effectiveFeeds < 1 || effectiveFeeds > totalFeeders || BigInt(config.totalFee) <= 0n || (definition.tier === 3 && (totalFeeders !== 1 || effectiveFeeds !== 1))) throw Error('该档位链上尚未配置或人数无效');
+       return { ...definition, totalFeeders, effectiveFeeds, nominalLabel: `${definition.totalFeeders}/${definition.effectiveFeeds} 档`, configuredDifferently: totalFeeders !== definition.totalFeeders || effectiveFeeds !== definition.effectiveFeeds, available: true, amount: BigInt(config.totalFee) };
+-    } catch (error: any) { return { ...definition, available: false, error: error?.message || '档位读取失败' }; }
++    } catch { return { ...definition, available: false, error: '该档位暂未核实，请稍后重新读取。' }; }
+   }));
+ }
+ const proxySlot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+@@ -63,9 +63,9 @@ export type DynamicFeedGate =
+   | { state: 'ready' }
+   | { state: 'pending' | 'expiry-mark-required' | 'expired-unsealed'; requestId: number; deadline: number; blockNumber: number }
+   | { state: 'sync'; requestId: number; price: bigint; blockNumber: number };
+-export async function readDynamicFeedGate(provider: any, input: DynamicFeedIdentity): Promise<DynamicFeedGate> {
++export async function readDynamicFeedGate(provider: any, input: DynamicFeedIdentity, minimumBlock = 0): Promise<DynamicFeedGate> {
+   const [chain, block] = await Promise.all([provider.send('eth_chainId', []), provider.getBlock('latest')]);
+-  if (Number(BigInt(chain)) !== input.chainId || !block?.number || !block?.timestamp) throw Error('链上动态喂价状态暂待核验');
++  if (Number(BigInt(chain)) !== input.chainId || !block?.number || !block?.timestamp || block.number < minimumBlock) throw Error('链上动态喂价状态暂待核验');
+   const blockNumber = Number(block.number), overrides = { blockTag: blockNumber };
+   const contract = new Contract(input.spender, input.volume ? volumeStatusABI : normalStatusABI, provider);
+   const ids: bigint[] = await (input.volume ? contract.getOrderVolumeRequests(input.orderId, overrides) : contract.getOrderFeedRequests(input.orderId, overrides));
+@@ -95,6 +95,31 @@ export async function readDynamicFeedGate(provider: any, input: DynamicFeedIdent
+   }
+   return { state: 'ready' };
+ }
++export function createDynamicFeedGateReader<T>(sources: readonly T[], timeoutMs = 4_000) {
++  return async (input: DynamicFeedIdentity, minimumBlock = 0) => {
++    for (const provider of sources) {
++      try {
++        // Re-read the entire snapshot on fallback, not individual fields from a different block.
++        const gate = await withFeedReadTimeout(readDynamicFeedGate(provider, input, minimumBlock), timeoutMs);
++        return { gate, provider };
++      } catch { /* bounded fallback; never assume that a failed read means there is no task */ }
++    }
++    throw Object.assign(new Error('暂未核实上一笔动态喂价是否结束。请稍后查询；核实前买卖双方都无法发起新任务。'), { code: 'DYNAMIC_FEED_UNVERIFIED' });
++  };
++}
++export function createRpcDynamicFeedGateReader(chainId: number, urls: string[]) {
++  const nodes = [...new Set(urls.filter(Boolean))].slice(0, 2).map(url => {
++    const request = new FetchRequest(url);
++    request.timeout = 4_000;
++    request.setThrottleParams({ maxAttempts: 1 });
++    // Avoid using a cached head during the last pre-submit check.
++    return new JsonRpcProvider(request, chainId, { staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1 });
++  });
++  return { read: createDynamicFeedGateReader(nodes), destroy: () => nodes.forEach(node => node.destroy()) };
++}
++export function pendingDynamicFeedMessage(task: { requestId: number }, deadlineText: string) {
++  return `该订单已有动态喂价 #${task.requestId} 等待价格回传（截止 ${deadlineText}）。买卖双方在价格回传并更新风险前，或原任务确认失效前，都不能发起新喂价。查询原任务不收费。`;
++}
+ const dynamicGateError = new Interface(['error ActiveFeedRequestExists()', 'error PendingRequestAlreadyExistsForThisOrderAndFeedType()']);
+ export function isDuplicateDynamicFeedError(error: any) {
+   return [error?.data, error?.error?.data, error?.info?.error?.data, error?.info?.error?.data?.data].some(data => {
+@@ -193,6 +218,7 @@ export async function submitDynamicFeedPayment(provider: any, quote: DynamicFeed
+     progress({ stage: 'approval_pending', txHash: approval.hash });
+     const approved = await wait(approval, 'approval_pending');
+     if (!approved || Number(approved.status) !== 1) throw Error('授权交易待确认或失败，请查询交易结果。');
++    progress({ stage: 'preparing' });
+   }
+   // Recheck after approval too: approval is not a fee payment.
+   await check(); assertSameQuote(quote, await withFeedReadTimeout(readDynamicFeedQuote(provider, quote))); await check();
+diff --git a/frontend/src/components/DynamicFeedPaymentDetails.tsx b/frontend/src/components/DynamicFeedPaymentDetails.tsx
+index 9a207a3d..9e713693 100644
+--- a/frontend/src/components/DynamicFeedPaymentDetails.tsx
++++ b/frontend/src/components/DynamicFeedPaymentDetails.tsx
+@@ -1,5 +1,6 @@
+ import { paymentAmount, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
+ const labels: Record<FeedPaymentProgress['stage'], string> = {
++  checking: '正在查询上一笔动态喂价', unverified: '动态喂价状态待核验',
+   reading: '正在读取链上服务费', ready: '请确认本次费用', preparing: '正在准备交易并复核费用',
+   approval_wallet: '等待钱包确认 USDT 授权（授权不扣服务费）', approval_pending: '授权交易处理中（尚未支付服务费）',
+   wallet: '等待钱包确认动态喂价交易', pending: '动态喂价交易处理中', success: '动态喂价请求已上链，等待价格回传', blocked: '暂不开放下一次喂价', error: '本次操作未完成',
+@@ -7,18 +8,19 @@ const labels: Record<FeedPaymentProgress['stage'], string> = {
+ export function DynamicFeedPaymentDetails({ quote, progress, result, explorer }: {
+   quote: DynamicFeedQuote | null; progress: FeedPaymentProgress; result?: FeedPaymentResult; explorer: string;
+ }) {
++  const statusOnly = ['checking', 'unverified', 'blocked'].includes(progress.stage);
+   return <div className="space-y-3 text-sm" aria-live="polite">
+     <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
+       <div className="font-semibold">{labels[progress.stage]}</div>
+-      {progress.stage !== 'blocked' && <div>本次动态喂价服务费：<strong>{quote ? `${paymentAmount(quote)} USDT` : '待链上读取'}</strong></div>}
+-      {quote && progress.stage !== 'blocked' && <><div className="break-all">付款方：{quote.role}（发起钱包）{quote.payer}</div>
++      {!statusOnly && <div>本次动态喂价服务费：<strong>{quote ? `${paymentAmount(quote)} USDT` : '待链上读取'}</strong></div>}
++      {quote && !statusOnly && <><div className="break-all">付款方：{quote.role}（发起钱包）{quote.payer}</div>
+         <div className="break-all">收款合约：{quote.spender}</div>
+         <div>{quote.volume ? '当前跟量成交合约动态请求不收取 USDT；已核验链上实现。' : '扣费时点：动态喂价请求交易成功上链时，由合约扣取；仅授权不扣费。服务费不计入订单净盈亏。'}</div>
+         <div>另需网络 Gas，由发起钱包支付；以钱包确认页及链上实际消耗为准。若需 USDT 授权，授权交易也产生 Gas。</div>
+         <div className="text-xs text-muted-foreground">费用读取区块 #{quote.blockNumber}；提交前再次核对。发起成功不代表价格已经回传。</div>
+       </>}
+     </div>
+-    {progress.error && <div role="alert" className="rounded-xl border border-destructive/30 p-3 text-rose-300">{progress.error}</div>}
++    {progress.error && <div role={statusOnly ? 'status' : 'alert'} className={statusOnly ? 'rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-amber-200' : 'rounded-xl border border-destructive/30 p-3 text-rose-300'}>{progress.error}</div>}
+     {progress.txHash && <a className="block text-primary underline break-all" target="_blank" rel="noreferrer" href={`${explorer}/tx/${progress.txHash}`}>查看{progress.stage === 'approval_pending' ? '授权' : ''}交易：{progress.txHash}</a>}
+     {result && <div className="rounded-xl border border-border p-3 space-y-1">
+       <div>实际服务费：<strong>{result.amount} USDT</strong>（交易回执 USDT 流水）</div>
+diff --git a/test/dynamic-feed-payment.test.cjs b/test/dynamic-feed-payment.test.cjs
+index c3370755..54d36beb 100644
+--- a/test/dynamic-feed-payment.test.cjs
++++ b/test/dynamic-feed-payment.test.cjs
+@@ -45,7 +45,7 @@ test('token identity mismatch blocks quote', async () => { const f = fixture({to
+ test('fee changes require new confirmation before wallet', async () => { const f = fixture({fee:quote.amount+1n}); await assert.rejects(f.run(), /费用或钱包已变化/); assert.equal(f.calls.length,0); });
+ test('normal payer pays actual fee; approval and business tx have separate stages', async () => {
+   const f = fixture({allowance:0n}); const result = await f.run();
+-  assert.deepEqual(f.progress.map(x=>x.stage), ['preparing','approval_wallet','approval_pending','wallet','pending']);
++  assert.deepEqual(f.progress.map(x=>x.stage), ['preparing','approval_wallet','approval_pending','preparing','wallet','pending']);
+   assert.deepEqual(f.calls[0],['approve',quote.spender,quote.amount]); assert.equal(result.amount,'3.0'); assert.equal(result.gas,'0.0001'); assert.equal(result.requestId,'77');
+ });
+ test('existing allowance does not request another approval', async () => { const f=fixture(); await f.run(); assert.deepEqual(f.progress.map(x=>x.stage),['preparing','wallet','pending']); assert.equal(f.calls.length,1); });
+@@ -91,6 +91,46 @@ test('same chain timestamp and block govern both wallets; expiry unlocks only wh
+  assert.equal((await u.readDynamicFeedGate({...provider,getCode:async()=> '0x6000'},input)).state,'expired-unsealed');
+  row.finalized=true;row.finalPrice=31n;assert.deepEqual(await u.readDynamicFeedGate(provider,input),{state:'sync',requestId:77,price:31n,blockNumber:101});
+ });
++test('the actual buyer and seller modal runs the same order check and falls back before reading fees', async()=>{
++ const page=fs.readFileSync(base+'frontend/src/pages/MyOrders.tsx','utf8');
++ const handlers=page.slice(page.indexOf('  const requireDynamicFeedAvailable ='),page.indexOf('  const completeDynamicPayment ='));
++ const code=ts.transpileModule(handlers,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
++ const trace=[], rpcError=Object.assign(Error('missing revert data for decimals()'),{code:'CALL_EXCEPTION'});
++ const u=load({Contract:function(_a,_b,provider){return {
++  getOrderFeedRequests:async(id,o)=>{trace.push([provider.node,id,o.blockTag]);if(provider.error)throw rpcError;return [1866n];},
++  getFeedRequest:async()=>({requestId:1866n,orderId:254n,feedType:1n,finalPrice:0n,finalized:false,deadline:1100n}),
++ };}});
++ const rpc=(node,height,error,chain='0x61')=>({node,error,send:async()=>chain,getBlock:async()=>({number:height,timestamp:1000})});
++ const bad=rpc('primary',101,true), backup=rpc('backup',102,false);
++ let watched={};
++ async function open(role, sources, seenBlock=0){
++  const orderInput={...input,orderId:254,role,payer:role==='买方'?A(7):A(8)};
++  const provider={getSigner:()=>assert.fail('status view must not open wallet')};
++  const events=[];
++  const deps={provider,dynamicPaymentInput:orderInput,dynamicPaymentBusy:{current:false},dynamicPaymentGeneration:{current:0},
++    dynamicWalletSession:{current:{provider,chainId:97,account:orderInput.payer}},
++    dynamicFeedGateReader:{current:{read:u.createDynamicFeedGateReader(sources,35)}},pendingDynamicFeeds:{254:{minimumBlock:seenBlock}},
++    formatFullDateTime:()=> '2026/11/22 18:00', pendingDynamicFeedMessage:u.pendingDynamicFeedMessage,withFeedReadTimeout:u.withFeedReadTimeout,
++    setPendingDynamicFeeds:update=>{watched=update(watched);},retryOrderRisk:()=>assert.fail('no risk recompute for a pending request'),
++    setDynamicPaymentProgress:step=>events.push(step),setDynamicPaymentQuote:value=>assert.equal(value,null),
++    setDynamicPaymentConfirmation:value=>assert.equal(value,null),setDynamicPaymentChoices:value=>assert.deepEqual(value,[]),
++    readDynamicFeedQuote:()=>assert.fail('must not read fees for an active or unverified task'),
++    readDynamicFeedChoices:()=>assert.fail('must not read tiers for an active or unverified task')};
++  await new Function(...Object.keys(deps),code+'\nreturn loadDynamicPaymentQuote();')(...Object.values(deps));
++  return events;
++ }
++ const buyer=await open('买方',[bad,backup]);
++ const seller=await open('卖方',[bad,backup]);
++ assert.deepEqual(seller,buyer);assert.deepEqual(buyer.map(x=>x.stage),['checking','blocked']);
++ assert.match(buyer[1].error,/#1866.*等待价格回传.*买卖双方.*查询原任务不收费/);
++ assert.equal(watched[254].requestId,1866);
++ assert.deepEqual(trace,[['primary',254,101],['backup',254,102],['primary',254,101],['backup',254,102]]);
++ const unknown=await open('卖方',[bad,rpc('wrong',104,false,'0x38'),rpc('stale',99,false)],102);
++ assert.deepEqual(unknown.map(x=>x.stage),['checking','unverified']);
++ assert.match(unknown[1].error,/暂未核实.*买卖双方/);assert.doesNotMatch(unknown[1].error,/CALL_EXCEPTION|revert|decimals/);
++ assert.equal(trace.length,4,'stale and wrong-chain nodes never return an empty task list');
++ await assert.rejects(u.createDynamicFeedGateReader([{send:()=>new Promise(()=>{}),getBlock:()=>new Promise(()=>{})}],5)(input),{code:'DYNAMIC_FEED_UNVERIFIED'});
++});
+ test('actual payment JSX renders payer, live fee, gas, states and verified receipt', () => {
+   const code=esbuild.buildSync({ entryPoints:[base+'frontend/src/components/DynamicFeedPaymentDetails.tsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime'] }).outputFiles[0].text;
+   const m={exports:{}};new Function('require','module','exports',code)(req,m,m.exports); const C=m.exports.DynamicFeedPaymentDetails;
+@@ -101,6 +141,15 @@ test('actual payment JSX renders payer, live fee, gas, states and verified recei
+     if(process.env.FEED_PREVIEW_DIR){fs.mkdirSync(process.env.FEED_PREVIEW_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.FEED_PREVIEW_DIR,`${stage}.html`),`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>动态喂价费用 · 组件测试数据</title><link rel="stylesheet" href="style.css"><body style="background:#080c12;color:#e5e7eb;font-family:system-ui"><main style="max-width:560px;margin:40px auto;padding:24px;border:1px solid #25313e;border-radius:18px"><h2>确认动态喂价 · #216</h2><p>组件测试数据，非真实扣款</p>${html}</main></body></html>`)}
+   }
+ });
++test('checking, unknown and active modal hide cached charge terms and render status instead of RPC error',()=>{
++ const code=esbuild.buildSync({entryPoints:[base+'frontend/src/components/DynamicFeedPaymentDetails.tsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime']}).outputFiles[0].text;
++ const m={exports:{}};new Function('require','module','exports',code)(req,m,m.exports);
++ for(const stage of ['checking','unverified','blocked']){
++   const html=renderToStaticMarkup(React.createElement(m.exports.DynamicFeedPaymentDetails,{quote,progress:{stage,error:stage==='checking'?undefined:'查询原任务状态'},explorer:'https://testnet.bscscan.com'}));
++   assert.doesNotMatch(html,/本次动态喂价服务费|付款方|role="alert"/);
++   if(stage!=='checking')assert.match(html,/role="status"/);
++ }
++});
+ test('page routes dynamic feed through guarded confirmation; initial/final hooks preserved', () => {
+   const page=fs.readFileSync(base+'frontend/src/pages/MyOrders.tsx','utf8');const body=page.slice(page.indexOf('const handleDynamicFeed ='),page.indexOf('const handleExercise ='));
+   assert.match(body,/setDynamicPaymentOpen\(true\)/);assert.doesNotMatch(body,/await handleStandardFeed/);

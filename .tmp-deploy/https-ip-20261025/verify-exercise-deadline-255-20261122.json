@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "verify-exercise-deadline-255-20261122.sh",
+  "scriptSha256": "43b7e3be9aab3277d0d02e578c9b66d57bbb6061891e2710f9781638cfbe5b67",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-exercise-deadline-255-20261122.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "MainPID=2628739\nExecMainStartTimestamp=Sun 2026-11-22 19:51:57 HKT\nActiveState=active\n\nMainPID=2628740\nExecMainStartTimestamp=Sun 2026-11-22 19:51:57 HKT\nActiveState=active\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\n{\"verification\": \"live-exercise-deadline255\", \"required\": false, \"workerHealthy\": true, \"syncLagBlocks\": 0, \"allFourStageHeartbeatsAdvanced\": true, \"historical255DeliveriesUnchanged\": true, \"databaseSchemaUnchanged\": true, \"realMessagesResent\": 0}\nPUBLIC_ORDER_RECORDS_STILL_REQUIRE_WALLET_AUTH\nEXERCISE_DEADLINE_255_LIVE_VERIFIED\n",
+  "stderr": ""
+}

@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-dynamic-feed-single-flight-20261122 && tar -xf - -C /tmp/nst-stream-dynamic-feed-single-flight-20261122 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-frontend-dynamic-feed-single-flight-20261122.tgz | cut -d ' ' -f1)\" = 18ec06dc6107e56ad852eb01cdc0f61a7f2b44f735311d3f4b3b917133b35167 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-dynamic-feed-single-flight-20261122.sha256 | cut -d ' ' -f1)\" = a56564cc4b3e34d8823b4ff046f0c96fdfea3df2c9931c05dbd021df208f2244 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-dynamic-feed-single-flight-20261122-before.sha256 | cut -d ' ' -f1)\" = 7aec1489abfffa4d8a248d604553214a61215bb37b7be078369481cc8520d55d && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-deploy-dynamic-feed-single-flight-20261122.sh | cut -d ' ' -f1)\" = dbf08a71b35ccfd9f81ed4484d92725f50af50d288f3f7d01780c2d466255689 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-rollback-dynamic-feed-single-flight-20261122.sh | cut -d ' ' -f1)\" = 9ef836a8b51f921cc7d82d466e7419ff724b452f65b080533d14440106f3625a && mv -f /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-frontend-dynamic-feed-single-flight-20261122.tgz /tmp/nst-https-ip-20261025-frontend-dynamic-feed-single-flight-20261122.tgz && mv -f /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-dynamic-feed-single-flight-20261122.sha256 /tmp/nst-https-ip-20261025-dynamic-feed-single-flight-20261122.sha256 && mv -f /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-dynamic-feed-single-flight-20261122-before.sha256 /tmp/nst-https-ip-20261025-dynamic-feed-single-flight-20261122-before.sha256 && mv -f /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-deploy-dynamic-feed-single-flight-20261122.sh /tmp/nst-https-ip-20261025-deploy-dynamic-feed-single-flight-20261122.sh && mv -f /tmp/nst-stream-dynamic-feed-single-flight-20261122/nst-https-ip-20261025-rollback-dynamic-feed-single-flight-20261122.sh /tmp/nst-https-ip-20261025-rollback-dynamic-feed-single-flight-20261122.sh && rmdir /tmp/nst-stream-dynamic-feed-single-flight-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.125
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-dynamic-feed-single-flight-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Bcb3v8yX.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-5V78rorr.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nDYNAMIC_FEED_SINGLE_FLIGHT_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.938
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Bcb3v8yX.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-5V78rorr.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nDYNAMIC_FEED_SINGLE_FLIGHT_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

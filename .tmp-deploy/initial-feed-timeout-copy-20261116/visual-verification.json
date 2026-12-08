@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "actualTradeInfoExpressions": true,
+  "actualTradeInfoNoticeAndProgressComponents": true,
+  "checks": [
+    "seller: feed -1 to zero without reload; expired +150s is not cancelled; chain CANCELLED clears pending card; actions stay disabled",
+    "buyer: feed -1 to zero without reload; expired +150s is not cancelled; chain CANCELLED clears pending card; actions stay disabled",
+    "confirmed 7.28 CNY keeps independent seller confirmation timeout and exact-boundary disable"
+  ],
+  "pageErrors": [],
+  "transactions": 0,
+  "chainCancellationDurationMeasured": false
+}

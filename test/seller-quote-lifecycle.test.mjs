@@ -29,6 +29,7 @@ describe('seller quote transaction and feed lifecycle', () => {
         quoteStatus: 1,
         status: ORDER_STATUS.MATCHED,
         lastFeedPrice: 65123,
+        initialWindowsRead:true, initialFeedExpiresAt:0, sellerConfirmationExpiresAt:0,
       }),
       { tradeStatus: '买方已选择成交', feedStatus: '喂价已完成', initialPriceReady: true, sellerDecisionReady: true, tradeCompleted: false }
     );

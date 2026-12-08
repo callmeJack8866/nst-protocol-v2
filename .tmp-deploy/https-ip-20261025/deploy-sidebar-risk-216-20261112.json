@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.797,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-sidebar-risk-216-20261112 && tar -xf - -C /tmp/nst-stream-sidebar-risk-216-20261112 && test \"$(sha256sum /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-frontend-sidebar-risk-216-20261112.tgz | cut -d ' ' -f1)\" = eb62cc0237a70825d4446d5a5909f249bcc10b4690615961c5775a1daf7f0e73 && test \"$(sha256sum /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-sidebar-risk-216-20261112.sha256 | cut -d ' ' -f1)\" = 327336fd98beefad8dc6d3a1e70b25c1de08f4d0ec83bc0a4f841d5aff3be839 && test \"$(sha256sum /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-sidebar-risk-216-20261112-before.sha256 | cut -d ' ' -f1)\" = ea6e8fbadd243740f5cbc0619b381f3d287801d2734fb74238b7b87e0fe8010c && test \"$(sha256sum /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-deploy-sidebar-risk-216-20261112.sh | cut -d ' ' -f1)\" = 2f66d74d6bf062c8eb1bdd2109ab60253240c99e056bb5c8e9b8a80f9251ab8c && test \"$(sha256sum /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-rollback-sidebar-risk-216-20261112.sh | cut -d ' ' -f1)\" = 117f1f450ab2fc843abd673c0e602240490b0dc45f762deda7a119e67be4b81d && mv -f /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-frontend-sidebar-risk-216-20261112.tgz /tmp/nst-https-ip-20261025-frontend-sidebar-risk-216-20261112.tgz && mv -f /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-sidebar-risk-216-20261112.sha256 /tmp/nst-https-ip-20261025-sidebar-risk-216-20261112.sha256 && mv -f /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-sidebar-risk-216-20261112-before.sha256 /tmp/nst-https-ip-20261025-sidebar-risk-216-20261112-before.sha256 && mv -f /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-deploy-sidebar-risk-216-20261112.sh /tmp/nst-https-ip-20261025-deploy-sidebar-risk-216-20261112.sh && mv -f /tmp/nst-stream-sidebar-risk-216-20261112/nst-https-ip-20261025-rollback-sidebar-risk-216-20261112.sh /tmp/nst-https-ip-20261025-rollback-sidebar-risk-216-20261112.sh && rmdir /tmp/nst-stream-sidebar-risk-216-20261112",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 3.391
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-sidebar-risk-216-20261112.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BGOGowhP.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C5TKiGiF.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSIDEBAR_RISK_216_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.922
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BGOGowhP.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C5TKiGiF.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSIDEBAR_RISK_216_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

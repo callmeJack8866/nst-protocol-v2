@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.094,
+  "assets": [
+    "frontend-feed-history-status-242-20261108.tgz",
+    "feed-history-status-242-20261108.sha256",
+    "feed-history-status-242-20261108-before.sha256",
+    "deploy-feed-history-status-242-20261108.sh",
+    "rollback-feed-history-status-242-20261108.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-feed-history-status-242-20261108 && tar -xf - -C /tmp/nst-stream-feed-history-status-242-20261108 && test \"$(sha256sum /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-frontend-feed-history-status-242-20261108.tgz | cut -d ' ' -f1)\" = 94093099f9cfe88c93ee53dc4a2f26f7331dc0ae4e9e49fdcaca04e2d2977ce9 && test \"$(sha256sum /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-feed-history-status-242-20261108.sha256 | cut -d ' ' -f1)\" = a601cf5366362a521d3b1524b1f057fb460a5398e76452fc6cab736dc628a957 && test \"$(sha256sum /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-feed-history-status-242-20261108-before.sha256 | cut -d ' ' -f1)\" = 06aa1fa4ca94ab08370823f48a9a3bb5b3d0dbb3aabb6fc507203423c7dc9ee8 && test \"$(sha256sum /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-deploy-feed-history-status-242-20261108.sh | cut -d ' ' -f1)\" = 1780accb6abf8b8aa1de0a01f2e5b171b5a9d81ec7072569b584b56b32074afa && test \"$(sha256sum /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-rollback-feed-history-status-242-20261108.sh | cut -d ' ' -f1)\" = e681c8019ab7be852739776775e7c44522a139a883349bc3b274dad6b3baee97 && mv -f /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-frontend-feed-history-status-242-20261108.tgz /tmp/nst-https-ip-20261025-frontend-feed-history-status-242-20261108.tgz && mv -f /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-feed-history-status-242-20261108.sha256 /tmp/nst-https-ip-20261025-feed-history-status-242-20261108.sha256 && mv -f /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-feed-history-status-242-20261108-before.sha256 /tmp/nst-https-ip-20261025-feed-history-status-242-20261108-before.sha256 && mv -f /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-deploy-feed-history-status-242-20261108.sh /tmp/nst-https-ip-20261025-deploy-feed-history-status-242-20261108.sh && mv -f /tmp/nst-stream-feed-history-status-242-20261108/nst-https-ip-20261025-rollback-feed-history-status-242-20261108.sh /tmp/nst-https-ip-20261025-rollback-feed-history-status-242-20261108.sh && rmdir /tmp/nst-stream-feed-history-status-242-20261108",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-feed-history-status-242-20261108.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nFEED_HISTORY_STATUS_242_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-feed-history-status-242-20261108.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nFEED_HISTORY_STATUS_242_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BYgRcxJQ.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nFEED_HISTORY_STATUS_242_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

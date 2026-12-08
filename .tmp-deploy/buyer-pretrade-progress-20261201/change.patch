@@ -1,0 +1,304 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 263cb180..21f0b007 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -7058,6 +7058,10 @@ export function MyOrders() {
+ 
+                   ) : isBuyerInquiryOrder ? (
+                     <>
++                      {!buyerInquiryOpen && initialWindow.stage && <OrderProgressPanel
++                        order={order} side="buyer" now={currentTime}
++                        initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} showInitialDeadline
++                      />}
+                       {!buyerInquiryOpen && initialWindow.stage && (
+                         <QuoteCardDetails expanded items={[
+                           { label: '方向', value: `买入${getDirectionLabel(order)}` },
+@@ -7077,7 +7081,6 @@ export function MyOrders() {
+                             priceSource={initialPriceSource}
+                             priceTimestamp={initialPriceProof ? formatFullDateTime(Number(initialPriceProof.args.timestamp)) : undefined}
+                           >
+-                            <InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds ?? null} />
+                             <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                               {initialWindow.kind === 'expired'
+                                 ? '当前阶段已超时，合约尚未生效；链上取消确认后可查看退款记录。'
+diff --git a/frontend/src/components/OrderProgressPanel.tsx b/frontend/src/components/OrderProgressPanel.tsx
+index 2f2a6c30..a71365d0 100644
+--- a/frontend/src/components/OrderProgressPanel.tsx
++++ b/frontend/src/components/OrderProgressPanel.tsx
+@@ -1,27 +1,49 @@
+ import type { ReactNode } from 'react';
+ import { getOrderProgress } from '../utils/orderProgress';
+ import { formatCountdownToTimestamp } from '../utils/countdown';
++import { formatBeijingDateTime } from '../utils/beijingTime';
+ import { getInitialTradeWindow, initialWindowCountdown } from '../utils/initialTradeWindow';
+ 
+ const steps = ['询价发布', '收到报价', '初始喂价 / 卖方确认', '订单生效', '行权 / 结算'];
+ 
+-export function OrderProgressPanel({ order, side, now, initialFeedDeadlineSeconds }: {
+-  order: Record<string, any>; side: 'buyer' | 'seller'; now: number; initialFeedDeadlineSeconds: number | null;
++export function OrderProgressPanel({ order, side, now, initialFeedDeadlineSeconds, showInitialDeadline = false }: {
++  order: Record<string, any>; side: 'buyer' | 'seller'; now: number; initialFeedDeadlineSeconds: number | null; showInitialDeadline?: boolean;
+ }) {
+   const progress = getOrderProgress(order, side, initialFeedDeadlineSeconds,now);
+-  const confirming = progress.phase===2&&Number(order.status)===2&&Number(order.strikePrice||order.lastFeedPrice||0)>0;
+   const initialWindow=getInitialTradeWindow(order,now,initialFeedDeadlineSeconds);
++  const confirming = initialWindow.stage === 'confirmation';
++  const initialExpired = progress.phase === 2 && initialWindow.kind === 'expired';
++  const initialDeadline = showInitialDeadline && progress.phase === 2 ? initialWindow.deadline : null;
++  const recordedDeadline = Number(confirming ? order.sellerConfirmationExpiresAt : order.initialFeedExpiresAt) > 0;
+   const countdown=progress.phase===2&&initialWindow.stage?initialWindowCountdown(initialWindow,now)
+     :progress.deadline!==null?now>=progress.deadline?'已超时，等待链上处理':formatCountdownToTimestamp(progress.deadline,now):'以当前订单规则为准';
+   return <section aria-label="订单交易进度" className="space-y-4">
+     <div className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-4 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_0.9fr_1.2fr]">
+       <div><div className="text-[11px] text-muted-foreground">当前状态</div><div className="mt-1 text-sm font-semibold text-foreground">{progress.title}</div></div>
+       <div><div className="text-[11px] text-muted-foreground">下一步</div><div className="mt-1 text-xs font-semibold leading-5 text-foreground">{progress.next}</div></div>
+-      <div><div className="text-[11px] text-muted-foreground">{progress.phase===2 ? confirming ? '卖方确认剩余时间' : '初始喂价剩余时间' : '阶段期限'}</div><div className="mt-1 text-sm font-semibold tabular-nums text-primary">{countdown}</div></div>
++      <div>
++        <div className="text-[11px] text-muted-foreground">{progress.phase===2 ? confirming ? '卖方确认剩余时间' : '初始喂价剩余时间' : '阶段期限'}</div>
++        <div className="mt-1 text-sm font-semibold tabular-nums text-primary">{countdown}</div>
++        {initialDeadline !== null && <div className="mt-1 text-[11px] leading-5 text-muted-foreground">
++          {recordedDeadline ? '链上截止时间' : '按历史规则计算的截止时间'}：{formatBeijingDateTime(initialDeadline)}（北京时间）
++        </div>}
++      </div>
+       <div><div className="text-[11px] text-muted-foreground">{side === 'buyer' ? '买方需要做什么' : '卖方需要做什么'}</div><div className="mt-1 text-xs leading-5 text-foreground">{progress.action}</div></div>
+       <p className="text-[11px] leading-5 text-muted-foreground sm:col-span-2 lg:col-span-4">{progress.detail}</p>
+     </div>
+-    <div><div className="mb-2 text-xs text-muted-foreground">交易进度</div><ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">{steps.map((step, index) => <li key={step} aria-current={!progress.terminal && progress.phase === index ? 'step' : undefined} className={`rounded-lg border px-3 py-2 ${progress.phase === index ? 'border-primary/45 bg-primary/10' : 'border-border/60 bg-background/20'}`}><div className={`text-xs font-semibold ${index <= progress.phase ? 'text-primary' : 'text-muted-foreground'}`}>{step}</div><div className="mt-1 text-[10px] text-muted-foreground">{progress.phase < 0 ? '已终止' : index < progress.phase ? '已完成' : index === progress.phase ? progress.terminal ? '已完成' : '进行中' : '待进行'}</div></li>)}</ol></div>
++    <div><div className="mb-2 text-xs text-muted-foreground">交易进度</div><ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
++      {steps.map((step, index) => {
++        const current = progress.phase === index;
++        const expired = current && initialExpired;
++        const state = progress.phase < 0 ? '已终止' : index < progress.phase ? '已完成'
++          : current ? progress.terminal ? '已完成' : expired ? '已超时' : '进行中' : '待进行';
++        return <li key={step} aria-current={!progress.terminal && current ? 'step' : undefined}
++          className={`rounded-lg border px-3 py-2 ${expired ? 'border-amber-400/45 bg-amber-400/10' : current ? 'border-primary/45 bg-primary/10' : 'border-border/60 bg-background/20'}`}>
++          <div className={`text-xs font-semibold ${expired ? 'text-amber-300' : index <= progress.phase ? 'text-primary' : 'text-muted-foreground'}`}>{step}</div>
++          <div className="mt-1 text-[10px] text-muted-foreground">{state}</div>
++        </li>;
++      })}
++    </ol></div>
+   </section>;
+ }
+ 
+diff --git a/frontend/src/utils/orderProgress.ts b/frontend/src/utils/orderProgress.ts
+index 6d4ab8f3..739382c3 100644
+--- a/frontend/src/utils/orderProgress.ts
++++ b/frontend/src/utils/orderProgress.ts
+@@ -35,7 +35,8 @@ export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'se
+     const window=getInitialTradeWindow(order,now,initialFeedDeadlineSeconds);
+     const confirmationDeadline = window.deadline||0;
+     if(window.kind==='expired')return{...base,phase:2,title:'卖方确认已超时，等待链上处理',next:'等待链上取消及退款',action:'无需再确认或拒绝，可刷新订单查看处理结果',detail:'确认期限已到，成交与拒绝入口已停用；取消交易确认前不视为已取消，也不延长确认期限。',deadline:window.deadline};
+-    if(window.kind==='loading')return{...base,phase:2,title:'确认期限读取中',next:'核验本次订单链上期限',action:'请等待期限读取完成后再操作',detail:'未读到期限不等于没有期限；不重新起算十分钟。'};
++    if(window.kind==='loading')return{...base,phase:2,title:'初始价格已回传，等待卖方确认',next:'核验卖方确认期限，再由卖方处理',
++      action:side==='buyer'?'等待已选卖方处理，当前无需提交交易':'确认期限正在核验，核验后再操作',detail:'未读到期限不等于没有期限；不重新起算十分钟。'};
+     return { ...base, phase: 2, title: '等待卖方确认初始价格', next: '卖方确认或拒绝初始价格', action: side === 'seller' && selectedSeller ? '核对价格，在下方确认成交或拒绝' : '等待已选卖方处理，当前无需提交交易',
+       detail: confirmationDeadline > 0
+         ? '初始 Feed 已回传，卖方确认从有效回传起独立计时十分钟；超时取消并退回锁定资金，不扣超时罚金。'
+@@ -45,11 +46,13 @@ export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'se
+   if (status === ORDER_STATUS.WAITING_INITIAL_FEED || status === ORDER_STATUS.MATCHED) {
+     const window=getInitialTradeWindow(order,now,initialFeedDeadlineSeconds);
+     if(window.kind==='expired')return{...base,phase:2,title:'初始喂价已超时，等待链上处理',next:'等待链上取消及退款',action:'无需确认或拒绝，等待链上处理后查看取消及资金记录',detail:'初始价格尚未回传，初始喂价期限已到；成交与拒绝入口保持停用。收到链上取消确认前不视为已取消，也不延长喂价期限。',deadline:window.deadline};
+-    const start = Number(order.matchedAt || 0);
+     const feedDeadline = Number(order.initialFeedExpiresAt || 0);
+     return { ...base, phase: 2, title: '报价已接受，等待初始喂价', next: '初始 Feed 回传，再由卖方确认', action: '等待 Feed；仅在提示授权不足时检查喂价费授权',
+-      detail: feedDeadline > 0 ? '初始喂价从链上请求生效起计时十分钟；有效回传后，卖方确认另起十分钟。喂价成功不等于已正式成交。' : '历史订单的初始喂价期限从买方接受报价的链上时间起算，喂价成功不等于已正式成交。',
+-      deadline: feedDeadline > 0 ? feedDeadline : start > 0 && initialFeedDeadlineSeconds !== null ? start + initialFeedDeadlineSeconds : null };
++      detail: window.kind === 'loading' ? '初始喂价期限正在核验；期限未确认前不推算截止时间。喂价成功不等于已正式成交。'
++        : feedDeadline > 0 ? '初始喂价从链上请求生效起计时十分钟；有效回传后，卖方确认另起十分钟。喂价成功不等于已正式成交。'
++          : window.deadline !== null ? '历史订单的初始喂价期限从买方接受报价的链上时间起算，喂价成功不等于已正式成交。'
++            : '历史订单未记录初始喂价截止时间；喂价成功不等于已正式成交。',
++      deadline: window.deadline };
+   }
+   const publicSellerOrder = String(order.buyer || '').toLowerCase() === '0x0000000000000000000000000000000000000000';
+   if (publicSellerOrder && status === ORDER_STATUS.RFQ_CREATED) return { ...base, phase: 1,
+diff --git a/test/buyer-initial-quote-display.test.cjs b/test/buyer-initial-quote-display.test.cjs
+index 46c95b79..75d00e81 100644
+--- a/test/buyer-initial-quote-display.test.cjs
++++ b/test/buyer-initial-quote-display.test.cjs
+@@ -3,7 +3,8 @@ const { test } = require('node:test'), { createRequire } = require('node:module'
+ const requireFrontend = createRequire(path.resolve('frontend/package.json'));
+ const ts = requireFrontend('typescript'), React = requireFrontend('react');
+ const { renderToStaticMarkup } = requireFrontend('react-dom/server');
+-const page = fs.readFileSync(path.join(process.env.BUYER_INITIAL_UI_ROOT || '.', 'frontend/src/pages/MyOrders.tsx'), 'utf8');
++const inputRoot = process.env.BUYER_INITIAL_UI_ROOT || '.';
++const page = fs.readFileSync(path.join(inputRoot, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
+ const tree = ts.createSourceFile('MyOrders.tsx', page, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+ const compile = source => ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+ function find(predicate) {
+@@ -15,6 +16,7 @@ function find(predicate) {
+ }
+ const tagNode = find(n => ts.isJsxAttribute(n) && n.name.getText(tree) === 'tags' && n.getText(tree).includes('tone="buyer"'));
+ const bodyNode = find(n => ts.isConditionalExpression(n) && n.condition.getText(tree) === 'isBuyerInquiryOrder' && n.whenTrue.getText(tree).includes('<BuyerQuoteSyncNotice'));
++const holdingProgressNode = find(n => ts.isConditionalExpression(n) && n.condition.getText(tree) === '!quotingCard && !isBuyerInquiryOrder' && n.whenTrue.getText(tree).includes('<OrderProgressPanel'));
+ const phaseExpr = find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === 'phaseLabel').initializer.getText(tree);
+ const cache = new Map();
+ function load(file) {
+@@ -22,7 +24,8 @@ function load(file) {
+   if (cache.has(file)) return cache.get(file).exports;
+   const m = { exports: {} };
+   cache.set(file, m);
+-  new Function('require', 'module', 'exports', compile(fs.readFileSync(file, 'utf8')))(name => {
++  const staged = path.resolve(inputRoot, path.relative(process.cwd(), file));
++  new Function('require', 'module', 'exports', compile(fs.readFileSync(fs.existsSync(staged) ? staged : file, 'utf8')))(name => {
+     if (name.endsWith('.css')) return {};
+     if (!name.startsWith('.')) return requireFrontend(name);
+     const base = path.resolve(path.dirname(file), name);
+@@ -38,25 +41,30 @@ const { isOpenBuyerQuotePhase } = load('frontend/src/utils/buyerQuoteAcceptance.
+ const { getBuyerQuoteRead } = load('frontend/src/utils/buyerQuoteRead.ts');
+ const { BuyerQuoteSyncNotice } = load('frontend/src/components/BuyerQuoteSyncNotice.tsx');
+ const { QuoteTradeInfo, QuoteCardDetails } = load('frontend/src/components/QuoteConditionRow.tsx');
++const { OrderProgressPanel } = load('frontend/src/components/OrderProgressPanel.tsx');
++const { getPreTradeOrderTab } = load('shared/myOrderTabs.mts');
+ const { InitialTradeWindowNotice } = load('frontend/src/components/InitialTradeWindowNotice.tsx');
+ const { getInitialTradeWindow, initialWindowTimeoutLabel } = load('frontend/src/utils/initialTradeWindow.ts');
+ const deadline = 1795983107;
+-const fixture = { orderId: 259, status: ORDER_STATUS.WAITING_INITIAL_FEED, strikePrice: 0n, lastFeedPrice: 0n, initialFeedExpiresAt: deadline, sellerConfirmationExpiresAt: 0, initialWindowsRead: true };
++const buyer = '0x00000000000000000000000000000000000010f4';
++const fixture = { orderId: 259, buyer, status: ORDER_STATUS.WAITING_INITIAL_FEED, strikePrice: 0n, lastFeedPrice: 0n, initialFeedExpiresAt: deadline, sellerConfirmationExpiresAt: 0, initialWindowsRead: true };
+ const seller = '0x123456789abcdef000000000000000000000b036', zero = '0x0000000000000000000000000000000000000000';
+ const order260 = { ...fixture, orderId: 260, initialFeedExpiresAt: 1795984378, seller, notionalUSDT: 100, matchedAt: 1795983778, expiryTimestamp: 1796582400 };
++const returned260 = { ...order260, status: ORDER_STATUS.MATCHED, strikePrice: 36n, lastFeedPrice: 36n, sellerConfirmationExpiresAt: 1795984828 };
+ function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0, eligibleForTimeout = false, cachedSelected }) {
+   const buyerInquiryOpen = isOpenBuyerQuotePhase(order.status);
++  const isBuyerInquiryOrder = getPreTradeOrderTab(order, buyer) === 'inquiry';
+   const initialWindow = getInitialTradeWindow(order, now);
+   const buyerQuoteRead = getBuyerQuoteRead(phase, hasSnapshot, count);
+-  const labelScope = { isBuyerInquiryOrder: true, order, isSellerOrder: false, currentTime: now, initialWindow, initialWindowTimeoutLabel,
++  const labelScope = { isBuyerInquiryOrder, order, isSellerOrder: false, currentTime: now, initialWindow, initialWindowTimeoutLabel,
+     getMyOrderPhaseLabel: evalExpr(find(n => ts.isFunctionDeclaration(n) && n.name?.getText(tree) === 'getMyOrderPhaseLabel').getText(tree), {
+       getStatusValue: o => o.status, ORDER_STATUS, isOpenOrderExpired: () => false, toNumber: Number,
+     }) };
+   const isSameAddress = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+   const matchedDecl = page.includes('const matchedBuyerQuote =') ? find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === 'matchedBuyerQuote').initializer.getText(tree) : 'undefined';
+   const matchedBuyerQuote = evalExpr(matchedDecl, { acceptedBuyerQuote: cachedSelected, order, isSameAddress });
+-  const scope = { ...labelScope, buyerInquiryOpen, buyerInquiryExpanded: expanded, buyerQuoteRead, BuyerQuoteSyncNotice, InitialTradeWindowNotice, QuoteTradeInfo, QuoteCardDetails,
+-    phaseLabel: evalExpr(phaseExpr, labelScope), buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired: false, getRfqDeadlineText: () => '剩余 10分0秒',
++  const scope = { ...labelScope, buyerInquiryOpen, buyerInquiryExpanded: expanded, buyerQuoteRead, BuyerQuoteSyncNotice, InitialTradeWindowNotice, QuoteTradeInfo, QuoteCardDetails, OrderProgressPanel, quotingCard: false,
++    phaseLabel: isBuyerInquiryOrder ? evalExpr(phaseExpr, labelScope) : '', buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired: false, getRfqDeadlineText: () => '剩余 10分0秒',
+     getMyOrderTypeLabel: () => '买单', getContractStructureLabel: () => '期权结构', shortDirectionLabel: '看涨', directionTone: 'call',
+     QuoteOrderTag: ({ children }) => React.createElement('span', null, children), QuoteIcon: () => null, acceptedBuyerQuote: cachedSelected,
+     initialFeedRules: null, displayQuotes: cachedSelected ? [cachedSelected] : [], orderId: order.orderId, setExpandedBuyerInquiryIds() {},
+@@ -68,11 +76,23 @@ function render({ phase, order = fixture, now = deadline - 120, expanded = true,
+     awaitingInitialFeed: order.status === ORDER_STATUS.WAITING_INITIAL_FEED, initialFeedExpired: eligibleForTimeout, busy: false,
+     ActionButton: ({ children, disabled }) => React.createElement('button', { disabled }, children),
+   };
++  if (!isBuyerInquiryOrder) return renderToStaticMarkup(evalExpr(holdingProgressNode.getText(tree), scope));
+   return renderToStaticMarkup(React.createElement(React.Fragment, null,
+     evalExpr(tagNode.initializer.expression.getText(tree), scope), evalExpr(bodyNode.whenTrue.getText(tree), scope)));
+ }
++const timeline = html => [...html.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, contents]) => ({
++  current: attrs.includes('aria-current="step"'), labels: [...contents.matchAll(/>([^<>]+)<\/div>/g)].map(m => m[1]),
++}));
+ 
+-if (process.argv.includes('--baseline-summary')) {
++if (process.argv.includes('--baseline-progress')) {
++  for (const order of [order260, returned260]) {
++    const html = render({ order, phase: 'error', expanded: false, now: 1795984078 });
++    assert.match(html, /aria-label="成交信息"/);
++    assert.doesNotMatch(html, /aria-label="订单交易进度"/);
++  }
++  assert.deepEqual(timeline(render({ order: { ...returned260, status: ORDER_STATUS.LIVE }, now: 1795984550 }))[3].labels, ['订单生效', '进行中']);
++  console.log('BASELINE_CONFIRMED: buyer #260 gets trade details before LIVE but the five-step timeline only mounts after LIVE');
++} else if (process.argv.includes('--baseline-summary')) {
+   const html = render({ phase: 'error', order: order260, now: 1795984078, expanded: false });
+   assert.match(html, /初始喂价倒计时：05分00秒/);
+   assert.doesNotMatch(html, /aria-label="成交信息"|已接受并锁定|标的币种/);
+@@ -88,7 +108,7 @@ if (process.argv.includes('--baseline-summary')) {
+     for (const phase of [undefined, 'loading', 'error', 'ready']) {
+       const html = render({ phase, hasSnapshot: phase === 'ready' });
+       assert.match(html, /报价已接受，待初始喂价/);
+-      assert.match(html, /初始喂价倒计时：02分00秒/);
++      assert.match(html, /初始喂价剩余时间<\/div><div[^>]*>02分00秒/);
+       assert.match(html, /报价记录与成交条件/);
+       assert.doesNotMatch(html, /报价读取失败|报价同步中|暂无有效报价|报价容量/);
+     }
+@@ -105,7 +125,7 @@ if (process.argv.includes('--baseline-summary')) {
+       assert.match(render({ phase: 'error', order }), /报价读取失败/);
+       assert.match(render({ phase: 'loading', order }), /报价同步中/);
+       assert.match(render({ phase: 'ready', order, hasSnapshot: true }), /报价容量 0\/5.*暂无有效报价/);
+-      assert.doesNotMatch(render({ phase: 'error', order }), /初始喂价倒计时/);
++      assert.doesNotMatch(render({ phase: 'error', order }), /初始喂价(?:倒计时|剩余时间)/);
+     }
+   });
+   test('at expiry, render initial feed timeout rather than quote failure or cancellation', () => {
+@@ -118,8 +138,8 @@ if (process.argv.includes('--baseline-summary')) {
+     const order = { ...fixture, status: ORDER_STATUS.MATCHED, strikePrice: 35n, lastFeedPrice: 35n, sellerConfirmationExpiresAt: deadline + 600 };
+     const html = render({ phase: 'error', order, now: deadline + 1 });
+     assert.match(html, /待卖方确认标的价格/);
+-    assert.match(html, /卖方确认倒计时：09分59秒/);
+-    assert.doesNotMatch(html, /报价读取失败|初始喂价倒计时/);
++    assert.match(html, /卖方确认剩余时间<\/div><div[^>]*>09分59秒/);
++    assert.doesNotMatch(html, /报价读取失败|初始喂价(?:倒计时|剩余时间)/);
+   });
+   test('buyer #260 shows detailed trade information while the quote list is down and collapsed', () => {
+     const html = render({ phase: 'error', order: order260, now: 1795984078, expanded: false });
+@@ -129,7 +149,7 @@ if (process.argv.includes('--baseline-summary')) {
+     assert.match(html, /已选卖方 0x1234\.\.\.b036/);
+     assert.match(html, /报价状态.*已接受并锁定.*喂价状态.*等待初始喂价/);
+     assert.match(html, /初始成交价格.*--.*标的币种.*CNY/);
+-    assert.match(html, /初始喂价倒计时：05分00秒.*2026\/11\/30 04:32:58/);
++    assert.match(html, /初始喂价剩余时间<\/div><div[^>]*>05分00秒.*2026\/11\/30 04:32:58/);
+     assert.match(html, /回传后由卖方确认或拒绝，买方无需再次接受报价/);
+     assert.match(html, /检查 \/ 授权我的喂价费/);
+     assert.equal((html.match(/aria-label="成交信息"/g) || []).length, 1);
+@@ -151,4 +171,33 @@ if (process.argv.includes('--baseline-summary')) {
+     assert.match(timedOut, /卖方确认已超时.*取消交易并按合约退款/);
+     assert.doesNotMatch(timedOut, /授权我的喂价费|接受该价格成交|拒绝该价格成交/);
+   });
++  test('buyer can see all five steps already during feed wait and seller confirmation; only LIVE advances step four', () => {
++    for (const [order, now] of [[order260, 1795984078], [returned260, 1795984520]]) {
++      const html = render({ order, now, phase: 'error', expanded: false });
++      const steps = timeline(html);
++      assert.equal((html.match(/aria-label="订单交易进度"/g) || []).length, 1);
++      assert.equal(steps.length, 5);
++      assert.deepEqual(steps[2], { current: true, labels: ['初始喂价 / 卖方确认', '进行中'] });
++      assert.deepEqual(steps[3], { current: false, labels: ['订单生效', '待进行'] });
++      assert.match(html, /买方需要做什么/);
++      assert.doesNotMatch(html, /合约已生效|>(?:浮动盈亏|净盈亏)</);
++    }
++    const html = render({ order: { ...returned260, status: ORDER_STATUS.LIVE }, now: 1795984550 });
++    const live = timeline(html);
++    assert.deepEqual(live[2], { current: false, labels: ['初始喂价 / 卖方确认', '已完成'] });
++    assert.deepEqual(live[3], { current: true, labels: ['订单生效', '进行中'] });
++    assert.match(html, /合约已生效 \/ 持仓中/);
++  });
++  test('expired and unverified pretrade windows retain chain-specific guidance without marking the order live', () => {
++    const expired = render({ order: returned260, now: returned260.sellerConfirmationExpiresAt, phase: 'error' });
++    assert.deepEqual(timeline(expired)[2].labels, ['初始喂价 / 卖方确认', '已超时']);
++    assert.deepEqual(timeline(expired)[3].labels, ['订单生效', '待进行']);
++    assert.doesNotMatch(expired, /订单已取消/);
++    const unverified = render({ order: { ...returned260, sellerConfirmationExpiresAt: undefined, initialWindowsRead: false }, now: 1795984520 });
++    assert.match(unverified, /初始价格已回传，等待卖方确认/);
++    assert.match(unverified, /正在读取链上期限/);
++    assert.match(unverified, /等待已选卖方处理，当前无需提交交易/);
++    assert.doesNotMatch(unverified, /链上截止时间：|历史订单/);
++    assert.deepEqual(timeline(unverified)[3].labels, ['订单生效', '待进行']);
++  });
+ }
+diff --git a/test/order-progress.test.mjs b/test/order-progress.test.mjs
+index 8fe59a97..224306e5 100644
+--- a/test/order-progress.test.mjs
++++ b/test/order-progress.test.mjs
+@@ -5,13 +5,21 @@ import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
+ 
+ describe('order progress and wallet-specific next action', () => {
+   it('keeps the buyer-acceptance deadline for historical orders without new chain deadlines', () => {
+-    const value = getOrderProgress({ status: 3, matchedAt: 1000, feedCreatedAt: 1200 }, 'buyer', 600);
++    const value = getOrderProgress({ status: 3, matchedAt: 1000, feedCreatedAt: 1200, initialFeedExpiresAt: 0, sellerConfirmationExpiresAt: 0, initialWindowsRead: true }, 'buyer', 600);
+     assert.equal(value.deadline, 1600);
+     assert.equal(value.phase, 2);
+   });
+   it('does not invent a fallback countdown when chain configuration is missing', () => {
+     assert.equal(getOrderProgress({ status: 3, matchedAt: 1000 }, 'buyer', null).deadline, null);
+   });
++  it('does not treat an unverified read as the historical zero deadline', () => {
++    const order = { status: 3, matchedAt: 1000, initialFeedExpiresAt: 0, sellerConfirmationExpiresAt: 0, initialWindowsRead: false };
++    const progress = getOrderProgress(order, 'buyer', 600, 1500);
++    assert.equal(progress.deadline, null);
++    assert.equal(progress.phase, 2);
++    assert.match(progress.detail, /期限正在核验/);
++    assert.doesNotMatch(progress.detail, /历史订单/);
++  });
+   it('does not invent seller-confirmation deadlines for historical orders', () => {
+     const order = { status: 2, matchedAt: 1000, strikePrice: 6.8,initialWindowsRead:true,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:0 };
+     const buyer = getOrderProgress(order, 'buyer', 600);

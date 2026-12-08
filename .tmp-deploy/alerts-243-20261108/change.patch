@@ -1,0 +1,169 @@
+diff --git a/src/chain.ts b/src/chain.ts
+index bc265cb5..f84517af 100644
+--- a/src/chain.ts
++++ b/src/chain.ts
+@@ -8,6 +8,17 @@ import abi from './generated/abi.json';
+ import { hash } from './crypto';
+ const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
+ const permits=new Map<string,{tail:Promise<void>;next:number}>();
++const initialWindowEvents=new Interface(['event InitialWindowTimeout(uint256 indexed orderId,bool confirmationTimeout,uint256 buyerRefund,uint256 sellerRefund,uint256 timestamp)']);
++export function decodeInitialWindowCancellation(receipt:any,module:string,orderId:number,blockNumber:number,decimals:number){
++  if(receipt?.status!==1||receipt.blockNumber!==blockNumber)return null;
++  for(const log of receipt.logs||[]){
++    if(String(log.address).toLowerCase()!==module.toLowerCase())continue;
++    let event;try{event=initialWindowEvents.parseLog(log);}catch{continue;}
++    if(event?.name!=='InitialWindowTimeout'||Number(event.args.orderId)!==orderId)continue;
++    return{cancellationReason:event.args.confirmationTimeout?'initial_confirmation_timeout' as const:'initial_feed_timeout' as const,cancellationTransaction:String(receipt.hash),outcomes:`取消退款记录（服务费另计）：买方 ${formatUnits(event.args.buyerRefund,decimals)} USDT，卖方 ${formatUnits(event.args.sellerRefund,decimals)} USDT；以链上回执为准，不等同于当前钱包到账`};
++  }
++  return null;
++}
+ export class PacedRpcProvider extends JsonRpcProvider {
+   constructor(request:FetchRequest,chainId:number,private endpoint:string,private intervalMs:number){super(request,chainId,{staticNetwork:true,cacheTimeout:-1,batchMaxCount:1});}
+   async send(method:string,params:Array<any>|Record<string,any>):Promise<any>{
+@@ -28,7 +39,7 @@ export class ChainReader {
+   }
+   destroy(){this.provider.destroy();if(this.stateProvider!==this.provider)this.stateProvider.destroy();}
+   async finalizedBlock(){const heights=await Promise.all(this.stateProvider===this.provider?[this.provider.getBlockNumber()]:[this.provider.getBlockNumber(),this.stateProvider.getBlockNumber()]);const block=Math.min(...heights)-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}
+-  async read(orderId:number,blockTag?:number):Promise<Snapshot>{
++  async read(orderId:number,blockTag?:number,options:{includeRisk?:boolean}={}):Promise<Snapshot>{
+     const ids=await Promise.all(this.stateProvider===this.provider?[this.provider.send('eth_chainId',[])]:[this.provider.send('eth_chainId',[]),this.stateProvider.send('eth_chainId',[])]);if(ids.some(id=>Number(id)!==this.config.chain.id))throw Error('RPC_CHAIN_MISMATCH');
+     const height=blockTag??await this.finalizedBlock(),overrides={blockTag:height};
+     const [raw,block,stateBlock]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height),this.stateProvider.getBlock(height)]);if(!block||!stateBlock)throw Error('BLOCK_MISSING');if(block.hash!==stateBlock.hash)throw Error('RPC_BLOCK_MISMATCH');
+@@ -40,7 +51,11 @@ export class ChainReader {
+     const quoteSellers=Array.from(quotes).map((q:any)=>String(q.seller).toLowerCase());
+     const cancelledQuotes=Array.from(quotes).filter((q:any)=>Number(q.status)===4).map((q:any)=>({quoteId:Number(q.quoteId),wallet:String(q.seller).toLowerCase()}));
+     const acceptedQuoteId=Math.max(0,...Array.from(quotes).filter((q:any)=>Number(q.status)===1).map((q:any)=>Number(q.quoteId)));
+-    let risk:any=null;if(this.risk)risk=await this.risk.getMarginRiskSnapshot(orderId,false,overrides); // never silently claim normal on risk read failure
++    // Pending confirmation / completed results do not require a margin view.
++    // A broken risk reader must not prevent their task and receipt ingestion.
++    // For live risk-dependent states, failures still block instead of inventing normal status.
++    const marginState=[4,5,6,7].includes(Number(order.status));
++    let risk:any=null;if(options.includeRisk!==false&&this.risk&&marginState)risk=await this.risk.getMarginRiskSnapshot(orderId,false,overrides);
+     const unchangedPrice=prior?.price===String(order.lastFeedPrice);
+     let feedCycle=unchangedPrice?prior?.feedCycle||'':'';
+     if([4,5,6,7].includes(Number(order.status))&&!unchangedPrice){
+@@ -63,7 +78,7 @@ export class ChainReader {
+     const marginWindowSeconds=Number(order.sellerMarginCallDeadline||0);
+     // The Reader's requiredToMarginCallLine is only the maintenance shortfall.
+     // Deposit validation now requires restoration to the original risk margin.
+-    const initialMarginRequired=risk?sellerInitialMarginRequirement(order):undefined;
++    const initialMarginRequired=marginState?sellerInitialMarginRequirement(order):undefined;
+     let finalDeadline=0;
+     if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
+       const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);
+@@ -103,13 +118,14 @@ export class Indexer {
+       const logs=(await provider.getLogs({address:entries.map(e=>e.address),fromBlock:from,toBlock:to})).sort((a,b)=>a.blockNumber-b.blockNumber||a.index-b.index);
+       const failures=new Set<string>();
+       for(const log of logs){const entry=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;try{const p=entry.iface.parseLog(log);if(p&&['CallbackFailed','FeedRequestStatusSyncFailed'].includes(p.name))failures.add(log.transactionHash);}catch{}}
+-      const groups=new Map<string,{orderId:number;block:number;hash:string;ids:string[];outcomes:{label:string;buyer:string;seller:string}[];exerciseRequested?:boolean;feedProof?:{cycle:string;price:string}}>();
++      const groups=new Map<string,{orderId:number;block:number;hash:string;ids:string[];outcomes:{label:string;buyer:string;seller:string}[];cancellationTx?:string;exerciseRequested?:boolean;feedProof?:{cycle:string;price:string}}>();
+       for(const log of logs){const source=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;let parsed;try{parsed=source.iface.parseLog(log);}catch{continue;}if(!parsed)continue;let orderId=Number(parsed.args.orderId||0);
+         if(!orderId&&parsed.name==='FeedFinalized'){orderId=Number((await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber})).orderId);}
+         if(!orderId)continue;const key=`${log.blockNumber}:${orderId}`,group=groups.get(key)||{orderId,block:log.blockNumber,hash:log.blockHash,ids:[],outcomes:[]};group.ids.push(`${log.transactionHash}:${log.index}`);
+         // Only explicit order-bound transfer/accounting events are evidence of funds.
+         if(parsed.name==='OrderSettled')group.outcomes.push({label:'结算记录',buyer:String(parsed.args.buyerPayout),seller:String(parsed.args.sellerPayout)});
+         if(parsed.name==='TradeRejectedAfterInitialFeed')group.outcomes.push({label:'取消退款记录（服务费另计）',buyer:String(parsed.args.buyerRefund),seller:String(parsed.args.sellerRefund)});
++        if(source.address.toLowerCase()===config.chain.core.toLowerCase()&&parsed.name==='OrderStatusChanged'&&Number(parsed.args.newStatus)===10)group.cancellationTx=log.transactionHash;
+         if(parsed.name==='OrderStatusChanged'&&parsed.args.reason==='ex'&&Number(parsed.args.newStatus)===5)group.exerciseRequested=true;
+         if(!failures.has(log.transactionHash)&&parsed.name==='FeedFinalized'&&source.address.toLowerCase()===config.chain.feed.toLowerCase()){
+           const request=await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber});if([1,2].includes(Number(request.feedType))&&request.finalized)group.feedProof={cycle:`normal:${parsed.args.requestId}`,price:String(request.finalPrice)};
+@@ -119,7 +135,23 @@ export class Indexer {
+         }
+         groups.set(key,group);
+       }
+-      for(const group of groups.values()){const snapshot=await this.reader.read(group.orderId,group.block);if(group.exerciseRequested)snapshot.exerciseRequested=true;if(group.feedProof&&group.feedProof.price===snapshot.price){snapshot.feedCycle=group.feedProof.cycle;snapshot.feedVerified=true;}if(group.outcomes.length)snapshot.outcomes=group.outcomes.map(o=>`${o.label}：买方 ${formatUnits(o.buyer,snapshot.decimals)} USDT，卖方 ${formatUnits(o.seller,snapshot.decimals)} USDT；不等同于当前钱包到账`).join('；');await this.jobs.record(snapshot,`${cursorId}:${hash(group.ids.join('|'))}`,group.hash);}
++      for(const group of groups.values()){
++        try{
++          // Read historical facts from the order itself, not a risk reader that
++          // may have been deployed after this block. Dispatch rechecks current risk.
++          const snapshot=await this.reader.read(group.orderId,group.block,{includeRisk:false});
++          if(group.exerciseRequested)snapshot.exerciseRequested=true;
++          if(group.feedProof&&group.feedProof.price===snapshot.price){snapshot.feedCycle=group.feedProof.cycle;snapshot.feedVerified=true;}
++          if(group.outcomes.length)snapshot.outcomes=group.outcomes.map(o=>`${o.label}：买方 ${formatUnits(o.buyer,snapshot.decimals)} USDT，卖方 ${formatUnits(o.seller,snapshot.decimals)} USDT；不等同于当前钱包到账`).join('；');
++          if(snapshot.status===10&&group.cancellationTx){
++            const [module,receipt]=await Promise.all([this.reader.core.quoteModule({blockTag:group.block}),provider.getTransactionReceipt(group.cancellationTx)]);
++            if(!receipt||receipt.status!==1||receipt.blockHash!==group.hash)throw Error('CANCELLATION_RECEIPT_UNVERIFIED');
++            const evidence=decodeInitialWindowCancellation(receipt,module,group.orderId,group.block,snapshot.decimals);
++            if(evidence)Object.assign(snapshot,evidence);
++          }
++          await this.jobs.record(snapshot,`${cursorId}:${hash(group.ids.join('|'))}`,group.hash);
++        }catch(error){throw Object.assign(error instanceof Error?error:Error('ORDER_SYNC_FAILED'),{orderId:group.orderId,blockNumber:group.block});}
++      }
+       const block=await provider.getBlock(to);if(!block?.hash)throw Error('CHAIN_BLOCK_UNAVAILABLE');await this.db.chainCursor.upsert({where:{id:cursorId},create:{id:cursorId,blockNumber:to,blockHash:block.hash},update:{blockNumber:to,blockHash:block.hash}});
+     }
+     // Current-state bootstrap/reconciliation belongs after ordered historic replay.
+diff --git a/src/domain.ts b/src/domain.ts
+index a264a80b..8298598c 100644
+--- a/src/domain.ts
++++ b/src/domain.ts
+@@ -1,6 +1,6 @@
+ import { formatUnits } from 'ethers';
+-export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number };
+-export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string };
++export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
++export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string };
+ export type QuoteCancellation = {quoteId:number;wallet:string};
+ export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+ const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+@@ -38,7 +38,7 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
+   const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;
+   if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}
+   if(s.status===2&&BigInt(s.strike)>0n){
+-    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
++    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认',`${s.initialDeadline?'请于订单显示的截止时间前确认或拒绝':'请确认或拒绝初始价格（链上未设置确认期限）'}，确认前合约尚未生效。`,'卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`,subject:`【NST 待办】#${s.orderId} ${s.name}（${s.code}）：请确认初始价格`});
+     add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+   }
+   const marginActive=sellerMarginActive(s);
+@@ -54,7 +54,9 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
+   if(previous&&previous.marginDeadline>0&&!s.marginDeadline&&s.status===4&&!initial){for(const wallet of[s.buyer,s.seller])add('margin_resolved',wallet,eventCycle,false,'追保已解除','保证金风险已由链上状态确认恢复；查看订单','买卖双方',null,{price});}
+   if(!initial&&previous?.status!==s.status&&[4,8,9,10].includes(s.status)){
+     const title=({4:'合约已生效',8:'订单已结算',9:'订单已强平',10:'订单已取消'} as Record<number,string>)[s.status];
+-    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,'查看实际处理结果及资金记录','买卖双方',null,{funds:s.outcomes||'实际资金情况待核验'});
++    const timeout=s.status===10&&s.cancellationReason;
++    const action=timeout?`#${s.orderId} 因${timeout==='initial_confirmation_timeout'?'卖方未在期限内确认初始价格':'初始喂价未在期限内回传'}，订单已取消。请打开订单查看退款记录。`:'查看实际处理结果及资金记录';
++    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,action,'买卖双方',null,{funds:s.outcomes||'实际资金情况待核验',...(timeout?{subject:`【NST 通知】#${s.orderId} ${s.name}（${s.code}）：订单已取消`}:{})});
+   }
+   return rows;
+ }
+@@ -67,4 +69,4 @@ export function taskStillValid(kind:string,payload:Payload,s:Snapshot,cycle:stri
+   if(kind==='feed')return s.feedCycle===payload.feedCycle&&![8,9,10].includes(s.status);
+   return s.status===payload.status;
+ }
+-export function renderMessage(payload:Payload,phase:string){return `订单 #${payload.orderId} · ${payload.asset}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${payload.title}${payload.price?`\n标的价格：${payload.price}`:''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline?new Date(payload.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}${payload.funds?`\n资金情况：${payload.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;}
++export function renderMessage(payload:Payload,phase:string){return `${payload.subject||`订单 #${payload.orderId} · ${payload.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${payload.title}${payload.price?`\n标的价格：${payload.price}`:''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline?new Date(payload.deadline*1000).toISOString()+'（UTC）':payload.status===10?'已取消，无待处理期限':'链上未设置该步骤截止时间'}${payload.funds?`\n资金情况：${payload.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;}
+diff --git a/src/jobs.ts b/src/jobs.ts
+index e32d0dbe..281306ec 100644
+--- a/src/jobs.ts
++++ b/src/jobs.ts
+@@ -76,7 +76,7 @@ export class Jobs {
+     // Persist dispatch intent before external I/O. A crash after this point is never blindly retried.
+     await this.db.outbox.updateMany({where:{id:row.id,leaseToken},data:{dispatchedAt:this.now()}});
+     const phase=row.phase==='initial'&&task.actionable&&task.remindAt&&task.remindAt<=this.now()?'urgent':row.phase;
+-    let result;try{result=await this.transport.send(channel.kind,open(this.config.encryptionKey,channel.encrypted),renderMessage(payload,phase),payload.link);}catch{result={state:'unknown' as const,code:'TRANSPORT_ACK_UNKNOWN'};}
++    let result;try{result=await this.transport.send(channel.kind,open(this.config.encryptionKey,channel.encrypted),renderMessage(payload,phase),payload.link,payload.subject?{subject:payload.subject}:undefined);}catch{result={state:'unknown' as const,code:'TRANSPORT_ACK_UNKNOWN'};}
+     const attempts=row.attempts+1,delays=[30,120,300,900];
+     const retry=result.state==='failed'&&!result.permanent&&attempts<=delays.length;
+     await this.db.$transaction(async tx=>{
+diff --git a/src/worker.ts b/src/worker.ts
+index 7579e507..87e114c4 100644
+--- a/src/worker.ts
++++ b/src/worker.ts
+@@ -10,7 +10,7 @@ import type { Transports } from './transports';
+ 
+ export function workerError(stage:string,error:any){
+   const clean=(value:unknown)=>typeof value==='string'&&/^[A-Z0-9_-]{1,64}$/.test(value)?value:undefined;
+-  return {service:'nst-alerts-worker',stage,code:clean(error?.code)||clean(error?.message)||'STAGE_FAILED',rpcCode:Number(error?.info?.error?.code||error?.error?.code)||undefined,method:/^eth_[a-zA-Z0-9]+$/.test(error?.payload?.method||'')?error.payload.method:undefined};
++  return {service:'nst-alerts-worker',stage,code:clean(error?.code)||clean(error?.message)||'STAGE_FAILED',rpcCode:Number(error?.info?.error?.code||error?.error?.code)||undefined,method:/^eth_[a-zA-Z0-9]+$/.test(error?.payload?.method||'')?error.payload.method:undefined,orderId:Number.isSafeInteger(error?.orderId)&&error.orderId>0?error.orderId:undefined,blockNumber:Number.isSafeInteger(error?.blockNumber)&&error.blockNumber>=0?error.blockNumber:undefined};
+ }
+ 
+ export function createWorkerSteps(client:PrismaClient,config:Config,indexer:Indexer|null,jobs:Jobs,bindings:Bindings,transport:Transports){
+diff --git a/test/margin-reminders.test.cjs b/test/margin-reminders.test.cjs
+index c4a586be..6e046699 100644
+--- a/test/margin-reminders.test.cjs
++++ b/test/margin-reminders.test.cjs
+@@ -19,4 +19,4 @@ test('actual background queue delivers both roles/channels once, preserving task
+ test('price task queued before margin event is enriched at dispatch and persisted for audit',async()=>{let s=snapshot({marginDeadline:0}),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'price-first','block');clock+=11000;await j.queue();s=snapshot();while(await j.deliverOne()){}assert.equal(sends.length,4);for(const msg of sends)assert.match(msg.text,/12小时内补足/);const tasks=await db.task.findMany({where:{kind:'feed'}});for(const t of tasks){assert.equal(JSON.parse(t.payload).deadline,s.marginDeadline);assert.match(JSON.parse(t.payload).action,/12小时内补足/);}});
+ test('resolved margin call before send stops seller demand and removes buyer stale warning',async()=>{let s=snapshot(),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'margin-before-resolve','block');clock+=11000;await j.queue();s={...s,marginDeadline:0};while(await j.deliverOne()){}assert.equal(sends.length,2);for(const msg of sends)assert.ok(!msg.text.includes('否则将触发平仓'));});
+ test('late price-only task does not send an already-expired twelve-hour demand',async()=>{let s=snapshot({marginDeadline:0}),j=new Jobs(db,config,transport,async()=>s,now);await j.record(s,'price-before-deadline','block');clock+=11000;await j.queue();s=snapshot({marginDeadline:start+1});while(await j.deliverOne()){}assert.equal(sends.length,0);assert.equal(await db.outbox.count({where:{errorCode:'CURRENT_DEADLINE_PASSED'}}),4);});
+-test('chain reader copies the order window and absolute deadline without changing them',async()=>{const {ChainReader}=require('../dist/chain'),{Interface}=require('ethers'),token='0x'+'4'.repeat(40),block={hash:'canonical',timestamp:start};const provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])};const order={orderId:239,status:4,lastFeedPrice:40n,strikePrice:7n,market:'上交所',settlementToken:token,buyer,seller,notionalUSDT:100n,sellerAdditionalMarginRate:300n,createdAt:start-1000,matchedAt:start-1000,marginCallDeadline:start+43200,marginCallSide:1,sellerMarginCallDeadline:43200};const fake={config:{chain:{id:97,core:'0x'+'3'.repeat(40),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'40',feedCycle:'normal:239'})})}},risk:null,readWindows:async()=>null};let s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,43200);assert.equal(s.marginDeadline,start+43200);order.sellerMarginCallDeadline=7200;s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,7200);assert.equal(s.marginDeadline,start+43200);});
++test('chain reader copies the order window and absolute deadline without changing them',async()=>{const {ChainReader}=require('../dist/chain'),{Interface}=require('ethers'),token='0x'+'4'.repeat(40),block={hash:'canonical',timestamp:start};const provider={send:async()=>97,getBlock:async()=>block,call:async()=>new Interface(['function decimals() view returns(uint8)']).encodeFunctionResult('decimals',[18])};const order={orderId:239,status:4,lastFeedPrice:40n,strikePrice:7n,market:'上交所',settlementToken:token,buyer,seller,notionalUSDT:100n,initialMargin:10n,currentMargin:10n,direction:0n,sellerAdditionalMarginRate:300n,createdAt:start-1000,matchedAt:start-1000,marginCallDeadline:start+43200,marginCallSide:1,sellerMarginCallDeadline:43200};const fake={config:{chain:{id:97,core:'0x'+'3'.repeat(40),volume:''}},provider,stateProvider:provider,core:{getOrder:async()=>({toObject:()=>order}),getOrderAssetCategory:async()=>'A股',getQuotes:async()=>[]},db:{orderSnapshot:{findUnique:async()=>({data:JSON.stringify({price:'40',feedCycle:'normal:239'})})}},risk:null,readWindows:async()=>null};let s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,43200);assert.equal(s.marginDeadline,start+43200);order.sellerMarginCallDeadline=7200;s=await ChainReader.prototype.read.call(fake,239,100);assert.equal(s.marginWindowSeconds,7200);assert.equal(s.marginDeadline,start+43200);});

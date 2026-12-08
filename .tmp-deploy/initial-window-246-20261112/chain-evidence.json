@@ -1,0 +1,56 @@
+{
+  "orderId": 246,
+  "chainId": 97,
+  "rpcReads": 10,
+  "broadcasts": 0,
+  "transactionsSent": 0,
+  "returnedPrice": "7280000000000000000",
+  "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+  "windows": [
+    "1794274867",
+    "1794275141"
+  ],
+  "feed": {
+    "blockNumber": 141830356,
+    "timestamp": 1794274541,
+    "beijing": "2026/11/10 09:35:41"
+  },
+  "deadline": {
+    "timestamp": 1794275141,
+    "beijing": "2026/11/10 09:45:41"
+  },
+  "confirmationDurationSeconds": 600,
+  "cancellation": {
+    "hash": "0xbbe905e4c05ea8e9f63861cc001829738fdd79bb08714da124842e7261bf323d",
+    "status": 1,
+    "blockNumber": 141832094,
+    "timestamp": 1794275323,
+    "beijing": "2026/11/10 09:48:43",
+    "secondsAfterDeadline": 182,
+    "moduleEvent": {
+      "name": "InitialWindowTimeout",
+      "args": {
+        "orderId": "246",
+        "confirmationTimeout": true,
+        "buyerRefund": "4000000000000000000",
+        "sellerRefund": "10000000000000000000",
+        "timestamp": "1794275323"
+      }
+    }
+  },
+  "beforeCancellationStatus": 2,
+  "beforeDeadline": {
+    "call": "confirmTradeAfterInitialFeed",
+    "result": "success",
+    "blockTag": 141830356
+  },
+  "expiredBeforeCancel": {
+    "call": "confirmTradeAfterInitialFeed",
+    "result": "revert",
+    "code": "CALL_EXCEPTION",
+    "errorName": "InitialWindowExpired",
+    "data": "0x27247a5e",
+    "blockTag": 141832093
+  },
+  "verified": true
+}

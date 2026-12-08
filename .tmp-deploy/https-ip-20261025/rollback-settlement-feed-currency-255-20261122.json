@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.453,
+  "script": "rollback-settlement-feed-currency-255-20261122.sh",
+  "scriptSha256": "0dda109c5cf5bb0fde77a9316d3e71862738d7c1efd22c81d1000c6d2486c67f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-settlement-feed-currency-255-20261122.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-D0wjqnZ5.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3zlLJnl.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nSETTLEMENT_FEED_CURRENCY_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

@@ -72,7 +72,7 @@ test('a superseded wallet refresh stops reading older quote batches', async () =
   assert.equal(calls.length, 8);
 });
 
-function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {}) {
+function pageHarness({ failSellerIndex = false, delaySellerIndex = false, failAllDetails = false, chainId = 97, cached = [], sameWallet = false, previousWallet = '' } = {}) {
   const ast = parse('frontend/src/pages/MyOrders.tsx');
   let effect;
   function visit(node) {
@@ -87,13 +87,15 @@ function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {})
   const quoted = deferred();
   const readIds = [];
   const merges = (before, fresh) => [...new Map([...before, ...fresh].map((o) => [o.orderId, o])).values()];
-  let sellerOrders = [];
+  let sellerOrders = cached, incomplete = false, ready = '', timeout, filter = 'inquiry';
   let loading = true;
   const run = compile('return ' + effect.getText(ast) + ';', {
-    ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: { current: '' },
-    baseOrdersReadyAccountRef: { current: '' }, isConnected: true, account: 'wallet', chainId: 97,
+    ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: { current: sameWallet ? '97:wallet' : '' },
+    baseOrdersReadyAccountRef: { set current(value) { ready = value; } }, lastOrdersWalletRef: {current:previousWallet}, isConnected: true, account: 'wallet', chainId,
+    setStatusFilter: value => { filter = value; },
     targetChain: { chainId: 97 }, SELLER_ORDER_READ_BATCH_SIZE: 4,
-    setBuyerOrders() {}, setQuotesLoadingByOrder() {}, setManualRefreshing() {}, setLoading: (value) => { loading = value; },
+    setBuyerOrders() {}, setQuoteReadStateByOrder() {}, setManualRefreshing() {}, setLoading: (value) => { loading = value; },
+    setOrderListIncomplete: value => { incomplete = value; }, setTimeout: (fn, ms) => { assert.equal(ms, 45000); timeout = fn; return 1; }, clearTimeout: () => {},
     setSellerOrders: (value) => { sellerOrders = typeof value === 'function' ? value(sellerOrders) : value; },
     getBuyerOrders: async () => [],
     getSellerOrders: async () => {
@@ -101,21 +103,23 @@ function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {})
       if (delaySellerIndex) await index.promise;
       return [230, 231, 232, 233, 234];
     },
-    getOrder: async (orderId) => {
+    getOrder: async (orderId, _block, list, windows) => {
+      assert.equal(list,true);assert.equal(windows,'base');
       readIds.push(orderId);
+      if (failAllDetails) throw Error('READ_FAILED');
       if (orderId === 230) await stall.promise;
       return { orderId };
     },
     getSellerQuotedOrders: async (_ids, publish) => {
       await quoted.promise;
       if (publish) publish([{ orderId: 240 }]);
-      return [{ orderId: 240 }];
+      return true;
     },
     toPlainOrder: (o) => o, getOrderId: (o) => o.orderId, isLegacyActiveInquiryOrQuote: () => false,
     getStatusValue: () => -1, ORDER_STATUS: {}, mergeSellerOrderSnapshots: merges,
     console: { error() {}, warn() {} },
   });
-  return { run, stall, index, quoted, readIds, ids: () => sellerOrders.map((o) => o.orderId), loading: () => loading };
+  return { run, stall, index, quoted, readIds, ids: () => sellerOrders.map((o) => o.orderId), loading: () => loading, incomplete: () => incomplete, ready: () => ready, expire: () => timeout(), filter: () => filter };
 }
 
 test('quote and newest direct orders render without waiting for historical direct reads', async () => {
@@ -179,4 +183,22 @@ test('effect cleanup discards late seller batches', async () => {
     h.stall.resolve();
     await flush();
   }
+});
+
+test('failed details preserves same-wallet known orders and stops after the first wholly failed batch', async () => {
+  const h = pageHarness({ failAllDetails: true, sameWallet: true, cached: [{orderId: 233}] });
+  h.run(); h.quoted.resolve(); await flush();
+  assert.deepEqual(h.ids(), [233, 240]); assert.equal(h.incomplete(), true); assert.equal(h.ready(), '');
+  assert.deepEqual(h.readIds, [234, 233, 232, 231]); assert.equal(h.loading(), false);
+});
+test('wallet switch clears prior wallet rows and filters; timeout keeps completed new batches and rejects late responses', async () => {
+  const h = pageHarness({ cached: [{orderId: 987}], previousWallet:'97:buyer-wallet' });
+  h.run(); h.quoted.resolve(); await flush();
+  assert.ok(!h.ids().includes(987)); assert.ok(h.ids().includes(240)); assert.equal(h.filter(),'all'); h.expire();
+  const ids = h.ids(); assert.equal(h.loading(), false); assert.equal(h.incomplete(), true);
+  h.stall.resolve(); await flush(); assert.deepEqual(h.ids(), ids); assert.ok(!h.ids().includes(230));
+});
+test('wrong chain never dispatches list RPC work or displays cached rows', async () => {
+  const h = pageHarness({ chainId: 56, cached: [{orderId: 987}] });
+  h.run(); await flush(); assert.deepEqual(h.ids(), []); assert.deepEqual(h.readIds, []); assert.equal(h.loading(), false);
 });

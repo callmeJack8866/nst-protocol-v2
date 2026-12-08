@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "actualHistoryComponent": true,
+  "actual254WithTwoRecords": "two rows and no toggle",
+  "syntheticThirdRow": true,
+  "expandCollapseCyclesPerViewport": 2,
+  "desktop": true,
+  "mobile": true,
+  "nodeCountPreserved": true,
+  "chainWrites": 0
+}

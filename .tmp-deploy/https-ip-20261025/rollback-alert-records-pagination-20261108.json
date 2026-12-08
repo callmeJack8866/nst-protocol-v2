@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "rollback-alert-records-pagination-20261108.sh",
+  "scriptSha256": "aebb9289eba4e5c61ee1bb59b08c46408f1481ef9bef6dd222042a7f446b621e",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alert-records-pagination-20261108.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BHINg0en.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nALERT_RECORDS_PAGINATION_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

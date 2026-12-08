@@ -1,0 +1,20 @@
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { Contract, FetchRequest, JsonRpcProvider } = require('ethers');
+const { core } = require('../../services/trade-alerts/src/generated/abi.json');
+const { OptionsCore } = require('../../deployed-addresses.bscTestnet.uups.json');
+const request = new FetchRequest('https://bsc-testnet-rpc.publicnode.com');
+request.timeout = 6000;
+request.setThrottleParams({ maxAttempts: 1 });
+const rpc = new JsonRpcProvider(request, 97, { staticNetwork: true, batchMaxCount: 1 });
+(async () => {
+  const chainId = Number(await rpc.send('eth_chainId', []));
+  assert.equal(chainId, 97);
+  const block = await rpc.getBlock('latest');
+  const order = await new Contract(OptionsCore, core, rpc).getOrder(260, { blockTag: block.number });
+  assert.equal(Number(order.orderId), 260);
+  const exerciseDelay = Number(order.exerciseDelay);
+  assert.ok(Number.isSafeInteger(exerciseDelay) && exerciseDelay >= 0);
+  const evidence = { chainId, block: block.number, orderId: Number(order.orderId), status: Number(order.status), exerciseDelay, agreedDisplay: `T+${exerciseDelay}`, chainWrites: 0 };
+  fs.writeFileSync(path.join(__dirname, 'chain-evidence.json'), JSON.stringify(evidence, null, 2) + '\n');
+  console.log(JSON.stringify(evidence));
+})().catch(error => { console.error(error.shortMessage ?? error.message); process.exitCode = 1; }).finally(() => rpc.destroy());

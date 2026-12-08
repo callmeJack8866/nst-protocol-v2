@@ -1,0 +1,114 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index a06572aa..84969985 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -6132,10 +6132,11 @@ export function MyOrders() {
+   const marginOrder = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === marginOrderId);
+   const marginMinimum = marginSide === 'seller' && marginOrder
+     ? toNumber(marginOrder.notionalUSDT) * Number(marginOrder.sellerAdditionalMarginRate || 0) / 10000 : 0;
+-  let marginAmountWei = 0n;
+-  try { if (/^\d+(\.\d*)?$/.test(marginAmount)) marginAmountWei = parseUnits(marginAmount, 18); } catch { /* Invalid precision is not submittable. */ }
+   const sellerTopUp = marginAction === 'add' && marginSide === 'seller';
+-  const marginAmountValid = marginAmountWei > 0n && (!sellerTopUp || Boolean(marginTarget && !marginTargetLoading && !marginTargetError && marginAmountWei >= marginTarget.required));
++  // An entered zero is an amount below the target, not an empty or incomplete input.
++  let marginAmountWei: bigint | null = null;
++  try { if (marginAmount && (sellerTopUp || /^\d+(\.\d*)?$/.test(marginAmount))) marginAmountWei = parseUnits(marginAmount, 18); } catch { /* Invalid format or precision is not submittable. */ }
++  const marginAmountValid = marginAmountWei !== null && marginAmountWei > 0n && (!sellerTopUp || Boolean(marginTarget && !marginTargetLoading && !marginTargetError && marginAmountWei >= marginTarget.required));
+ 
+   const handleMarginSubmit = async () => {
+     if (!marginOrderId || !marginAmountValid || marginSubmitInFlight.current || !marginOrder
+@@ -7483,7 +7484,7 @@ export function MyOrders() {
+                 <div className="mt-2">恢复目标：初始风险保证金率 {marginTarget.notional > 0n ? (Number(marginTarget.initial * 1000000n / marginTarget.notional) / 10000).toFixed(2) : '0.00'}%</div>
+                 <div className="mt-2 font-semibold text-primary">本次至少追加 {formatUnits(marginTarget.required, 18)} USDT</div>
+                 <div className="mt-1 text-xs text-muted-foreground">含浮亏差额；取恢复初始率所需金额与订单单次最低值中的较高值。</div>
+-                {marginAmountWei > 0n && marginAmountWei < marginTarget.required ? <div className="mt-2 text-destructive" role="alert">当前金额不足以满足本次补足要求，请至少追加 {formatUnits(marginTarget.required, 18)} USDT。</div> : null}
++                {marginAmountWei !== null && marginAmountWei < marginTarget.required ? <div className="mt-2 text-destructive" role="alert">当前金额不足以满足本次补足要求，请至少追加 {formatUnits(marginTarget.required, 18)} USDT。</div> : null}
+               </> : null}
+               {marginTargetError ? <div className="mt-2 text-destructive" role="alert">{marginTargetError}</div> : null}
+               <div className="mt-2"><ActionButton size="sm" variant="ghost" disabled={marginTargetLoading || workingOrderId === marginOrderId} onClick={() => marginOrderId && void openMarginModal(marginOrderId, 'add', 'seller')}>重新计算补足金额</ActionButton></div>
+diff --git a/test/margin-zero-warning.test.cjs b/test/margin-zero-warning.test.cjs
+new file mode 100644
+index 00000000..673c8c73
+--- /dev/null
++++ b/test/margin-zero-warning.test.cjs
+@@ -0,0 +1,80 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const assert = require('node:assert/strict');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const React = req('react');
++const ts = req('typescript');
++const { parseUnits, formatUnits } = req('ethers');
++const { renderToStaticMarkup } = req('react-dom/server');
++
++function modalSource(file = path.resolve('frontend/src/pages/MyOrders.tsx')) {
++  const page = fs.readFileSync(file, 'utf8');
++  const before = page.indexOf('  const marginOrder =');
++  const after = page.indexOf('  const handleMarginSubmit =', before);
++  const start = page.indexOf('<Modal open={marginModalOpen}', after);
++  const end = page.indexOf('</Modal>', start) + '</Modal>'.length;
++  assert.ok(before >= 0 && after > before && start > after && end > start);
++  return `${page.slice(before, after)}\nreturn (${page.slice(start, end)});`;
++}
++
++const fixture = `
++  const marginAction = 'add', marginSide = 'seller', marginModalOpen = true, marginOrderId = 254, workingOrderId = null;
++  const buyerOrders = [], sellerOrders = [{orderId:254, notionalUSDT:100, sellerAdditionalMarginRate:300}];
++  const marginTarget = {notional:parseUnits('100',18), initial:parseUnits('40',18), required:parseUnits(required,18)};
++  const marginTargetError = '', toNumber = Number, formatPercentFromBp = value => (value / 100).toFixed(2) + '%';
++  const setMarginModalOpen = () => {}, openMarginModal = () => {};
++  const Modal = ({title,children}) => <section aria-label={title}>{children}</section>;
++  const ActionButton = ({children,disabled,onClick}) => <button disabled={disabled} onClick={onClick}>{children}</button>;
++`;
++
++function makeRender(file) {
++  const body = ts.transpileModule(`${fixture}\n${modalSource(file)}`, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText;
++  const render = new Function('React', 'parseUnits', 'formatUnits', 'marginAmount', 'required', 'marginTargetLoading', 'setMarginAmount', 'handleMarginSubmit', body);
++  return (value, required = '3', loading = false) => renderToStaticMarkup(render(React, parseUnits, formatUnits, value, required, loading, () => {}, () => assert.fail('render should not submit')));
++}
++
++const hasWarning = html => /role="alert">当前金额不足以满足本次补足要求/.test(html);
++const submitDisabled = html => {
++  const button = html.match(/<button([^>]*)>确认提交<\/button>/);
++  assert.ok(button, 'confirm button rendered');
++  return /disabled/.test(button[1]);
++};
++
++if (require.main === module) {
++  const { test } = require('node:test');
++  const render = makeRender(process.env.MARGIN_ZERO_SOURCE);
++  if (process.argv.includes('--baseline')) {
++    assert.equal(hasWarning(render('0')), false);
++    assert.equal(submitDisabled(render('0')), true);
++    assert.equal(hasWarning(render('1')), true);
++    console.log('BASELINE_CONFIRMED: amount 1 shows the existing warning; amount 0 is disabled but has no warning');
++  } else {
++    test('all parseable amounts below 3, including explicit zero, display the warning and block submit', () => {
++      for (const value of ['0', '0.0', '0.00', '00', '-1', '.5', '1', '2.999999999999999999']) {
++        const html = render(value);
++        assert.equal(hasWarning(html), true, value);
++        assert.match(html, /请至少追加 3\.0 USDT/);
++        assert.equal(submitDisabled(html), true, value);
++      }
++    });
++    test('empty or unparseable input is not mistaken for zero and the button stays disabled', () => {
++      for (const value of ['', '-', '.', 'abc', '1e-2']) {
++        assert.equal(hasWarning(render(value)), false, value);
++        assert.equal(submitDisabled(render(value)), true, value);
++      }
++      assert.equal(hasWarning(render('0', '3', true)), false);
++      assert.equal(submitDisabled(render('3', '3', true)), true);
++    });
++    test('the exact minimum clears the warning; limits come from the real order target, not a constant 3', () => {
++      for (const [value, required, allowed] of [['3', '3', true], ['3.01', '3', true], ['3', '4.5', false], ['4.5', '4.5', true]]) {
++        const html = render(value, required);
++        assert.equal(hasWarning(html), !allowed);
++        assert.equal(submitDisabled(html), !allowed);
++        if (!allowed) assert.ok(html.includes(`请至少追加 ${required} USDT`));
++      }
++    });
++  }
++}
++
++module.exports = { modalSource, fixture };

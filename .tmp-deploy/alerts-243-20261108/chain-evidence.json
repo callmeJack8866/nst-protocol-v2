@@ -1,0 +1,400 @@
+{
+  "chainId": 97,
+  "orderId": 243,
+  "head": {
+    "number": 141504008,
+    "timestamp": 1794127683,
+    "hash": "0x67457102997e0f37f5a67113164dd772c5531ba5e9fbf6bb715c856d8df0f4a9"
+  },
+  "order": {
+    "orderId": "243",
+    "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+    "seller": "0x556330070784C7c963d0c8B1889e072f7980B036",
+    "underlyingName": "农业银行 Codex1108提醒验收",
+    "underlyingCode": "601288",
+    "market": "上交所",
+    "country": "中国大陆",
+    "refPrice": "7.28",
+    "settlementToken": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+    "contractStructure": "0",
+    "direction": "0",
+    "notionalUSDT": "100000000000000000000",
+    "strikePrice": "7280000000000000000",
+    "expiryTimestamp": "1794700800",
+    "premiumRate": "400",
+    "premiumAmount": "4000000000000000000",
+    "buyerPremiumReserve": "0",
+    "initialMargin": "10000000000000000000",
+    "currentMargin": "0",
+    "buyerInitialMargin": "0",
+    "buyerCurrentMargin": "0",
+    "buyerMarginRate": "0",
+    "buyerMaintenanceMarginRate": "0",
+    "buyerLiquidationMarginRate": "0",
+    "minMarginRate": "1000",
+    "maxPremiumRate": "500",
+    "premiumEscrowAmount": "0",
+    "premiumReleasedAmount": "0",
+    "overnightRateBp": "0",
+    "profitShareRate": "0",
+    "buyerAdditionalMarginRate": "0",
+    "buyerMarginCallDeadline": "0",
+    "buyerWithdrawableMarginRate": "0",
+    "buyerMaxOvernightRateBp": "5",
+    "sellerAdditionalMarginRate": "300",
+    "sellerMarginCallDeadline": "43200",
+    "sellerMaintenanceMarginRate": "500",
+    "sellerLiquidationMarginRate": "100",
+    "sellerWithdrawableMarginRate": "0",
+    "liquidationRule": "0",
+    "consecutiveDays": "1",
+    "dailyLimitPercent": "0",
+    "exerciseDelay": "1",
+    "sellerType": "0",
+    "designatedSeller": "0x0000000000000000000000000000000000000000",
+    "arbitrationWindow": "86400",
+    "marginCallDeadline": "0",
+    "dividendAdjustment": false,
+    "feedRule": "0",
+    "status": "10",
+    "createdAt": "1794094299",
+    "matchedAt": "1794094652",
+    "settledAt": "1794095484",
+    "finalFeedRequestedAt": "0",
+    "lastFeedPrice": "7280000000000000000",
+    "dividendAmount": "0",
+    "marginCallSide": "0"
+  },
+  "windows": [
+    "1794095268",
+    "1794095420"
+  ],
+  "quoteModule": "0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716",
+  "risk": [
+    {
+      "label": "old",
+      "address": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "orderId": 242,
+      "error": "CALL_EXCEPTION",
+      "message": "missing revert data"
+    },
+    {
+      "label": "old",
+      "address": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "orderId": 243,
+      "result": {
+        "buyerSide": false,
+        "riskStatus": "5",
+        "currentMargin": "0",
+        "initialMargin": "10000000000000000000",
+        "addedMargin": "0",
+        "currentMarginRateBp": "0",
+        "marginCallRateBp": "500",
+        "liquidationRateBp": "100",
+        "marginCallDeadline": "0",
+        "requiredToMarginCallLine": "0",
+        "withdrawableMargin": "0",
+        "canDynamicFeed": false,
+        "canWithdrawMargin": false,
+        "canAddMargin": false,
+        "needDynamicFeedConfirm": false,
+        "buttonStatus": "dynamic_feed=disabled;withdraw=disabled;add=disabled;confirm=not_required",
+        "lastFeedTime": "1794094668",
+        "lastFeedStatus": "finalized",
+        "isTradingSession": true,
+        "premiumFeeAmount": "4000000000000000000",
+        "releasedPremiumAmount": "0",
+        "overnightRateBp": "0",
+        "latestFeedFeeAmount": "3000000000000000000",
+        "feeDetailsStatus": "reader_summary"
+      }
+    },
+    {
+      "label": "current",
+      "address": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
+      "orderId": 242,
+      "result": {
+        "buyerSide": false,
+        "riskStatus": "4",
+        "currentMargin": "10000000000000000000",
+        "initialMargin": "10000000000000000000",
+        "addedMargin": "0",
+        "currentMarginRateBp": "24",
+        "marginCallRateBp": "500",
+        "liquidationRateBp": "100",
+        "marginCallDeadline": "0",
+        "requiredToMarginCallLine": "0",
+        "withdrawableMargin": "0",
+        "canDynamicFeed": true,
+        "canWithdrawMargin": false,
+        "canAddMargin": false,
+        "needDynamicFeedConfirm": false,
+        "buttonStatus": "dynamic_feed=enabled;withdraw=disabled;add=disabled;confirm=not_required",
+        "lastFeedTime": "1794096105",
+        "lastFeedStatus": "finalized",
+        "isTradingSession": true,
+        "premiumFeeAmount": "4000000000000000000",
+        "releasedPremiumAmount": "0",
+        "overnightRateBp": "0",
+        "latestFeedFeeAmount": "1000000000000000000",
+        "feeDetailsStatus": "reader_summary"
+      }
+    },
+    {
+      "label": "current",
+      "address": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
+      "orderId": 243,
+      "result": {
+        "buyerSide": false,
+        "riskStatus": "5",
+        "currentMargin": "0",
+        "initialMargin": "10000000000000000000",
+        "addedMargin": "0",
+        "currentMarginRateBp": "0",
+        "marginCallRateBp": "500",
+        "liquidationRateBp": "100",
+        "marginCallDeadline": "0",
+        "requiredToMarginCallLine": "0",
+        "withdrawableMargin": "0",
+        "canDynamicFeed": false,
+        "canWithdrawMargin": false,
+        "canAddMargin": false,
+        "needDynamicFeedConfirm": false,
+        "buttonStatus": "dynamic_feed=disabled;withdraw=disabled;add=disabled;confirm=not_required",
+        "lastFeedTime": "1794094668",
+        "lastFeedStatus": "finalized",
+        "isTradingSession": true,
+        "premiumFeeAmount": "4000000000000000000",
+        "releasedPremiumAmount": "0",
+        "overnightRateBp": "0",
+        "latestFeedFeeAmount": "3000000000000000000",
+        "feeDetailsStatus": "reader_summary"
+      }
+    }
+  ],
+  "events": [
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "OrderCreated",
+      "args": {
+        "orderId": "243",
+        "creator": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "isBuyerOrder": true,
+        "timestamp": "1794094299"
+      },
+      "tx": "0xdbf10c20674d63680993998bb125695aabb2bd33342fda8ac4a3181d3113ff1e",
+      "blockNumber": 141429824,
+      "index": 6
+    },
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "QuoteSubmitted",
+      "args": {
+        "orderId": "243",
+        "quoteId": "144",
+        "seller": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "premiumRate": "400",
+        "timestamp": "1794094501"
+      },
+      "tx": "0xe9c3aa4131b4d1c1575cdc2bdd00da5e895f11a616b1ad4ffb4fd9aebfd98324",
+      "blockNumber": 141430272,
+      "index": 7
+    },
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "InitialFeedRequired",
+      "args": {
+        "orderId": "243",
+        "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "seller": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "timestamp": "1794094652"
+      },
+      "tx": "0x2c36cc2aeeba35a3d21fbe6682b155a420e5a6b4b1f760db0866161f7200d14c",
+      "blockNumber": 141430608,
+      "index": 3
+    },
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "OrderStatusChanged",
+      "args": {
+        "orderId": "243",
+        "oldStatus": "3",
+        "newStatus": "2",
+        "timestamp": "1794094820"
+      },
+      "tx": "0x84aa54b1bac65a6dff20e0cec380c02d7ce90fdd8cbc81c7f0287311f54c666c",
+      "blockNumber": 141430982,
+      "index": 1
+    },
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "InitialFeedPriceReady",
+      "args": {
+        "orderId": "243",
+        "anchorPrice": "7280000000000000000",
+        "timestamp": "1794094820"
+      },
+      "tx": "0x84aa54b1bac65a6dff20e0cec380c02d7ce90fdd8cbc81c7f0287311f54c666c",
+      "blockNumber": 141430982,
+      "index": 2
+    },
+    {
+      "address": "0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716",
+      "event": "InitialWindowTimeout",
+      "args": {
+        "orderId": "243",
+        "confirmationTimeout": true,
+        "buyerRefund": "4000000000000000000",
+        "sellerRefund": "10000000000000000000",
+        "timestamp": "1794095484"
+      },
+      "tx": "0x8d8ad58ee4e3a52b9415e359eb46b0c94f1c4cefe0db6b15d4162f9443e9a9ca",
+      "blockNumber": 141432456,
+      "index": 4
+    },
+    {
+      "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "event": "OrderStatusChanged",
+      "args": {
+        "orderId": "243",
+        "oldStatus": "2",
+        "newStatus": "10",
+        "timestamp": "1794095484"
+      },
+      "tx": "0x8d8ad58ee4e3a52b9415e359eb46b0c94f1c4cefe0db6b15d4162f9443e9a9ca",
+      "blockNumber": 141432456,
+      "index": 5
+    }
+  ],
+  "transactions": [
+    {
+      "hash": "0xdbf10c20674d63680993998bb125695aabb2bd33342fda8ac4a3181d3113ff1e",
+      "status": 1,
+      "blockNumber": 141429824,
+      "timestamp": 1794094299,
+      "from": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "to": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "selector": "0xe04ad106",
+      "decoded": {
+        "name": "createBuyerRFQWithAssetCategory",
+        "args": [
+          [
+            "农业银行 Codex1108提醒验收",
+            "601288",
+            "上交所",
+            "中国大陆",
+            "7.28",
+            "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+            "0",
+            "0",
+            "100000000000000000000",
+            "1794700800",
+            "500",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "5",
+            "1000",
+            "300",
+            "43200",
+            "500",
+            "100",
+            "0",
+            "0",
+            "0x0000000000000000000000000000000000000000",
+            "86400",
+            "43200",
+            false,
+            "1",
+            "0",
+            "1",
+            "0",
+            "0"
+          ],
+          "A股"
+        ]
+      },
+      "gasUsed": "1083230"
+    },
+    {
+      "hash": "0xe9c3aa4131b4d1c1575cdc2bdd00da5e895f11a616b1ad4ffb4fd9aebfd98324",
+      "status": 1,
+      "blockNumber": 141430272,
+      "timestamp": 1794094501,
+      "from": "0x556330070784C7c963d0c8B1889e072f7980B036",
+      "to": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "selector": "0xdba1a624",
+      "decoded": {
+        "name": "submitQuote",
+        "args": [
+          "243",
+          "400",
+          "1000",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "0",
+          "300",
+          "43200",
+          "500",
+          "100",
+          "0",
+          "0",
+          "1",
+          "0"
+        ]
+      },
+      "gasUsed": "1158280"
+    },
+    {
+      "hash": "0x2c36cc2aeeba35a3d21fbe6682b155a420e5a6b4b1f760db0866161f7200d14c",
+      "status": 1,
+      "blockNumber": 141430608,
+      "timestamp": 1794094652,
+      "from": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+      "to": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "selector": "0x5d7ffe7b",
+      "decoded": {
+        "name": "acceptQuote",
+        "args": [
+          "144"
+        ]
+      },
+      "gasUsed": "829363"
+    },
+    {
+      "hash": "0x84aa54b1bac65a6dff20e0cec380c02d7ce90fdd8cbc81c7f0287311f54c666c",
+      "status": 1,
+      "blockNumber": 141430982,
+      "timestamp": 1794094820,
+      "from": "0xFF486124612662E74F3055a71f45EAD3451d1CD9",
+      "to": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+      "selector": "0x53d5294d",
+      "decoded": null,
+      "gasUsed": "377684"
+    },
+    {
+      "hash": "0x8d8ad58ee4e3a52b9415e359eb46b0c94f1c4cefe0db6b15d4162f9443e9a9ca",
+      "status": 1,
+      "blockNumber": 141432456,
+      "timestamp": 1794095484,
+      "from": "0xFF486124612662E74F3055a71f45EAD3451d1CD9",
+      "to": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+      "selector": "0xd70daf22",
+      "decoded": {
+        "name": "cancelOrderDueToFeedTimeout",
+        "args": [
+          "243"
+        ]
+      },
+      "gasUsed": "483807"
+    }
+  ]
+}

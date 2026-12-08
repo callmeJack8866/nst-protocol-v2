@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Sun, 08 Nov 2026 05:53:20 GMT
+Content-Type: text/html
+Content-Length: 467
+Last-Modified: Sat, 07 Nov 2026 07:32:37 GMT
+Connection: keep-alive
+ETag: "6aeed415-1d3"
+Cache-Control: no-cache, no-store, must-revalidate
+Content-Security-Policy: upgrade-insecure-requests
+Accept-Ranges: bytes
+

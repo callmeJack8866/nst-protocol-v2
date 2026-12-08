@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T09:16:05.222330+00:00", "label": "quote-cancel-verification-20261122-build", "seconds": 14.103, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-cancel-verification-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

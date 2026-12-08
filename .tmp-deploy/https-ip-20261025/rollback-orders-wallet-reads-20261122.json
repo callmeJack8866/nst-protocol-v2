@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.469,
+  "script": "rollback-orders-wallet-reads-20261122.sh",
+  "scriptSha256": "a98ffb1101159826a5391102767012d039515a25bb35d04e04c140f39f72d7f2",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-orders-wallet-reads-20261122.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-Y30uNG8v.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-RWgIMAZo.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nORDERS_WALLET_READS_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

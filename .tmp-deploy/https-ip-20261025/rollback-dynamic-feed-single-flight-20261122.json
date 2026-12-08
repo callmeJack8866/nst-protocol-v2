@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.5,
+  "script": "rollback-dynamic-feed-single-flight-20261122.sh",
+  "scriptSha256": "9ef836a8b51f921cc7d82d466e7419ff724b452f65b080533d14440106f3625a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-dynamic-feed-single-flight-20261122.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Bcb3v8yX.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-5V78rorr.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nDYNAMIC_FEED_SINGLE_FLIGHT_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

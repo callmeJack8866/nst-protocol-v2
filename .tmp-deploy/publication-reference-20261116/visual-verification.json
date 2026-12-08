@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "actualBuyerAndSellerPages": true,
+  "checks": [
+    "zero/negative/empty/NaN/Infinity/scientific/underflow blocked before funding",
+    "confirmation displays 7.28 CNY and funds remain USDT",
+    "18-decimal positive not rounded to zero",
+    "restored zero-price draft blocked",
+    "buyer and seller both guarded",
+    "390px no horizontal overflow"
+  ],
+  "walletSignatures": 0,
+  "chainTransactions": 0,
+  "pageErrors": []
+}

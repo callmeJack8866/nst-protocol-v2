@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "readOnly": true,
+  "chainId": 97,
+  "target": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+  "current": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+  "restore": "0x641EB59DAa9699B868a61141b1d4F7a94A8311B4",
+  "estimatedGas": "40252"
+}

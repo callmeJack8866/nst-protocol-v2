@@ -1,0 +1,10 @@
+{
+  "chainId": 97,
+  "from": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+  "to": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+  "value": "0",
+  "currentImplementation": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+  "restoreImplementation": "0x641EB59DAa9699B868a61141b1d4F7a94A8311B4",
+  "data": "0x3659cfe6000000000000000000000000641eb59daa9699b868a61141b1d4f7a94a8311b4",
+  "warning": "Restoring the old implementation re-enables late dynamic callbacks. Check tasks before executing."
+}

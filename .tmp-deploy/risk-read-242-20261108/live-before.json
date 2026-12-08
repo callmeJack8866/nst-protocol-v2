@@ -1,0 +1,139 @@
+{
+  "broadcast": false,
+  "results": [
+    {
+      "url": "https://data-seed-prebsc-1-s1.bnbchain.org:8545/",
+      "coreAddress": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "riskAddress": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "error": {
+        "code": "ECONNRESET",
+        "message": "Client network socket disconnected before secure TLS connection was established"
+      },
+      "ms": 1561
+    },
+    {
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "coreAddress": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "riskAddress": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "block": 141482389,
+      "order": {
+        "ok": true,
+        "value": {
+          "orderId": "242",
+          "status": "4",
+          "notional": "100000000000000000000",
+          "margin": "10000000000000000000",
+          "initialMargin": "10000000000000000000",
+          "strike": "7280000000000000000",
+          "price": "7990000000000000000",
+          "feedRule": "0",
+          "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+          "seller": "0x556330070784C7c963d0c8B1889e072f7980B036"
+        }
+      },
+      "buyer": {
+        "ok": false,
+        "code": "CALL_EXCEPTION",
+        "message": "missing revert data",
+        "data": null,
+        "info": {
+          "code": 3,
+          "message": "execution reverted"
+        }
+      },
+      "seller": {
+        "ok": false,
+        "code": "CALL_EXCEPTION",
+        "message": "missing revert data",
+        "data": null,
+        "info": {
+          "code": 3,
+          "message": "execution reverted"
+        }
+      },
+      "readerRefs": {
+        "ok": true,
+        "value": [
+          "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+          "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+          "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6"
+        ]
+      },
+      "lastFeed": {
+        "ok": true,
+        "value": {
+          "requestId": "1848",
+          "orderId": "242",
+          "feedType": "1",
+          "tier": "3",
+          "deadline": "1794096705",
+          "createdAt": "1794096105",
+          "totalFeeders": "1",
+          "submittedCount": "0",
+          "finalPrice": "7990000000000000000",
+          "finalized": true,
+          "requester": "0x556330070784C7c963d0c8B1889e072f7980B036"
+        }
+      },
+      "ms": 1651
+    },
+    {
+      "url": "https://data-seed-prebsc-2-s1.bnbchain.org:8545/",
+      "coreAddress": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "riskAddress": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+      "block": 141482390,
+      "order": {
+        "ok": true,
+        "value": {
+          "orderId": "242",
+          "status": "4",
+          "notional": "100000000000000000000",
+          "margin": "10000000000000000000",
+          "initialMargin": "10000000000000000000",
+          "strike": "7280000000000000000",
+          "price": "7990000000000000000",
+          "feedRule": "0",
+          "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+          "seller": "0x556330070784C7c963d0c8B1889e072f7980B036"
+        }
+      },
+      "buyer": {
+        "ok": false,
+        "code": "CALL_EXCEPTION",
+        "message": "execution reverted (no data present; likely require(false) occurred",
+        "data": "0x"
+      },
+      "seller": {
+        "ok": false,
+        "code": "CALL_EXCEPTION",
+        "message": "execution reverted (no data present; likely require(false) occurred",
+        "data": "0x"
+      },
+      "readerRefs": {
+        "ok": true,
+        "value": [
+          "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+          "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+          "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6"
+        ]
+      },
+      "lastFeed": {
+        "ok": true,
+        "value": {
+          "requestId": "1848",
+          "orderId": "242",
+          "feedType": "1",
+          "tier": "3",
+          "deadline": "1794096705",
+          "createdAt": "1794096105",
+          "totalFeeders": "1",
+          "submittedCount": "0",
+          "finalPrice": "7990000000000000000",
+          "finalized": true,
+          "requester": "0x556330070784C7c963d0c8B1889e072f7980B036"
+        }
+      },
+      "ms": 2018
+    }
+  ]
+}

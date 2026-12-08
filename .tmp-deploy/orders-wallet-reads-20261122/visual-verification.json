@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "actualMyOrdersEffectAndStatusBanner": true,
+  "checks": [
+    "buyer to 10F4",
+    "ignore late previous-wallet response",
+    "retain verified rows on same-wallet refresh",
+    "no false empty on RPC failure",
+    "retry recovers",
+    "mobile fits"
+  ],
+  "chainWrites": 0
+}

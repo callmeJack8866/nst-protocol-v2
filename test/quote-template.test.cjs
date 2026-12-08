@@ -59,8 +59,12 @@ test('default-expanded modules collapse on their very first click',()=>{
 });
 test('quote decision controls preserve permissions and rejection is left of acceptance',()=>{
  assert.ok(page.includes('busy || openOrderExpired || !quoteLifecycle.canBuyerAct'));
- assert.ok(page.includes('disabled={busy || !sellerQuoteLifecycle.sellerDecisionReady}'));
- const seller=page.slice(page.indexOf('{Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
+ assert.match(page,/canSellerDecideInitial = selectedSellerInitial && initialAnchorPriceReady && initialWindow\.canDecide/);
+ const start=page.indexOf('{selectedSellerInitial || Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo');
+ assert.ok(start >= 0);
+ const seller=page.slice(start,page.indexOf('</QuoteTradeInfo>',start));
+ assert.equal((seller.match(/disabled=\{busy \|\| !canSellerDecideInitial\}/g)||[]).length,2);
+ assert.ok(seller.includes('handleRejectTradeAfterInitialFeed(order)')&&seller.includes('handleConfirmTradeAfterInitialFeed(order)'));
  assert.ok(seller.indexOf('handleRejectTradeAfterInitialFeed(order)')<seller.indexOf('handleConfirmTradeAfterInitialFeed(order)'));
 });
 test('visible count = valid pending plus selected, rejected/cancelled/expired excluded',()=>{

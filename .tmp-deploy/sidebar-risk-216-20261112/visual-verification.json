@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "actualPortfolioBadgeAndRightAlert": true,
+  "chainProofBlock": null,
+  "checks": [
+    "both roles same liquidation flag",
+    "LIVE is triggered line, not liquidated",
+    "0.00% versus 1.00%, not deposit ratio",
+    "verified normal green",
+    "all/live same read",
+    "missing/error/stale key unknown",
+    "restored read updates without reload",
+    "selection isolated",
+    "refresh stays red",
+    "mobile no horizontal overflow"
+  ],
+  "pageErrors": [],
+  "walletSignatures": 0,
+  "broadcasts": 0
+}

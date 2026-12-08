@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.485,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-settlement-feed-currency-255-20261122 && tar -xf - -C /tmp/nst-stream-settlement-feed-currency-255-20261122 && test \"$(sha256sum /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-frontend-settlement-feed-currency-255-20261122.tgz | cut -d ' ' -f1)\" = bce3b6cebf6229a9ab5385fe1e450198f4e3725a0c28f619b895ccf22dd3e72c && test \"$(sha256sum /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-settlement-feed-currency-255-20261122.sha256 | cut -d ' ' -f1)\" = 8396c6fa783f6c9f71641db150c52507727f8994fe5e4693accd38e775b1a498 && test \"$(sha256sum /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-settlement-feed-currency-255-20261122-before.sha256 | cut -d ' ' -f1)\" = b5aa3fed146fae283d932c1bd0e5100797839ddf8f311efee539686b35ee419d && test \"$(sha256sum /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-deploy-settlement-feed-currency-255-20261122.sh | cut -d ' ' -f1)\" = 7e16be82a80df7953af7681c8cb622d647ba70c53ab94c18450c02144e35e15f && test \"$(sha256sum /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-rollback-settlement-feed-currency-255-20261122.sh | cut -d ' ' -f1)\" = 0dda109c5cf5bb0fde77a9316d3e71862738d7c1efd22c81d1000c6d2486c67f && mv -f /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-frontend-settlement-feed-currency-255-20261122.tgz /tmp/nst-https-ip-20261025-frontend-settlement-feed-currency-255-20261122.tgz && mv -f /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-settlement-feed-currency-255-20261122.sha256 /tmp/nst-https-ip-20261025-settlement-feed-currency-255-20261122.sha256 && mv -f /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-settlement-feed-currency-255-20261122-before.sha256 /tmp/nst-https-ip-20261025-settlement-feed-currency-255-20261122-before.sha256 && mv -f /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-deploy-settlement-feed-currency-255-20261122.sh /tmp/nst-https-ip-20261025-deploy-settlement-feed-currency-255-20261122.sh && mv -f /tmp/nst-stream-settlement-feed-currency-255-20261122/nst-https-ip-20261025-rollback-settlement-feed-currency-255-20261122.sh /tmp/nst-https-ip-20261025-rollback-settlement-feed-currency-255-20261122.sh && rmdir /tmp/nst-stream-settlement-feed-currency-255-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.781
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-settlement-feed-currency-255-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-D0wjqnZ5.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3zlLJnl.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSETTLEMENT_FEED_CURRENCY_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.25
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-D0wjqnZ5.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3zlLJnl.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSETTLEMENT_FEED_CURRENCY_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

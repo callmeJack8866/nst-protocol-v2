@@ -1,0 +1,30 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "contract": "0x727ee51074cec53123a7e1b10353a9ae98a4b4ab",
+  "orderId": 255,
+  "blockNumber": 143705729,
+  "blockHash": "0xc6d067f683faebe84d70d2d6daf32c9b401be6c081b162fdbcc78634082a941a",
+  "transaction": "0xd44bb4d91d61effdb9f9881c2d770678677d48a3b70a70b4e1f39dc25c1a9902",
+  "buyerExerciseAt": 1795121492,
+  "window": 600,
+  "actualDeadline": 1795122092,
+  "legacyDeadline": 1795738200,
+  "taskId": "0b650a8ae3a77768b4d7022cc3359c20f45644703db7e6861a29d357df31cde6",
+  "sourceEventId": "nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:ec8e3b4cc2296f349f382f49261ae5be88097420b4d6a0dc8ba9d44d9ac93cc6",
+  "deliveryStates": [
+    {
+      "channel": "email",
+      "state": "sent",
+      "phase": "initial",
+      "attempts": 1
+    },
+    {
+      "channel": "telegram",
+      "state": "sent",
+      "phase": "initial",
+      "attempts": 1
+    }
+  ],
+  "writes": 0
+}

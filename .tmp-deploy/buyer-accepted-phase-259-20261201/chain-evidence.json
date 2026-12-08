@@ -1,0 +1,14 @@
+{
+  "chainId": 97,
+  "orderId": 259,
+  "quoteId": 162,
+  "acceptanceTransaction": "0xe6dba5d393f4f2794aa0bd25b291cd122dba391ee0c2b171a66fa14579620c50",
+  "confirmedEvent": "InitialFeedRequired",
+  "blockNumber": 145614565,
+  "acceptedAt": 1795982474,
+  "historical": null,
+  "phaseFromAcceptance": "WAITING_INITIAL_FEED",
+  "statusNow": 10,
+  "readHead": 145909094,
+  "chainWrites": 0
+}

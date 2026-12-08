@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-22T09:54:11.495269+00:00", "label": "dynamic-feed-single-flight-20261122-build", "seconds": 19.137, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-single-flight-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}
+{"timestamp": "2026-11-22T09:55:58.770982+00:00", "label": "dynamic-feed-single-flight-20261122-build", "seconds": 15.421, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-single-flight-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

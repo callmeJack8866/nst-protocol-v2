@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.593,
+  "script": "accept-feed1857-diagnose-20261116.sh",
+  "scriptSha256": "22174463eab6d7b0642d197e3f9f8b89f9e4b2addbaa90f71a5819128035c979",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-accept-feed1857-diagnose-20261116.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "Feed relayer wallet initialized: 0xFF486124612662E74F3055a71f45EAD3451d1CD9\nBlockchain RPC connected: bsc-testnet-rpc.publicnode.com\n馃搵 Contract addresses:\n   FEED_TOKEN: 0xD07a137450EA3CB3f8133bf01550d1B1F1e71471\n   FEEDER_LICENSE: 0x4E42539570aEB80D402a782CF1eD8a9ba6B9F08E\n   FEED_CONSENSUS: 0x7fd163c3E3aACFa9c80C68194535DFC8A6604703\n   REWARD_PENALTY: 0x02D83c59E2348C70FAE6BbD96dDB67d0A46BbabA\n   FEED_ENGINE: 0x4E5b9EB72419e7B49F9E6Ab67311fC7705c92420\n   USDT_TOKEN: 0x6ae0833E637D1d99F3FCB6204860386f6a6713C0\n   NST_OPTIONS_CORE: 0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB\n   NST_FEED_PROTOCOL: 0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498\nACCEPTANCE {\"verified\":true,\"orderId\":251,\"feedRequest\":1857,\"feedType\":\"DYNAMIC\",\"price\":\"7.45 CNY\",\"blockNumber\":143065636,\"originalRevealTx\":\"0x43f9d395007d04ab4ffc72efd79521f797dde5f4383dba69b49d51ed2654a845\",\"nstWritebackTx\":\"0x59bffd802b26d2c6ba1afeed3f73ece52de08c0c65e40afd2e2ec7ece0fd5f7d\",\"nstStatus\":4,\"riskMarginRateBp\":\"766\",\"riskStatus\":0,\"lockedMarginUSDT\":\"10.0\",\"initialPrice\":\"7.28 CNY\",\"initial1856\":{\"status\":\"SETTLED\",\"finalPrice\":7.28,\"txHash\":\"0x8f83a8762500fc0623eef6817f7ee2c9b6d99acfa080f65762e9397e53bbd6aa\"},\"originalFeeUSDT\":\"1\",\"recoveryFeeUSDT\":\"0\",\"duplicateRetries\":[{\"state\":\"CONFIRMED\",\"ready\":false,\"txHash\":\"0x43f9d395007d04ab4ffc72efd79521f797dde5f4383dba69b49d51ed2654a845\"},{\"state\":\"CONFIRMED\",\"ready\":false,\"txHash\":\"0x43f9d395007d04ab4ffc72efd79521f797dde5f4383dba69b49d51ed2654a845\"}],\"newFeedRequestsOnRetry\":0,\"extraChainWritesOnRetry\":0,\"historyRows\":1,\"expiresAt\":\"2026-11-14T00:05:06.000Z\"}\n",
+  "stderr": ""
+}

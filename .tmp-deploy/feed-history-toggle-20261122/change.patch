@@ -1,0 +1,54 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index ada6f82f..f5a60c51 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -3638,14 +3638,20 @@ function HoldingValuationTable({
+ }) {
+   const sortedRecords = mergeTradeInitialFeed(order, feedRecords, fundingLedger).slice().sort((a, b) => (b.finalizedAt || b.createdAt) - (a.finalizedAt || a.createdAt));
+   const tradeInitial = sortedRecords.find(record => record.isTradeInitial);
+-  const visibleRecords = showAll ? sortedRecords : sortedRecords.filter((record, index) => index === 0 || record === tradeInitial);
++  const previewRecords = sortedRecords.filter((record, index) => index === 0 || record === tradeInitial);
++  const hiddenCount = sortedRecords.length - previewRecords.length;
++  const visibleRecords = showAll ? sortedRecords : previewRecords;
+ 
+   return (
+     <section className="overflow-hidden rounded-lg border border-border bg-secondary/20">
+       <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+         <div className="text-base font-semibold text-foreground">喂价记录（最新及成交初始）</div>
+-        {sortedRecords.length > 1 ? (
+-          <ActionButton size="sm" variant="ghost" onClick={onToggle}>{showAll ? '收起' : '查看更多'}</ActionButton>
++        {hiddenCount > 0 ? (
++          <button type="button" className="btn-ghost h-8 shrink-0 rounded-md px-3 text-xs" onClick={onToggle} aria-expanded={showAll}>
++            {showAll ? '收起' : `查看更多（${hiddenCount} 条）`}
++          </button>
++        ) : sortedRecords.length > 0 ? (
++          <span className="text-right text-xs text-muted-foreground">已显示全部 {sortedRecords.length} 条</span>
+         ) : null}
+       </div>
+       {visibleRecords.length ? (
+diff --git a/test/feed-history-status.test.cjs b/test/feed-history-status.test.cjs
+index 8fa61330..d5355424 100644
+--- a/test/feed-history-status.test.cjs
++++ b/test/feed-history-status.test.cjs
+@@ -41,6 +41,21 @@ test('unfinalized positive price is not reported as returned; finalized zero pri
+ test('explicit failure result is not overwritten by expiry or a residual price',()=>{assert.ok(ui);for(const finalPrice of[0n,parseEther('7.5')])assert.equal(ui.getHoldingFeedTaskStatus({...base,finalized:true,finalPrice,failureReason:'invalid_price'},now).label,'已失败');});
+ test('volume completed, rejected and expired statuses are distinguished and IDs remain namespaced',()=>{assert.ok(ui);for(const status of[1,3,5]){const record=ui.normalizeVolumeFeedRecord({...base,status,submittedAt:1800,finalPrice:parseEther('7.5')});assert.equal(ui.getHoldingFeedTaskStatus(record,now).label,'已回传');assert.match(row(view([record]),'volume-1843'),/VBF #1843/);}assert.equal(ui.getHoldingFeedTaskStatus({...base,source:'volume',status:2},now).label,'已拒绝');assert.equal(ui.getHoldingFeedTaskStatus({...base,source:'volume',status:4},now).label,'已超时');});
+ test('latest and completed initial records remain visible by default, without fabricating a Feed ID',()=>{const initial={...base,source:'core',requestId:-99,feedType:0,createdAt:1700,finalized:true,finalPrice:parseEther('7.28'),isTradeInitial:true},latest={...base,requestId:1844,createdAt:1900,finalized:true,finalPrice:parseEther('7.5')};const html=renderToStaticMarkup(view([initial,base,latest],false));assert.match(html,/Feed #1844/);assert.doesNotMatch(html,/Feed #1843|Feed #-99/);assert.match(html,/链上成交记录/);assert.match(html,/7.28 CNY/);assert.match(html,/查看更多/);});
++test('latest dynamic and trade initial exhaust a two-record history, so neither state offers a toggle',()=>{
++ const records=[{...base,requestId:1862,createdAt:1900},{...base,requestId:1861,createdAt:1800,feedType:0,isTradeInitial:true,finalPrice:parseEther('31'),finalized:true}];
++ for(const showAll of[false,true]){
++  const html=renderToStaticMarkup(view(records,showAll)).replace(/<!--.*?-->/g,'');assert.match(html,/已显示全部 2 条/);assert.match(html,/Feed #1861/);assert.match(html,/Feed #1862/);assert.doesNotMatch(html,/查看更多|收起|aria-expanded/);
++ }
++});
++test('only hidden records make a toggle, and the hidden count matches rows after each collapse',()=>{
++ const records=[{...base,requestId:1862,createdAt:1950},{...base,requestId:1861,createdAt:1800,feedType:0,isTradeInitial:true,finalPrice:parseEther('31'),finalized:true},{...base,requestId:1859,createdAt:1880},{...base,requestId:1858,createdAt:1700}];
++ for(const showAll of[false,true,false,true]){
++  const html=renderToStaticMarkup(view(records,showAll));assert.match(html,/Feed #1861/);assert.match(html,/Feed #1862/);
++  if(showAll){assert.match(html,/Feed #1858/);assert.match(html,/Feed #1859/);assert.match(html,/aria-expanded="true"[^>]*>收起/);}
++  else{assert.doesNotMatch(html,/Feed #1858|Feed #1859/);assert.match(html,/aria-expanded="false"[^>]*>查看更多（2 条）/);}
++ }
++ const twoOrdinary=renderToStaticMarkup(view([records[0],records[2]],false));assert.match(twoOrdinary,/查看更多（1 条）/);assert.doesNotMatch(twoOrdinary,/Feed #1859/);
++});
+ test('show-more retains both expired and returned rows and explains raw protocol counters',()=>{const records=Object.freeze([Object.freeze({...base}),Object.freeze({...base,requestId:1844,createdAt:1900,finalized:true,finalPrice:parseEther('7.5')})]);const tree=view(records),expired=row(tree,'normal-1843'),returned=row(tree,'normal-1844');assert.match(expired,/已超时/);assert.doesNotMatch(expired,/已回传/);assert.match(returned,/已回传/);assert.doesNotMatch(returned,/已超时/);assert.match(renderToStaticMarkup(tree),/0% 或 0\/1 不代表任务失败/);assert.deepEqual(records.map(r=>r.requestId),[1843,1844]);});
+ test('verified #242 chain samples pass through real normalization to the correct task result',()=>{assert.ok(ui);const proof=JSON.parse(fs.readFileSync('.tmp-deploy/feed-history-status-242-20261108/live-feed-history.json','utf8'));assert.equal(proof.chainId,97);assert.equal(proof.broadcast,false);const records=proof.records.map(raw=>ui.normalizeFeedRecord({...raw,finalPrice:BigInt(raw.finalPrice)}));for(const raw of proof.records)assert.equal(Number(raw.orderId),242);assert.equal(ui.getHoldingFeedTaskStatus(records.find(r=>r.requestId===1843),proof.timestamp).label,'已超时');assert.equal(ui.getHoldingFeedTaskStatus(records.find(r=>r.requestId===1844),proof.timestamp).label,'已回传');const html=row(view(records,true,proof.timestamp),'normal-1844');assert.match(html,/7.5 CNY/);});
+ test('holding panel passes current chain-adjusted clock and empty history has no fabricated row',()=>{assert.ok(ui);assert.match(source,/<HoldingValuationTable[\s\S]*?currentTime=\{currentTime\}/);const html=renderToStaticMarkup(view([]));assert.match(html,/暂无喂价记录/);assert.doesNotMatch(html,/Feed #|已回传|已超时/);});

@@ -1,0 +1,171 @@
+.quote-order-card { container: quote-card / inline-size; border: 1px solid #32464c !important; border-radius: 10px !important; box-shadow: none !important; }
+.quote-order-card > div:first-child { width: 100%; padding: 12px; }
+.quote-order-card > div:first-child > div:first-child { width: 100%; }
+.quote-order-card > div:first-child button { border-radius: 6px; padding: 5px 12px; font-size: 12px; box-shadow: none; }
+.quote-order-card > div:first-child .text-lg { font-size: 15px; }
+.quote-order-card > div:first-child .mt-3 { margin-top: 8px; }
+.quote-order-card > div:nth-child(2) { padding: 8px 12px 12px; }
+.quote-module-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 1px solid #468f75; border-radius: 6px; background: #102d23; color: #e2efeb; padding: 7px 12px; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.quote-module-bar small { display: inline-flex; align-items: center; gap: 12px; color: #d5dedb; font-size: 11px; }
+.quote-condition-row { border: 1px solid #2d444e; border-radius: 7px; background: #0c1b21; padding: 6px 14px; }
+.quote-condition-row.is-selected { border-color: #4b977e; background: #0e241f; }
+.quote-condition-row h4 { margin: 0; color: #eef6f4; font-size: 14px; font-weight: 600; line-height: 18px; }
+.quote-timestamp { color: #b4c0c2; font-size: 11px; line-height: 16px; }
+.quote-condition-content { display: flex; align-items: center; gap: 12px; }
+.quote-condition-metrics { display: flex; flex: 1 1 300px; min-width: 0; }
+.quote-condition-metrics > div { flex: 1; padding: 0 16px; border-right: 1px solid #2c434b; }
+.quote-condition-metrics > div:first-child { padding-left: 12px; border-left: 1px solid #2c434b; }
+.quote-condition-metrics span, .quote-trade-grid span { display: block; color: #b4c0c2; font-size: 11px; line-height: 17px; }
+.quote-condition-metrics strong, .quote-trade-grid strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
+.quote-condition-actions { display: flex; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; }
+.quote-condition-actions button { min-height: 26px; border: 1px solid #546366; border-radius: 6px; background: #0b161b; color: #e4eeee; padding: 4px 12px; font-size: 11px; line-height: 16px; cursor: pointer; }
+.quote-condition-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.quote-condition-actions button:hover:not(:disabled) { border-color: #67f3c1; }
+.quote-decision { flex: 0 0 128px; min-height: 26px; }
+.quote-decision > span { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.quote-accepted { color: #6af5ce; }
+.quote-rejected { color: #fa676a; }
+.quote-trade-info { overflow: hidden; border: 1px solid #2d444e; border-radius: 7px; background: #0c1b21; }
+.quote-trade-info header { display: flex; align-items: center; gap: 12px; background: #122923; padding: 8px 12px; }
+.quote-trade-info h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.quote-trade-info header > span { border: 1px solid #34695c; border-radius: 5px; padding: 2px 12px; background: #183e39; font-size: 11px; }
+.quote-trade-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 12px; }
+.quote-trade-grid > div { padding: 0 14px; border-left: 1px solid #2d444e; }
+.quote-history { border: 1px solid #2d444e; border-radius: 7px; padding: 8px; }
+.quote-history summary { cursor: pointer; padding: 4px; color: #b4c0c2; font-size: 12px; }
+.quote-history > div { display: grid; gap: 8px; padding-top: 8px; }
+.quote-card-details { display: grid; gap: 8px; }
+.quote-card-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #32464c; border-radius: 7px; padding: 9px 12px; background: #0c1b21; }
+.quote-card-summary > div { min-width: 0; padding: 0 14px; border-right: 1px solid #32464c; }
+.quote-card-summary > div:first-child { padding-left: 6px; }
+.quote-card-summary > div:last-child { border-right: 0; }
+.quote-card-summary span { display: block; font-size: 11px; line-height: 18px; color: #b4c0c2; }
+.quote-card-summary strong { display: block; font-size: 14px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.quote-card-expanded { display: grid; gap: 8px; }
+.quote-card-expanded[hidden], .quote-trade-content[hidden] { display: none; }
+.quote-order-card [data-quote-header-summary][hidden] { display: none; }
+.quote-order-card > div:first-child { align-items: flex-start; }
+.quote-card-toggle { display: flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; border: 1px solid #91a6a4; border-radius: 6px; color: #dfefeb; background: #0b161b; padding: 0 !important; }
+.quote-caret { display: inline-flex; transition: transform .15s ease; }
+.quote-caret.is-open { transform: rotate(180deg); }
+.quote-trade-info .quote-trade-toggle { border: 0; border-radius: 0; }
+.quote-trade-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.quote-trade-title > span { font-size: 11px; font-weight: 400; border: 1px solid #34695c; border-radius: 5px; padding: 2px 12px; background: #183e39; }
+.quote-trade-actions { padding: 0 12px 12px; }
+@media (max-width: 560px) { .quote-card-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; } .quote-card-summary > div:nth-child(2) { border-right: 0; } }
+@media (max-width: 800px) { .quote-condition-content { flex-wrap: wrap; gap: 8px; } .quote-condition-metrics { flex-basis: 100%; } .quote-condition-actions { flex: 1; flex-wrap: wrap; } .quote-decision { flex-basis: 128px; } }
+@media (max-width: 560px) { .quote-condition-row { padding: 10px; } .quote-condition-metrics > div { padding: 0 8px; } .quote-condition-actions button { min-height: 40px; } .quote-decision { flex-basis: 100%; } .quote-trade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .quote-module-bar { gap: 8px; } .quote-module-bar small { font-size: 10px; gap: 4px; } }
+
+/* Inquiry and quote templates share geometry; existing semantic colors remain. */
+.my-orders-template { display: grid; gap: 8px; }
+.my-orders-template > * { margin-top: 0 !important; }
+.my-orders-template > .sticky { position: relative; inset: auto; padding: 5px 8px; border-radius: 7px; box-shadow: none; }
+.my-orders-template h1 { font-size: 18px; line-height: 23px; }
+.my-orders-template .my-orders-filter-card { border-radius: 7px; }
+.my-orders-template .my-orders-filter-card > div { padding: 4px 8px; }
+.my-orders-template .my-orders-filter-card > div > div { flex-direction: row; align-items: center; gap: 8px; }
+.my-orders-template .my-orders-scroll-hint { display: none; }
+.my-orders-template .my-orders-status-tabs { padding: 0; border: 0; scrollbar-width: none; }
+.my-orders-template .my-orders-status-tabs::-webkit-scrollbar { display: none; }
+.my-orders-template .my-orders-status-tabs button { padding: 4px 12px; font-size: 11px; line-height: 18px; }
+.my-orders-template .my-orders-filter-card button { min-height: 25px; }
+.quote-order-card > div:first-child { padding: 8px 12px; }
+.quote-order-card > div:nth-child(2) { padding: 7px 3px 6px; }
+.quote-order-card > div:nth-child(2) > .space-y-4 { display: grid; gap: 6px; }
+.quote-order-card > div:nth-child(2) > .space-y-4 > * { margin-top: 0 !important; }
+.quote-order-card .space-y-3 { display: grid; gap: 6px; }
+.quote-order-card .space-y-3 > *, .quote-order-card .space-y-2 > * { margin-top: 0 !important; }
+.quote-template-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; width: 100%; font-weight: 400; }
+.quote-template-title { grid-column: 1; font-size: 15px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.quote-template-tags { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: 10px; line-height: 16px; }
+.quote-template-number { color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; margin-inline-end: 3px; }
+.quote-template-tags > span:is([class*="rounded-full"], .nst-badge-neutral, .nst-badge-active),
+.quote-core-tag { display: inline-flex; align-items: center; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 650; line-height: 16px; }
+.quote-core-tag { border: 1px solid color-mix(in srgb, currentColor 44%, transparent); background: color-mix(in srgb, currentColor 13%, transparent); }
+.quote-core-tag--buyer { color: #bae6fd; }
+.quote-core-tag--seller { color: #fed7aa; }
+.quote-core-tag--structure { color: #ddd6fe; }
+.quote-core-tag--call { color: #a7f3d0; }
+.quote-core-tag--put { color: #fecdd3; }
+.quote-core-tag--status { color: #fde68a; }
+.quote-template-meta { grid-column: 1; display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; margin-top: 4px; color: var(--muted-foreground); font-size: 10px; line-height: 14px; overflow-wrap: anywhere; }
+.quote-template-actions { grid-area: 1 / 2 / span 3; align-self: start; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.quote-order-card .quote-template-actions button { height: 26px; padding: 4px 12px; font-size: 11px; line-height: 16px; border-radius: 6px; }
+.quote-order-card .quote-template-actions .quote-card-toggle { width: 22px; min-width: 22px; height: 26px; }
+.quote-condition-row { margin: 0 8px; min-height: 81px; padding: 6px 14px; }
+.quote-condition-content { gap: 8px; margin-top: 2px; }
+.quote-condition-metrics { flex: 1 1 300px; }
+.quote-condition-actions { gap: 8px; }
+.quote-condition-actions button { padding: 3px 10px; line-height: 17px; min-height: 26px; }
+.quote-decision { flex-basis: 124px; }
+.quote-module-bar:has(.quote-own-heading) { border-radius: 7px 7px 0 0; padding: 7px 12px; font-size: 16px; }
+.quote-own-heading { display: flex; align-items: center; gap: 20px; }
+.quote-own-heading small { font-size: 11px; font-weight: 400; }
+.quote-own-decision { font-size: 11px; color: #6af5ce; font-weight: 400; }
+.quote-seller-terms { display: flex; align-items: center; gap: 12px; min-height: 63px; margin-top: -8px; padding: 10px 14px; border: 1px solid #32464c; border-top: 0; border-radius: 0 0 7px 7px; background: #0c1b21; }
+.quote-seller-terms .quote-condition-metrics > div:first-child { border-left: 0; padding-left: 6px; }
+.quote-seller-terms .quote-condition-metrics > div:last-child { border-right: 0; }
+.quote-seller-terms .quote-condition-actions button { min-width: 118px; }
+.quote-trade-info { margin: 8px 0 0; }
+.quote-trade-grid { min-height: 54px; }
+.quote-feed-waiting { display: flex !important; align-items: center; gap: 6px; color: #f5d547; }
+.quote-price-provenance { display: block; margin-top: 2px; color: #b4c0c2; font-size: 10px; line-height: 13px; font-weight: 400; }
+.quote-trade-actions > .grid { gap: 10px; }
+.quote-trade-actions button { border-radius: 6px; min-height: 34px; font-size: 12px; }
+.my-orders-template { gap: 4px; }
+.my-orders-template > .quote-order-card { margin-top: 4px !important; }
+.my-orders-template > .sticky { padding: 2px 8px; }
+.my-orders-template h1 { line-height: 21px; }
+.my-orders-template .my-orders-filter-card > div { padding: 3px 8px; }
+.my-orders-template .my-orders-filter-card button { height: 24px; min-height: 24px; padding: 3px 11px; font-size: 11px; line-height: 16px; }
+.quote-order-card > div:first-child { padding-block: 6px; }
+.quote-template-title { font-size: 14px; line-height: 18px; }
+.quote-template-meta { line-height: 13px; }
+.quote-order-card > div:nth-child(2) > .space-y-4 > *, .quote-order-card .space-y-3 > *, .quote-order-card .space-y-2 > * { margin-block: 0 !important; }
+.quote-order-card .space-y-3 > .quote-trade-info { margin-top: 8px !important; }
+.quote-module-bar { padding-block: 5px; }
+.quote-timestamp { line-height: 14px; }
+.quote-condition-metrics span { line-height: 15px; }
+.quote-condition-metrics strong { line-height: 18px; }
+.my-orders-template .pill-tab-count-badge { top: -1px; right: 0; min-width: 13px; height: 13px; padding: 0 3px; font-size: 9px; }
+.my-orders-template > .quote-order-card:has(.quote-card-details) { margin-top: 9px !important; }
+.quote-order-card:has(.quote-card-details) > div:first-child { padding-block: 8px; }
+.quote-order-card:has(.quote-card-details) > div:nth-child(2) { padding: 9px 8px 6px; }
+.quote-card-details { gap: 11px; }
+.quote-card-summary { padding-block: 7.5px; }
+.quote-module-bar:has(.quote-own-heading) { padding-block: 5.5px; }
+.quote-card-expanded > .quote-trade-info { margin-top: 4px; }
+.quote-order-card .space-y-2 { display: grid; gap: 6px; }
+.quote-seller-terms .quote-condition-metrics strong { font-size: 16px; }
+.quote-card-expanded .quote-trade-grid > div:nth-child(3) strong { font-size: 18px; }
+.my-orders-template > * { margin-block: 0 !important; }
+.my-orders-template > .sticky { margin-inline: 0; }
+.my-orders-template .my-orders-card-list { display: grid; gap: 8px; }
+.my-orders-template .my-orders-card-list > * { margin-block: 0 !important; }
+.my-orders-template .quote-order-card:first-child { margin-top: 4px !important; }
+.my-orders-template .quote-order-card:first-child:has(.quote-card-details) { margin-top: 9px !important; }
+@media (max-width: 800px) and (min-width: 561px) {
+  .quote-condition-content { flex-wrap: wrap; }
+  .quote-condition-metrics { flex-basis: 100%; }
+  .quote-condition-actions { flex: 1; flex-wrap: wrap; }
+  .quote-condition-actions button { padding-inline: 7px; }
+  .quote-decision { flex-basis: 114px; }
+}
+@container quote-card (max-width: 700px) {
+  .quote-template-heading { grid-template-columns: minmax(0, 1fr); }
+  .quote-template-actions { grid-area: auto / 1; margin-top: 6px; flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .quote-template-meta { font-size: 10px; }
+  .quote-own-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
+}
+@media (max-width: 560px) {
+  .quote-condition-content { flex-wrap: wrap; }
+  .quote-condition-metrics { flex-basis: 100%; }
+  .quote-condition-actions { flex: 1; flex-wrap: wrap; }
+  .quote-condition-actions button { min-height: 36px; }
+  .quote-decision { flex-basis: 100%; }
+  .quote-seller-terms { flex-wrap: wrap; }
+  .quote-seller-terms .quote-condition-metrics { flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+  .quote-trade-actions > .grid { grid-template-columns: 1fr; }
+}

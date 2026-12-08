@@ -1,0 +1,13 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createRequire}=require('node:module');
+const root=path.resolve(__dirname,'../..'),req=createRequire(path.join(root,'frontend/package.json')),esbuild=req('esbuild'),{Contract,FetchRequest,JsonRpcProvider}=req('ethers'),a=require(path.join(root,'deployed-addresses.bscTestnet.uups.json')),out={orderId:245,chainId:97,attempts:[]};
+const build=esbuild.buildSync({entryPoints:[path.join(root,'frontend/src/services/orderCancellation.ts')],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text,m={exports:{}};new Function('require','module','exports',build)(req,m,m.exports);
+const save=()=>fs.writeFileSync(path.join(__dirname,'chain-evidence.json'),JSON.stringify(out,(_k,v)=>typeof v==='bigint'?v.toString():v,2));
+(async()=>{
+ for(const url of['https://data-seed-prebsc-1-s1.bnbchain.org:8545/','https://bsc-testnet-rpc.publicnode.com']){
+  const f=new FetchRequest(url);f.timeout=8000;const p=new JsonRpcProvider(f,97,{staticNetwork:true,batchMaxCount:1,cacheTimeout:-1}),record={rpcHost:new URL(url).hostname,reads:[],failures:[]};out.attempts.push(record);const send=p.send.bind(p);p.send=async(method,args)=>{const info={method,...(method==='eth_getBlockByNumber'?{block:args[0]}:{}),...(method==='eth_getLogs'?{filter:args[0]}:{})};record.reads.push(info);try{return await send(method,args);}catch(e){record.failures.push({...info,code:e.code,message:e.shortMessage||e.message,rpcCode:e.error?.code||e.info?.error?.code,rpcMessage:e.error?.message||e.info?.error?.message});throw e;}};
+  try{assert.equal(Number(await p.send('eth_chainId',[])),97);const core=new Contract(a.OptionsCore,require(path.join(root,'artifacts/contracts/core/OptionsCore.sol/OptionsCore.json')).abi,p),raw=await core.getOrder(245),quoteModule=await core.quoteModule();record.order=raw.toObject();record.parties={orderId:245,buyer:String(raw.buyer),seller:String(raw.seller),settlement:a.OptionsSettlement,core:a.OptionsCore,quoteModule,vault:a.VaultManager,token:a.USDT};assert.equal(String(raw.seller).toLowerCase(),'0x556330070784c7c963d0c8b1889e072f7980b036');record.result=await m.exports.readCancellationFunds(p,Number(raw.settledAt),record.parties);}
+  catch(e){record.error={code:e.code,message:e.shortMessage||e.message};}
+  finally{save();p.destroy();}
+ }
+ console.log(JSON.stringify(out.attempts.map(r=>({rpcHost:r.rpcHost,status:r.order?.status?.toString(),settledAt:r.order?.settledAt?.toString(),reads:r.reads.length,error:r.error,failures:r.failures,result:r.result})),(_k,v)=>typeof v==='bigint'?v.toString():v,2));
+})().catch(e=>{save();console.error(e.code||e.message);process.exitCode=1;});

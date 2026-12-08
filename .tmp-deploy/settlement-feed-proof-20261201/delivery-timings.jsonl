@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-01T13:33:25.501456+00:00", "label": "settlement-feed-proof-20261201-build", "seconds": 17.057, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\settlement-feed-proof-20261201\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

@@ -1,0 +1,45 @@
+diff --git a/contracts/feed/FeedProtocol.sol b/contracts/feed/FeedProtocol.sol
+index ac0736b6..82181742 100644
+--- a/contracts/feed/FeedProtocol.sol
++++ b/contracts/feed/FeedProtocol.sol
+@@ -373,9 +373,10 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+     ) external payable override onlyProtocol nonReentrant returns (uint256 requestId) {
+         FeedTierConfig memory tierConfig = tierConfigs[tier];
+         _validateTestTier(feedType, tier, tierConfig);
+-
+         if (feedType == FeedType.Initial) {
+             optionsCore.onFeedRequested(orderId, feedType);
++        } else if (feedType == FeedType.Dynamic) {
++            _requireNoActiveFeedRequest(orderId, feedType);
+         }
+         usdt.safeTransferFrom(msg.sender, address(this), tierConfig.totalFee);
+ 
+@@ -683,7 +684,7 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+ 
+     /**
+      * @notice Records an official off-chain consensus result and updates the NST order atomically.
+-     * @dev Used by the authorized FeedEngine relayer; the original feeder deadline does not apply.
++     * @dev Dynamic requests must still be within their on-chain deadline.
+      */
+     function submitExternalConsensus(
+         uint256 requestId,
+@@ -747,6 +748,9 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+ 
+     function _completeFeed(uint256 requestId, uint256 finalPrice) internal {
+         FeedRequest storage request = feedRequests[requestId];
++        // New dynamic tasks may only start once every previous task is
++        // finalized or past its deadline. A late price must never reopen it.
++        if (request.feedType == FeedType.Dynamic && block.timestamp > request.deadline) revert RequestExpired();
+         request.finalPrice = finalPrice;
+         request.finalized = true;
+ 
+@@ -1052,7 +1056,8 @@ contract FeedProtocol is IFeedProtocol, Initializable, AccessControlUpgradeable,
+      */
+     function _requireNoActiveFeedRequest(uint256 orderId, FeedType feedType) internal view {
+         uint256[] storage requestIds = orderFeedRequests[orderId];
+-        for (uint256 i = 0; i < requestIds.length; i = _nextIndex(i)) {
++        for (uint256 i = requestIds.length; i != 0;) {
++            unchecked { --i; }
+             FeedRequest storage req = feedRequests[requestIds[i]];
+             if (req.feedType == feedType && !req.finalized && block.timestamp <= req.deadline) {
+                 revert ActiveFeedRequestExists();

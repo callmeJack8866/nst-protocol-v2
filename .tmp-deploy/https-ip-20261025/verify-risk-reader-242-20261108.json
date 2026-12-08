@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.031,
+  "script": "verify-risk-reader-242-20261108.sh",
+  "scriptSha256": "cf077c4141d18ed32ce66c1b9e2dde91219a69188c4b6b64e2dc885441ccb32f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-risk-reader-242-20261108.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"orderId\":242,\"block\":141483685,\"buyer\":true,\"riskStatus\":0,\"rateBp\":\"0\",\"deadline\":\"0\",\"latestFeedFee\":\"1000000000000000000\",\"broadcast\":false}\n{\"orderId\":242,\"block\":141483685,\"buyer\":false,\"riskStatus\":4,\"rateBp\":\"24\",\"deadline\":\"0\",\"latestFeedFee\":\"1000000000000000000\",\"broadcast\":false}\n",
+  "stderr": ""
+}

@@ -1,0 +1,118 @@
+{
+  "tag": "alert-status-245-20261111",
+  "oldRelease": "/opt/nst-alerts/releases/20261108-alerts243-v1",
+  "release": "/opt/nst-alerts/releases/20261111-alert-status245-v1",
+  "alerts": [
+    {
+      "file": "src/api.ts",
+      "before": "dacff2b3141d1e8d81538fce09bc52bf992cf18e8b233827fbabfa5f7b7a3a6c",
+      "after": "64a5bda5743c3b42041316bc83e82946e548e01b55640cafb41fe476694ba240"
+    },
+    {
+      "file": "dist/api.js",
+      "before": "255502a33f30a4c029ec168b15be8024791a50632b36a27bdad3d7d23b28c603",
+      "after": "8d652ef6e1a89048e29f4dfb6d4bf1b0aa81c5da6bf9fbee70e11f16337c4ba4"
+    },
+    {
+      "file": "src/domain.ts",
+      "before": "b58aee92f1eba02f3c1e00c197ff1f4f1516f73400d05a7925e9f4e74955e095",
+      "after": "f5330bb8160bc6722f203b4334c8a7a94707b58b5d97999097ee5ec385024bf4"
+    },
+    {
+      "file": "dist/domain.js",
+      "before": "298861bd7d1b6543fa1362f450e86359ed303a8b5603d40850c452d067c3ca64",
+      "after": "14143edd60893781f57eb882162bad95069ba4077ac66142ab546c5b39a91d1d"
+    },
+    {
+      "file": "src/jobs.ts",
+      "before": "440625aa78332c9a30dbe88799e1251f4e9908b887bfa21a506683c4bf87d6ba",
+      "after": "f50f46c5846507e8a6d81c19ebbd21b3dbe66844645cd4d8edcc71fdda2139be"
+    },
+    {
+      "file": "dist/jobs.js",
+      "before": "2df1e004ee274538a3b36750cb17db0761c68c403584c5ece4b26cddea6f5d6a",
+      "after": "d104b4a4fe6e8ea3451d45485e4a242c205b586e6db280765121312b3a3d8b70"
+    },
+    {
+      "file": "test/cancellation-status-245.test.cjs",
+      "before": null,
+      "after": "b2272f53efe74638974ed163566ba0efdc4afa8f00bb4206897ed3f9fd65032b"
+    }
+  ],
+  "frontBefore": [
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/index-DvBmhiJb.js",
+      "sha256": "65a003057e222b135ca2d130f363dc9d3fefbd963e18caa98a538283f2e83d20"
+    },
+    {
+      "file": "assets/index-ZA6gc1w-.css",
+      "sha256": "c880a9758512df0346dc4a02adc5a8f092f800123589c84873fbc433967ba3ad"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "e34d5815439347120e65648c915d913aa71c07e3eb56e38364bf260fe674f00b"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "frontAfter": [
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/index-DmskG0vP.js",
+      "sha256": "0048599abcd8ef0f8c3345007cc7445f9645c6b9ee8dbfb9bd10e2bd78e2c5b0"
+    },
+    {
+      "file": "assets/index-ZA6gc1w-.css",
+      "sha256": "c880a9758512df0346dc4a02adc5a8f092f800123589c84873fbc433967ba3ad"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "38a49393797c2884575f91c7261c7c50631211e0f688bc2210a631571494a0bb"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ]
+}

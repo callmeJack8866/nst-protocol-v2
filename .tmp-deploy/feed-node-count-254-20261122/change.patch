@@ -1,0 +1,304 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index b1484c62..ada6f82f 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -57,6 +57,7 @@ import { CancellationResultCard } from '../components/CancellationResultCard';
+ import { parseCancellationResult, readCancellationServiceFeeWithFallback, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+ import { getFeedEngineOrderProfiles, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
++import { getFeedHistoryNodeStats, selectSettledSingleNodeFeeds, type SettledSingleNodeFeeds } from '../utils/feedHistoryNodes';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+ 
+ type StatusFilter = 'all' | 'inquiry' | 'quote' | 'live' | 'settlement' | 'arbitration' | 'settled' | 'history';
+@@ -3622,6 +3623,7 @@ function HoldingValuationTable({
+   order,
+   feedRecords,
+   fundingLedger,
++  settledSingleNodeFeeds,
+   showAll,
+   onToggle,
+   currentTime,
+@@ -3629,6 +3631,7 @@ function HoldingValuationTable({
+   order: any;
+   feedRecords: HoldingFeedRecord[];
+   fundingLedger?: OrderFundingLedger;
++  settledSingleNodeFeeds?: SettledSingleNodeFeeds;
+   showAll: boolean;
+   onToggle: () => void;
+   currentTime: number;
+@@ -3661,6 +3664,7 @@ function HoldingValuationTable({
+             </div>
+             {visibleRecords.map((record) => {
+               const taskStatus = getHoldingFeedTaskStatus(record, currentTime);
++              const nodeStats = getFeedHistoryNodeStats(record, taskStatus.label === '已回传', Number(order.orderId), settledSingleNodeFeeds);
+               return (
+               <div key={`${record.source}-${record.requestId}`} className="grid grid-cols-[1.2fr_0.9fr_0.85fr_0.95fr_1.1fr_0.9fr_1fr_0.7fr_0.65fr] items-center gap-2 px-4 py-2.5 text-xs sm:text-sm">
+                 <span className="text-muted-foreground">{formatFullDateTime(record.finalizedAt || record.createdAt)}</span>
+@@ -3674,10 +3678,8 @@ function HoldingValuationTable({
+                 <span className="text-right font-medium text-foreground">
+                   {taskStatus.label === '已回传' ? formatFeedPrice(record.finalPrice, order) : '--'}
+                 </span>
+-                <span className="text-right text-primary">
+-                  {record.totalFeeders > 0 ? `${Math.round((record.submittedCount / record.totalFeeders) * 100)}%` : '--'}
+-                </span>
+-                <span className="text-right text-foreground">{record.totalFeeders > 0 ? `${record.submittedCount}/${record.totalFeeders}` : '--'}</span>
++                <span className="text-right text-primary" title={nodeStats.detail}>{nodeStats.rate}</span>
++                <span className="text-right text-foreground" title={nodeStats.detail}>{nodeStats.nodes}</span>
+               </div>
+               );
+             })}
+@@ -3686,7 +3688,7 @@ function HoldingValuationTable({
+       ) : (
+         <div className="px-4 py-5 text-center text-sm text-muted-foreground">暂无喂价记录</div>
+       )}
+-      {visibleRecords.length > 0 ? <p className="border-t border-border/60 px-4 py-2 text-xs leading-5 text-muted-foreground">任务状态依据回传结果、失败原因和请求截止时间；共识率与节点数为协议原始提交统计，0% 或 0/1 不代表任务失败。</p> : null}
++      {visibleRecords.length > 0 ? <p className="border-t border-border/60 px-4 py-2 text-xs leading-5 text-muted-foreground">单节点任务同时核对 FeedEngine 结算与链上回传后显示 1/1；其余沿用协议统计。0% 或 0/1 不代表任务失败，任务状态以实际结果为准。</p> : null}
+     </section>
+   );
+ }
+@@ -3808,6 +3810,7 @@ function HoldingOrderPanels({
+   order,
+   snapshot,
+   feedRecords,
++  settledSingleNodeFeeds,
+   feeRecords,
+   selectedBuyerReason,
+   selectedSellerReason,
+@@ -3829,6 +3832,7 @@ function HoldingOrderPanels({
+   order: any;
+   snapshot: HoldingSnapshot;
+   feedRecords: HoldingFeedRecord[];
++  settledSingleNodeFeeds?: SettledSingleNodeFeeds;
+   feeRecords: HoldingFeeRecord[];
+   selectedBuyerReason: ExerciseReasonOption;
+   selectedSellerReason: ExerciseReasonOption;
+@@ -4067,6 +4071,7 @@ function HoldingOrderPanels({
+         <HoldingValuationTable
+           order={order}
+           feedRecords={feedRecords}
++          settledSingleNodeFeeds={settledSingleNodeFeeds}
+           fundingLedger={(feeRecords as HoldingFeeRecord[] & { ledger?: OrderFundingLedger }).ledger}
+           showAll={showAllFeedRecords}
+           onToggle={() => setShowAllFeedRecords((current) => !current)}
+@@ -4265,6 +4270,7 @@ export function MyOrders() {
+   const [sellerExerciseReasonByOrder, setSellerExerciseReasonByOrder] = useState<Record<number, string>>({});
+   const [feedRecordsByOrder, setFeedRecordsByOrder] = useState<Record<number, HoldingFeedRecord[]>>({});
+   const [feedEngineProfilesByOrder, setFeedEngineProfilesByOrder] = useState<Record<number, FeedEngineOrderProfile>>({});
++  const [settledSingleNodeFeeds, setSettledSingleNodeFeeds] = useState<SettledSingleNodeFeeds>({});
+   const [closingFeedDeadlineSeconds, setClosingFeedDeadlineSeconds] = useState(DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
+   const [initialFeedRules, setInitialFeedRules] = useState<InitialFeedFinancialRules | null>(null);
+   const [marginRecordsByOrder, setMarginRecordsByOrder] = useState<Record<number, HoldingMarginRecord[]>>({});
+@@ -4651,18 +4657,33 @@ export function MyOrders() {
+     .filter(Boolean)
+     .sort((a, b) => a - b)
+     .join(','), [sourceOrders]);
++  const returnedSingleNodeKey = useMemo(() => chainId !== 97 ? '' : Object.entries(feedRecordsByOrder)
++    .flatMap(([orderId, records]) => records.filter(record => record.source === 'normal' && record.finalized
++      && record.totalFeeders === 1 && record.submittedCount === 0 && !record.failureReason && toNumber(record.finalPrice) > 0)
++      .map(record => `${orderId}:${record.requestId}`))
++    .sort().join(','), [chainId, feedRecordsByOrder]);
+ 
+   useEffect(() => {
+     let cancelled = false;
++    let retry: ReturnType<typeof setTimeout> | undefined;
+     if (!isConnected || !sourceOrderIdsKey) {
+       setFeedEngineProfilesByOrder({});
++      setSettledSingleNodeFeeds({});
+       return;
+     }
+ 
+-    const loadFeedEngineProfiles = async () => {
++    const loadFeedEngineProfiles = async (force = false) => {
+       try {
+-        const profiles = await getFeedEngineOrderProfiles();
+-        if (!cancelled) setFeedEngineProfilesByOrder(selectInitialFeedProfilesByOrder(profiles));
++        const profiles = await getFeedEngineOrderProfiles(force);
++        if (!cancelled) {
++          const settled: SettledSingleNodeFeeds = chainId === 97 ? selectSettledSingleNodeFeeds(profiles) : {};
++          setFeedEngineProfilesByOrder(selectInitialFeedProfilesByOrder(profiles));
++          setSettledSingleNodeFeeds(settled);
++          // Chain finalization can arrive before the FeedEngine settlement row.
++          if (!force && returnedSingleNodeKey && returnedSingleNodeKey.split(',').some(key => !settled[key])) {
++            retry = setTimeout(() => { void loadFeedEngineProfiles(true); }, 12_000);
++          }
++        }
+       } catch (err) {
+         console.warn('Failed to load FeedEngine quote currencies:', err);
+       }
+@@ -4671,8 +4692,9 @@ export function MyOrders() {
+     void loadFeedEngineProfiles();
+     return () => {
+       cancelled = true;
++      clearTimeout(retry);
+     };
+-  }, [isConnected, refreshKey, sourceOrderIdsKey]);
++  }, [chainId, isConnected, refreshKey, returnedSingleNodeKey, sourceOrderIdsKey]);
+ 
+   const sellerFinalFeedGraceByOrder = useMemo(() => {
+     const entries = Object.entries(feedRecordsByOrder).flatMap(([orderId, records]) => {
+@@ -7098,6 +7120,7 @@ export function MyOrders() {
+                       order={order}
+                       snapshot={holdingSnapshot}
+                       feedRecords={feedRecordsByOrder[orderId] || []}
++                      settledSingleNodeFeeds={settledSingleNodeFeeds}
+                       feeRecords={feeRecordsByOrder[orderId] || []}
+                       selectedBuyerReason={selectedBuyerReason}
+                       selectedSellerReason={selectedSellerReason}
+diff --git a/frontend/src/services/feedEngineOrders.ts b/frontend/src/services/feedEngineOrders.ts
+index 42110fb5..42a82253 100644
+--- a/frontend/src/services/feedEngineOrders.ts
++++ b/frontend/src/services/feedEngineOrders.ts
+@@ -5,6 +5,9 @@ export type FeedEngineOrderProfile = {
+   feedType: string;
+   quoteCurrency: string;
+   finalPrice?: string | number | null;
++  sourceProtocol?: string | null;
++  requiredFeeders?: number;
++  consensusThreshold?: string;
+   status?: string;
+   expiresAt?: string | null;
+   createdAt?: string;
+@@ -39,12 +42,19 @@ export async function getFeedEngineOrderProfiles(force = false): Promise<FeedEng
+   if (!force && Date.now() - cachedAt < CACHE_TTL_MS) return cachedProfiles;
+ 
+   const profiles: FeedEngineOrderProfile[] = [];
++  const configured = new URL(API_URL, window.location.href);
++  // The same host also serves the FeedEngine API over HTTPS. Avoid mixed
++  // content for the existing HTTP URL when the NST page is opened over HTTPS.
++  if (window.location.protocol === 'https:' && configured.protocol === 'http:' && configured.host === window.location.host) {
++    configured.protocol = 'https:';
++  }
++  const endpoint = configured.href.replace(/\/$/, '');
+   const controller = new AbortController();
+   const timeout = window.setTimeout(() => controller.abort(), 8_000);
+ 
+   try {
+     for (let offset = 0; offset < 1_000; offset += 200) {
+-      const response = await fetch(`${API_URL}/api/nst/orders?limit=200&offset=${offset}`, {
++      const response = await fetch(`${endpoint}/api/nst/orders?limit=200&offset=${offset}`, {
+         headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
+         signal: controller.signal,
+       });
+diff --git a/test/feed-history-status.test.cjs b/test/feed-history-status.test.cjs
+index 4f073655..8fa61330 100644
+--- a/test/feed-history-status.test.cjs
++++ b/test/feed-history-status.test.cjs
+@@ -1,14 +1,39 @@
+ const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
+ const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{formatUnits,parseEther}=req('ethers');
+ const root=process.env.FEED_HISTORY_TEST_ROOT||'.',file=path.join(root,'frontend/src/pages/MyOrders.tsx'),source=fs.readFileSync(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
++const helper={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'frontend/src/utils/feedHistoryNodes.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(req,helper,helper.exports);
++const {getFeedHistoryNodeStats,selectSettledSingleNodeFeeds}=helper.exports;
+ function compile(){const names=['toNumber','normalizeFeedRecord','normalizeVolumeFeedRecord','getVolumeRejectReasonText','getFeedStatusText','getHoldingFeedTaskStatus','HoldingValuationTable'];
+  const code=names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);return n.getText(ast);}).join('\n');
+- const vars={React,formatUnits,mergeTradeInitialFeed:(_order,records)=>records,formatFullDateTime:v=>String(v),getFeedTypeText:r=>r.isTradeInitial?'初始喂价（成交）':'动态喂价',getFeedPurposeText:()=> '风险计算',getFeedRequesterText:()=> '钱包',formatFeedPrice:v=>formatUnits(v,18)+' CNY',ActionButton:({children,onClick})=>React.createElement('button',{onClick},children)};
++ const vars={React,formatUnits,getFeedHistoryNodeStats,mergeTradeInitialFeed:(_order,records)=>records,formatFullDateTime:v=>String(v),getFeedTypeText:r=>r.isTradeInitial?'初始喂价（成交）':'动态喂价',getFeedPurposeText:()=> '风险计算',getFeedRequesterText:()=> '钱包',formatFeedPrice:v=>formatUnits(v,18)+' CNY',ActionButton:({children,onClick})=>React.createElement('button',{onClick},children)};
+  const js=ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;return new Function(...Object.keys(vars),js+';return {normalizeFeedRecord,normalizeVolumeFeedRecord,getHoldingFeedTaskStatus,HoldingValuationTable};')(...Object.values(vars));}
+ let ui;try{ui=compile();}catch(e){if(!process.env.FEED_HISTORY_TEST_ROOT)throw e;}
+ const now=2000,base={source:'normal',requestId:1843,feedType:1,tier:3,deadline:1900,createdAt:1800,totalFeeders:1,submittedCount:0,finalPrice:0n,finalized:false};
+ function view(records,showAll=true,time=now){assert.ok(ui,'task status implementation exists');return ui.HoldingValuationTable({order:{orderId:242},feedRecords:records,showAll,currentTime:time,onToggle:()=>{}});}
+ function row(tree,key){let found;function walk(node){if(!React.isValidElement(node))return;if(node.key===key)found=node;React.Children.forEach(node.props.children,walk);}walk(tree);assert.ok(found,key);return renderToStaticMarkup(found).replace(/<!--.*?-->/g,'');}
++const feed1861={...base,requestId:1861,feedType:0,finalized:true,finalPrice:parseEther('31'),isTradeInitial:true};
++const profile1861={externalOrderId:'254',externalRequestId:'1861',sourceProtocol:'NST',feedType:'INITIAL',status:'SETTLED',requiredFeeders:1,consensusThreshold:'1/1',finalPrice:31};
++test('order #254 verified Feed #1861 shows 1/1 and 100% without changing the protocol count',()=>{
++ const profiles=selectSettledSingleNodeFeeds([profile1861]),records=[Object.freeze({...feed1861}),{...base,requestId:1862,deadline:3000}];
++ const tree=ui.HoldingValuationTable({order:{orderId:254},feedRecords:records,showAll:true,currentTime:now,onToggle:()=>{},settledSingleNodeFeeds:profiles});
++ const initial=row(tree,'normal-1861'),dynamic=row(tree,'normal-1862');
++ assert.match(initial,/>1\/1</);assert.match(initial,/>100%</);assert.match(initial,/31(?:\.0)? CNY/);assert.match(initial,/已回传/);assert.match(initial,/不计作 NST 协议原生提交/);
++ assert.match(dynamic,/>0\/1</);assert.match(dynamic,/>0%</);assert.match(dynamic,/进行中/);assert.equal(records[0].submittedCount,0);
++});
++test('wrong order/request/type/price, unsettled and conflicting results cannot upgrade counts',()=>{
++ for(const override of [{externalOrderId:'253'},{externalRequestId:'1862'},{feedType:'DYNAMIC'},{status:'CONSENSUS'},{sourceProtocol:'OTHER'},{finalPrice:32},{requiredFeeders:5},{consensusThreshold:'2/3'},{finalPrice:null}]) {
++  assert.equal(getFeedHistoryNodeStats(feed1861,true,254,selectSettledSingleNodeFeeds([{...profile1861,...override}])).nodes,'0/1');
++ }
++ const conflict=selectSettledSingleNodeFeeds([profile1861,{...profile1861,finalPrice:32}]);assert.equal(getFeedHistoryNodeStats(feed1861,true,254,conflict).nodes,'0/1');
++});
++test('same-price relay check uses the official eight-decimal encoding',()=>{const price=31.123456789,raw=parseEther(price.toFixed(8));assert.equal(getFeedHistoryNodeStats({...feed1861,finalPrice:raw},true,254,selectSettledSingleNodeFeeds([{...profile1861,finalPrice:price}])).nodes,'1/1');});
++test('incomplete or failed task, volume feed, core-only history and multi-node rows preserve native stats',()=>{
++ const profiles=selectSettledSingleNodeFeeds([profile1861]);assert.equal(getFeedHistoryNodeStats(feed1861,false,254,profiles).nodes,'0/1');
++ assert.equal(getFeedHistoryNodeStats({...feed1861,source:'volume'},true,254,profiles).nodes,'0/1');
++ assert.equal(getFeedHistoryNodeStats({...feed1861,source:'core',requestId:-1,totalFeeders:0},true,254,profiles).nodes,'--');
++ assert.deepEqual(getFeedHistoryNodeStats({...feed1861,totalFeeders:5,submittedCount:3},true,254,profiles),{nodes:'3/5',rate:'60%',detail:undefined});
++ assert.deepEqual(getFeedHistoryNodeStats({...feed1861,submittedCount:1},true,254,profiles),{nodes:'1/1',rate:'100%',detail:undefined});
++});
+ test('feed history has task ID and task status columns',()=>{assert.ok(ui);const html=renderToStaticMarkup(view([base]));assert.match(html,/Feed 任务编号/);assert.match(html,/任务状态/);assert.match(html,/Feed #1843/);assert.match(html,/min-w-\[960px\]/);assert.match(html,/overflow-x-auto/);});
+ test('unreturned request becomes expired only after its real deadline',()=>{assert.ok(ui);assert.equal(ui.getHoldingFeedTaskStatus(base,1900).label,'进行中');assert.equal(ui.getHoldingFeedTaskStatus(base,1901).label,'已超时');assert.equal(ui.getHoldingFeedTaskStatus({...base,deadline:0},99999).label,'进行中');});
+ test('returned 7.5 CNY stays successful with raw 0 percent and 0/1 nodes, even after the deadline',()=>{const record={...base,requestId:1844,finalized:true,finalPrice:parseEther('7.5')},html=row(view([record]),'normal-1844');assert.match(html,/已回传/);assert.match(html,/7.5 CNY/);assert.match(html,/0%/);assert.match(html,/0\/1/);assert.doesNotMatch(html,/100%|已失败|已超时/);});
+@@ -19,3 +44,11 @@ test('latest and completed initial records remain visible by default, without fa
+ test('show-more retains both expired and returned rows and explains raw protocol counters',()=>{const records=Object.freeze([Object.freeze({...base}),Object.freeze({...base,requestId:1844,createdAt:1900,finalized:true,finalPrice:parseEther('7.5')})]);const tree=view(records),expired=row(tree,'normal-1843'),returned=row(tree,'normal-1844');assert.match(expired,/已超时/);assert.doesNotMatch(expired,/已回传/);assert.match(returned,/已回传/);assert.doesNotMatch(returned,/已超时/);assert.match(renderToStaticMarkup(tree),/0% 或 0\/1 不代表任务失败/);assert.deepEqual(records.map(r=>r.requestId),[1843,1844]);});
+ test('verified #242 chain samples pass through real normalization to the correct task result',()=>{assert.ok(ui);const proof=JSON.parse(fs.readFileSync('.tmp-deploy/feed-history-status-242-20261108/live-feed-history.json','utf8'));assert.equal(proof.chainId,97);assert.equal(proof.broadcast,false);const records=proof.records.map(raw=>ui.normalizeFeedRecord({...raw,finalPrice:BigInt(raw.finalPrice)}));for(const raw of proof.records)assert.equal(Number(raw.orderId),242);assert.equal(ui.getHoldingFeedTaskStatus(records.find(r=>r.requestId===1843),proof.timestamp).label,'已超时');assert.equal(ui.getHoldingFeedTaskStatus(records.find(r=>r.requestId===1844),proof.timestamp).label,'已回传');const html=row(view(records,true,proof.timestamp),'normal-1844');assert.match(html,/7.5 CNY/);});
+ test('holding panel passes current chain-adjusted clock and empty history has no fabricated row',()=>{assert.ok(ui);assert.match(source,/<HoldingValuationTable[\s\S]*?currentTime=\{currentTime\}/);const html=renderToStaticMarkup(view([]));assert.match(html,/暂无喂价记录/);assert.doesNotMatch(html,/Feed #|已回传|已超时/);});
++test('HTTPS page reads already-used profile endpoint over same-host HTTPS without an extra request',async()=>{
++ const file=path.join(root,'frontend/src/services/feedEngineOrders.ts'),mod={exports:{}},seen=[];
++ const body=fs.readFileSync(file,'utf8').replaceAll('import.meta.env','env');
++ const out=ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
++ new Function('module','exports','env','window','fetch',out)(mod,mod.exports,{VITE_FEED_ENGINE_API_URL:'http://app.example.test'},
++  {location:new URL('https://app.example.test/nst/orders'),setTimeout,clearTimeout},async url=>{seen.push(url);return{ok:true,json:async()=>({orders:[profile1861],pagination:{hasMore:false}})};});
++ const profiles=await mod.exports.getFeedEngineOrderProfiles();assert.equal(profiles.length,1);assert.deepEqual(seen,['https://app.example.test/api/nst/orders?limit=200&offset=0']);assert.equal(selectSettledSingleNodeFeeds(profiles)['254:1861'].price,parseEther('31'));
++});
+diff --git a/test/dynamic-feed-enhancements.test.cjs b/test/dynamic-feed-enhancements.test.cjs
+index 4aec3bd1..a3886e0e 100644
+--- a/test/dynamic-feed-enhancements.test.cjs
++++ b/test/dynamic-feed-enhancements.test.cjs
+@@ -25,7 +25,7 @@ test('returned price before seller confirmation is added; not confused with late
+ test('existing real initial request is marked, not duplicated; actual counts retained',()=>{const initial={source:'normal',requestId:9,feedType:0,createdAt:155,finalPrice:680n,finalized:true,totalFeeders:5,submittedCount:3};const rows=history.mergeTradeInitialFeed(order,[initial],ledger([event('InitialFeedRequired',150),event('InitialFeedPriceReady',170,680)]));assert.equal(rows.length,1);assert.equal(rows[0].totalFeeders,5);assert.equal(rows[0].submittedCount,3);assert.equal(rows[0].isTradeInitial,true);assert.equal(initial.isTradeInitial,undefined);});
+ test('previous refused/requoted cycle, even at same price, is excluded',()=>{const rows=history.mergeTradeInitialFeed(order,[],ledger([event('InitialFeedRequired',80),event('InitialFeedPriceReady',100,680),event('InitialFeedRequired',150)]));assert.equal(rows.length,0);});
+ test('wrong order, wrong price, missing or unreturned evidence never creates initial history',()=>{for(const data of [undefined,{orderId:999,events:[event('InitialFeedPriceReady',170,680)]},ledger([event('InitialFeedPriceReady',170,650)]),ledger([event('InitialFeedPriceReady',220,680)])])assert.equal(history.mergeTradeInitialFeed(order,[],data).length,0);});
+-test('latest dynamic plus trade initial are both visible by default; unknown nodes not invented',()=>{const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8');assert.ok(page.includes('index === 0 || record === tradeInitial'));assert.ok(page.includes('喂价记录（最新及成交初始）'));assert.ok(page.includes('fundingLedger={(feeRecords'));assert.ok(page.includes("record.totalFeeders > 0 ? `${record.submittedCount}/${record.totalFeeders}` : '--'"));});
++test('latest dynamic plus trade initial are both visible by default; unknown nodes not invented',()=>{const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8');assert.ok(page.includes('index === 0 || record === tradeInitial'));assert.ok(page.includes('喂价记录（最新及成交初始）'));assert.ok(page.includes('fundingLedger={(feeRecords'));assert.ok(page.includes('getFeedHistoryNodeStats(record, taskStatus.label'));const {getFeedHistoryNodeStats}=load('frontend/src/utils/feedHistoryNodes.ts');assert.equal(getFeedHistoryNodeStats({source:'core',requestId:-1,totalFeeders:0,submittedCount:0,feedType:0,finalPrice:680n},true,216).nodes,'--');});
+ test('choices display chain fees and disable unavailable configuration',()=>{const html=render('DynamicFeedChoices',{choices:[{tier:3,totalFeeders:1,effectiveFeeds:1,amount:ethers.parseEther('1'),available:true,testOnly:true},{tier:0,totalFeeders:5,effectiveFeeds:3,available:false,error:'读取失败'}],selected:3,decimals:18,disabled:false,onSelect:()=>{}});assert.ok(html.includes('1.0 USDT')&&html.includes('读取失败'));assert.ok(html.includes('disabled=""'));});
+ test('backend creates dynamic tasks from on-chain tier and leaves non-dynamic defaults/idempotency intact',async()=>{
+  const helperFile=base+'backend-stage/src/services/nst-dynamic-tier.ts';const mockContract=function(address){return address==='feed'?{feedRequests:async()=>({orderId:216,feedType:1,tier:3,totalFeeders:1}),tierConfigs:async()=>({totalFeeders:1,effectiveFeeds:1,totalFee:ethers.parseEther('1'),feederReward:ethers.parseEther('0.9')}),usdt:async()=>'token'}:{decimals:async()=>18};};
+diff --git a/frontend/src/utils/feedHistoryNodes.ts b/frontend/src/utils/feedHistoryNodes.ts
+new file mode 100644
+index 00000000..160aa0b5
+--- /dev/null
++++ b/frontend/src/utils/feedHistoryNodes.ts
+@@ -0,0 +1,47 @@
++import { parseUnits } from 'ethers';
++import type { FeedEngineOrderProfile } from '../services/feedEngineOrders';
++
++type SettledSingleNodeProfile = { feedType: string; price: bigint };
++export type SettledSingleNodeFeeds = Record<string, SettledSingleNodeProfile>;
++
++export function selectSettledSingleNodeFeeds(profiles: FeedEngineOrderProfile[]): SettledSingleNodeFeeds {
++  const candidates = new Map<string, SettledSingleNodeProfile | null>();
++  for (const profile of profiles) {
++    const orderId = Number(profile.externalOrderId);
++    const requestId = Number(profile.externalRequestId);
++    if (profile.sourceProtocol !== 'NST' || !Number.isSafeInteger(orderId) || orderId <= 0
++      || !Number.isSafeInteger(requestId) || requestId <= 0) continue;
++    const key = `${orderId}:${requestId}`;
++    let candidate: SettledSingleNodeProfile | null = null;
++    if (profile.status === 'SETTLED' && profile.requiredFeeders === 1 && profile.consensusThreshold === '1/1') {
++      try {
++        // Match the official NST relay encoding (eight price decimals).
++        const price = parseUnits(Number(profile.finalPrice).toFixed(8), 18);
++        if (price > 0n) candidate = { feedType: profile.feedType, price };
++      } catch { /* leave unverifiable prices empty */ }
++    }
++    const previous = candidates.get(key);
++    if (previous === undefined) candidates.set(key, candidate);
++    else if (!previous || !candidate || previous.price !== candidate.price || previous.feedType !== candidate.feedType) candidates.set(key, null);
++  }
++  return Object.fromEntries([...candidates].filter((entry): entry is [string, SettledSingleNodeProfile] => entry[1] !== null));
++}
++
++export function getFeedHistoryNodeStats(
++  record: { source: string; requestId: number; totalFeeders: number; submittedCount: number; feedType: number; finalPrice: unknown },
++  returned: boolean, orderId: number, profiles?: SettledSingleNodeFeeds,
++) {
++  let count = record.submittedCount;
++  const profile = profiles?.[`${orderId}:${record.requestId}`];
++  const kind = ['INITIAL', 'DYNAMIC', 'SETTLEMENT'][record.feedType];
++  let fromFeedEngine = false;
++  if (record.source === 'normal' && returned && count === 0 && record.totalFeeders === 1 && profile && kind && profile.feedType === kind) {
++    try { fromFeedEngine = BigInt(String(record.finalPrice)) === profile.price; } catch { /* preserve native count */ }
++    if (fromFeedEngine) count = 1;
++  }
++  return {
++    nodes: record.totalFeeders > 0 ? `${count}/${record.totalFeeders}` : '--',
++    rate: record.totalFeeders > 0 ? `${Math.round((count / record.totalFeeders) * 100)}%` : '--',
++    detail: fromFeedEngine ? 'FeedEngine 单节点已达成共识，并已回传同一价格；不计作 NST 协议原生提交。' : undefined,
++  };
++}

@@ -2285,8 +2285,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\readers\\MarginRiskReader.sol": {
-      "lastModificationDate": 1784104044109,
-      "contentHash": "816a3a1db6ca6f9821dace78eef9434c",
+      "lastModificationDate": 1794118064181,
+      "contentHash": "2c4ff474155d5b660b6f748587f8255e",
       "sourceName": "contracts/readers/MarginRiskReader.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -2331,8 +2331,8 @@
       ]
     },
     "F:\\Unstandardized_Products\\NST\\contracts\\feed\\FeedProtocol.sol": {
-      "lastModificationDate": 1792304983967,
-      "contentHash": "f49d1c5778ebba80f6cd957121042728",
+      "lastModificationDate": 1795341144183,
+      "contentHash": "48644b3972a30a778337729661121420",
       "sourceName": "contracts/feed/FeedProtocol.sol",
       "solcConfig": {
         "version": "0.8.20",
@@ -3262,6 +3262,50 @@
       ],
       "artifacts": [
         "InitialTradeCancellation"
+      ]
+    },
+    "F:\\Unstandardized_Products\\NST\\contracts\\test\\RiskReaderCompatibilityMock.sol": {
+      "lastModificationDate": 1794118126059,
+      "contentHash": "5dc2d84e4e58a6bc061df5ac26843f36",
+      "sourceName": "contracts/test/RiskReaderCompatibilityMock.sol",
+      "solcConfig": {
+        "version": "0.8.20",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 1
+          },
+          "viaIR": true,
+          "metadata": {
+            "bytecodeHash": "none"
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata",
+                "storageLayout"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [
+        "../libraries/NSTTypes.sol"
+      ],
+      "versionPragmas": [
+        "^0.8.20"
+      ],
+      "artifacts": [
+        "RiskReaderCoreMock",
+        "RiskReaderFeedMock"
       ]
     }
   }

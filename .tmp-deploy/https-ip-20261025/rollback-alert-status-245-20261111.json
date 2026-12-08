@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.031,
+  "script": "rollback-alert-status-245-20261111.sh",
+  "scriptSha256": "46d673060c39f59c7c89fed2afb35af9ed3cbeb18ffbae25665f782015437aee",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-alert-status-245-20261111.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "ROLLBACK_ARTIFACTS_AND_DB_BACKUP_VERIFIED\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nALERT_STATUS_245_ROLLBACK_READY no-mutation\n",
+  "stderr": ""
+}

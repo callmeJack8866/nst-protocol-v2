@@ -1,0 +1,72 @@
+import { formatUnits } from 'ethers';
+export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
+export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string };
+export type QuoteCancellation = {quoteId:number;wallet:string};
+export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+const validWallet=(s:string)=>/^0x[0-9a-f]{40}$/i.test(s)&&!/^0x0{40}$/i.test(s);
+const sellerMarginActive=(s:Snapshot)=>s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
+export function sellerInitialMarginRequirement(order:any){
+  const notional=BigInt(order.notionalUSDT),initial=BigInt(order.initialMargin),current=BigInt(order.currentMargin);
+  let strike=BigInt(order.strikePrice),price=BigInt(order.lastFeedPrice),pnl=0n;
+  if(strike>0n&&price>0n&&notional>0n){
+    if(order.dividendAdjustment&&BigInt(order.dividendAmount||0)>0n){const dividend=BigInt(order.dividendAmount);strike=dividend<strike?strike-dividend:0n;}
+    if(strike>0n){const difference=BigInt(order.direction)===0n?strike-price:price-strike;pnl=difference>=0n?difference*notional/strike:-((-difference)*notional/strike);}
+  }
+  const net=current+pnl,restore=initial>net?initial-net:0n,minimum=(notional*BigInt(order.sellerAdditionalMarginRate||0)+9999n)/10000n;
+  return [restore,minimum,1n].reduce((a,b)=>a>b?a:b).toString();
+}
+export function marginAction(s:Snapshot,recipientIsSeller:boolean){
+  const seconds=s.marginWindowSeconds||0;
+  const window=seconds>0&&seconds%3600===0?`${seconds/3600}小时`:seconds>0&&seconds%60===0?`${seconds/60}分钟`:'';
+  const request=recipientIsSeller?'请':'卖方需';
+  return `${request}${window?`自本次追保触发起${window}内`:'在链上截止时间前'}补足保证金，否则将触发平仓。以以下链上截止时间为准，不从收到提醒时重新计时。本次最低补足（恢复初始风险保证金率）${amount(s.requiredMargin,s.decimals)}，订单单次最低追加 ${s.minimumMargin==='0'?'大于 0 USDT':amount(s.minimumMargin,s.decimals)}，不设剩余差额例外。补款不重置期限，解除以链上动态喂价确认结果为准。${recipientIsSeller?'':'买方当前无需补款，请关注卖方处理结果。'}`;
+}
+// Recheck before dispatch: a delayed price notification must neither omit an
+// active margin call nor keep an old top-up demand after that call is resolved.
+export function currentNotificationPayload(kind:string,payload:Payload,s:Snapshot,wallet:string):Payload{
+  if(kind!=='feed'&&kind!=='margin')return payload;
+  const isSeller=wallet.toLowerCase()===s.seller.toLowerCase();
+  if(sellerMarginActive(s))return{...payload,action:marginAction(s,isSeller),responsible:'卖方',deadline:s.marginDeadline};
+  if(kind==='feed')return{...payload,action:isSeller?'查看最新价格及订单风险状态':'查看最新价格和是否需要处理',responsible:'买卖双方',deadline:null};
+  return payload;
+}
+export function reminderTime(start: number, deadline: number) { return deadline - Math.min(600, Math.floor((deadline-start)/2)); }
+export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
+  const rows: Intent[]=[];
+  const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
+  const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;
+  if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}
+  if(s.status===2&&BigInt(s.strike)>0n){
+    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认',`${s.initialDeadline?'请于订单显示的截止时间前确认或拒绝':'请确认或拒绝初始价格（链上未设置确认期限）'}，确认前合约尚未生效。`,'卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`,subject:`【NST 待办】#${s.orderId} ${s.name}（${s.code}）：请确认初始价格`});
+    add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+  }
+  const marginActive=sellerMarginActive(s);
+  if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',marginAction(s,true),'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
+  if(s.status===5){
+    add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,s.exerciseRequested?'买方行权申请已提交':'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
+  }
+  const changedFeed=s.feedVerified===true;
+  if(changedFeed&&!initial){
+    if(!marginActive)add('feed',s.seller,s.feedCycle,false,s.status===5||s.status===6?'行权喂价已更新至 NST':'动态喂价已更新至 NST','查看最新价格及订单风险状态','买卖双方',null,{price,feedCycle:s.feedCycle});
+    add('feed',s.buyer,s.feedCycle,false,s.status===5||s.status===6?'行权喂价已更新至 NST':'动态喂价已更新至 NST',marginActive?marginAction(s,false):'查看最新价格和是否需要处理',marginActive?'卖方':'买卖双方',marginActive?s.marginDeadline:null,{price,feedCycle:s.feedCycle});
+  }
+  if(previous&&previous.marginDeadline>0&&!s.marginDeadline&&s.status===4&&!initial){for(const wallet of[s.buyer,s.seller])add('margin_resolved',wallet,eventCycle,false,'追保已解除','保证金风险已由链上状态确认恢复；查看订单','买卖双方',null,{price});}
+  if(!initial&&previous?.status!==s.status&&[4,8,9,10].includes(s.status)){
+    const title=({4:'合约已生效',8:'订单已结算',9:'订单已强平',10:'订单已取消'} as Record<number,string>)[s.status];
+    const timeout=s.status===10&&s.cancellationReason;
+    const action=timeout?`#${s.orderId} 因${timeout==='initial_confirmation_timeout'?'卖方未在期限内确认初始价格':'初始喂价未在期限内回传'}，订单已取消。请打开订单查看退款记录。`:'查看实际处理结果及资金记录';
+    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,action,'买卖双方',null,{funds:s.outcomes||'实际资金情况待核验',...(timeout?{subject:`【NST 通知】#${s.orderId} ${s.name}（${s.code}）：订单已取消`}:{})});
+  }
+  return rows;
+}
+export function taskStillValid(kind:string,payload:Payload,s:Snapshot,cycle:string){
+  if(kind==='test')return true;
+  if(kind==='initial_confirm'||kind==='initial_wait')return s.status===2&&s.initialCycle===cycle;
+  if(kind==='margin')return s.status===4&&s.marginSide!==2&&s.marginDeadline===payload.expectedDeadline;
+  if(kind==='exercise')return s.status===5;
+  if(kind==='quote_result')return ((s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]).some(q=>`quote:${q.quoteId}`===cycle);
+  if(kind==='feed')return s.feedCycle===payload.feedCycle&&![8,9,10].includes(s.status);
+  return s.status===payload.status;
+}
+export function renderMessage(payload:Payload,phase:string){return `${payload.subject||`订单 #${payload.orderId} · ${payload.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${payload.title}${payload.price?`\n标的价格：${payload.price}`:''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline?new Date(payload.deadline*1000).toISOString()+'（UTC）':payload.status===10?'已取消，无待处理期限':'链上未设置该步骤截止时间'}${payload.funds?`\n资金情况：${payload.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;}

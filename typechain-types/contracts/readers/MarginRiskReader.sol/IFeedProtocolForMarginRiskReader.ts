@@ -21,56 +21,63 @@ import type {
   TypedContractMethod,
 } from "../../../common";
 
-export type FeedRequestStruct = {
-  requestId: BigNumberish;
-  orderId: BigNumberish;
-  feedType: BigNumberish;
-  tier: BigNumberish;
-  deadline: BigNumberish;
-  createdAt: BigNumberish;
-  totalFeeders: BigNumberish;
-  submittedCount: BigNumberish;
-  finalPrice: BigNumberish;
-  finalized: boolean;
-  requester: AddressLike;
-};
+export declare namespace IFeedProtocolForMarginRiskReader {
+  export type ReaderFeedRequestStruct = {
+    requestId: BigNumberish;
+    orderId: BigNumberish;
+    feedType: BigNumberish;
+    tier: BigNumberish;
+    deadline: BigNumberish;
+    createdAt: BigNumberish;
+    totalFeeders: BigNumberish;
+    submittedCount: BigNumberish;
+    finalPrice: BigNumberish;
+    finalized: boolean;
+    requester: AddressLike;
+  };
 
-export type FeedRequestStructOutput = [
-  requestId: bigint,
-  orderId: bigint,
-  feedType: bigint,
-  tier: bigint,
-  deadline: bigint,
-  createdAt: bigint,
-  totalFeeders: bigint,
-  submittedCount: bigint,
-  finalPrice: bigint,
-  finalized: boolean,
-  requester: string
-] & {
-  requestId: bigint;
-  orderId: bigint;
-  feedType: bigint;
-  tier: bigint;
-  deadline: bigint;
-  createdAt: bigint;
-  totalFeeders: bigint;
-  submittedCount: bigint;
-  finalPrice: bigint;
-  finalized: boolean;
-  requester: string;
-};
+  export type ReaderFeedRequestStructOutput = [
+    requestId: bigint,
+    orderId: bigint,
+    feedType: bigint,
+    tier: bigint,
+    deadline: bigint,
+    createdAt: bigint,
+    totalFeeders: bigint,
+    submittedCount: bigint,
+    finalPrice: bigint,
+    finalized: boolean,
+    requester: string
+  ] & {
+    requestId: bigint;
+    orderId: bigint;
+    feedType: bigint;
+    tier: bigint;
+    deadline: bigint;
+    createdAt: bigint;
+    totalFeeders: bigint;
+    submittedCount: bigint;
+    finalPrice: bigint;
+    finalized: boolean;
+    requester: string;
+  };
+}
 
 export interface IFeedProtocolForMarginRiskReaderInterface extends Interface {
   getFunction(
     nameOrSignature:
       | "feedRequestFailureReason"
+      | "getFeedFee"
       | "getFeedRequest"
       | "getOrderFeedRequests"
   ): FunctionFragment;
 
   encodeFunctionData(
     functionFragment: "feedRequestFailureReason",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getFeedFee",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -86,6 +93,7 @@ export interface IFeedProtocolForMarginRiskReaderInterface extends Interface {
     functionFragment: "feedRequestFailureReason",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "getFeedFee", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "getFeedRequest",
     data: BytesLike
@@ -145,9 +153,11 @@ export interface IFeedProtocolForMarginRiskReader extends BaseContract {
     "view"
   >;
 
+  getFeedFee: TypedContractMethod<[tier: BigNumberish], [bigint], "view">;
+
   getFeedRequest: TypedContractMethod<
     [requestId: BigNumberish],
-    [FeedRequestStructOutput],
+    [IFeedProtocolForMarginRiskReader.ReaderFeedRequestStructOutput],
     "view"
   >;
 
@@ -165,10 +175,13 @@ export interface IFeedProtocolForMarginRiskReader extends BaseContract {
     nameOrSignature: "feedRequestFailureReason"
   ): TypedContractMethod<[requestId: BigNumberish], [string], "view">;
   getFunction(
+    nameOrSignature: "getFeedFee"
+  ): TypedContractMethod<[tier: BigNumberish], [bigint], "view">;
+  getFunction(
     nameOrSignature: "getFeedRequest"
   ): TypedContractMethod<
     [requestId: BigNumberish],
-    [FeedRequestStructOutput],
+    [IFeedProtocolForMarginRiskReader.ReaderFeedRequestStructOutput],
     "view"
   >;
   getFunction(

@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-11T14:03:50.775019+00:00", "label": "cancellation-245-20261111-frontend-build", "seconds": 14.701, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\cancellation-245-20261111\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

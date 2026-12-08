@@ -1,0 +1,375 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index dedf47f3..e80661cc 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -4,6 +4,7 @@ import { getMarginCountdown } from '../utils/marginCountdown';
+ import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { createRpcHoldingRiskReader } from '../utils/holdingRiskReader';
++import { dynamicFeedCompletion, matchesPendingDynamicFeed, type PendingDynamicFeed } from '../utils/dynamicRiskSync';
+ import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+@@ -4206,7 +4207,7 @@ export function MyOrders() {
+   const [selectedHoldingOrderId, setSelectedHoldingOrderId] = useState<number | null>(null);
+   const [holdingListCompact, setHoldingListCompact] = useState(false);
+   const [refreshKey, setRefreshKey] = useState(0);
+-  const [pendingDynamicFeeds, setPendingDynamicFeeds] = useState<Record<number, { startedAt: number; volumeBased: boolean }>>({});
++  const [pendingDynamicFeeds, setPendingDynamicFeeds] = useState<Record<number, PendingDynamicFeed>>({});
+ 
+   useEffect(() => { setPendingDynamicFeeds({}); }, [account, chainId]);
+   const [manualRefreshing, setManualRefreshing] = useState(false);
+@@ -4960,29 +4961,36 @@ export function MyOrders() {
+     };
+   }, [activeHoldingOrderIdsKey, chainId, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, readProvider, refreshKey]);
+ 
+-  const retryOrderRisk = async (orderId: number) => {
++  const retryOrderRisk = useCallback(async (orderId: number, options: { automatic?: boolean; expectedPrice?: bigint; minimumBlock?: number } = {}) => {
+     const session = activeOrdersAccountRef.current, key = `${session}:${orderId}`;
+-    if (!isConnected || !chainId || riskRetryInFlight.current.has(key)) return;
++    if (!isConnected || !chainId || riskRetryInFlight.current.has(key)) return false;
+     riskRetryInFlight.current.add(key);
+     const version = (riskRetryVersions.current[orderId] || 0) + 1;
+     riskRetryVersions.current[orderId] = version;
+     setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: true }));
+     try {
+-      const { freshOrder, read } = await holdingRiskReader.read(orderId, confirmedMarginBlock.current, true);
+-      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
++      const { freshOrder, read } = await holdingRiskReader.read(orderId, Math.max(confirmedMarginBlock.current, options.minimumBlock || 0), true);
++      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return false;
++      if (options.expectedPrice !== undefined && BigInt(freshOrder.lastFeedPrice || 0) !== options.expectedPrice) {
++        throw Object.assign(new Error('喂价已回传，正在等待 NST 最新价格与风险快照同步。'), { code: 'DYNAMIC_FEED_NOT_SYNCED' });
++      }
+       const update = (previous: any[]) => previous.map(order => Number(order.orderId) === orderId ? mergeAuthoritativeOrderSnapshot(order, freshOrder) : order);
+       setBuyerOrders(update); setSellerOrders(update);
+       setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: read }));
+-      showToast('success', `订单 #${orderId} 风险状态已重读`);
++      if (!options.automatic) showToast('success', `订单 #${orderId} 风险状态已重读`);
++      return true;
+     } catch (error: any) {
+-      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return;
+-      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: { error: `风险重读失败（${error?.code || 'READ_FAILED'}），请重试；不影响卖方按链上持仓状态核验追加。` } }));
+-      showToast('error', '风险重读未成功，请稍后重试；资金流水状态不作为保证金风险依据。');
++      if (activeOrdersAccountRef.current !== session || riskRetryVersions.current[orderId] !== version) return false;
++      setRiskSnapshotsByOrder(previous => ({ ...previous, [orderId]: { error: options.automatic
++        ? `风险自动同步暂未完成（${error?.code || 'READ_FAILED'}），系统将继续重试；不影响卖方按链上持仓状态核验追加。`
++        : `风险重读失败（${error?.code || 'READ_FAILED'}），请重试；不影响卖方按链上持仓状态核验追加。` } }));
++      if (!options.automatic) showToast('error', '风险重读未成功，请稍后重试；资金流水状态不作为保证金风险依据。');
++      return false;
+     } finally {
+       riskRetryInFlight.current.delete(key);
+       if (activeOrdersAccountRef.current === session && riskRetryVersions.current[orderId] === version) setRiskRefreshingByOrder(previous => ({ ...previous, [orderId]: false }));
+     }
+-  };
++  }, [chainId, holdingRiskReader, isConnected, showToast]);
+ 
+   useEffect(() => {
+     let cancelled = false;
+@@ -5038,7 +5046,7 @@ export function MyOrders() {
+ 
+   useEffect(() => {
+     const pending = Object.entries(pendingDynamicFeeds);
+-    if (!isConnected || pending.length === 0) return;
++    if (!isConnected || !chainId || pending.length === 0) return;
+     let cancelled = false;
+     let inFlight = false;
+ 
+@@ -5053,27 +5061,35 @@ export function MyOrders() {
+             finished.push(orderId);
+             continue;
+           }
+-          if (pendingFeed.volumeBased) {
+-            const requestIds = await getOrderVolumeRequests(orderId);
+-            for (const requestId of requestIds.slice(-3).reverse()) {
+-              const request = await getVolumeRequest(requestId);
+-              if (!request || Number(request.feedType) !== FEED_TYPE.DYNAMIC) continue;
+-              if (Number(request.submittedAt) * 1000 < pendingFeed.startedAt - 60_000) break;
+-              if ([1, 2, 3, 4, 5].includes(Number(request.status))) finished.push(orderId);
++          try {
++            const requestIds = pendingFeed.requestId ? [pendingFeed.requestId]
++              : (pendingFeed.volumeBased ? await getOrderVolumeRequests(orderId) : await getOrderFeedRequests(orderId)).slice(-3).reverse();
++            for (const requestId of requestIds) {
++              const request = pendingFeed.volumeBased ? await getVolumeRequest(requestId) : await getFeedRequest(requestId);
++              if (!matchesPendingDynamicFeed(orderId, pendingFeed, request)) continue;
++              const completion = dynamicFeedCompletion(orderId, pendingFeed, request);
++              if (!completion) break;
++              if (cancelled) return;
++              const record = pendingFeed.volumeBased ? normalizeVolumeFeedRecord(request) : normalizeFeedRecord(request);
++              setFeedRecordsByOrder(current => {
++                const previous = current[orderId] || [];
++                const old = previous.find(item => item.requestId === record.requestId && item.source === record.source);
++                return { ...current, [orderId]: markTimeoutFinalFeedRecords([
++                  ...previous.filter(item => item.requestId !== record.requestId || item.source !== record.source),
++                  { ...record, feeAmount: old?.feeAmount ?? record.feeAmount },
++                ]) };
++              });
++              // A finalized Feed request is not proof that NST has applied its callback.
++              // Keep polling until the authoritative order and both risks share the new price.
++              const synced = await retryOrderRisk(orderId, {
++                automatic: true, minimumBlock: pendingFeed.minimumBlock,
++                expectedPrice: completion.success ? completion.price : undefined,
++              });
++              if (!completion.success || synced) finished.push(orderId);
+               break;
+             }
+-            continue;
+-          }
+-          const requestIds = await getOrderFeedRequests(orderId);
+-          const recentIds = requestIds.slice(-3).reverse();
+-          for (const requestId of recentIds) {
+-            const request = await getFeedRequest(requestId);
+-            if (!request || Number(request.feedType) !== FEED_TYPE.DYNAMIC) continue;
+-            if (Number(request.createdAt) * 1000 < pendingFeed.startedAt - 60_000) break;
+-            if (request.finalized || request.failureReason || (Number(request.deadline) > 0 && Number(request.deadline) * 1000 < Date.now())) {
+-              finished.push(orderId);
+-            }
+-            break;
++          } catch (error) {
++            console.warn('Dynamic feed risk sync deferred for order', orderId, error);
+           }
+         }
+         if (!cancelled && finished.length > 0) {
+@@ -5082,9 +5098,6 @@ export function MyOrders() {
+             for (const orderId of finished) if (next[orderId] === pendingDynamicFeeds[orderId]) delete next[orderId];
+             return next;
+           });
+-          setRefreshKey((value) => value + 1);
+-          // The margin keeper may commit the deadline shortly after FeedFinalized.
+-          window.setTimeout(() => { if (!cancelled) setRefreshKey((value) => value + 1); }, 20_000);
+         }
+       } catch (error) {
+         console.warn('Dynamic feed status poll deferred:', error);
+@@ -5094,9 +5107,16 @@ export function MyOrders() {
+     };
+ 
+     void pollDynamicFeeds();
+-    const timer = window.setInterval(() => void pollDynamicFeeds(), 12_000);
+-    return () => { cancelled = true; window.clearInterval(timer); };
+-  }, [getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, pendingDynamicFeeds]);
++    const sync = () => void pollDynamicFeeds();
++    const timer = window.setInterval(sync, 4_000);
++    window.addEventListener('focus', sync);
++    document.addEventListener('visibilitychange', sync);
++    return () => {
++      cancelled = true; window.clearInterval(timer);
++      window.removeEventListener('focus', sync);
++      document.removeEventListener('visibilitychange', sync);
++    };
++  }, [account, chainId, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, pendingDynamicFeeds, retryOrderRisk]);
+ 
+   useEffect(() => {
+     let cancelled = false;
+@@ -5272,6 +5292,34 @@ export function MyOrders() {
+     [effectiveSelectedHoldingOrderId, orders, statusFilter, visibleHoldingOrders]
+   );
+ 
++  const automaticRiskOrderIdsKey = displayedOrders
++    .filter(order => needsActiveHoldingReads(getStatusValue(order)))
++    .map(order => Number(order.orderId)).filter(Boolean).join(',');
++  useEffect(() => {
++    if (!isConnected || !chainId || !automaticRiskOrderIdsKey) return;
++    const ids = [...new Set(automaticRiskOrderIdsKey.split(',').map(Number))];
++    let cancelled = false, inFlight = false, cursor = 0;
++    const syncVisibleRisk = async () => {
++      if (cancelled || inFlight || document.visibilityState !== 'visible') return;
++      inFlight = true;
++      try {
++        // Catch other-party feeds and delayed keeper writes without refreshing funding/history.
++        const batch = Array.from({ length: Math.min(2, ids.length) }, () => ids[cursor++ % ids.length]);
++        await Promise.all(batch.map(id => retryOrderRisk(id, { automatic: true })));
++      } finally { inFlight = false; }
++    };
++    const sync = () => void syncVisibleRisk();
++    sync();
++    const timer = window.setInterval(sync, 8_000);
++    window.addEventListener('focus', sync);
++    document.addEventListener('visibilitychange', sync);
++    return () => {
++      cancelled = true; window.clearInterval(timer);
++      window.removeEventListener('focus', sync);
++      document.removeEventListener('visibilitychange', sync);
++    };
++  }, [account, chainId, isConnected, automaticRiskOrderIdsKey, retryOrderRisk]);
++
+   const sidebarHoldings = statusFilter === 'live' ? visibleHoldingOrders
+     : filterOrders(sourceOrders, 'live', currentTime, account)
+       .filter(order => holdingFilter === 'all' || getHoldingState(order).category === holdingFilter);
+@@ -5413,7 +5461,9 @@ export function MyOrders() {
+   const completeDynamicPayment = (quote: DynamicFeedQuote, result: FeedPaymentResult) => {
+     try { localStorage.removeItem(`nst-dynamic-feed-payments:${quote.chainId}:${quote.payer.toLowerCase()}:pending`); } catch { /* no storage */ }
+     setDynamicPaymentProgress({ stage: 'success', txHash: result.txHash, result });
+-    setPendingDynamicFeeds((current) => ({ ...current, [quote.orderId]: { startedAt: Date.now(), volumeBased: quote.volume } }));
++    setPendingDynamicFeeds((current) => ({ ...current, [quote.orderId]: {
++      startedAt: Date.now(), volumeBased: quote.volume, requestId: Number(result.requestId), minimumBlock: result.blockNumber,
++    } }));
+     setDynamicPaymentHistory(current => {
+       const updated = [result, ...current.filter(r => r.txHash !== result.txHash)].slice(0, 20);
+       try { localStorage.setItem(`nst-dynamic-feed-payments:${quote.chainId}:${quote.payer.toLowerCase()}`, JSON.stringify(updated)); } catch { /* receipt remains visible */ }
+diff --git a/frontend/src/utils/dynamicRiskSync.ts b/frontend/src/utils/dynamicRiskSync.ts
+new file mode 100644
+index 00000000..9fbbc7dd
+--- /dev/null
++++ b/frontend/src/utils/dynamicRiskSync.ts
+@@ -0,0 +1,26 @@
++export type PendingDynamicFeed = {
++  startedAt: number;
++  volumeBased: boolean;
++  requestId?: number;
++  minimumBlock?: number;
++};
++
++export function matchesPendingDynamicFeed(orderId: number, pending: PendingDynamicFeed, request: any) {
++  if (!request || Number(request.orderId) !== orderId || Number(request.feedType) !== 1) return false;
++  if (pending.requestId) return Number(request.requestId) === pending.requestId;
++  return Number(pending.volumeBased ? request.submittedAt : request.createdAt) * 1000 >= pending.startedAt - 60_000;
++}
++
++export function dynamicFeedCompletion(orderId: number, pending: PendingDynamicFeed, request: any, now = Date.now()) {
++  if (!matchesPendingDynamicFeed(orderId, pending, request)) return null;
++  const price = BigInt(request.finalPrice || 0);
++  if (pending.volumeBased) {
++    const status = Number(request.status);
++    if ([1, 3, 5].includes(status) && price > 0n) return { success: true, price };
++    if ([2, 4].includes(status)) return { success: false };
++  } else {
++    if (request.finalized && !request.failureReason && price > 0n) return { success: true, price };
++    if (request.failureReason || (Number(request.deadline) > 0 && Number(request.deadline) * 1000 < now)) return { success: false };
++  }
++  return null;
++}
+diff --git a/test/auto-dynamic-risk.test.cjs b/test/auto-dynamic-risk.test.cjs
+new file mode 100644
+index 00000000..fb29ec4e
+--- /dev/null
++++ b/test/auto-dynamic-risk.test.cjs
+@@ -0,0 +1,130 @@
++const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
++const { test } = require('node:test'), { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json')), ts = req('typescript'), esbuild = req('esbuild');
++const root = process.env.AUTO_RISK_ROOT || '.', page = path.join(root, 'frontend/src/pages/MyOrders.tsx');
++const text = fs.readFileSync(page, 'utf8'), ast = ts.createSourceFile(page, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++const helper = path.join(root, 'frontend/src/utils/dynamicRiskSync.ts');
++let utils = {};
++if (fs.existsSync(helper)) {
++  const js = esbuild.buildSync({ entryPoints: [helper], bundle: true, write: false, platform: 'node', format: 'cjs' }).outputFiles[0].text;
++  const mod = { exports: {} }; new Function('require', 'module', 'exports', js)(req, mod, mod.exports); utils = mod.exports;
++}
++function extract(kind, marker, vars) {
++  let source;
++  function visit(n) {
++    if (kind === 'effect' && ts.isCallExpression(n) && n.expression.getText(ast) === 'useEffect' && n.arguments[0]?.getText(ast).includes(marker)) source = n.arguments[0].getText(ast);
++    if (kind === 'callback' && ts.isVariableDeclaration(n) && n.name.getText(ast) === marker) source = ts.isCallExpression(n.initializer) ? n.initializer.arguments[0].getText(ast) : n.initializer.getText(ast);
++    ts.forEachChild(n, visit);
++  }
++  visit(ast); assert.ok(source, 'actual implementation: ' + marker);
++  const js = ts.transpileModule('exports.fn=' + source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
++  const mod = { exports: {} }; new Function('exports', ...Object.keys(vars), js)(mod.exports, ...Object.values(vars)); return mod.exports.fn;
++}
++const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
++function environment() {
++  const timers = new Map(), events = new Map(), visibility = new Map(); let serial = 0;
++  return {
++    timers, events, visibility,
++    window: {
++      setInterval: (fn, ms) => { timers.set(++serial, { fn, ms }); return serial; }, clearInterval: id => timers.delete(id),
++      addEventListener: (name, fn) => events.set(name, fn), removeEventListener: (name, fn) => { if (events.get(name) === fn) events.delete(name); },
++    },
++    document: { visibilityState: 'visible', addEventListener: (name, fn) => visibility.set(name, fn), removeEventListener: (name, fn) => { if (visibility.get(name) === fn) visibility.delete(name); } },
++  };
++}
++function pollHarness(extra = {}) {
++  const env = environment(), now = Date.now(), pending = { startedAt: now, volumeBased: false, requestId: 1848, minimumBlock: 100 };
++  const h = { env, pending: { 242: pending }, records: {}, request: { requestId: 1848, orderId: 242, feedType: 1, createdAt: Math.floor(now / 1000), finalPrice: 721n, finalized: false, deadline: now / 1000 + 600 }, reads: [], synced: true, idsRead: 0 };
++  Object.assign(h, extra);
++  const vars = { ...env, ...utils, pendingDynamicFeeds: h.pending, isConnected: true, chainId: 97,
++    getOrderFeedRequests: async () => { h.idsRead++; return [1847, 1848]; }, getOrderVolumeRequests: async () => [1848],
++    getFeedRequest: async () => h.request, getVolumeRequest: async () => h.request,
++    normalizeFeedRecord: r => ({ ...r, source: 'normal' }), normalizeVolumeFeedRecord: r => ({ ...r, source: 'volume' }), markTimeoutFinalFeedRecords: r => r,
++    setFeedRecordsByOrder: fn => { h.records = fn(h.records); }, setPendingDynamicFeeds: fn => { h.pending = fn(h.pending); },
++    retryOrderRisk: async (...args) => { h.reads.push(args); return typeof h.synced === 'function' ? h.synced() : h.synced; },
++    // Global/funding refresh is deliberately absent: production callbacks must not require it.
++  };
++  h.cleanup = extract('effect', 'const pollDynamicFeeds', vars)(); return h;
++}
++test('dynamic feed auto-sync implementation exists', () => assert.equal(typeof utils.dynamicFeedCompletion, 'function'));
++test('request success requires the same order/type/request and a positive final price', () => {
++  const pending = { startedAt: 100_000, volumeBased: false, requestId: 8 }, good = { requestId: 8, orderId: 242, feedType: 1, finalPrice: 721n, finalized: true };
++  assert.deepEqual(utils.dynamicFeedCompletion(242, pending, good), { success: true, price: 721n });
++  for (const change of [{ orderId: 243 }, { feedType: 0 }, { requestId: 7 }, { finalPrice: 0n }]) assert.equal(utils.dynamicFeedCompletion(242, pending, { ...good, ...change }), null);
++  assert.equal(utils.dynamicFeedCompletion(242, pending, { ...good, finalized: false }), null);
++  assert.deepEqual(utils.dynamicFeedCompletion(242, pending, { ...good, failureReason: 'CALLBACK_FAILED' }), { success: false });
++});
++test('volume completion and failure statuses are distinct; legacy requests exclude stale history', () => {
++  const pending = { startedAt: 1_000_000, volumeBased: true }, request = { orderId: 242, feedType: 1, submittedAt: 1000, finalPrice: 721n };
++  for (const status of [1, 3, 5]) assert.deepEqual(utils.dynamicFeedCompletion(242, pending, { ...request, status }), { success: true, price: 721n });
++  for (const status of [2, 4]) assert.deepEqual(utils.dynamicFeedCompletion(242, pending, { ...request, status }), { success: false });
++  assert.equal(utils.dynamicFeedCompletion(242, pending, { ...request, status: 0 }), null);
++  assert.equal(utils.dynamicFeedCompletion(242, pending, { ...request, submittedAt: 1, status: 5 }), null);
++});
++test('request submitted alone does not refresh or report completion; callback success directly rereads risk', async () => {
++  const h = pollHarness(); await flush(); assert.equal(h.reads.length, 0); assert.ok(h.pending[242]);
++  assert.equal(h.env.timers.values().next().value.ms, 4000);
++  h.request.finalized = true; h.env.events.get('focus')(); await flush();
++  assert.deepEqual(h.reads, [[242, { automatic: true, minimumBlock: 100, expectedPrice: 721n }]]);
++  assert.equal(h.pending[242], undefined); assert.equal(h.records[242][0].finalPrice, 721n); assert.equal(h.idsRead, 0);
++  h.cleanup(); assert.equal(h.env.timers.size, 0); assert.equal(h.env.events.size, 0); assert.equal(h.env.visibility.size, 0);
++});
++test('a failed risk read or unapplied NST callback retains pending and retries successfully', async () => {
++  const h = pollHarness({ synced: false }); h.request.finalized = true; await flush();
++  assert.ok(h.pending[242]); assert.equal(h.reads.length, 1);
++  h.synced = true; h.env.timers.values().next().value.fn(); await flush();
++  assert.equal(h.reads.length, 2); assert.equal(h.pending[242], undefined); h.cleanup();
++});
++test('failure does not present a successful feed price and still reconciles risk', async () => {
++  const h = pollHarness(); h.request.failureReason = 'NO_CONSENSUS'; await flush();
++  assert.equal(h.reads[0][1].expectedPrice, undefined); assert.equal(h.pending[242], undefined); h.cleanup();
++});
++test('a newer unfinished legacy request is not replaced with the previous completed request', async () => {
++  const h = pollHarness({ pending: { 242: { startedAt: Date.now(), volumeBased: false } } }); await flush();
++  assert.equal(h.idsRead, 1); assert.equal(h.reads.length, 0); assert.ok(h.pending[242]); h.cleanup();
++});
++test('cleanup discards old request responses and a hidden tab defers polling', async () => {
++  const h = pollHarness(); h.env.document.visibilityState = 'hidden'; await flush();
++  h.request.finalized = true; h.env.events.get('focus')(); await flush(); assert.equal(h.reads.length, 0);
++  h.cleanup(); h.env.document.visibilityState = 'visible'; assert.equal(h.env.timers.size, 0);
++});
++function retryHarness() {
++  const h = { session: { current: '97:wallet' }, blocks: [], messages: [], state: {}, orders: [{ orderId: 242, lastFeedPrice: 680n }], next: { freshOrder: { orderId: 242, lastFeedPrice: 721n }, read: { blockNumber: 101, seller: { riskStatus: 'margin_call', currentMarginRateBp: 397n } } } };
++  h.fn = extract('callback', 'retryOrderRisk', { activeOrdersAccountRef: h.session, riskRetryInFlight: { current: new Set() }, riskRetryVersions: { current: {} },
++    isConnected: true, chainId: 97, confirmedMarginBlock: { current: 99 }, setRiskRefreshingByOrder: () => {},
++    holdingRiskReader: { read: async (_id, block) => { h.blocks.push(block); return h.next; } },
++    setBuyerOrders: fn => { h.orders = fn(h.orders); }, setSellerOrders: () => {}, mergeAuthoritativeOrderSnapshot: (a, b) => ({ ...a, ...b }),
++    setRiskSnapshotsByOrder: fn => { h.state = fn(h.state); }, showToast: (...args) => h.messages.push(args),
++  }); return h;
++}
++test('automatic risk retry pins minimum receipt block, updates price/risk and stays silent on success', async () => {
++  const h = retryHarness(); assert.equal(await h.fn(242, { automatic: true, expectedPrice: 721n, minimumBlock: 100 }), true);
++  assert.deepEqual(h.blocks, [100]); assert.equal(h.orders[0].lastFeedPrice, 721n); assert.equal(h.state[242].seller.currentMarginRateBp, 397n); assert.equal(h.messages.length, 0);
++});
++test('finalized feed with stale NST price is not accepted as a synchronized risk snapshot', async () => {
++  const h = retryHarness(); h.next.freshOrder.lastFeedPrice = 680n;
++  assert.equal(await h.fn(242, { automatic: true, expectedPrice: 721n }), false);
++  assert.match(h.state[242].error, /DYNAMIC_FEED_NOT_SYNCED/); assert.match(h.state[242].error, /继续重试/); assert.equal(h.orders[0].lastFeedPrice, 680n); assert.equal(h.messages.length, 0);
++  h.next.freshOrder.lastFeedPrice = 721n; assert.equal(await h.fn(242, { automatic: true, expectedPrice: 721n }), true); assert.equal(h.state[242].error, undefined);
++});
++test('visible holdings keep checking after pending removal, including later keeper deadlines; polling is bounded', async () => {
++  const env = environment(), reads = []; let block;
++  const cleanup = extract('effect', 'const syncVisibleRisk', { ...env, isConnected: true, chainId: 97, automaticRiskOrderIdsKey: '242,243,244',
++    retryOrderRisk: async (...args) => { reads.push(args); if (block) await block; },
++  })(); await flush(); assert.deepEqual(reads.map(r => r[0]), [242, 243]);
++  const timer = env.timers.values().next().value; assert.equal(timer.ms, 8000);
++  timer.fn(); await flush(); assert.deepEqual(reads.slice(2).map(r => r[0]), [244, 242]);
++  env.document.visibilityState = 'hidden'; timer.fn(); await flush(); assert.equal(reads.length, 4);
++  env.document.visibilityState = 'visible'; let resolve; block = new Promise(r => resolve = r);
++  env.events.get('focus')(); env.visibility.get('visibilitychange')(); timer.fn(); await flush(); assert.equal(reads.length, 6);
++  resolve(); await flush(); cleanup(); timer.fn(); await flush(); assert.equal(reads.length, 6); assert.equal(env.events.size, 0);
++  assert.ok(reads.every(r => r[1].automatic === true));
++});
++test('payment completion retains exact request ID and receipt block for subsequent callback tracking', () => {
++  let pending = {}, history = [];
++  const fn = extract('callback', 'completeDynamicPayment', { localStorage: { removeItem: () => {}, setItem: () => {} }, setDynamicPaymentProgress: () => {},
++    setPendingDynamicFeeds: f => { pending = f(pending); }, setDynamicPaymentHistory: f => { history = f(history); }, refreshOrders: () => {},
++  });
++  fn({ orderId: 242, chainId: 97, payer: 'WALLET', volume: false }, { requestId: '1848', blockNumber: 100, txHash: 'HASH' });
++  assert.equal(pending[242].requestId, 1848); assert.equal(pending[242].minimumBlock, 100); assert.equal(history[0].txHash, 'HASH');
++});

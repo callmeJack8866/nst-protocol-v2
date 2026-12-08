@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.703,
+  "script": "rollback-initial-feed-timeout-copy-20261116.sh",
+  "scriptSha256": "df14793fa1be1b22cd1bd969cd05194b294b32c44dcb2bf48dd58deb935cc068",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-initial-feed-timeout-copy-20261116.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CXOEC2Et.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BkUBDk7K.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nINITIAL_FEED_TIMEOUT_COPY_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

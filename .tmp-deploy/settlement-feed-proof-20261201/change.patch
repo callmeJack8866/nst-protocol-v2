@@ -1,0 +1,363 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 00376b4e..7bc11a97 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -57,8 +57,9 @@ import { OrderAlertsPanel } from '../components/TradeAlerts';
+ import { CancellationResultCard } from '../components/CancellationResultCard';
+ import { parseCancellationResult, readCancellationServiceFeeWithFallback, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+-import { getFeedEngineOrderProfiles, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
++import { getFeedEngineOrderProfiles, getFeedEngineOrderResult, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { getFeedHistoryNodeStats, selectSettledSingleNodeFeeds, type SettledSingleNodeFeeds } from '../utils/feedHistoryNodes';
++import { countSettledFeedNodes, knownFeedNodes, matchSettlementFeedProfile, settlementFeedReceiptCandidate, verifySettlementFeedHash } from '../utils/settlementFeedEvidence';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+ 
+ type StatusFilter = 'all' | 'inquiry' | 'quote' | 'live' | 'settlement' | 'arbitration' | 'settled' | 'history';
+@@ -2639,6 +2640,7 @@ function PendingSettlementPanel({
+   order,
+   confirmation,
+   account,
++  chainId = TARGET_CHAIN_ID,
+   feedRecords,
+   feeRecords,
+   currentTime,
+@@ -2651,6 +2653,7 @@ function PendingSettlementPanel({
+   order: any;
+   confirmation: SettlementConfirmationView;
+   account?: string | null;
++  chainId?: number;
+   feedRecords: HoldingFeedRecord[];
+   feeRecords: HoldingFeeRecord[];
+   currentTime: number;
+@@ -2667,9 +2670,50 @@ function PendingSettlementPanel({
+     ? 'border-primary/30 bg-primary/10 text-primary'
+     : 'border-orange-400/35 bg-orange-400/10 text-orange-300';
+   const panelTone = isBuyer ? 'border-primary/25 bg-primary/5' : 'border-orange-400/25 bg-orange-400/5';
+-  const finalFeed = feedRecords
++  const finalRequests = feedRecords
+     .filter((record) => record.feedType === FEED_TYPE.FINAL)
+-    .sort((a, b) => b.createdAt - a.createdAt)[0] || getLatestSuccessfulFeedRecord(feedRecords) || getLatestFeedRecord(feedRecords);
++    .sort((a, b) => b.createdAt - a.createdAt);
++  const finalFeed = finalRequests.find(r => r.finalized && !r.failureReason && toNumber(r.finalPrice) > 0
++    && String(r.finalPrice) === String(order.lastFeedPrice)) ?? finalRequests[0];
++  const orderId = Number(order.orderId), requestId = Number(finalFeed?.requestId), priceRaw = String(finalFeed?.finalPrice ?? '');
++  const isReturnedNormalFeed = finalFeed?.source === 'normal' && finalFeed.finalized && !finalFeed.failureReason
++    && requestId > 0 && toNumber(finalFeed.finalPrice) > 0 && priceRaw === String(order.lastFeedPrice);
++  const nativeNodes = knownFeedNodes(finalFeed);
++  const feeLedger = (feeRecords as HoldingFeeRecord[] & { ledger?: OrderFundingLedger }).ledger;
++  const candidate = isReturnedNormalFeed
++    ? settlementFeedReceiptCandidate(feeLedger, chainId, { orderId, requestId, priceRaw }, Number(order.settledAt || 0)) : null;
++  const evidenceKey = `${chainId}:${orderId}:${requestId}:${priceRaw}`;
++  const receiptKey = `${evidenceKey}:${candidate || ''}`;
++  const [externalNodes, setExternalNodes] = useState<{ key: string; text: string }>();
++  const [verifiedReceipt, setVerifiedReceipt] = useState<{ key: string; hash: string }>();
++  useEffect(() => {
++    if (chainId !== 97 || nativeNodes || !isReturnedNormalFeed) return;
++    const controller = new AbortController();
++    let retry: number | undefined;
++    const load = async (force = false) => {
++      const target = { orderId, requestId, priceRaw };
++      try {
++        const profile = matchSettlementFeedProfile(await getFeedEngineOrderProfiles(force), target);
++        if (controller.signal.aborted) return;
++        if (profile?.id) {
++          const result = await getFeedEngineOrderResult(profile.id, controller.signal);
++          const text = countSettledFeedNodes(result, profile, target);
++          if (text && !controller.signal.aborted) { setExternalNodes({ key: evidenceKey, text }); return; }
++        }
++      } catch { /* leave the number pending if evidence is temporarily unavailable */ }
++      if (!force && !controller.signal.aborted) retry = window.setTimeout(() => void load(true), 12_000);
++    };
++    void load();
++    return () => { controller.abort(); if (retry !== undefined) window.clearTimeout(retry); };
++  }, [chainId, nativeNodes, isReturnedNormalFeed, orderId, requestId, priceRaw, evidenceKey]);
++  useEffect(() => {
++    if (!candidate) return;
++    const controller = new AbortController();
++    void verifySettlementFeedHash(chainId, candidate, { orderId, requestId, priceRaw }, controller.signal).then(hash => {
++      if (hash && !controller.signal.aborted) setVerifiedReceipt({ key: receiptKey, hash });
++    }).catch(() => { /* do not show an unverified hash */ });
++    return () => controller.abort();
++  }, [chainId, candidate, orderId, requestId, priceRaw, receiptKey]);
+   const ledger = calculatePendingSettlementLedger(order, feeRecords);
+   const preview = ledger.preview;
+   const settlementStartedAt = Number(order.settledAt || order.matchedAt || 0);
+@@ -2680,7 +2724,11 @@ function PendingSettlementPanel({
+     : '--';
+   const viewerConfirmed = isBuyer ? confirmation.buyerConfirmed : confirmation.sellerConfirmed;
+   const canArbitrate = !confirmation.configured || !viewerConfirmed;
+-  const txText = finalFeed?.txHash || finalFeed?.failureTxHash ? formatShortAddress(finalFeed.txHash || finalFeed.failureTxHash) : '待 indexer 归集';
++  const feedHash = verifiedReceipt?.key === receiptKey ? verifiedReceipt.hash
++    : [finalFeed?.failureReason ? finalFeed.failureTxHash : finalFeed?.txHash].find(hash => /^0x[0-9a-f]{64}$/i.test(hash || ''));
++  const txText = feedHash ? <a href={`${getTargetChainConfig().blockExplorer}/tx/${feedHash}`} title={feedHash}
++    className="text-primary underline" target="_blank" rel="noreferrer">{formatShortAddress(feedHash)}</a> : '待同步';
++  const feedNodes = nativeNodes ?? (isReturnedNormalFeed && externalNodes?.key === evidenceKey ? externalNodes.text : '待同步');
+   const finalPrice = finalFeed?.finalized && toNumber(finalFeed.finalPrice) > 0 ? finalFeed.finalPrice : preview?.finalPrice || getEffectiveFeedPrice(order);
+   const confirmDisabled = busy || viewerConfirmed || !confirmation.configured || !ledger.balanced;
+   const showSeatTopUp = Number(order.sellerType || 0) === 1 && !isBuyer && seatTopUp?.configured && BigInt(seatTopUp?.remainingAmount || 0) > 0n;
+@@ -2737,7 +2785,7 @@ function PendingSettlementPanel({
+             { label: '喂价类型', value: finalFeed ? getFeedTypeText(finalFeed) : '最终行权喂价' },
+             { label: '喂价时间', value: finalFeed ? formatDate(finalFeed.createdAt) : formatDate(order.finalFeedRequestedAt || 0) },
+             { label: '喂价值', value: formatFeedPrice(finalPrice, order), highlight: true },
+-            { label: '喂价员', value: finalFeed ? getFeedNodeText(finalFeed) : '--' },
++            { label: '喂价员', value: feedNodes },
+             { label: '数据源', value: finalFeed ? getFeedSourceText(finalFeed) : getFeedRuleLabel(order.feedRule) },
+             { label: '交易哈希', value: txText },
+             { label: '状态', value: finalFeed ? getFeedStatusText(finalFeed) : '已进入待结算', highlight: true },
+@@ -7291,6 +7339,7 @@ export function MyOrders() {
+                       order={order}
+                       confirmation={settlementConfirmationsByOrder[orderId] || emptySettlementConfirmation}
+                       account={account}
++                      chainId={chainId ?? targetChain.chainId}
+                       feedRecords={feedRecordsByOrder[orderId] || []}
+                       feeRecords={feeRecordsByOrder[orderId] || []}
+                       currentTime={currentTime}
+diff --git a/frontend/src/services/feedEngineOrders.ts b/frontend/src/services/feedEngineOrders.ts
+index 42a82253..be76f2b0 100644
+--- a/frontend/src/services/feedEngineOrders.ts
++++ b/frontend/src/services/feedEngineOrders.ts
+@@ -19,6 +19,17 @@ type FeedEngineOrdersResponse = {
+   pagination?: { hasMore?: boolean };
+ };
+ 
++export type FeedEngineOrderResult = {
++  settled?: boolean;
++  result?: {
++    orderId?: string;
++    externalOrderId?: string;
++    externalRequestId?: string;
++    consensusPrice?: number | string | null;
++    submissions?: { feederId?: string; price?: number | string | null; isValid?: boolean }[];
++  };
++};
++
+ const API_URL = (import.meta.env.VITE_FEED_ENGINE_API_URL || '').replace(/\/$/, '');
+ const API_KEY = import.meta.env.VITE_FEED_ENGINE_API_KEY || '';
+ const CACHE_TTL_MS = 10_000;
+@@ -37,18 +48,31 @@ function normalizeProfile(value: FeedEngineOrderProfile): FeedEngineOrderProfile
+   };
+ }
+ 
+-export async function getFeedEngineOrderProfiles(force = false): Promise<FeedEngineOrderProfile[]> {
+-  if (!API_URL) return [];
+-  if (!force && Date.now() - cachedAt < CACHE_TTL_MS) return cachedProfiles;
+-
+-  const profiles: FeedEngineOrderProfile[] = [];
++function feedEngineEndpoint() {
+   const configured = new URL(API_URL, window.location.href);
+   // The same host also serves the FeedEngine API over HTTPS. Avoid mixed
+   // content for the existing HTTP URL when the NST page is opened over HTTPS.
+   if (window.location.protocol === 'https:' && configured.protocol === 'http:' && configured.host === window.location.host) {
+     configured.protocol = 'https:';
+   }
+-  const endpoint = configured.href.replace(/\/$/, '');
++  return configured.href.replace(/\/$/, '');
++}
++
++export async function getFeedEngineOrderResult(id: string, signal: AbortSignal): Promise<FeedEngineOrderResult | null> {
++  if (!API_URL || !id) return null;
++  const response = await fetch(`${feedEngineEndpoint()}/api/nst/order/${encodeURIComponent(id)}/result`, {
++    headers: API_KEY ? { 'x-api-key': API_KEY } : undefined,
++    signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
++  });
++  return response.ok ? response.json() : null;
++}
++
++export async function getFeedEngineOrderProfiles(force = false): Promise<FeedEngineOrderProfile[]> {
++  if (!API_URL) return [];
++  if (!force && Date.now() - cachedAt < CACHE_TTL_MS) return cachedProfiles;
++
++  const profiles: FeedEngineOrderProfile[] = [];
++  const endpoint = feedEngineEndpoint();
+   const controller = new AbortController();
+   const timeout = window.setTimeout(() => controller.abort(), 8_000);
+ 
+diff --git a/test/settlement-feed-currency.test.cjs b/test/settlement-feed-currency.test.cjs
+index 656168d8..e6760821 100644
+--- a/test/settlement-feed-currency.test.cjs
++++ b/test/settlement-feed-currency.test.cjs
+@@ -1,33 +1,42 @@
+ const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createRequire}=require('node:module');
+-const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{parseEther,formatUnits,ZeroAddress}=req('ethers');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{parseEther,formatUnits,ZeroAddress,Interface}=req('ethers');
+ const bundle=(source,syntax)=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:syntax}}).outputText;
+ const meta={exports:{}};
+ new Function('module','exports',bundle(fs.readFileSync('frontend/src/utils/underlyingPrice.ts','utf8')))(meta,meta.exports);
++const proofRoot=process.env.SETTLEMENT_PROOF_ROOT||'.',helperPath='frontend/src/utils/settlementFeedEvidence.ts',proof={exports:{}};
++new Function('module','exports','require',bundle(fs.readFileSync(path.join(proofRoot,helperPath),'utf8')))(proof,proof.exports,
++  name=>name==='../contracts/config'?{getChainConfig:()=>({chainId:97}),getContractAddresses:()=>({})}:req(name));
+ 
+ function renderPanel(file) {
+   const ast=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+   const names=['toNumber','formatMoney','formatFeedPrice','getSettlementCurrencyLabel','SnapshotLine','HoldingInfoPanel','getOrderSide',
+     'getEffectiveFeedPrice','calculateSettlementPreview','getSettlementFeeTotal','getActualPlatformFees','calculatePendingSettlementLedger','PendingSettlementPanel'];
+   const raw=names.map(name=>{const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);return n.getText(ast);}).join('\n');
+-  const deps={React,formatUnits,ZERO_ADDRESS:ZeroAddress,...meta.exports,TARGET_CHAIN_ID:97,getContractAddresses:()=>({USDT:ZeroAddress}),
++  let evidence={}, index=0;
++  const deps={React,formatUnits,ZERO_ADDRESS:ZeroAddress,...meta.exports,...proof.exports,TARGET_CHAIN_ID:97,getContractAddresses:()=>({USDT:ZeroAddress}),
++    getTargetChainConfig:()=>({blockExplorer:'https://testnet.bscscan.com'}),useState:()=>[index++===0?evidence.nodes:evidence.receipt,()=>{}],useEffect:()=>{},
+     FEED_TYPE:{FINAL:2},formatDate:()=> '11月20日 05:02',formatCountdownToTimestamp:()=> '00:09:00',formatShortAddress:()=> '0x•••',
+-    getFeedTypeText:()=> '行权最终喂价',getFeedNodeText:()=> '1/1',getFeedSourceText:()=> 'FeedProtocol',getFeedRuleLabel:()=> 'FeedProtocol',getFeedStatusText:()=> '喂价成功',
++    getFeedTypeText:()=> '行权最终喂价',getFeedNodeText:r=>`${r.submittedCount}/${r.totalFeeders}`,getFeedSourceText:()=> 'FeedProtocol',getFeedRuleLabel:()=> 'FeedProtocol',getFeedStatusText:()=> '喂价成功',
+     getLatestSuccessfulFeedRecord:records=>records.find(r=>r.finalized),getLatestFeedRecord:records=>records[0],getContractStructureLabel:()=> '期权结构',
+     isSameAddress:(a,b)=>a===b,ActionButton:({children,disabled})=>React.createElement('button',{disabled},children)};
+   const Panel=new Function(...Object.keys(deps),bundle(raw,ts.JsxEmit.React)+'\nreturn PendingSettlementPanel;')(...Object.values(deps));
+-  return (order, account, feedRecords)=>renderToStaticMarkup(React.createElement(Panel,{order,account,feedRecords,feeRecords:[],currentTime:1790000010,busy:false,confirmation:{configured:true,buyerConfirmed:false,sellerConfirmed:false,bothConfirmed:false}}));
++  return (order, account, feedRecords, opts={})=>{evidence=opts;index=0;return renderToStaticMarkup(React.createElement(Panel,{order,account,feedRecords,feeRecords:Object.assign([],{ledger:opts.ledger}),currentTime:1790000010,busy:false,confirmation:{configured:true,buyerConfirmed:false,sellerConfirmed:false,bothConfirmed:false}}));};
+ }
+ 
+ const order={orderId:255,buyer:'buyer',seller:'seller',underlyingName:'农业银行',underlyingCode:'601288',market:'上交所',country:'中国大陆',
+   settlementCurrency:'USDT',contractStructure:0,notionalUSDT:parseEther('100'),strikePrice:parseEther('7.28'),lastFeedPrice:parseEther('7.73'),
+   exists:true,direction:0,buyerCurrentMargin:0n,currentMargin:parseEther('10'),premiumAmount:parseEther('5'),arbitrationWindow:600,matchedAt:1790000000};
+-const records=[{requestId:1870,feedType:2,createdAt:1790000000,finalized:true,finalPrice:parseEther('7.73')}];
++const records=[{source:'normal',requestId:1870,feedType:2,createdAt:1790000000,finalized:true,finalPrice:parseEther('7.73'),submittedCount:0,totalFeeders:1}];
+ function field(html,name){const match=html.match(new RegExp(`>${name}<\\/span><span[^>]*>([^<]*)<\\/span>`));assert.ok(match,name);return match[1];}
+ 
+ if(require.main===module){
+   const {test}=require('node:test');
+   const render=renderPanel(process.env.SETTLEMENT_SOURCE||'frontend/src/pages/MyOrders.tsx');
+-  if(process.argv.includes('--baseline')){
++  if(process.argv.includes('--baseline-proof')){
++    const html=render(order,'buyer',records);
++    assert.equal(field(html,'喂价员'),'0/1');assert.equal(field(html,'交易哈希'),'待 indexer 归集');
++    console.log('BASELINE_CONFIRMED: completed 7.73 CNY final feed displays raw native 0/1 and no receipt link');
++  } else if(process.argv.includes('--baseline')){
+     for(const role of ['buyer','seller']){const html=render(order,role,records);assert.equal(field(html,'标的成交价格'),'7.28 CNY');assert.equal(field(html,'喂价值'),'$7.73');assert.equal(field(html,'结算币种'),'USDT');}
+     console.log('BASELINE_CONFIRMED #255 buyer/seller feed $7.73 versus CNY underlying and USDT settlement');
+   } else {
+@@ -42,6 +51,44 @@ if(require.main===module){
+       assert.equal(field(render({...order,market:'NASDAQ',country:'美国'},'buyer',records),'喂价值'),'7.73 USD');
+       assert.equal(field(render({...order,lastFeedPrice:0n,strikePrice:0n},'buyer',[]),'喂价值'),'等待 Feed 回传');
+     });
++    test('an unknown external node count or hash is pending, not fabricated; native positive counts are preserved',()=>{
++      const html=render(order,'buyer',records);assert.equal(field(html,'喂价员'),'待同步');assert.equal(field(html,'交易哈希'),'待同步');
++      assert.equal(field(render(order,'seller',[{...records[0],submittedCount:2,totalFeeders:3}]),'喂价员'),'2/3');
++      assert.equal(field(render(order,'seller',[{...records[0],feedType:0,submittedCount:1}]),'喂价员'),'待同步');
++      assert.equal(field(render(order,'buyer',records,{nodes:{key:'97:257:1875:7730000000000000000',text:'1/1'}}),'喂价员'),'待同步');
++    });
++    test('exact #255 and #257 matches render 1/1 and the confirmed transaction for both trade roles',()=>{
++      const verified=require(path.resolve('.tmp-deploy/settlement-feed-proof-20261201/chain-evidence.json'));
++      for(const r of verified.records)for(const role of ['buyer','seller']){
++        const identity={orderId:r.orderId,requestId:r.requestId,priceRaw:r.priceRaw}, key=`97:${r.orderId}:${r.requestId}:${r.priceRaw}`;
++        const profile={...r.profile,sourceProtocol:'NST',externalOrderId:String(r.orderId),externalRequestId:String(r.requestId)};
++        const result={settled:true,result:{orderId:profile.id,externalOrderId:profile.externalOrderId,externalRequestId:profile.externalRequestId,consensusPrice:r.price,submissions:[{feederId:'valid-node',price:r.price,isValid:true}]}};
++        assert.equal(r.profile.validNodes,1);
++        assert.equal(proof.exports.matchSettlementFeedProfile([profile],identity),profile);
++        assert.equal(proof.exports.countSettledFeedNodes(result,profile,identity),'1/1');
++        const ledger={chainId:97,orderId:r.orderId,events:r.ledgerEvents};
++        assert.equal(proof.exports.settlementFeedReceiptCandidate(ledger,97,identity,r.settledAt),r.txHash);
++        const html=render({...order,orderId:r.orderId,settledAt:r.settledAt},role,[{...records[0],requestId:r.requestId}],{ledger,nodes:{key,text:'1/1'},receipt:{key:key+':'+r.txHash,hash:r.txHash}});
++        assert.equal(field(html,'喂价员'),'1/1');assert.equal(field(html,'喂价值'),'7.73 CNY');
++        assert.ok(html.includes('https://testnet.bscscan.com/tx/'+r.txHash));
++      }
++    });
++    test('wrong task, duplicate/invalid reveals, receipt impostors and wrong price cannot be used as evidence',()=>{
++      const feed={orderId:255,requestId:1870,priceRaw:parseEther('7.73').toString()};
++      const profile={id:'p',sourceProtocol:'NST',externalOrderId:'255',externalRequestId:'1870',status:'SETTLED',feedType:'SETTLEMENT',finalPrice:7.73,requiredFeeders:3};
++      const result={settled:true,result:{orderId:'p',externalOrderId:'255',externalRequestId:'1870',consensusPrice:7.73,
++        submissions:[{feederId:'a',price:7.73,isValid:true},{feederId:'a',price:7.73,isValid:true},{feederId:'b',price:7.73,isValid:false},{feederId:'c',price:0,isValid:true}]}};
++      assert.equal(proof.exports.countSettledFeedNodes(result,profile,feed),'1/3');
++      assert.equal(proof.exports.countSettledFeedNodes({...result,result:{...result.result,externalRequestId:'1875'}},profile,feed),null);
++      assert.equal(proof.exports.matchSettlementFeedProfile([{...profile,feedType:'INITIAL'}],feed),undefined);
++      assert.equal(proof.exports.matchSettlementFeedProfile([profile,{...profile,id:'duplicate'}],feed),undefined);
++      const hash='0x'+'b'.repeat(64), address='0x'+'a'.repeat(40), iface=new Interface(['event FeedFinalized(uint256 indexed requestId,uint256 finalPrice,uint256 timestamp)']);
++      const log={address,...iface.encodeEventLog('FeedFinalized',[1870,feed.priceRaw,100])}, receipt={status:1,hash,logs:[log]};
++      assert.ok(proof.exports.verifiesSettlementFeedReceipt(receipt,hash,address,feed));
++      for(const item of [{...receipt,status:0},{...receipt,hash:'x'},{...receipt,logs:[{...log,address:ZeroAddress}]},null])
++        assert.equal(proof.exports.verifiesSettlementFeedReceipt(item,hash,address,feed),false);
++      assert.equal(proof.exports.verifiesSettlementFeedReceipt(receipt,hash,address,{...feed,priceRaw:'8'}),false);
++    });
+   }
+ }
+ module.exports={renderPanel,order,records,field};
+diff --git a/frontend/src/utils/settlementFeedEvidence.ts b/frontend/src/utils/settlementFeedEvidence.ts
+new file mode 100644
+index 00000000..ee599868
+--- /dev/null
++++ b/frontend/src/utils/settlementFeedEvidence.ts
+@@ -0,0 +1,85 @@
++import { FetchRequest, Interface, JsonRpcProvider, parseUnits } from 'ethers';
++import { getChainConfig, getContractAddresses } from '../contracts/config';
++import type { FeedEngineOrderProfile, FeedEngineOrderResult } from '../services/feedEngineOrders';
++import type { OrderFundingLedger } from '../services/orderFunding';
++
++export type SettlementFeedIdentity = { orderId: number; requestId: number; priceRaw: string };
++const txPattern = /^0x[0-9a-f]{64}$/i;
++const events = new Interface(['event FeedFinalized(uint256 indexed requestId,uint256 finalPrice,uint256 timestamp)']);
++
++function priceMatches(value: unknown, raw: string) {
++  if (typeof value !== 'number' && typeof value !== 'string') return false;
++  const price = Number(value);
++  if (!Number.isFinite(price) || price <= 0) return false;
++  try { return parseUnits(price.toFixed(8), 18).toString() === raw; } catch { return false; }
++}
++
++export function matchSettlementFeedProfile(profiles: FeedEngineOrderProfile[], feed: SettlementFeedIdentity) {
++  const matches = profiles.filter(p => p.sourceProtocol === 'NST' && p.feedType === 'SETTLEMENT'
++    && String(p.externalOrderId) === String(feed.orderId) && String(p.externalRequestId) === String(feed.requestId));
++  if (matches.length !== 1) return undefined;
++  const profile = matches[0];
++  return profile.id && profile.status === 'SETTLED' && priceMatches(profile.finalPrice, feed.priceRaw) ? profile : undefined;
++}
++
++export function countSettledFeedNodes(result: FeedEngineOrderResult | null, profile: FeedEngineOrderProfile, feed: SettlementFeedIdentity) {
++  const row = result?.result;
++  const total = profile.requiredFeeders;
++  if (result?.settled !== true || row?.orderId !== profile.id
++    || String(row?.externalOrderId) !== String(feed.orderId) || String(row?.externalRequestId) !== String(feed.requestId)
++    || !priceMatches(row?.consensusPrice, feed.priceRaw) || !Array.isArray(row?.submissions)
++    || typeof total !== 'number' || !Number.isSafeInteger(total) || total < 1) return null;
++  const valid = new Set(row.submissions
++    .filter(s => s.isValid === true && Number.isFinite(Number(s.price)) && Number(s.price) > 0)
++    .map(s => typeof s.feederId === 'string' ? s.feederId.trim() : '').filter(Boolean));
++  return valid.size > 0 && valid.size <= total ? `${valid.size}/${total}` : null;
++}
++
++export function knownFeedNodes(record?: { submittedCount: number; totalFeeders: number }) {
++  if (!record) return null;
++  const { submittedCount: n, totalFeeders: total } = record;
++  return Number.isSafeInteger(n) && Number.isSafeInteger(total) && n > 0 && n <= total ? `${n}/${total}` : null;
++}
++
++export function settlementFeedReceiptCandidate(ledger: OrderFundingLedger | undefined, chainId: number,
++  feed: SettlementFeedIdentity, transitionedAt: number) {
++  if (!ledger || ledger.chainId !== chainId || ledger.orderId !== feed.orderId || transitionedAt <= 0) return null;
++  const matches = new Set(ledger.events.filter(e => txPattern.test(e.transactionHash)
++    && ((e.source === 'feed' && e.name === 'FeedFinalized' && Number(e.args.requestId) === feed.requestId
++        && String(e.args.finalPrice) === feed.priceRaw)
++      || (e.source === 'core' && e.name === 'OrderStatusChanged' && Number(e.args.orderId) === feed.orderId
++        && Number(e.args.oldStatus) === 5 && Number(e.args.newStatus) === 6 && Number(e.args.timestamp) === transitionedAt)))
++    .map(e => e.transactionHash.toLowerCase()));
++  return matches.size === 1 ? [...matches][0] : null;
++}
++
++type Receipt = { status: number | null; hash: string; logs: readonly { address: string; data: string; topics: readonly string[] }[] };
++export function verifiesSettlementFeedReceipt(receipt: Receipt | null, hash: string, feedAddress: string, feed: SettlementFeedIdentity) {
++  return Boolean(receipt && receipt.status === 1 && receipt.hash.toLowerCase() === hash.toLowerCase()
++    && receipt.logs.some(log => {
++      if (log.address.toLowerCase() !== feedAddress.toLowerCase()) return false;
++      try {
++        const decoded = events.parseLog(log);
++        return decoded?.name === 'FeedFinalized' && Number(decoded.args.requestId) === feed.requestId
++          && String(decoded.args.finalPrice) === feed.priceRaw;
++      } catch { return false; }
++    }));
++}
++
++export async function verifySettlementFeedHash(chainId: number, hash: string, feed: SettlementFeedIdentity, signal: AbortSignal) {
++  const config = getChainConfig(chainId), address = getContractAddresses(chainId).FeedProtocol;
++  if (!txPattern.test(hash) || config.chainId !== chainId || !address) return null;
++  for (const url of [config.rpcUrl, ...config.rpcFallbackUrls].slice(0, 3)) {
++    if (signal.aborted) return null;
++    const request = new FetchRequest(url);
++    request.timeout = 4_000;
++    request.setThrottleParams({ maxAttempts: 1 });
++    const provider = new JsonRpcProvider(request, chainId, { staticNetwork: true, batchMaxCount: 1 });
++    try {
++      const receipt = await provider.getTransactionReceipt(hash);
++      if (!signal.aborted && verifiesSettlementFeedReceipt(receipt, hash, address, feed)) return hash;
++    } catch { /* the next configured RPC may retain the historical receipt */ }
++    finally { provider.destroy(); }
++  }
++  return null;
++}

@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T10:02:31.721813+00:00", "label": "dynamic-feed-counterparty-20261122-build", "seconds": 14.914, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-counterparty-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

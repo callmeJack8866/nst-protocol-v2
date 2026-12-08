@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.734,
+  "script": "rollback-feed-node-count-254-20261122.sh",
+  "scriptSha256": "59f394bfc7ea07d3a4313ecd10a0e315543dc960dac43711f592325209f8625b",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-feed-node-count-254-20261122.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-RWgIMAZo.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-KNeV4MRj.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nFEED_NODE_COUNT_254_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

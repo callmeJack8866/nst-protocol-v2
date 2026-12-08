@@ -46,6 +46,9 @@ const LIFECYCLE_FIELDS = [
   'matchedAt',
   'settledAt',
   'finalFeedRequestedAt',
+  'initialFeedExpiresAt',
+  'sellerConfirmationExpiresAt',
+  'initialWindowsRead',
 ] as const;
 
 function hasPositiveValue(value: unknown) {

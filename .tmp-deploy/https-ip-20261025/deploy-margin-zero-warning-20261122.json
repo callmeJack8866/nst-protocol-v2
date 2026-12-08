@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.484,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-margin-zero-warning-20261122 && tar -xf - -C /tmp/nst-stream-margin-zero-warning-20261122 && test \"$(sha256sum /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-frontend-margin-zero-warning-20261122.tgz | cut -d ' ' -f1)\" = d0a49f09e1f69126056d09937fabba2f4187236dd1dcf96cc574a5436c947b3b && test \"$(sha256sum /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-margin-zero-warning-20261122.sha256 | cut -d ' ' -f1)\" = b5aa3fed146fae283d932c1bd0e5100797839ddf8f311efee539686b35ee419d && test \"$(sha256sum /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-margin-zero-warning-20261122-before.sha256 | cut -d ' ' -f1)\" = becc284861bd6d41ad551899e9d0385898522ef5dd75974964436931464e2453 && test \"$(sha256sum /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-deploy-margin-zero-warning-20261122.sh | cut -d ' ' -f1)\" = eb1738db306be1ebfa0148e38a5fce369e6cb0ec540f6e5ff476fabcf53db306 && test \"$(sha256sum /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-rollback-margin-zero-warning-20261122.sh | cut -d ' ' -f1)\" = 578ae06856fd66612f58a9db9dfa5a76cd31c47e64604d02931221dea70767ab && mv -f /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-frontend-margin-zero-warning-20261122.tgz /tmp/nst-https-ip-20261025-frontend-margin-zero-warning-20261122.tgz && mv -f /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-margin-zero-warning-20261122.sha256 /tmp/nst-https-ip-20261025-margin-zero-warning-20261122.sha256 && mv -f /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-margin-zero-warning-20261122-before.sha256 /tmp/nst-https-ip-20261025-margin-zero-warning-20261122-before.sha256 && mv -f /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-deploy-margin-zero-warning-20261122.sh /tmp/nst-https-ip-20261025-deploy-margin-zero-warning-20261122.sh && mv -f /tmp/nst-stream-margin-zero-warning-20261122/nst-https-ip-20261025-rollback-margin-zero-warning-20261122.sh /tmp/nst-https-ip-20261025-rollback-margin-zero-warning-20261122.sh && rmdir /tmp/nst-stream-margin-zero-warning-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.734
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-margin-zero-warning-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3O6y8Iv.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-D0wjqnZ5.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nMARGIN_ZERO_WARNING_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.219
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3O6y8Iv.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-D0wjqnZ5.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nMARGIN_ZERO_WARNING_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

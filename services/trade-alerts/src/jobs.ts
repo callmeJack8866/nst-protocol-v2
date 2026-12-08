@@ -76,12 +76,12 @@ export class Jobs {
     // Persist dispatch intent before external I/O. A crash after this point is never blindly retried.
     await this.db.outbox.updateMany({where:{id:row.id,leaseToken},data:{dispatchedAt:this.now()}});
     const phase=row.phase==='initial'&&task.actionable&&task.remindAt&&task.remindAt<=this.now()?'urgent':row.phase;
-    let result;try{result=await this.transport.send(channel.kind,open(this.config.encryptionKey,channel.encrypted),renderMessage(payload,phase),payload.link);}catch{result={state:'unknown' as const,code:'TRANSPORT_ACK_UNKNOWN'};}
+    let result;try{result=await this.transport.send(channel.kind,open(this.config.encryptionKey,channel.encrypted),renderMessage(payload,phase),payload.link,payload.subject?{subject:payload.subject}:undefined);}catch{result={state:'unknown' as const,code:'TRANSPORT_ACK_UNKNOWN'};}
     const attempts=row.attempts+1,delays=[30,120,300,900];
     const retry=result.state==='failed'&&!result.permanent&&attempts<=delays.length;
     await this.db.$transaction(async tx=>{
       await tx.attempt.create({data:{outboxId:row.id,state:result.state,code:result.code,providerId:result.providerId}});
-      await tx.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:retry?'queued':result.state,attempts,errorCode:result.code,providerId:result.providerId,availableAt:new Date(this.now().getTime()+Math.max(delays[attempts-1]||0,result.retryAfter||0)*1000),dispatchedAt:retry?null:this.now(),leaseToken:null,leaseUntil:null}});
+      await tx.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:retry?'queued':result.state,attempts,errorCode:result.code||null,providerId:result.providerId||null,availableAt:new Date(this.now().getTime()+Math.max(delays[attempts-1]||0,result.retryAfter||0)*1000),dispatchedAt:retry?null:this.now(),leaseToken:null,leaseUntil:null}});
       if(result.invalidChannel){await tx.channel.updateMany({where:{id:channel.id,version:row.channelVersion},data:{state:'invalid',version:{increment:1}}});await tx.wallet.update({where:{address:channel.wallet},data:{version:{increment:1}}});}
     });return true;
   }

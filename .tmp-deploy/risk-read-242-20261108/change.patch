@@ -1,0 +1,207 @@
+diff --git a/contracts/readers/MarginRiskReader.sol b/contracts/readers/MarginRiskReader.sol
+index ec5e8009..3d0b8a5b 100644
+--- a/contracts/readers/MarginRiskReader.sol
++++ b/contracts/readers/MarginRiskReader.sol
+@@ -7,0 +8,16 @@ interface IFeedProtocolForMarginRiskReader {
++    // Decode the wire-level uint8 values without binding this independent
++    // reader to the FeedProtocol implementation's enum range.
++    struct ReaderFeedRequest {
++        uint256 requestId;
++        uint256 orderId;
++        uint8 feedType;
++        uint8 tier;
++        uint256 deadline;
++        uint256 createdAt;
++        uint256 totalFeeders;
++        uint256 submittedCount;
++        uint256 finalPrice;
++        bool finalized;
++        address requester;
++    }
++
+@@ -9 +25 @@ interface IFeedProtocolForMarginRiskReader {
+-    function getFeedRequest(uint256 requestId) external view returns (FeedRequest memory);
++    function getFeedRequest(uint256 requestId) external view returns (ReaderFeedRequest memory);
+@@ -10,0 +27 @@ interface IFeedProtocolForMarginRiskReader {
++    function getFeedFee(uint8 tier) external view returns (uint256);
+@@ -151 +168 @@ contract MarginRiskReader {
+-        FeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
++        IFeedProtocolForMarginRiskReader.ReaderFeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
+@@ -186,4 +203,2 @@ contract MarginRiskReader {
+-        FeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
+-        if (request.tier == FeedTier.Tier_7_5) return 5 ether;
+-        if (request.tier == FeedTier.Tier_10_7) return 8 ether;
+-        return 3 ether;
++        IFeedProtocolForMarginRiskReader.ReaderFeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
++        return feedProtocol.getFeedFee(request.tier);
+diff --git a/frontend/.env b/frontend/.env
+index da313e7b..3ee56542 100644
+--- a/frontend/.env
++++ b/frontend/.env
+@@ -8 +8 @@ VITE_SETTLEMENT_CONFIRMATION_ADDRESS=0x2fE559CFd8Ea1DCA9A35653B9D5b5247393fF36e
+-VITE_MARGIN_RISK_READER_ADDRESS=0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36
++VITE_MARGIN_RISK_READER_ADDRESS=0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f
+diff --git a/frontend/.env.production b/frontend/.env.production
+index 1c475452..9265d49f 100644
+--- a/frontend/.env.production
++++ b/frontend/.env.production
+@@ -7 +7 @@ VITE_SETTLEMENT_CONFIRMATION_ADDRESS=0x2fE559CFd8Ea1DCA9A35653B9D5b5247393fF36e
+-VITE_MARGIN_RISK_READER_ADDRESS=0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36
++VITE_MARGIN_RISK_READER_ADDRESS=0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f
+diff --git a/deployed-addresses.bscTestnet.uups.json b/deployed-addresses.bscTestnet.uups.json
+index d47ce482..fe2be006 100644
+--- a/deployed-addresses.bscTestnet.uups.json
++++ b/deployed-addresses.bscTestnet.uups.json
+@@ -18 +18 @@
+-  "MarginRiskReader": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
++  "MarginRiskReader": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
+@@ -20 +20 @@
+-}
+\ No newline at end of file
++}
+diff --git a/contracts/test/RiskReaderCompatibilityMock.sol b/contracts/test/RiskReaderCompatibilityMock.sol
+new file mode 100644
+index 00000000..974b385d
+--- /dev/null
++++ b/contracts/test/RiskReaderCompatibilityMock.sol
+@@ -0,0 +1,40 @@
++// SPDX-License-Identifier: MIT
++pragma solidity ^0.8.20;
++import "../libraries/NSTTypes.sol";
++
++contract RiskReaderCoreMock {
++    Order private order;
++    function configure() external {
++        order.orderId = 242;
++        order.status = OrderStatus.LIVE;
++        order.notionalUSDT = 100 ether;
++        order.initialMargin = 10 ether;
++        order.currentMargin = 10 ether;
++        order.strikePrice = 7.28 ether;
++        order.lastFeedPrice = 7.99 ether;
++        order.sellerMaintenanceMarginRate = 500;
++        order.sellerLiquidationMarginRate = 100;
++    }
++    function getOrder(uint256) external view returns (Order memory) { return order; }
++}
++
++contract RiskReaderFeedMock {
++    uint8 public tier;
++    uint256 public fee = 1 ether;
++    struct WireRequest {
++        uint256 requestId; uint256 orderId; uint8 feedType; uint8 tier;
++        uint256 deadline; uint256 createdAt; uint256 totalFeeders; uint256 submittedCount;
++        uint256 finalPrice; bool finalized; address requester;
++    }
++    function setTier(uint8 value) external { tier = value; }
++    function setFee(uint256 value) external { fee = value; }
++    function getOrderFeedRequests(uint256) external pure returns (uint256[] memory ids) {
++        ids = new uint256[](1); ids[0] = 1848;
++    }
++    function getFeedRequest(uint256) external view returns (WireRequest memory) {
++        return WireRequest(1848, 242, 1, tier, block.timestamp + 60, block.timestamp, 1, 1, 7.99 ether, true, address(1));
++    }
++    function feedRequestFailureReason(uint256) external pure returns (string memory) { return ""; }
++    function getFeedFee(uint8) external view returns (uint256) { return fee; }
++    function getOrderVolumeRequests(uint256) external pure returns (uint256[] memory) { return new uint256[](0); }
++}
+diff --git a/test/RiskReaderCompatibility.test.ts b/test/RiskReaderCompatibility.test.ts
+new file mode 100644
+index 00000000..e1c6134c
+--- /dev/null
++++ b/test/RiskReaderCompatibility.test.ts
+@@ -0,0 +1,68 @@
++import { expect } from "chai";
++import { ethers, network } from "hardhat";
++import fs from "node:fs";
++
++describe("MarginRiskReader wire compatibility", function () {
++  async function fixture() {
++    const core = await (await ethers.getContractFactory("RiskReaderCoreMock")).deploy();
++    const feed = await (await ethers.getContractFactory("RiskReaderFeedMock")).deploy();
++    const original = JSON.parse(fs.readFileSync(".tmp-deploy/risk-read-242-20261108/old-reader-code.json", "utf8"));
++    // Real deployed runtime includes immutable production addresses. Replace
++    // only dependencies on this isolated Hardhat chain to test its decoder.
++    const coreAddress = "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB";
++    const feedAddress = "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498";
++    const volumeAddress = "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6";
++    await network.provider.send("hardhat_setCode", [coreAddress, await ethers.provider.getCode(await core.getAddress())]);
++    for (const address of [feedAddress, volumeAddress]) {
++      await network.provider.send("hardhat_setCode", [address, await ethers.provider.getCode(await feed.getAddress())]);
++    }
++    const mockCore = await ethers.getContractAt("RiskReaderCoreMock", coreAddress);
++    const mockFeed = await ethers.getContractAt("RiskReaderFeedMock", feedAddress);
++    await mockCore.configure();
++    await mockFeed.setFee(ethers.parseEther("1"));
++    await network.provider.send("hardhat_setCode", [original.address, original.code]);
++    const old = await ethers.getContractAt("MarginRiskReader", original.address);
++    const fresh = await (await ethers.getContractFactory("MarginRiskReader")).deploy(coreAddress, feedAddress, volumeAddress);
++    return { old, fresh, mockFeed };
++  }
++
++  it("reproduces legacy runtime revert exactly when wire tier switches from 0 to 3", async () => {
++    const { old, mockFeed } = await fixture();
++    await mockFeed.setTier(0);
++    expect((await old.getMarginRiskSnapshot(242, false)).currentMargin).to.equal(ethers.parseEther("10"));
++    await mockFeed.setTier(3);
++    await expect(old.getMarginRiskSnapshot(242, true)).to.be.reverted;
++    await expect(old.getMarginRiskSnapshot(242, false)).to.be.reverted;
++  });
++
++  it("reads both sides with tier 3, preserving risk math and using actual tier config fee", async () => {
++    const { fresh, mockFeed } = await fixture();
++    await mockFeed.setTier(3);
++    for (const side of [true, false]) {
++      const result = await fresh.getMarginRiskSnapshot(242, side);
++      expect(result.buyerSide).to.equal(side);
++      expect(result.latestFeedFeeAmount).to.equal(ethers.parseEther("1"));
++    }
++    const seller = await fresh.getMarginRiskSnapshot(242, false);
++    const pnl = ethers.parseEther(".71") * ethers.parseEther("100") / ethers.parseEther("7.28");
++    expect(seller.currentMarginRateBp).to.equal((ethers.parseEther("10") - pnl) * 10000n / ethers.parseEther("100"));
++    expect(seller.riskStatus).to.equal(4); // below existing liquidation line; no new grace window
++    expect(seller.currentMargin).to.equal(ethers.parseEther("10"));
++    await mockFeed.setFee(ethers.parseEther("2.25"));
++    expect((await fresh.getMarginRiskSnapshot(242, false)).latestFeedFeeAmount).to.equal(ethers.parseEther("2.25"));
++  });
++
++  it("preserves the old risk fields on tiers 0/1/2 while avoiding enum-range coupling", async () => {
++    const { old, fresh, mockFeed } = await fixture();
++    for (const tier of [0, 1, 2]) {
++      await mockFeed.setTier(tier);
++      for (const side of [true, false]) {
++        const before = await old.getMarginRiskSnapshot(242, side);
++        const after = await fresh.getMarginRiskSnapshot(242, side);
++        for (const field of ["riskStatus", "currentMarginRateBp", "marginCallDeadline", "requiredToMarginCallLine", "canAddMargin", "needDynamicFeedConfirm"]) {
++          expect(after[field]).to.equal(before[field]);
++        }
++      }
++    }
++  });
++});
+diff --git a/test/risk-reader-wiring.test.cjs b/test/risk-reader-wiring.test.cjs
+new file mode 100644
+index 00000000..f9203089
+--- /dev/null
++++ b/test/risk-reader-wiring.test.cjs
+@@ -0,0 +1,20 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
++const root=process.env.NST_TEST_ROOT||'.';
++const read=f=>fs.readFileSync(path.join(root,f),'utf8');
++const expected='0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f';
++test('new independent reader decodes tier as uint8 and reads live configured fee',()=>{
++  const code=read('contracts/readers/MarginRiskReader.sol');
++  assert.match(code,/struct ReaderFeedRequest/);
++  assert.match(code,/uint8 tier;/);
++  assert.match(code,/return feedProtocol.getFeedFee\(request.tier\)/);
++  assert.ok(!code.includes('return 3 ether'));
++});
++test('both frontend build environments and address book select the confirmed reader',()=>{
++  for(const f of ['frontend/.env','frontend/.env.production'])assert.ok(read(f).includes('VITE_MARGIN_RISK_READER_ADDRESS='+expected));
++  assert.equal(JSON.parse(read('deployed-addresses.bscTestnet.uups.json')).MarginRiskReader,expected);
++});
++test('same getter ABI and pure read-side change: no role grant, fund transfer or order mutation',()=>{
++  const code=read('contracts/readers/MarginRiskReader.sol');
++  assert.match(code,/function getMarginRiskSnapshot\(uint256 orderId, bool buyerSide\) external view/);
++  assert.doesNotMatch(code,/\b(safeTransfer|transferFrom|grantRole|triggerMarginCall|addMargin)\s*\(/);
++});

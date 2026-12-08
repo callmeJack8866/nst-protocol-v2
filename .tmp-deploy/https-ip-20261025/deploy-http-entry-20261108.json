@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.813,
+  "script": "deploy-http-entry-20261108.sh",
+  "scriptSha256": "82a8ab05c4d550b895d51d75d3c30a23a9c267e9eed2edd6ccdba046f4a9661b",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-http-entry-20261108.sh",
+  "assets": [
+    "feedengine-http-entry-20261108.conf",
+    "http-entry-baseline-20261108.conf",
+    "http-entry-candidate-20261108.conf",
+    "rollback-http-entry-20261108.sh"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "/etc/nginx/sites-enabled/feedengine: OK\n/tmp/nst-https-ip-20261025-feedengine-http-entry-20261108.conf: OK\n/var/backups/nst-http-entry-20261108/original.conf: OK\nHTTP status after reload: 308\nLocation: https://165.154.40.91/nst/market?source=old\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n/var/backups/nst-http-entry-20261108/original.conf: OK\n/etc/nginx/sites-enabled/feedengine: OK\nHTTP_ENTRY_ROLLBACK_READY no mutation\nHTTP_ENTRY_FIXED only NST web redirects; frontend/configured backends unchanged\n",
+  "stderr": "nginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf test is successful\nnginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-candidate-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-candidate-20261108.conf test is successful\nnginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\nnginx: the configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf syntax is ok\nnginx: configuration file /tmp/nst-https-ip-20261025-http-entry-baseline-20261108.conf test is successful\n"
+}

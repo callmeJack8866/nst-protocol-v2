@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "actualSettingsComponent": true,
+  "desktop": "1180x1000",
+  "mobile": {
+    "viewport": 390,
+    "pageWidth": 390,
+    "listHeight": 232,
+    "rowCount": 10
+  },
+  "checks": [
+    "60 records / six pages",
+    "first/last disabled navigation",
+    "23 records / partial last page",
+    "query reset to first page",
+    "empty state",
+    "wallet switch clears immediately",
+    "A-B-A stale response discarded",
+    "bounded list and no mobile horizontal overflow"
+  ],
+  "pageErrors": []
+}

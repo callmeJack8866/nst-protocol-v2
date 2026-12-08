@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "actualBuyerAndSellerPages": true,
+  "writes": 0,
+  "checks": [
+    "extreme principal insufficient balance blocked",
+    "uint256 range blocked",
+    "one wei below blocked",
+    "exact required balance accepted",
+    "fee read error blocked",
+    "waiting state prevents double submit",
+    "A-B-A stale preflight discarded",
+    "mobile no horizontal overflow",
+    "seller initial-feed reserve preserved"
+  ],
+  "pendingReads": 5,
+  "pageErrors": []
+}

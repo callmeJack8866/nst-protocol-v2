@@ -1,0 +1,316 @@
+diff --git a/frontend/src/components/TradeAlerts.tsx b/frontend/src/components/TradeAlerts.tsx
+index d1195760..85b56b24 100644
+--- a/frontend/src/components/TradeAlerts.tsx
++++ b/frontend/src/components/TradeAlerts.tsx
+@@ -181,7 +181,8 @@ export function OrderAlertRecords({records,recordedAt,stale=false}:{records:any[
+       return <div key={i} className="space-y-1 rounded-lg border border-border p-2 text-xs">
+         <strong>{r.title} · {label}</strong>
+         <p>{result?'无需操作，可查看退款记录':r.state==='active'?`下一步：${r.responsible} · ${r.action}`:'历史提醒，不再按此待办催办。'}</p>
+-        {!result&&r.deadline&&<p>{r.state==='active'?'截止时间':'原截止时间'}：{new Date(r.deadline).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间</p>}
++        {r.deadlineType==='seller_exercise_feed'?<p>卖方发起行权喂价截止时间：{r.deadline?`${new Date(r.deadline).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'})}（北京时间）`:'待核验'}</p>
++          :!result&&r.deadline&&<p>{r.state==='active'?'截止时间':'原截止时间'}：{new Date(r.deadline).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间</p>}
+         {r.recipient==='self'?(r.deliveries?.length?r.deliveries.map((d:any,n:number)=><p key={n}>{d.kind==='email'?'邮箱':d.kind==='telegram'?'TG':'渠道'} · {d.phase==='reminder'?'临期催办':'首次提醒'}：{({sent:'发送已确认',failed:'发送失败',unknown:'结果未确认',queued:'排队中',processing:'处理中',cancelled:'待办已停止'} as any)[d.state]||'待核验'}{d.state==='sent'&&d.confirmedAt?` · ${new Date(d.confirmedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间`:''}</p>):<p>暂无发送记录</p>):<p>对方提醒：{r.summary}</p>}
+       </div>;
+     })}
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index c8ca9b06..c7902483 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -3423,7 +3423,7 @@ function ExercisePerspectiveCard({
+           <div className="mb-2 font-semibold text-foreground">◷ 时间记录</div>
+           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-muted-foreground">
+             <span>{initiatorLabel}申请行权时间</span><span>{requested ? formatFullDateTime(requestTimestamp) : '--'}</span>
+-            <span>卖方喂价截止时间</span><span className={waitingForQuote ? 'text-amber-300' : ''}>{quoteDeadline ? formatFullDateTime(quoteDeadline) : '--'}</span>
++            <span>卖方发起行权喂价截止时间</span><span className={waitingForQuote ? 'text-amber-300' : ''}>{quoteDeadline ? formatFullDateTime(quoteDeadline) : '--'}</span>
+             <span>卖方提交喂价时间</span><span>{quoteSubmittedAt ? formatFullDateTime(quoteSubmittedAt) : '--'}</span>
+           </div>
+         </div>
+diff --git a/services/trade-alerts/test/service.test.cjs b/services/trade-alerts/test/service.test.cjs
+index c0f0791b..7c0c2e0b 100644
+--- a/services/trade-alerts/test/service.test.cjs
++++ b/services/trade-alerts/test/service.test.cjs
+@@ -38,7 +38,7 @@ test('a channel revoked during chain recheck is not used for delivery',async()=>
+ test('failed recipient invalidates only that channel and advances binding version',async()=>{const address=await owner(),c=await channel(address),tg=await channel(address,'telegram'),jobs=new Jobs(db,config,{...transport,send:async()=>({state:'failed',code:'SMTP_RECIPIENT_REJECTED',permanent:true,invalidChannel:true})},async()=>{throw Error()},time);await jobs.test(address,'email');await jobs.deliverOne();assert.equal((await db.channel.findUnique({where:{id:c.id}})).state,'invalid');assert.equal((await db.channel.findUnique({where:{id:tg.id}})).state,'active');assert.equal((await bindings().status(address)).ready,true);});
+ test('genuine reminder is queued only once after the first successful notification',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const now=Math.floor(clock.getTime()/1000),s=snapshot(buyer,seller,{startedAt:now-100,initialDeadline:now+1000}),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'reminder-cycle','block');await jobs.queue();for(let i=0;i<10;i++)if(!await jobs.deliverOne())break;const task=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});await db.task.update({where:{id:task.id},data:{remindAt:new Date(clock.getTime()-1000)}});await db.outbox.updateMany({where:{taskId:task.id,state:'sent'},data:{dispatchedAt:new Date(clock.getTime()-2000)}});await jobs.queue();jobs.queueCursor='';await jobs.queue();assert.equal(await db.outbox.count({where:{taskId:task.id,phase:'reminder'}}),1);});
+ test('late historic results are not replayed when a new channel is bound',async()=>{const buyer=await owner(),seller=await owner(),s=snapshot(buyer,seller,{status:8}),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'historic-terminal','block',true);assert.equal(await db.task.count({where:{snapshotId:s.id}}),0);});
+-test('ordinary final-feed waiting never claims buyer exercised without proof',()=>{const s=snapshot(wallet(),wallet(),{status:5});assert.equal(deriveIntents(null,s,'https://nst.test','event')[0].payload.title,'订单等待终期喂价');assert.equal(deriveIntents(null,{...s,exerciseRequested:true},'https://nst.test','event')[0].payload.title,'买方行权申请已提交');});
++test('ordinary final-feed waiting never claims buyer exercised without proof',()=>{const s=snapshot(wallet(),wallet(),{status:5});assert.equal(deriveIntents(null,s,'https://nst.test','event')[0].payload.title,'订单等待终期喂价');assert.equal(deriveIntents(null,{...s,exerciseRequested:true},'https://nst.test','event').length,0);assert.equal(deriveIntents(null,{...s,exerciseRequested:true,exerciseRequestAt:1795121492,exerciseDeadline:1795122092},'https://nst.test','event')[0].payload.title,'买方行权申请已提交');});
+ test('cancelled quote notifies its seller although parent inquiry remains open',()=>{const quoted=wallet(),s={...snapshot(wallet(),'0x'+'0'.repeat(40),{status:0}),cancelledQuotes:[{quoteId:22,wallet:quoted}]},intents=deriveIntents(null,s,'https://nst.test','quote-tx');assert.equal(intents.length,1);assert.equal(intents[0].wallet,quoted);assert.equal(intents[0].kind,'quote_result');assert.equal(taskStillValid('quote_result',intents[0].payload,{...s,status:1},'quote:22'),true);});
+ test('canonical event replay after reorg reuses delivery keys rather than resending',async()=>{const buyer=await owner(),seller=await owner();await channel(seller);const s=snapshot(buyer,seller),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'reorg-event','old-block');await jobs.queue();for(let i=0;i<10;i++)if(!await jobs.deliverOne())break;const before=sends.length;await db.chainEvent.update({where:{id:'reorg-event'},data:{canonical:false}});await db.task.updateMany({where:{sourceEventId:'reorg-event'},data:{state:'orphaned'}});await jobs.record({...s,blockNumber:101},'reorg-event','new-block');jobs.queueCursor='';await jobs.queue();for(let i=0;i<10;i++)if(!await jobs.deliverOne())break;assert.equal(sends.length,before);});
+ test('confirmation deadlines are not extended by another observation or partial topup',async()=>{const buyer=await owner(),seller=await owner(),s=snapshot(buyer,seller),jobs=new Jobs(db,config,transport,async()=>s,time);await jobs.record(s,'fixed-window-1','block');const first=await db.task.findFirst({where:{snapshotId:s.id,wallet:seller}});await jobs.record({...s,requiredMargin:'10'},'fixed-window-2','block');const next=await db.task.findUnique({where:{id:first.id}});assert.equal(first.deadline.getTime(),next.deadline.getTime());assert.equal(first.remindAt.getTime(),next.remindAt.getTime());});
+diff --git a/services/trade-alerts/src/api.ts b/services/trade-alerts/src/api.ts
+index a7ac0a71..af705f45 100644
+--- a/services/trade-alerts/src/api.ts
++++ b/services/trade-alerts/src/api.ts
+@@ -8,7 +8,7 @@ import { ChainReader } from './chain';
+ import { Jobs } from './jobs';
+ import { hash, publicJwk } from './crypto';
+ import type { ReadSnapshot } from './jobs';
+-import { currentNotificationPayload, type Snapshot } from './domain';
++import { currentNotificationPayload, isBuyerExerciseNotice, verifiedExerciseDeadline, type Snapshot } from './domain';
+ export function createApp(client:PrismaClient,config:Config,transport:Transports,read:ReadSnapshot){
+   const app=express(),bindings=new Bindings(client,config,transport),jobs=new Jobs(client,config,transport,read);
+   app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(express.json({limit:'8kb'}));
+@@ -51,7 +51,16 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports
+     const principal=snapshot.buyer===wallet||snapshot.seller===wallet;
+     if(!principal&&!(snapshot as any).quoteSellers?.includes(wallet))throw Object.assign(Error('ORDER_PARTICIPANT_REQUIRED'),{status:403});
+     const tasks=await client.task.findMany({where:{snapshotId:snapshot.id,...(!principal?{wallet}:{})},orderBy:{createdAt:'desc'},take:30}),outbox=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}}}),channels=await client.channel.findMany({where:{wallet},select:{id:true,kind:true}});
+-    res.json({orderId,chainId,status:snapshot.status,source:stored?'confirmed-records':'chain',recordedAt:stored?.updatedAt||null,blockNumber:snapshot.blockNumber,records:tasks.map(t=>{const p=currentNotificationPayload(t.kind,JSON.parse(t.payload),snapshot,t.wallet),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;return{kind:t.kind,recipient:self?'self':'counterparty',state:t.state,actionable:t.actionable,title:p.title,action:p.action,responsible:p.responsible,deadline:t.kind==='result'&&p.status===10?null:t.deadline,deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.state==='sent'?null:o.errorCode,confirmedAt:o.state==='sent'?o.dispatchedAt:null})):undefined,summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};})});
++    res.json({orderId,chainId,status:snapshot.status,source:stored?'confirmed-records':'chain',recordedAt:stored?.updatedAt||null,blockNumber:snapshot.blockNumber,records:tasks.map(t=>{
++      const p=currentNotificationPayload(t.kind,JSON.parse(t.payload),snapshot,t.wallet),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;
++      const exercise=isBuyerExerciseNotice(t.kind,p),verified=exercise?verifiedExerciseDeadline(p):null;
++      const deadline=exercise?(verified?new Date(verified*1000):null):t.kind==='result'&&p.status===10?null:t.deadline;
++      const state=exercise&&t.state==='active'?(snapshot.status!==5||snapshot.exerciseFeedStarted?'completed':verified&&verified*1000<=Date.now()?'expired':t.state):t.state;
++      return{kind:t.kind,recipient:self?'self':'counterparty',state,actionable:t.actionable,title:p.title,action:p.action,responsible:p.responsible,deadline,
++        ...(exercise?{deadlineType:'seller_exercise_feed',exerciseRequestAt:verified?p.exerciseRequestAt:null}:{}),
++        deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.state==='sent'?null:o.errorCode,confirmedAt:o.state==='sent'?o.dispatchedAt:null})):undefined,
++        summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};
++    })});
+   }));
+   app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});
+   return app;
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+index e67b5903..624084ef 100644
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -1,11 +1,19 @@
+ import { formatUnits } from 'ethers';
+-export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
+-export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string; reason?:string };
++export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; exerciseRequestAt?:number; exerciseDeadline?:number; exerciseFeedStarted?:boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
++export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; deadlineType?:'seller_exercise_feed'; exerciseRequestAt?:number; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string; reason?:string };
+ export type QuoteCancellation = {quoteId:number;wallet:string};
+ export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+ const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+ const validWallet=(s:string)=>/^0x[0-9a-f]{40}$/i.test(s)&&!/^0x0{40}$/i.test(s);
+ const sellerMarginActive=(s:Snapshot)=>s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
++const buyerExerciseTitle='买方行权申请已提交';
++const positiveInt=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>0;
++export const isBuyerExerciseNotice=(kind:string,p:Payload)=>kind==='exercise'&&(p.deadlineType==='seller_exercise_feed'||p.title===buyerExerciseTitle);
++export const verifiedExerciseDeadline=(p:Payload)=>p.deadlineType==='seller_exercise_feed'&&positiveInt(p.exerciseRequestAt)&&positiveInt(p.deadline)&&p.deadline>p.exerciseRequestAt?p.deadline:null;
++export function exerciseFeedDeadline(requestAt:number,windowSeconds:number){
++  const deadline=requestAt+windowSeconds;
++  return positiveInt(requestAt)&&positiveInt(windowSeconds)&&positiveInt(deadline)?deadline:null;
++}
+ export function sellerInitialMarginRequirement(order:any){
+   const notional=BigInt(order.notionalUSDT),initial=BigInt(order.initialMargin),current=BigInt(order.currentMargin);
+   let strike=BigInt(order.strikePrice),price=BigInt(order.lastFeedPrice),pnl=0n;
+@@ -26,6 +34,7 @@ export function marginAction(s:Snapshot,recipientIsSeller:boolean){
+ // active margin call nor keep an old top-up demand after that call is resolved.
+ export function currentNotificationPayload(kind:string,payload:Payload,s:Snapshot,wallet:string):Payload{
+   if(kind==='result'&&payload.status===10&&s.status===10)return cancelledNotificationPayload(payload,s);
++  if(isBuyerExerciseNotice(kind,payload))return{...payload,deadlineType:'seller_exercise_feed',deadline:verifiedExerciseDeadline(payload)};
+   if(kind!=='feed'&&kind!=='margin')return payload;
+   const isSeller=wallet.toLowerCase()===s.seller.toLowerCase();
+   if(sellerMarginActive(s))return{...payload,action:marginAction(s,isSeller),responsible:'卖方',deadline:s.marginDeadline};
+@@ -40,7 +49,7 @@ export function cancelledNotificationPayload(payload:Payload,s?:Snapshot):Payloa
+ export function reminderTime(start: number, deadline: number) { return deadline - Math.min(600, Math.floor((deadline-start)/2)); }
+ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
+   const rows: Intent[]=[];
+-  const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
++  const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:extra.exerciseRequestAt||s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
+   const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;
+   if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}
+   if(s.status===2&&BigInt(s.strike)>0n){
+@@ -50,7 +59,12 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
+   const marginActive=sellerMarginActive(s);
+   if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',marginAction(s,true),'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
+   if(s.status===5){
+-    add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,s.exerciseRequested?'买方行权申请已提交':'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
++    if(s.exerciseRequested){
++      if(!s.exerciseFeedStarted&&positiveInt(s.exerciseRequestAt)&&positiveInt(s.exerciseDeadline)&&s.exerciseDeadline>s.exerciseRequestAt)
++        add('exercise',s.seller,`buyer-exercise:${s.exerciseRequestAt}`,true,buyerExerciseTitle,'请在本次行权喂价期限内查看订单并发起行权喂价；已发起时无需重复操作。','卖方',s.exerciseDeadline,{deadlineType:'seller_exercise_feed',exerciseRequestAt:s.exerciseRequestAt});
++    }else{
++      add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
++    }
+   }
+   const changedFeed=s.feedVerified===true;
+   if(changedFeed&&!initial){
+@@ -71,13 +85,18 @@ export function taskStillValid(kind:string,payload:Payload,s:Snapshot,cycle:stri
+   if(kind==='test')return true;
+   if(kind==='initial_confirm'||kind==='initial_wait')return s.status===2&&s.initialCycle===cycle;
+   if(kind==='margin')return s.status===4&&s.marginSide!==2&&s.marginDeadline===payload.expectedDeadline;
+-  if(kind==='exercise')return s.status===5;
++  if(kind==='exercise')return s.status===5&&(isBuyerExerciseNotice(kind,payload)
++    ? !s.exerciseFeedStarted&&verifiedExerciseDeadline(payload)!==null&&payload.exerciseRequestAt===s.exerciseRequestAt&&payload.deadline===s.exerciseDeadline
++    : !s.exerciseRequested);
+   if(kind==='quote_result')return ((s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]).some(q=>`quote:${q.quoteId}`===cycle);
+   if(kind==='feed')return s.feedCycle===payload.feedCycle&&![8,9,10].includes(s.status);
+   return s.status===payload.status;
+ }
+ export function renderMessage(payload:Payload,phase:string){
+   const p=payload.status===10?cancelledNotificationPayload(payload):payload;
+-  const deadline=p.status===10?'':`\n截止时间：${p.deadline?new Date(p.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}`;
++  const exerciseDeadline=verifiedExerciseDeadline(p);
++  const deadline=p.status===10?'':isBuyerExerciseNotice('exercise',p)
++    ? `\n卖方发起行权喂价截止时间：${exerciseDeadline?new Date(exerciseDeadline*1000).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'})+'（北京时间）':'待核验'}`
++    : `\n截止时间：${p.deadline?new Date(p.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}`;
+   return `${p.subject||`订单 #${p.orderId} · ${p.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${p.title}${p.price?`\n标的价格：${p.price}`:''}${p.reason?`\n取消原因：${p.reason}`:''}\n需要谁处理：${p.responsible}\n${p.action}${deadline}${p.funds?`\n资金情况：${p.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;
+ }
+diff --git a/services/trade-alerts/src/chain.ts b/services/trade-alerts/src/chain.ts
+index f84517af..4b6cbdf5 100644
+--- a/services/trade-alerts/src/chain.ts
++++ b/services/trade-alerts/src/chain.ts
+@@ -3,12 +3,13 @@ import type { PrismaClient } from '@prisma/client';
+ import type { Config } from './config';
+ import type { Jobs } from './jobs';
+ import type { Snapshot } from './domain';
+-import { sellerInitialMarginRequirement } from './domain';
++import { exerciseFeedDeadline, sellerInitialMarginRequirement } from './domain';
+ import abi from './generated/abi.json';
+ import { hash } from './crypto';
+ const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x);
+ const permits=new Map<string,{tail:Promise<void>;next:number}>();
+ const initialWindowEvents=new Interface(['event InitialWindowTimeout(uint256 indexed orderId,bool confirmationTimeout,uint256 buyerRefund,uint256 sellerRefund,uint256 timestamp)']);
++const exerciseCall=new Interface(['function earlyExercise(uint256 orderId)']);
+ export function decodeInitialWindowCancellation(receipt:any,module:string,orderId:number,blockNumber:number,decimals:number){
+   if(receipt?.status!==1||receipt.blockNumber!==blockNumber)return null;
+   for(const log of receipt.logs||[]){
+@@ -39,7 +40,7 @@ export class ChainReader {
+   }
+   destroy(){this.provider.destroy();if(this.stateProvider!==this.provider)this.stateProvider.destroy();}
+   async finalizedBlock(){const heights=await Promise.all(this.stateProvider===this.provider?[this.provider.getBlockNumber()]:[this.provider.getBlockNumber(),this.stateProvider.getBlockNumber()]);const block=Math.min(...heights)-this.config.chain.confirmations;if(block<0)throw Error('CHAIN_NOT_READY');return block;}
+-  async read(orderId:number,blockTag?:number,options:{includeRisk?:boolean}={}):Promise<Snapshot>{
++  async read(orderId:number,blockTag?:number,options:{includeRisk?:boolean;buyerExercise?:{txHash:string;timestamp:number}}={}):Promise<Snapshot>{
+     const ids=await Promise.all(this.stateProvider===this.provider?[this.provider.send('eth_chainId',[])]:[this.provider.send('eth_chainId',[]),this.stateProvider.send('eth_chainId',[])]);if(ids.some(id=>Number(id)!==this.config.chain.id))throw Error('RPC_CHAIN_MISMATCH');
+     const height=blockTag??await this.finalizedBlock(),overrides={blockTag:height};
+     const [raw,block,stateBlock]=await Promise.all([this.core.getOrder(orderId,overrides),this.provider.getBlock(height),this.stateProvider.getBlock(height)]);if(!block||!stateBlock)throw Error('BLOCK_MISSING');if(block.hash!==stateBlock.hash)throw Error('RPC_BLOCK_MISMATCH');
+@@ -79,15 +80,30 @@ export class ChainReader {
+     // The Reader's requiredToMarginCallLine is only the maintenance shortfall.
+     // Deposit validation now requires restoration to the original risk margin.
+     const initialMarginRequired=marginState?sellerInitialMarginRequirement(order):undefined;
+-    let finalDeadline=0;
+-    if(Number(order.status)===5&&Number(order.expiryTimestamp)>0){
++    const status=Number(order.status),exercise=options.buyerExercise;
++    let exerciseRequested=status===5&&prior?.status===5&&prior.exerciseRequested===true;
++    let exerciseRequestAt=exerciseRequested?prior?.exerciseRequestAt:undefined,exerciseDeadline=exerciseRequested?prior?.exerciseDeadline:undefined;
++    let finalDeadline=0,closingWindow=0;
++    if(status===5||exercise){
+       const settlement=new Contract(this.config.chain.settlement,['function config() view returns(address)'],this.stateProvider);
+       const address=await settlement.config(overrides),contract=new Contract(address,['function closingFeedDeadline() view returns(uint256)'],this.stateProvider);
+-      // Current NST final-feed timeout is expiry + the on-chain configured window, not request time.
+-      finalDeadline=Number(order.expiryTimestamp)+Number(await contract.closingFeedDeadline(overrides));
++      closingWindow=Number(await contract.closingFeedDeadline(overrides));
++      finalDeadline=exerciseFeedDeadline(Number(order.expiryTimestamp),closingWindow)||0;
++    }
++    if(exercise){
++      // The same "ex" event is also used by a seller exercising after margin timeout.
++      const tx=await this.provider.getTransaction(exercise.txHash);
++      if(!tx||tx.blockHash!==block.hash||exercise.timestamp!==block.timestamp)throw Error('EXERCISE_SOURCE_UNVERIFIED');
++      const isBuyerExercise=tx.to?.toLowerCase()===this.config.chain.settlement.toLowerCase()&&tx.from.toLowerCase()===String(order.buyer).toLowerCase()&&tx.data===exerciseCall.encodeFunctionData('earlyExercise',[orderId]);
++      if(isBuyerExercise){
++        exerciseRequested=true;exerciseRequestAt=exercise.timestamp;
++        exerciseDeadline=exerciseFeedDeadline(exerciseRequestAt,closingWindow)??undefined;
++        if(!exerciseDeadline)throw Error('EXERCISE_WINDOW_UNVERIFIED');
++      }
+     }
+     const startedAt=Number(order.matchedAt||order.createdAt||block.timestamp);
+-    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status:Number(order.status),name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested:prior?.status===5?prior.exerciseRequested:false,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginWindowSeconds,marginSide:Number(order.marginCallSide||0),requiredMargin:initialMarginRequired,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
++    const exerciseFeedStarted=!!exerciseRequestAt&&(Number(order.finalFeedRequestedAt)>exerciseRequestAt||prior?.exerciseRequestAt===exerciseRequestAt&&prior.exerciseFeedStarted===true);
++    return{id,chainId:this.config.chain.id,contract:this.config.chain.core.toLowerCase(),orderId,buyer:String(order.buyer).toLowerCase(),seller:String(order.seller).toLowerCase(),quoteSellers,cancelledQuotes,status,name:String(order.underlyingName),code:String(order.underlyingCode),quoteCurrency,price:String(order.lastFeedPrice||0),strike:String(order.strikePrice||0),feedCycle,exerciseRequested,exerciseRequestAt,exerciseDeadline,exerciseFeedStarted,finalDeadline,initialCycle:`${order.seller}:${acceptedQuoteId}:${order.matchedAt}:${initialDeadline}`,initialDeadline,startedAt:marginDeadline?Math.max(Number(order.matchedAt||order.createdAt),marginDeadline-Number(order.sellerMarginCallDeadline||0)):initialDeadline?initialDeadline-600:Number(order.finalFeedRequestedAt||0)||startedAt,marginDeadline,marginWindowSeconds,marginSide:Number(order.marginCallSide||0),requiredMargin:initialMarginRequired,minimumMargin:(BigInt(order.notionalUSDT)*BigInt(order.sellerAdditionalMarginRate||0)/10000n).toString(),marginRate:risk?String(risk.currentMarginRateBp):undefined,decimals,outcomes:'实际资金情况待核验',blockNumber:height,observedAt:block.timestamp} as Snapshot;
+   }
+   async readWindows(orderId:number,height:number){
+     try{return await this.core.getInitialWindowDeadlines(orderId,{blockTag:height});}
+@@ -118,7 +134,7 @@ export class Indexer {
+       const logs=(await provider.getLogs({address:entries.map(e=>e.address),fromBlock:from,toBlock:to})).sort((a,b)=>a.blockNumber-b.blockNumber||a.index-b.index);
+       const failures=new Set<string>();
+       for(const log of logs){const entry=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;try{const p=entry.iface.parseLog(log);if(p&&['CallbackFailed','FeedRequestStatusSyncFailed'].includes(p.name))failures.add(log.transactionHash);}catch{}}
+-      const groups=new Map<string,{orderId:number;block:number;hash:string;ids:string[];outcomes:{label:string;buyer:string;seller:string}[];cancellationTx?:string;exerciseRequested?:boolean;feedProof?:{cycle:string;price:string}}>();
++      const groups=new Map<string,{orderId:number;block:number;hash:string;ids:string[];outcomes:{label:string;buyer:string;seller:string}[];cancellationTx?:string;buyerExercise?:{txHash:string;timestamp:number};finalFeedStarted?:boolean;feedProof?:{cycle:string;price:string}}>();
+       for(const log of logs){const source=entries.find(e=>e.address.toLowerCase()===log.address.toLowerCase())!;let parsed;try{parsed=source.iface.parseLog(log);}catch{continue;}if(!parsed)continue;let orderId=Number(parsed.args.orderId||0);
+         if(!orderId&&parsed.name==='FeedFinalized'){orderId=Number((await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber})).orderId);}
+         if(!orderId)continue;const key=`${log.blockNumber}:${orderId}`,group=groups.get(key)||{orderId,block:log.blockNumber,hash:log.blockHash,ids:[],outcomes:[]};group.ids.push(`${log.transactionHash}:${log.index}`);
+@@ -126,7 +142,8 @@ export class Indexer {
+         if(parsed.name==='OrderSettled')group.outcomes.push({label:'结算记录',buyer:String(parsed.args.buyerPayout),seller:String(parsed.args.sellerPayout)});
+         if(parsed.name==='TradeRejectedAfterInitialFeed')group.outcomes.push({label:'取消退款记录（服务费另计）',buyer:String(parsed.args.buyerRefund),seller:String(parsed.args.sellerRefund)});
+         if(source.address.toLowerCase()===config.chain.core.toLowerCase()&&parsed.name==='OrderStatusChanged'&&Number(parsed.args.newStatus)===10)group.cancellationTx=log.transactionHash;
+-        if(parsed.name==='OrderStatusChanged'&&parsed.args.reason==='ex'&&Number(parsed.args.newStatus)===5)group.exerciseRequested=true;
++        if(source.address.toLowerCase()===config.chain.settlement.toLowerCase()&&parsed.name==='OrderStatusChanged'&&parsed.args.reason==='ex'&&Number(parsed.args.newStatus)===5)group.buyerExercise={txHash:log.transactionHash,timestamp:Number(parsed.args.timestamp)};
++        if(['FeedRequested','SuggestedPriceSubmitted'].includes(parsed.name)&&Number(parsed.args.feedType)===2)group.finalFeedStarted=true;
+         if(!failures.has(log.transactionHash)&&parsed.name==='FeedFinalized'&&source.address.toLowerCase()===config.chain.feed.toLowerCase()){
+           const request=await this.reader.feed.getFeedRequest(parsed.args.requestId,{blockTag:log.blockNumber});if([1,2].includes(Number(request.feedType))&&request.finalized)group.feedProof={cycle:`normal:${parsed.args.requestId}`,price:String(request.finalPrice)};
+         }
+@@ -139,8 +156,8 @@ export class Indexer {
+         try{
+           // Read historical facts from the order itself, not a risk reader that
+           // may have been deployed after this block. Dispatch rechecks current risk.
+-          const snapshot=await this.reader.read(group.orderId,group.block,{includeRisk:false});
+-          if(group.exerciseRequested)snapshot.exerciseRequested=true;
++          const snapshot=await this.reader.read(group.orderId,group.block,{includeRisk:false,...(group.buyerExercise?{buyerExercise:group.buyerExercise}:{})});
++          if(group.finalFeedStarted&&snapshot.exerciseRequested)snapshot.exerciseFeedStarted=true;
+           if(group.feedProof&&group.feedProof.price===snapshot.price){snapshot.feedCycle=group.feedProof.cycle;snapshot.feedVerified=true;}
+           if(group.outcomes.length)snapshot.outcomes=group.outcomes.map(o=>`${o.label}：买方 ${formatUnits(o.buyer,snapshot.decimals)} USDT，卖方 ${formatUnits(o.seller,snapshot.decimals)} USDT；不等同于当前钱包到账`).join('；');
+           if(snapshot.status===10&&group.cancellationTx){
+diff --git a/test/exercise-deadline-ui.test.cjs b/test/exercise-deadline-ui.test.cjs
+new file mode 100644
+index 00000000..81b286cb
+--- /dev/null
++++ b/test/exercise-deadline-ui.test.cjs
+@@ -0,0 +1,15 @@
++const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++const prefix=process.env.EXERCISE_UI_ROOT||'';
++const m={exports:{}},jsx=fs.readFileSync(prefix+'frontend/src/components/TradeAlerts.tsx','utf8');
++const code=ts.transpileModule(jsx,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
++new Function('require','module','exports',code)(name=>['../context/WalletContext','../services/tradeAlerts','./UI'].includes(name)?{}:req(name),m,m.exports);
++const render=deadline=>renderToStaticMarkup(React.createElement(m.exports.OrderAlertRecords,{recordedAt:'2026-11-20T06:07:00Z',records:[{kind:'exercise',deadlineType:'seller_exercise_feed',title:'买方行权申请已提交',state:'completed',deadline,recipient:'self',deliveries:['email','telegram'].map(kind=>({kind,phase:'initial',state:'sent'}))}]}));
++test('the historical #255 card labels the exact Beijing deadline separately from sync time and channel receipts',()=>{
++ const html=render('2026-11-19T21:01:32Z');assert.match(html,/卖方发起行权喂价截止时间：2026-11-20 05:01:32（北京时间）/);
++ assert.match(html,/链上同步记录时间/);assert.match(html,/邮箱 · 首次提醒：发送已确认/);assert.match(html,/TG · 首次提醒：发送已确认/);assert.match(html,/待办已结束/);
++ assert.doesNotMatch(html,/11-27|08:10/);assert.match(render(null),/卖方发起行权喂价截止时间：待核验/);
++});
++test('the order exercise time record uses the same explicit field name',()=>{
++ const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8');assert.match(page,/卖方发起行权喂价截止时间<\/span>.*formatFullDateTime\(quoteDeadline\)/);
++});
+diff --git a/services/trade-alerts/test/exercise-deadline-255.test.cjs b/services/trade-alerts/test/exercise-deadline-255.test.cjs
+new file mode 100644
+index 00000000..fcc83b1d
+--- /dev/null
++++ b/services/trade-alerts/test/exercise-deadline-255.test.cjs
+@@ -0,0 +1,46 @@
++const { test }=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'), os=require('node:os');
++const {PrismaClient}=require('@prisma/client'),{randomBytes}=require('node:crypto');
++const dist=process.env.EXERCISE_ALERT_DIST||path.resolve(__dirname,'../dist');
++const {deriveIntents,renderMessage,taskStillValid,verifiedExerciseDeadline}=require(dist+'/domain');
++const {Jobs}=require(dist+'/jobs'),{createApp}=require(dist+'/api'),{loadConfig}=require(dist+'/config'),{seal,hash}=require(dist+'/crypto');
++const addr=n=>'0x'+n.toString(16).padStart(40,'0'), core=addr(9), buyer=addr(1),seller=addr(2),request=1795121492,deadline=1795122092,expiry=1795738200;
++const key='ab'.repeat(32),config=loadConfig({ALERTS_CORE_ADDRESS:core,CONTACT_ENCRYPTION_KEY:key,PUBLIC_WEB_URL:'https://nst.test'});
++const s={id:`97:${core}:255`,chainId:97,contract:core,orderId:255,buyer,seller,status:5,name:'农业银行',code:'601288',quoteCurrency:'CNY',price:'7730000000000000000',strike:'7280000000000000000',feedCycle:'',initialCycle:'init255',startedAt:1795118893,initialDeadline:0,marginDeadline:0,marginSide:0,decimals:18,outcomes:'--',blockNumber:143705729,observedAt:request,exerciseRequested:true,exerciseRequestAt:request,exerciseDeadline:deadline,finalDeadline:expiry};
++function intent(snapshot=s){return deriveIntents(null,snapshot,config.web,'event255').find(x=>x.kind==='exercise');}
++
++test('separates application and expiry deadlines; verifies cycle, exact date and post-application lifecycle',()=>{
++ const i=intent();assert.equal(i.wallet,seller);assert.equal(i.deadline,deadline);assert.equal(i.startedAt,request);assert.equal(i.cycle,`buyer-exercise:${request}`);
++ const text=renderMessage(i.payload,'initial');assert.match(text,/卖方发起行权喂价截止时间：2026-11-20 05:01:32（北京时间）/);assert.doesNotMatch(text,/11-27|08:10|UTC/);
++ assert.equal(intent({...s,exerciseRequested:false}).deadline,expiry);
++ assert.equal(intent({...s,exerciseRequestAt:undefined,exerciseDeadline:undefined}),undefined);
++ assert.equal(intent({...s,exerciseFeedStarted:true}),undefined);
++ assert.equal(taskStillValid('exercise',i.payload,{...s,exerciseFeedStarted:true},i.cycle),false);
++ assert.equal(taskStillValid('exercise',i.payload,{...s,exerciseRequestAt:request+30},i.cycle),false);
++ const legacy={...i.payload,exerciseRequestAt:undefined,deadlineType:undefined,deadline:expiry};
++ assert.equal(verifiedExerciseDeadline(legacy),null);assert.equal(taskStillValid('exercise',legacy,s,i.cycle),false);
++});
++
++test('one exercise reaches email and TG with the identical deadline, dedupes, and history ignores stale DB deadlines',async()=>{
++ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'nst-exercise-')),db=new PrismaClient({datasources:{db:{url:'file:'+path.join(folder,'case.db')}}});let server;
++ try{
++  for(const sql of fs.readFileSync(path.join(__dirname,'../prisma/migrations/202610250001_init/migration.sql'),'utf8').split(';').map(x=>x.trim()).filter(Boolean))await db.$executeRawUnsafe(sql);
++  for(const address of[buyer,seller])await db.wallet.create({data:{address}});
++  for(const kind of['email','telegram'])await db.channel.create({data:{wallet:seller,kind,encrypted:seal(key,kind+'-test-only'),masked:'fixture',verifiedAt:new Date((request-100)*1000)}});
++  let now=new Date((request+30)*1000),found=s;
++  const sent=[],jobs=new Jobs(db,config,{send:async(kind,to,body,link)=>{sent.push({kind,to,body,link});return{state:'sent',providerId:'fixture-'+kind};}},async()=>found,()=>now);
++  await jobs.record(s,'true255','fixture');await jobs.queue();while(await jobs.deliverOne()){};
++  assert.deepEqual(sent.map(r=>r.kind).sort(),['email','telegram']);assert.equal(sent[0].body,sent[1].body);
++  assert.ok(sent[0].body.includes('卖方发起行权喂价截止时间：2026-11-20 05:01:32（北京时间）'));assert.equal(sent[0].link,sent[1].link);
++  await jobs.record(s,'true255','fixture');await jobs.queue();assert.equal(await jobs.deliverOne(),false);
++  found={...s,status:6,exerciseRequested:false};now=new Date((deadline+70)*1000);await jobs.record(found,'done255','fixture');
++  const task=await db.task.findFirstOrThrow({where:{kind:'exercise'}});assert.equal(task.state,'completed');
++  await db.task.update({where:{id:task.id},data:{deadline:new Date(expiry*1000)}});
++  const token=randomBytes(32).toString('base64url');await db.session.create({data:{digest:hash(token),wallet:seller,expiresAt:new Date(Date.now()+60000)}});
++  const app=createApp(db,config,jobs.transport,async()=>{throw Error('NO_CHAIN_READ_FOR_HISTORICAL_DELIVERIES')});
++  await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',resolve)});
++  const response=await fetch('http://127.0.0.1:'+server.address().port+'/v1/orders/97/255',{headers:{authorization:'Bearer '+token}});
++  assert.equal(response.status,200);const {records}=await response.json(),row=records.find(r=>r.kind==='exercise');
++  assert.equal(row.deadlineType,'seller_exercise_feed');assert.equal(row.deadline,new Date(deadline*1000).toISOString());assert.equal(row.state,'completed');
++  assert.ok(row.deliveries.every(d=>d.state==='sent'));assert.equal(sent.length,2);
++ }finally{if(server)await new Promise(resolve=>server.close(resolve));await db.$disconnect();fs.rmSync(folder,{recursive:true,force:true});}
++});

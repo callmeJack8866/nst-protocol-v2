@@ -5,9 +5,26 @@ import "../interfaces/IOptionsCore.sol";
 import "../libraries/NSTTypes.sol";
 
 interface IFeedProtocolForMarginRiskReader {
+    // Decode the wire-level uint8 values without binding this independent
+    // reader to the FeedProtocol implementation's enum range.
+    struct ReaderFeedRequest {
+        uint256 requestId;
+        uint256 orderId;
+        uint8 feedType;
+        uint8 tier;
+        uint256 deadline;
+        uint256 createdAt;
+        uint256 totalFeeders;
+        uint256 submittedCount;
+        uint256 finalPrice;
+        bool finalized;
+        address requester;
+    }
+
     function getOrderFeedRequests(uint256 orderId) external view returns (uint256[] memory);
-    function getFeedRequest(uint256 requestId) external view returns (FeedRequest memory);
+    function getFeedRequest(uint256 requestId) external view returns (ReaderFeedRequest memory);
     function feedRequestFailureReason(uint256 requestId) external view returns (string memory);
+    function getFeedFee(uint8 tier) external view returns (uint256);
 }
 
 interface IVolumeBasedFeedForMarginRiskReader {
@@ -148,7 +165,7 @@ contract MarginRiskReader {
         uint256[] memory requestIds = feedProtocol.getOrderFeedRequests(orderId);
         if (requestIds.length == 0) return (0, "no_feed_request", false);
 
-        FeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
+        IFeedProtocolForMarginRiskReader.ReaderFeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
         string memory failureReason = feedProtocol.feedRequestFailureReason(request.requestId);
         lastFeedTime = request.createdAt;
 
@@ -183,10 +200,8 @@ contract MarginRiskReader {
         uint256[] memory requestIds = feedProtocol.getOrderFeedRequests(orderId);
         if (requestIds.length == 0) return 0;
 
-        FeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
-        if (request.tier == FeedTier.Tier_7_5) return 5 ether;
-        if (request.tier == FeedTier.Tier_10_7) return 8 ether;
-        return 3 ether;
+        IFeedProtocolForMarginRiskReader.ReaderFeedRequest memory request = feedProtocol.getFeedRequest(requestIds[requestIds.length - 1]);
+        return feedProtocol.getFeedFee(request.tier);
     }
 
     function _isEqual(string memory left, string memory right) internal pure returns (bool) {

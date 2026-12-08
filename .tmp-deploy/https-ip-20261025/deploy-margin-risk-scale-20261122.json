@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.437,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-margin-risk-scale-20261122 && tar -xf - -C /tmp/nst-stream-margin-risk-scale-20261122 && test \"$(sha256sum /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-frontend-margin-risk-scale-20261122.tgz | cut -d ' ' -f1)\" = f23660aace3336f4aeabded7cb963d94a64daab398f3e37399feeefbba4ef6e6 && test \"$(sha256sum /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-margin-risk-scale-20261122.sha256 | cut -d ' ' -f1)\" = becc284861bd6d41ad551899e9d0385898522ef5dd75974964436931464e2453 && test \"$(sha256sum /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-margin-risk-scale-20261122-before.sha256 | cut -d ' ' -f1)\" = fd9edd783537f80af78c6bd8b75af3b6fa96ce73de491e4a2644083b19996e93 && test \"$(sha256sum /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-deploy-margin-risk-scale-20261122.sh | cut -d ' ' -f1)\" = 369a062d980cd048318a2c28a222a5b3bf83a8d0f39cccb9491ea033ab6d34a6 && test \"$(sha256sum /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-rollback-margin-risk-scale-20261122.sh | cut -d ' ' -f1)\" = 8d1a4d9518574dccc61528635cc1ff7fc3163aa16de2885d45b5cd2c97cc2e06 && mv -f /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-frontend-margin-risk-scale-20261122.tgz /tmp/nst-https-ip-20261025-frontend-margin-risk-scale-20261122.tgz && mv -f /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-margin-risk-scale-20261122.sha256 /tmp/nst-https-ip-20261025-margin-risk-scale-20261122.sha256 && mv -f /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-margin-risk-scale-20261122-before.sha256 /tmp/nst-https-ip-20261025-margin-risk-scale-20261122-before.sha256 && mv -f /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-deploy-margin-risk-scale-20261122.sh /tmp/nst-https-ip-20261025-deploy-margin-risk-scale-20261122.sh && mv -f /tmp/nst-stream-margin-risk-scale-20261122/nst-https-ip-20261025-rollback-margin-risk-scale-20261122.sh /tmp/nst-https-ip-20261025-rollback-margin-risk-scale-20261122.sh && rmdir /tmp/nst-stream-margin-risk-scale-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.703
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-margin-risk-scale-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-zi41cuk0.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3O6y8Iv.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nMARGIN_RISK_SCALE_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.016
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-zi41cuk0.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3O6y8Iv.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nMARGIN_RISK_SCALE_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

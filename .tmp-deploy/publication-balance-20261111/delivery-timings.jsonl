@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-11T13:45:11.472199+00:00", "label": "publication-balance-20261111-frontend-build", "seconds": 11.287, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\publication-balance-20261111\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

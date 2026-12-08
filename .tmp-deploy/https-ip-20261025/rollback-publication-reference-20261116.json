@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.469,
+  "script": "rollback-publication-reference-20261116.sh",
+  "scriptSha256": "f3f6e3a2d7ec4859f73a5cd8ed0f5a62a61decfe3b3cb4e06adbd628297bce7a",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-publication-reference-20261116.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C5TKiGiF.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CiKidxvN.css: OK\nassets/index-DrYAW-Bu.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nPUBLICATION_REFERENCE_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

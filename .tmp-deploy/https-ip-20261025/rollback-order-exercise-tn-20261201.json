@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.687,
+  "script": "rollback-order-exercise-tn-20261201.sh",
+  "scriptSha256": "7b9db5a70f5493596ec654413137584c23071e7f38773e045ddae2d423e4eda6",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-order-exercise-tn-20261201.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BVxSa5Pr.js: OK\nassets/index-CIri4qjn.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CIri4qjn.css: OK\nassets/index-ipBKnhjm.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nORDER_EXERCISE_TN_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

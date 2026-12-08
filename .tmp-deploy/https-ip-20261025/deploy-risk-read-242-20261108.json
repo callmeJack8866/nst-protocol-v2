@@ -1,0 +1,18 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "script": "deploy-risk-read-242-20261108.sh",
+  "scriptSha256": "64a39f1b36cae1eeae144779c1cc621fb7cb047d2c69613b59a599588c48a9a0",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-deploy-risk-read-242-20261108.sh",
+  "assets": [
+    "frontend-risk-read-242-20261108.tgz",
+    "risk-read-242-20261108.sha256",
+    "risk-read-242-20261108-before.sha256",
+    "rollback-risk-read-242-20261108.sh"
+  ],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C7DsKx5m.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CPUAHL-f.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/etc/nginx/sites-available/ageofmagic.org: OK\n{\"keeperBefore\": {\"pid\": 918, \"status\": \"online\", \"cwd\": \"/home/ubuntu/nst-margin-keeper\", \"script\": \"/home/ubuntu/nst-margin-keeper/margin-service.cjs\", \"reader\": null}, \"keeperAfter\": {\"pid\": 898808, \"status\": \"online\", \"cwd\": \"/home/ubuntu/nst-margin-keeper\", \"script\": \"/home/ubuntu/nst-margin-keeper/margin-service.cjs\", \"reader\": \"0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f\"}, \"otherProcessesUnchanged\": true}\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CPUAHL-f.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-C7DsKx5m.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nRISK_READ_242_ROLLBACK_READY no mutation\nRISK_READ_242_DEPLOYED only frontend and margin-keeper reader address; existing orders/settlement/deadlines unchanged by deployment\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

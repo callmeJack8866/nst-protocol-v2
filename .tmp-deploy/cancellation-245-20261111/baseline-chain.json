@@ -1,0 +1,257 @@
+{
+  "orderId": 245,
+  "chainId": 97,
+  "attempts": [
+    {
+      "rpcHost": "data-seed-prebsc-1-s1.bnbchain.org",
+      "reads": [
+        {
+          "method": "eth_chainId"
+        }
+      ],
+      "failures": [
+        {
+          "method": "eth_chainId",
+          "code": "ECONNRESET",
+          "message": "Client network socket disconnected before secure TLS connection was established"
+        }
+      ],
+      "error": {
+        "code": "ECONNRESET",
+        "message": "Client network socket disconnected before secure TLS connection was established"
+      }
+    },
+    {
+      "rpcHost": "bsc-testnet-rpc.publicnode.com",
+      "reads": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_call"
+        },
+        {
+          "method": "eth_call"
+        },
+        {
+          "method": "eth_blockNumber"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x43c4a88"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x65a6fcd"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x769826f"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x7f10bc0"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x834d069"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x856b2bd"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x867a3e7"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x8701c7c"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x87458c7"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x8723aa2"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x8712b8f"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870a406"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870e7cb"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870c5e9"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870b4f8"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870ac7f"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870a843"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870aa61"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870ab70"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abf8"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abb4"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abd6"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abe7"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abdf"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abdb"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abdd"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "block": "0x870abde"
+        },
+        {
+          "method": "eth_getLogs",
+          "filter": {
+            "address": "0x3c6756ba03f6aa554557eb8f2e3b227bec124c60",
+            "topics": [
+              "0xb848a62ef7171019d243ed8f5b8e1e6c32cafed0b7fc99da26cb2fc2e7d533ec",
+              "0x00000000000000000000000000000000000000000000000000000000000000f5"
+            ],
+            "fromBlock": "0x870abde",
+            "toBlock": "0x870abfe"
+          }
+        },
+        {
+          "method": "eth_getLogs",
+          "filter": {
+            "address": "0x3c09ffaede31bd8d23c93c98098734cdd0b02716",
+            "topics": [
+              "0x2f7cd5f79cace6118377b811b0f69e3896b3441cbadd368a4998d42f1ea81697",
+              "0x00000000000000000000000000000000000000000000000000000000000000f5"
+            ],
+            "fromBlock": "0x870abde",
+            "toBlock": "0x870abfe"
+          }
+        },
+        {
+          "method": "eth_getTransactionReceipt"
+        },
+        {
+          "method": "eth_getTransactionByHash"
+        }
+      ],
+      "failures": [],
+      "order": {
+        "orderId": "245",
+        "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "seller": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "underlyingName": "农业银行 Codex1109初始提醒验收",
+        "underlyingCode": "601288",
+        "market": "上交所",
+        "country": "中国大陆",
+        "refPrice": "7.28",
+        "settlementToken": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+        "contractStructure": "0",
+        "direction": "0",
+        "notionalUSDT": "100000000000000000000",
+        "strikePrice": "7300000000000000000",
+        "expiryTimestamp": "1794787200",
+        "premiumRate": "400",
+        "premiumAmount": "4000000000000000000",
+        "buyerPremiumReserve": "0",
+        "initialMargin": "10000000000000000000",
+        "currentMargin": "0",
+        "buyerInitialMargin": "0",
+        "buyerCurrentMargin": "0",
+        "buyerMarginRate": "0",
+        "buyerMaintenanceMarginRate": "0",
+        "buyerLiquidationMarginRate": "0",
+        "minMarginRate": "1000",
+        "maxPremiumRate": "500",
+        "premiumEscrowAmount": "0",
+        "premiumReleasedAmount": "0",
+        "overnightRateBp": "0",
+        "profitShareRate": "0",
+        "buyerAdditionalMarginRate": "0",
+        "buyerMarginCallDeadline": "0",
+        "buyerWithdrawableMarginRate": "0",
+        "buyerMaxOvernightRateBp": "5",
+        "sellerAdditionalMarginRate": "300",
+        "sellerMarginCallDeadline": "43200",
+        "sellerMaintenanceMarginRate": "500",
+        "sellerLiquidationMarginRate": "100",
+        "sellerWithdrawableMarginRate": "0",
+        "liquidationRule": "0",
+        "consecutiveDays": "1",
+        "dailyLimitPercent": "0",
+        "exerciseDelay": "1",
+        "sellerType": "0",
+        "designatedSeller": "0x0000000000000000000000000000000000000000",
+        "arbitrationWindow": "86400",
+        "marginCallDeadline": "0",
+        "dividendAdjustment": false,
+        "feedRule": "0",
+        "status": "10",
+        "createdAt": "1794170347",
+        "matchedAt": "1794170729",
+        "settledAt": "1794171671",
+        "finalFeedRequestedAt": "0",
+        "lastFeedPrice": "7300000000000000000",
+        "dividendAmount": "0",
+        "marginCallSide": "0"
+      },
+      "parties": {
+        "orderId": 245,
+        "buyer": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "seller": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "settlement": "0x3C6756ba03F6aA554557EB8F2E3B227bEc124C60",
+        "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+        "quoteModule": "0x3C09FFaEDe31Bd8D23c93c98098734cDD0b02716",
+        "vault": "0xC8bf6480251b0D0aA7E5FbE427cE07d3Fa910223",
+        "token": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0"
+      },
+      "result": {
+        "txHash": "0x8f5d3b0db209626419b7290d6cb544af733a6b20c9344092ebc6b831f4b9ffad",
+        "reason": "sct",
+        "buyerRefund": "4000000000000000000",
+        "sellerRefund": "10000000000000000000",
+        "sellerPenalty": "0"
+      }
+    }
+  ]
+}

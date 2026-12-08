@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "actualHallCard": true,
+  "actualPageReferenceExpressions": true,
+  "actualDetailModal": true,
+  "checks": [
+    "buyer A-share CNY",
+    "seller A-share CNY",
+    "HKD/USD market currency",
+    "unknown is explicit, not USD",
+    "nominal/settlement remain USDT",
+    "shared renamed label",
+    "desktop/mobile no overflow",
+    "detail modal uses same format"
+  ],
+  "pageErrors": [],
+  "transactions": 0,
+  "walletSignatures": 0
+}

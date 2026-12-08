@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-12T07:00:10.746916+00:00", "label": "sidebar-risk-216-20261112-build", "seconds": 11.496, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\sidebar-risk-216-20261112\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const original=path.join(__dirname,'original'),modal=fs.readFileSync(path.join(original,'frontend/src/components/QuoteSubmissionConfirmModal.tsx'),'utf8'),hall=fs.readFileSync(path.join(original,'frontend/src/pages/BuyerHall.tsx'),'utf8'),quote=fs.readFileSync(path.join(original,'frontend/src/pages/SubmitQuotePage.tsx'),'utf8');
+assert.match(modal,/<SummaryItem label="卖出方向" value=\{direction\}/);assert.match(hall,/direction=\{directionName\(selectedRFQ.direction\)\}/);assert.match(hall,/return '买入看涨'/);assert.match(quote,/direction=\{directionName\(order.direction\)\}/);assert.match(quote,/return '看涨 Call'/);
+console.log(JSON.stringify({reproduced:true,hallConfirmation:'卖出方向：买入看涨',standaloneConfirmation:'卖出方向：看涨 Call',directionPayloadUnchanged:true,transactions:0}));

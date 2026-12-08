@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "desktop": "1280x500",
+  "mobile": {
+    "viewport": 390,
+    "page": 390,
+    "table": 960
+  },
+  "horizontalScrollWithinTable": true,
+  "chainSamples": [
+    1861,
+    1862
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "actualPendingSettlementPanel": true,
+  "states": [
+    {
+      "side": "buyer",
+      "price": "7.73 CNY",
+      "settlement": "USDT"
+    },
+    {
+      "side": "seller",
+      "price": "7.73 CNY",
+      "settlement": "USDT"
+    }
+  ],
+  "chainWrites": 0
+}

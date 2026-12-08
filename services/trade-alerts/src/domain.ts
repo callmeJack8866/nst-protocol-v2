@@ -1,11 +1,19 @@
 import { formatUnits } from 'ethers';
-export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number };
-export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string };
+export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; exerciseRequestAt?:number; exerciseDeadline?:number; exerciseFeedStarted?:boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
+export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; deadlineType?:'seller_exercise_feed'; exerciseRequestAt?:number; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string; reason?:string };
 export type QuoteCancellation = {quoteId:number;wallet:string};
 export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
 const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
 const validWallet=(s:string)=>/^0x[0-9a-f]{40}$/i.test(s)&&!/^0x0{40}$/i.test(s);
 const sellerMarginActive=(s:Snapshot)=>s.marginDeadline>0&&s.marginSide!==2&&s.status===4;
+const buyerExerciseTitle='买方行权申请已提交';
+const positiveInt=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>0;
+export const isBuyerExerciseNotice=(kind:string,p:Payload)=>kind==='exercise'&&(p.deadlineType==='seller_exercise_feed'||p.title===buyerExerciseTitle);
+export const verifiedExerciseDeadline=(p:Payload)=>p.deadlineType==='seller_exercise_feed'&&positiveInt(p.exerciseRequestAt)&&positiveInt(p.deadline)&&p.deadline>p.exerciseRequestAt?p.deadline:null;
+export function exerciseFeedDeadline(requestAt:number,windowSeconds:number){
+  const deadline=requestAt+windowSeconds;
+  return positiveInt(requestAt)&&positiveInt(windowSeconds)&&positiveInt(deadline)?deadline:null;
+}
 export function sellerInitialMarginRequirement(order:any){
   const notional=BigInt(order.notionalUSDT),initial=BigInt(order.initialMargin),current=BigInt(order.currentMargin);
   let strike=BigInt(order.strikePrice),price=BigInt(order.lastFeedPrice),pnl=0n;
@@ -25,26 +33,38 @@ export function marginAction(s:Snapshot,recipientIsSeller:boolean){
 // Recheck before dispatch: a delayed price notification must neither omit an
 // active margin call nor keep an old top-up demand after that call is resolved.
 export function currentNotificationPayload(kind:string,payload:Payload,s:Snapshot,wallet:string):Payload{
+  if(kind==='result'&&payload.status===10&&s.status===10)return cancelledNotificationPayload(payload,s);
+  if(isBuyerExerciseNotice(kind,payload))return{...payload,deadlineType:'seller_exercise_feed',deadline:verifiedExerciseDeadline(payload)};
   if(kind!=='feed'&&kind!=='margin')return payload;
   const isSeller=wallet.toLowerCase()===s.seller.toLowerCase();
   if(sellerMarginActive(s))return{...payload,action:marginAction(s,isSeller),responsible:'卖方',deadline:s.marginDeadline};
   if(kind==='feed')return{...payload,action:isSeller?'查看最新价格及订单风险状态':'查看最新价格和是否需要处理',responsible:'买卖双方',deadline:null};
   return payload;
 }
+export function cancelledNotificationPayload(payload:Payload,s?:Snapshot):Payload{
+  const reason=s?.cancellationReason;
+  return {...payload,action:'无需操作，可查看退款记录',responsible:'无需操作',deadline:null,
+    ...(reason?{reason:`#${payload.orderId} 因${reason==='initial_confirmation_timeout'?'卖方未在期限内确认初始价格':'初始喂价未在期限内回传'}，订单已取消。`}:{})};
+}
 export function reminderTime(start: number, deadline: number) { return deadline - Math.min(600, Math.floor((deadline-start)/2)); }
 export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
   const rows: Intent[]=[];
-  const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
+  const add=(kind:string,wallet:string,cycle:string,actionable:boolean,title:string,action:string,responsible:string,deadline:number|null=null,extra:Partial<Payload>={})=>{if(!validWallet(wallet))return;rows.push({kind,wallet:wallet.toLowerCase(),cycle,actionable,startedAt:extra.exerciseRequestAt||s.startedAt,deadline,payload:{orderId:s.orderId,asset:`${s.name} (${s.code})`,title,action,responsible,deadline,link:`${web.replace(/\/$/,'')}/nst/orders?chainId=${s.chainId}&orderId=${s.orderId}&task=${kind}`,status:s.status,...extra}})};
   const price=`${formatUnits(s.price,18)} ${s.quoteCurrency}`;
   if(!initial)for(const quote of (s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]){if((previous as (Snapshot & {cancelledQuotes?:QuoteCancellation[]})|null)?.cancelledQuotes?.some(q=>q.quoteId===quote.quoteId))continue;add('quote_result',quote.wallet,`quote:${quote.quoteId}`,false,`报价 #${quote.quoteId} 已取消`,'查看本次报价实际退款与服务费记录','报价卖方',null,{funds:s.outcomes||'实际资金情况待核验'});}
   if(s.status===2&&BigInt(s.strike)>0n){
-    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认','核对初始价格并确认或拒绝成交','卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
+    add('initial_confirm',s.seller,s.initialCycle,true,'初始喂价已回传，等待确认',`${s.initialDeadline?'请于订单显示的截止时间前确认或拒绝':'请确认或拒绝初始价格（链上未设置确认期限）'}，确认前合约尚未生效。`,'卖方',s.initialDeadline||null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`,subject:`【NST 待办】#${s.orderId} ${s.name}（${s.code}）：请确认初始价格`});
     add('initial_wait',s.buyer,s.initialCycle,false,'初始喂价已回传','等待已选卖方确认或拒绝；当前无需提交交易','卖方',null,{price:`${formatUnits(s.strike,18)} ${s.quoteCurrency}`});
   }
   const marginActive=sellerMarginActive(s);
   if(marginActive)add('margin',s.seller,String(s.marginDeadline),true,'保证金不足，追保中',marginAction(s,true),'卖方',s.marginDeadline,{price,expectedDeadline:s.marginDeadline});
   if(s.status===5){
-    add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,s.exerciseRequested?'买方行权申请已提交':'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
+    if(s.exerciseRequested){
+      if(!s.exerciseFeedStarted&&positiveInt(s.exerciseRequestAt)&&positiveInt(s.exerciseDeadline)&&s.exerciseDeadline>s.exerciseRequestAt)
+        add('exercise',s.seller,`buyer-exercise:${s.exerciseRequestAt}`,true,buyerExerciseTitle,'请在本次行权喂价期限内查看订单并发起行权喂价；已发起时无需重复操作。','卖方',s.exerciseDeadline,{deadlineType:'seller_exercise_feed',exerciseRequestAt:s.exerciseRequestAt});
+    }else{
+      add('exercise',s.seller,previous?.status===5?previous.initialCycle+':final':s.initialCycle+':final',true,'订单等待终期喂价','查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理','卖方',s.finalDeadline||null);
+    }
   }
   const changedFeed=s.feedVerified===true;
   if(changedFeed&&!initial){
@@ -54,7 +74,10 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
   if(previous&&previous.marginDeadline>0&&!s.marginDeadline&&s.status===4&&!initial){for(const wallet of[s.buyer,s.seller])add('margin_resolved',wallet,eventCycle,false,'追保已解除','保证金风险已由链上状态确认恢复；查看订单','买卖双方',null,{price});}
   if(!initial&&previous?.status!==s.status&&[4,8,9,10].includes(s.status)){
     const title=({4:'合约已生效',8:'订单已结算',9:'订单已强平',10:'订单已取消'} as Record<number,string>)[s.status];
-    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,'查看实际处理结果及资金记录','买卖双方',null,{funds:s.outcomes||'实际资金情况待核验'});
+    const timeout=s.status===10&&s.cancellationReason;
+    const cancellation=s.status===10?cancelledNotificationPayload({orderId:s.orderId} as Payload,s):null;
+    const action=cancellation?.action||'查看实际处理结果及资金记录';
+    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,action,cancellation?'无需操作':'买卖双方',null,{funds:s.outcomes||'实际资金情况待核验',...(cancellation?.reason?{reason:cancellation.reason}:{}),...(timeout?{subject:`【NST 通知】#${s.orderId} ${s.name}（${s.code}）：订单已取消`}:{})});
   }
   return rows;
 }
@@ -62,9 +85,18 @@ export function taskStillValid(kind:string,payload:Payload,s:Snapshot,cycle:stri
   if(kind==='test')return true;
   if(kind==='initial_confirm'||kind==='initial_wait')return s.status===2&&s.initialCycle===cycle;
   if(kind==='margin')return s.status===4&&s.marginSide!==2&&s.marginDeadline===payload.expectedDeadline;
-  if(kind==='exercise')return s.status===5;
+  if(kind==='exercise')return s.status===5&&(isBuyerExerciseNotice(kind,payload)
+    ? !s.exerciseFeedStarted&&verifiedExerciseDeadline(payload)!==null&&payload.exerciseRequestAt===s.exerciseRequestAt&&payload.deadline===s.exerciseDeadline
+    : !s.exerciseRequested);
   if(kind==='quote_result')return ((s as Snapshot & {cancelledQuotes?:QuoteCancellation[]}).cancelledQuotes||[]).some(q=>`quote:${q.quoteId}`===cycle);
   if(kind==='feed')return s.feedCycle===payload.feedCycle&&![8,9,10].includes(s.status);
   return s.status===payload.status;
 }
-export function renderMessage(payload:Payload,phase:string){return `订单 #${payload.orderId} · ${payload.asset}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${payload.title}${payload.price?`\n标的价格：${payload.price}`:''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline?new Date(payload.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}${payload.funds?`\n资金情况：${payload.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;}
+export function renderMessage(payload:Payload,phase:string){
+  const p=payload.status===10?cancelledNotificationPayload(payload):payload;
+  const exerciseDeadline=verifiedExerciseDeadline(p);
+  const deadline=p.status===10?'':isBuyerExerciseNotice('exercise',p)
+    ? `\n卖方发起行权喂价截止时间：${exerciseDeadline?new Date(exerciseDeadline*1000).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'})+'（北京时间）':'待核验'}`
+    : `\n截止时间：${p.deadline?new Date(p.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}`;
+  return `${p.subject||`订单 #${p.orderId} · ${p.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${p.title}${p.price?`\n标的价格：${p.price}`:''}${p.reason?`\n取消原因：${p.reason}`:''}\n需要谁处理：${p.responsible}\n${p.action}${deadline}${p.funds?`\n资金情况：${p.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;
+}

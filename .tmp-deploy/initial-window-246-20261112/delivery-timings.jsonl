@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-12T06:38:25.833187+00:00", "label": "initial-window-246-20261112-build", "seconds": 12.804, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-window-246-20261112\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}
+{"timestamp": "2026-11-12T06:41:08.283597+00:00", "label": "initial-window-246-20261112-build", "seconds": 15.015, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-window-246-20261112\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

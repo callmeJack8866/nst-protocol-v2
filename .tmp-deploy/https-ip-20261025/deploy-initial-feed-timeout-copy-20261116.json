@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.407,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-initial-feed-timeout-copy-20261116 && tar -xf - -C /tmp/nst-stream-initial-feed-timeout-copy-20261116 && test \"$(sha256sum /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-frontend-initial-feed-timeout-copy-20261116.tgz | cut -d ' ' -f1)\" = 1ee6d153ce09bbe015713700e6a3c2e66b454bbd430b33af733c9e4572e6d8d7 && test \"$(sha256sum /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-initial-feed-timeout-copy-20261116.sha256 | cut -d ' ' -f1)\" = adee4c48e288de4b914a2c25f8d121ff67dacbf07cab0b2d8a951a1bdec94ea7 && test \"$(sha256sum /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-initial-feed-timeout-copy-20261116-before.sha256 | cut -d ' ' -f1)\" = 6d46e58b2257be1b66e938eeab6c55e57a506e866368970e595e9577b9d9f426 && test \"$(sha256sum /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-deploy-initial-feed-timeout-copy-20261116.sh | cut -d ' ' -f1)\" = 9caa67150d84bdd2015adeec7c1f04484ff50febd60a42e0fc6925acdf6ecba5 && test \"$(sha256sum /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-rollback-initial-feed-timeout-copy-20261116.sh | cut -d ' ' -f1)\" = df14793fa1be1b22cd1bd969cd05194b294b32c44dcb2bf48dd58deb935cc068 && mv -f /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-frontend-initial-feed-timeout-copy-20261116.tgz /tmp/nst-https-ip-20261025-frontend-initial-feed-timeout-copy-20261116.tgz && mv -f /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-initial-feed-timeout-copy-20261116.sha256 /tmp/nst-https-ip-20261025-initial-feed-timeout-copy-20261116.sha256 && mv -f /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-initial-feed-timeout-copy-20261116-before.sha256 /tmp/nst-https-ip-20261025-initial-feed-timeout-copy-20261116-before.sha256 && mv -f /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-deploy-initial-feed-timeout-copy-20261116.sh /tmp/nst-https-ip-20261025-deploy-initial-feed-timeout-copy-20261116.sh && mv -f /tmp/nst-stream-initial-feed-timeout-copy-20261116/nst-https-ip-20261025-rollback-initial-feed-timeout-copy-20261116.sh /tmp/nst-https-ip-20261025-rollback-initial-feed-timeout-copy-20261116.sh && rmdir /tmp/nst-stream-initial-feed-timeout-copy-20261116",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.234
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-initial-feed-timeout-copy-20261116.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CXOEC2Et.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BkUBDk7K.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_FEED_TIMEOUT_COPY_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.859
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CXOEC2Et.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BkUBDk7K.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_FEED_TIMEOUT_COPY_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

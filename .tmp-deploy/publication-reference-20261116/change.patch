@@ -1,0 +1,447 @@
+diff --git a/frontend/src/utils/publicationValidation.ts b/frontend/src/utils/publicationValidation.ts
+index 0c69a35b..8da0d5c7 100644
+--- a/frontend/src/utils/publicationValidation.ts
++++ b/frontend/src/utils/publicationValidation.ts
+@@ -1,6 +1,28 @@
+ import { parseUnits } from 'ethers';
+ export const PUBLICATION_UINT256_MAX = (1n << 256n) - 1n;
+ 
++// Reference prices use the same 18-decimal precision as Feed prices. Validate
++// the decimal text, not a floating-point conversion that can round to zero.
++export function getPublicationReferencePriceError(value: unknown) {
++  const price = typeof value === 'string' ? value.trim() : '';
++  if (!price || /^-/.test(price)) return '标的当前参考价必须大于 0。';
++  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(price)) return '请填写有效的标的当前参考价，仅支持普通十进制数字，最多 18 位小数。';
++  if (price.split('.')[0].replace(/^0+/, '').length > 60) return '标的当前参考价超出链上数值范围，请调小后重试。';
++  try {
++    const raw = parseUnits(price, 18);
++    if (raw <= 0n) return '标的当前参考价必须大于 0。';
++    if (raw > PUBLICATION_UINT256_MAX) return '标的当前参考价超出链上数值范围，请调小后重试。';
++  } catch {
++    return '请填写有效的标的当前参考价，最多支持 18 位小数。';
++  }
++  return '';
++}
++
++export function assertPublicationReferencePrice(value: unknown) {
++  const error = getPublicationReferencePriceError(value);
++  if (error) throw new Error(error);
++}
++
+ export function getPublicationNotionalError(value: string) {
+   const amount = value.trim();
+   if (!amount || /^-/.test(amount)) {
+@@ -28,9 +50,10 @@ export function getPublicationExpiryError(expiryTimestamp: number, nowMs = Date.
+   return '';
+ }
+ 
+-export function validatePublicationDraft(input: { notionalUSDT: string; endDate: string }, nowMs = Date.now()) {
++export function validatePublicationDraft(input: { notionalUSDT: string; endDate: string; refPrice: string }, nowMs = Date.now()) {
+   return getPublicationNotionalError(input.notionalUSDT)
+-    || getPublicationExpiryError(publicationExpiryTimestamp(input.endDate), nowMs);
++    || getPublicationExpiryError(publicationExpiryTimestamp(input.endDate), nowMs)
++    || getPublicationReferencePriceError(input.refPrice);
+ }
+ 
+ export function assertPublicationParams(params: { notionalUSDT: bigint; expiryTimestamp: number }, nowMs = Date.now()) {
+diff --git a/frontend/src/pages/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+index 8b63b2d8..fdc5773c 100644
+--- a/frontend/src/pages/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -19,7 +19,9 @@ import {
+   getRepublishDateRange,
+ } from '../utils/dateInput';
+ import { calculateBuyerRfqFundingDisplay } from '../utils/optionsCoreArgs';
+-import { getPublicationNotionalError, getPublicationExpiryError, publicationExpiryTimestamp } from '../utils/publicationValidation';
++import { getPublicationNotionalError, getPublicationExpiryError, getPublicationReferencePriceError, publicationExpiryTimestamp } from '../utils/publicationValidation';
++import { PublicationReferenceSummary } from '../components/PublicationReferenceSummary';
++import type { UnderlyingPriceMeta } from '../utils/underlyingPrice';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
+ import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+ import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+@@ -34,6 +36,7 @@ type Direction = 'call' | 'put';
+ type ContractStructure = 'option' | 'spread' | 'winwin';
+ type LiquidationRule = 'none' | 'strict';
+ type BuyerRfqFieldErrors = {
++  refPrice?: string;
+   notionalUSDT?: string;
+   endDate?: string;
+   underlyingName?: string;
+@@ -262,6 +265,7 @@ export function CreateBuyerRFQ() {
+   };
+ 
+   const setField = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
++    if (key === 'refPrice') setFieldErrors((prev) => ({ ...prev, refPrice: getPublicationReferencePriceError(value) || undefined }));
+     if (key === 'notionalUSDT' || key === 'endDate') clearFieldError(key);
+     if ((key === 'underlyingName' || key === 'underlyingCode' || key === 'assetCategory') && String(value).trim()) {
+       clearFieldError(key);
+@@ -363,6 +367,12 @@ export function CreateBuyerRFQ() {
+   );
+ 
+   const validate = () => {
++    const referenceError = getPublicationReferencePriceError(form.refPrice);
++    setFieldErrors((prev) => ({ ...prev, refPrice: referenceError || undefined }));
++    if (referenceError) {
++      setExpanded((prev) => ({ ...prev, asset: true }));
++      return referenceError;
++    }
+     const notionalError = getPublicationNotionalError(form.notionalUSDT);
+     const expiryError = getPublicationExpiryError(publicationExpiryTimestamp(form.endDate));
+     setFieldErrors((prev) => ({ ...prev, notionalUSDT: notionalError || undefined, endDate: expiryError || undefined }));
+@@ -634,8 +644,8 @@ export function CreateBuyerRFQ() {
+                       onChange={(value) => setField('country', value)}
+                     />
+                   </FormField>
+-                  <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`}>
+-                    <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入标的当前参考价" />
++                  <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`} error={fieldErrors.refPrice}>
++                    <input className="nst-input" aria-label="标的当前参考价" aria-invalid={Boolean(fieldErrors.refPrice)} inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} onBlur={() => setFieldErrors((prev) => ({ ...prev, refPrice: getPublicationReferencePriceError(form.refPrice) || undefined }))} placeholder="输入大于 0 的标的当前参考价" />
+                   </FormField>
+                 </div>
+               </div>
+@@ -920,6 +930,8 @@ export function CreateBuyerRFQ() {
+ 
+       <BuyerRfqHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+       <PublishConfirmModal
++        referencePrice={form.refPrice}
++        underlyingMeta={form}
+         open={publishConfirmOpen&&!!funding.quote}
+         fundingQuote={funding.quote}
+         loading={loading}
+@@ -1025,6 +1037,8 @@ function HelpSection({ title, items }: { title: string; items: string[] }) {
+ }
+ 
+ function PublishConfirmModal({
++  referencePrice,
++  underlyingMeta,
+   fundingQuote,
+   open,
+   loading,
+@@ -1043,6 +1057,8 @@ function PublishConfirmModal({
+   onConfirm,
+   onClose,
+ }: {
++  referencePrice: string;
++  underlyingMeta: UnderlyingPriceMeta;
+   fundingQuote?: PublicationFundingQuote|null;
+   open: boolean;
+   loading: boolean;
+@@ -1098,6 +1114,7 @@ function PublishConfirmModal({
+           </button>
+ 
+           <div className="text-center text-lg font-semibold text-foreground">确认发布询价订单</div>
++          <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
+           <p className="mt-2 text-xs leading-5 text-muted-foreground">
+             请确认已核对本次询价信息，发布后将按以下流程推进：
+           </p>
+@@ -1173,7 +1190,7 @@ function PublishConfirmModal({
+             <ActionButton variant="ghost" className="w-full" onClick={onClose} disabled={loading}>
+               返回修改
+             </ActionButton>
+-            <ActionButton className="w-full" onClick={onConfirm} disabled={loading || !confirmed}>
++            <ActionButton className="w-full" onClick={onConfirm} disabled={loading || !confirmed || Boolean(getPublicationReferencePriceError(referencePrice))}>
+               {loading ? '钱包确认中...' : '确认并发布'}
+             </ActionButton>
+           </div>
+@@ -1190,6 +1207,7 @@ function PublishConfirmModal({
+       >
+         <div className="border-b border-border/70 pb-4">
+           <div className="text-lg font-semibold text-foreground">确认发布询价订单</div>
++          <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
+           <p className="mt-2 text-sm leading-6 text-muted-foreground">
+             提交询价后将进入买方大厅，等待卖方报价；可在「我的订单－询价中」查看。请确认标的、金额、期限、费用和结算规则无误后再发布。
+           </p>
+@@ -1219,7 +1237,7 @@ function PublishConfirmModal({
+           <ActionButton variant="ghost" className="w-full" onClick={onClose} disabled={loading}>
+             返回检查
+           </ActionButton>
+-          <ActionButton className="w-full" onClick={onConfirm} disabled={loading}>
++          <ActionButton className="w-full" onClick={onConfirm} disabled={loading || Boolean(getPublicationReferencePriceError(referencePrice))}>
+             {loading ? '发布中...' : '确认发布'}
+           </ActionButton>
+         </div>
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+index 57059a22..96948793 100644
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -13,7 +13,9 @@ import { ASSET_PRESETS, CHINA_A_SHARE_MARKETS, resolveOrderAssetCategory, type A
+ import { getContractAddresses, TARGET_CHAIN_ID } from '../contracts/config';
+ import { useOptions, useWallet } from '../hooks';
+ import { useAlertDraft } from '../hooks/useAlertDraft';
+-import { validatePublicationDraft } from '../utils/publicationValidation';
++import { validatePublicationDraft, getPublicationReferencePriceError } from '../utils/publicationValidation';
++import { PublicationReferenceSummary } from '../components/PublicationReferenceSummary';
++import type { UnderlyingPriceMeta } from '../utils/underlyingPrice';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
+ import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+ import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+@@ -75,6 +77,7 @@ type RepublishSourceOrder = {
+ };
+ type RepublishLocationState = { mode?: string; sourceOrder?: RepublishSourceOrder };
+ type SellerOrderFieldErrors = {
++  refPrice?: string;
+   underlyingName?: string;
+   underlyingCode?: string;
+   initialMarginRate?: string;
+@@ -364,6 +367,8 @@ function SellerOrderConfirmation({
+ }
+ 
+ function SellerPublishConfirmModal({
++  referencePrice,
++  underlyingMeta,
+   fundingQuote,
+   open,
+   loading,
+@@ -375,6 +380,8 @@ function SellerPublishConfirmModal({
+   onClose,
+   onConfirm,
+ }: {
++  referencePrice: string;
++  underlyingMeta: UnderlyingPriceMeta;
+   fundingQuote?: PublicationFundingQuote|null;
+   open: boolean;
+   loading: boolean;
+@@ -399,7 +406,7 @@ function SellerPublishConfirmModal({
+   return (
+     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 p-4 backdrop-blur-md sm:items-center" onClick={loading ? undefined : onClose}>
+       <div
+-        className="relative w-full max-w-[520px] rounded-2xl border border-border/80 bg-card/95 p-5 shadow-2xl shadow-black/50 sm:p-6"
++        className="custom-scrollbar relative max-h-[90dvh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 p-5 shadow-2xl shadow-black/50 sm:p-6"
+         onClick={(event) => event.stopPropagation()}
+       >
+         <button
+@@ -413,6 +420,7 @@ function SellerPublishConfirmModal({
+         </button>
+ 
+         <div className="text-center text-xl font-semibold text-foreground">确认发布卖方订单</div>
++        <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
+         <p className="mt-4 text-xs leading-5 text-muted-foreground">请确认已核对本次发布信息，发布后将按以下流程推进：</p>
+ 
+         <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs leading-7 text-muted-foreground">
+@@ -463,7 +471,7 @@ function SellerPublishConfirmModal({
+           <ActionButton variant="ghost" className="w-full" onClick={onClose} disabled={loading}>
+             返回修改
+           </ActionButton>
+-          <ActionButton className="w-full" onClick={onConfirm} disabled={loading || !modalConfirmed}>
++          <ActionButton className="w-full" onClick={onConfirm} disabled={loading || !modalConfirmed || Boolean(getPublicationReferencePriceError(referencePrice))}>
+             {loading ? '发布中...' : '确认发布'}
+           </ActionButton>
+         </div>
+@@ -697,6 +705,7 @@ export function CreateSellerOrder() {
+   }, []);
+ 
+   const setField = useCallback(<K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
++    if (key === 'refPrice') setFieldErrors((prev) => ({ ...prev, refPrice: getPublicationReferencePriceError(value) || undefined }));
+     const isSellerMarginLadderField = key === 'initialMarginRate' || key === 'sellerMaintenanceMarginRate' || key === 'sellerLiquidationMarginRate';
+     if (isSellerMarginLadderField) {
+       // These three values form one constraint. Do not leave stale errors on sibling fields after one is corrected.
+@@ -851,6 +860,9 @@ export function CreateSellerOrder() {
+   };
+ 
+   const validate = () => {
++    const referenceError = getPublicationReferencePriceError(form.refPrice);
++    setFieldErrors((prev) => ({ ...prev, refPrice: referenceError || undefined }));
++    if (referenceError) return referenceError;
+     const publicationError = validatePublicationDraft(form);
+     if (publicationError) return publicationError;
+     if (isStockAsset && !dividendNoAdjustmentConfirmed) return '请勾选“分红不调整（确认同意）”后继续。';
+@@ -880,6 +892,7 @@ export function CreateSellerOrder() {
+   };
+ 
+   const getValidationSectionKey = () => {
++    if (getPublicationReferencePriceError(form.refPrice)) return '1';
+     if (!form.underlyingName.trim() || !form.underlyingCode.trim()) return '1';
+     if (dateRangeError || validatePublicationDraft(form)) return '2';
+     return '4';
+@@ -1075,8 +1088,8 @@ export function CreateSellerOrder() {
+                   onChange={(value) => setField('country', value)}
+                 />
+               </FormField>
+-              <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`}>
+-                <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入标的当前参考价" />
++              <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`} error={fieldErrors.refPrice}>
++                <input className="nst-input" aria-label="标的当前参考价" aria-invalid={Boolean(fieldErrors.refPrice)} inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} onBlur={() => setFieldErrors((prev) => ({ ...prev, refPrice: getPublicationReferencePriceError(form.refPrice) || undefined }))} placeholder="输入大于 0 的标的当前参考价" />
+               </FormField>
+             </div>
+           </div>
+@@ -1273,6 +1286,8 @@ export function CreateSellerOrder() {
+       </div>
+       {publishConfirmOpen ? (
+         <SellerPublishConfirmModal
++          referencePrice={form.refPrice}
++          underlyingMeta={form}
+           open={publishConfirmOpen&&!!funding.quote}
+           fundingQuote={funding.quote}
+           loading={loading}
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 984fa5eb..d6f75c4d 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -12,7 +12,7 @@ import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+-import { assertPublicationParams } from '../utils/publicationValidation';
++import { assertPublicationParams, assertPublicationReferencePrice } from '../utils/publicationValidation';
+ import { submitBuyerExercise } from '../utils/exerciseRequest';
+ import { readPublicationFunding, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
+ import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
+@@ -574,6 +574,7 @@ export function useOptions() {
+         setError(null);
+         try {
+             assertPublicationParams(params);
++            assertPublicationReferencePrice(params.refPrice);
+             await requireTradingChannel(account, chainId, provider, 'createBuyerRFQ');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
+@@ -581,6 +582,7 @@ export function useOptions() {
+             const totalRequired = funding.publicationRequired;
+             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
+             const vaultAddr = getVaultManagerAddress();
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+@@ -621,8 +623,10 @@ export function useOptions() {
+                 feedRule: params.feedRule,
+             };
+ 
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             const tx = await activeOptionsCore.createBuyerRFQWithAssetCategory(rfqParams, params.assetCategory, {
+                 gasLimit: BUYER_RFQ_CREATE_GAS_LIMIT,
+@@ -715,6 +719,7 @@ export function useOptions() {
+         try {
+             onProgress?.('正在检查钱包网络和资金');
+             assertPublicationParams(params);
++            assertPublicationReferencePrice(params.refPrice);
+             await requireTradingChannel(account, chainId, provider, 'createSellerOrder');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             const funding = await checkPublicationFunding({ ...params, kind: 'seller' });
+@@ -724,16 +729,19 @@ export function useOptions() {
+ 
+ 
+             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
+ 
+             // Estimate with a bounded ceiling, add headroom, then use exactly
+             // the same selected budget for static preflight and the real send.
+             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
++            assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+             return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
+         } catch (err) {
+diff --git a/test/publication-validation.test.cjs b/test/publication-validation.test.cjs
+index 3dffab9d..4ee9c0a3 100644
+--- a/test/publication-validation.test.cjs
++++ b/test/publication-validation.test.cjs
+@@ -41,7 +41,7 @@ test('expiry compares exact submitted UTC timestamp, including equality and one
+ });
+ test('restored expired draft is blocked even with correctly ordered dates', () => {
+   assert.match(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-03'}, now), /已到期/);
+-  assert.equal(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-05'}, now), '');
++  assert.equal(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-05',refPrice:'7.28'}, now), '');
+ });
+ const buyer = 'frontend/src/pages/CreateBuyerRFQ.tsx', seller = 'frontend/src/pages/CreateSellerOrder.tsx';
+ for (const file of [buyer, seller]) {
+diff --git a/test/trade-alerts-ui.test.cjs b/test/trade-alerts-ui.test.cjs
+index 94ff296f..6d72f19e 100644
+--- a/test/trade-alerts-ui.test.cjs
++++ b/test/trade-alerts-ui.test.cjs
+@@ -15,7 +15,7 @@ test('temporarily offline service accepts only a valid wallet-scoped five-minute
+ test('explicit unbound status clears proof; no offline fallback for a known invalid binding',async()=>{memory.clear();memory.set(`nst-alerts:proof:${wallet}`,sign(payload()));global.fetch=async url=>String(url).endsWith('/policy')?response({required:true}):response({ready:false,proof:null,channels:[]});await assert.rejects(client.requireTradingChannel(wallet,97,{},'acceptSellerOrder'));assert.equal(memory.get(`nst-alerts:proof:${wallet}`),undefined);});
+ test('status refresh does not emit a recursive changed event',async()=>{let events=0;const listener=()=>events++;window.addEventListener(client.ALERT_CHANGED,listener);global.fetch=async()=>response({ready:true,proof:sign(payload()),channels:[]});await client.readAlertStatus(wallet);assert.equal(events,0);client.saveAlertStatus(wallet,{ready:false,proof:null,channels:[]});assert.equal(events,1);window.removeEventListener(client.ALERT_CHANGED,listener);});
+ function callbacks(){const source=fs.readFileSync(prefix+'frontend/src/hooks/useContracts.ts','utf8'),ast=ts.createSourceFile('hooks.ts',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS),found={};function visit(node){if(ts.isVariableDeclaration(node)&&node.initializer&&ts.isCallExpression(node.initializer)&&node.initializer.expression.getText(ast)==='useCallback')found[node.name.getText(ast)]=node.initializer.arguments[0].getText(ast);ts.forEachChild(node,visit);}visit(ast);return found;}
+-for(const name of['createBuyerRFQ','createSellerOrder','submitQuote','acceptSellerOrder'])test(`real ${name} callback checks reminders before signer/contracts or token approval`,async()=>{const source=callbacks()[name];assert.ok(source);let runtime=0;const code=ts.transpileModule('const callback='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;const fn=new Function('setLoading','setError','requireTradingChannel','account','chainId','provider','getRuntimeContracts','getReadableContractError','assertPublicationParams',code+';return callback;')(()=>{},()=>{},async()=>{throw Error('BIND_REQUIRED')},wallet,97,{},async()=>{runtime++;throw Error('funding path reached')},e=>e.message,params=>{assert.ok(params.notionalUSDT>0n);assert.ok(params.expiryTimestamp>Date.now()/1000)});await assert.rejects(fn({notionalUSDT:1n,expiryTimestamp:4102444800}),/BIND_REQUIRED/);assert.equal(runtime,0);});
++for(const name of['createBuyerRFQ','createSellerOrder','submitQuote','acceptSellerOrder'])test(`real ${name} callback checks reminders before signer/contracts or token approval`,async()=>{const source=callbacks()[name];assert.ok(source);let runtime=0;const code=ts.transpileModule('const callback='+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;const fn=new Function('setLoading','setError','requireTradingChannel','account','chainId','provider','getRuntimeContracts','getReadableContractError','assertPublicationParams','assertPublicationReferencePrice',code+';return callback;')(()=>{},()=>{},async()=>{throw Error('BIND_REQUIRED')},wallet,97,{},async()=>{runtime++;throw Error('funding path reached')},e=>e.message,params=>{assert.ok(params.notionalUSDT>0n);assert.ok(params.expiryTimestamp>Date.now()/1000)},price=>assert.ok(Number(price)>0));await assert.rejects(fn({notionalUSDT:1n,expiryTimestamp:4102444800,refPrice:'7.28'}),/BIND_REQUIRED/);assert.equal(runtime,0);});
+ test('existing order confirmations, margin, exercise, cancellation and settlement remain ungated',()=>{const found=callbacks();for(const name of['acceptQuote','confirmTradeAfterInitialFeed','rejectTradeAfterInitialFeed','addMargin','addBuyerMargin','earlyExercise','settleOrder','cancelQuote','cancelBuyerRFQ','cancelSellerOrder'])if(found[name])assert.ok(!found[name].includes('requireTradingChannel'),name);});
+ test('binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft',()=>{const draft=fs.readFileSync(prefix+'frontend/src/hooks/useAlertDraft.ts','utf8');assert.ok(draft.includes('wallet.toLowerCase()')&&draft.includes('chainId')&&draft.includes('detail?.wallet'));for(const name of['CreateBuyerRFQ','CreateSellerOrder','SubmitQuotePage']){const source=fs.readFileSync(prefix+`frontend/src/pages/${name}.tsx`,'utf8');assert.ok(source.includes('useAlertDraft('));assert.ok(source.includes('clearAlertsDraft();'));}});
+ test('alert links focus related order and network but never invoke a wallet action',()=>{const source=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8'),start=source.indexOf('const alertLink ='),end=source.indexOf('if (!isConnected)',start),block=source.slice(start,end);assert.ok(block.includes('new URLSearchParams(location.search)'));assert.ok(block.includes('alertLink.chainId !== chainId'));assert.ok(block.includes('sourceOrders.find'));assert.ok(block.includes('scrollIntoView'));assert.ok(!/confirmTrade|earlyExercise|addMargin|sendTransaction/.test(block));});
+diff --git a/test/dividend-consent.test.cjs b/test/dividend-consent.test.cjs
+index a5579d21..ac430196 100644
+--- a/test/dividend-consent.test.cjs
++++ b/test/dividend-consent.test.cjs
+@@ -39,7 +39,7 @@ for (const name of ['CreateBuyerRFQ', 'CreateSellerOrder']) {
+       const form = new Proxy({ endDate: '2099-01-01', notionalUSDT: '100', settlementCurrency: 'USDT', sellerType: 'open' }, { get: (o, k) => o[k] ?? '0' });
+       const validate = compile('return ' + variable(tree, 'validate'), {
+         form, isStockAsset: true, dividendNoAdjustmentConfirmed: agreed, validatePublicationDraft: () => '',
+-        getPublicationNotionalError: () => '', getPublicationExpiryError: () => '', publicationExpiryTimestamp: () => 1,
++        getPublicationReferencePriceError: () => '', getPublicationNotionalError: () => '', getPublicationExpiryError: () => '', publicationExpiryTimestamp: () => 1,
+         setFieldErrors() {}, setExpanded() {}, dateRangeError: '', SETTLEMENT_CURRENCIES: ['USDT'],
+         getSettlementCurrencyError: () => '', validateMarginFieldErrors: () => ({}), getFirstMarginValidationError: () => '',
+         validateFieldErrors: () => ({}), getAssetRequiredError: () => '', validateSellerOrderDraft: () => '',
+diff --git a/test/option-buyer-funding-copy.test.cjs b/test/option-buyer-funding-copy.test.cjs
+index eecd0077..49cdc074 100644
+--- a/test/option-buyer-funding-copy.test.cjs
++++ b/test/option-buyer-funding-copy.test.cjs
+@@ -3,7 +3,7 @@ const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescrip
+ const root=process.env.BUYER_FUNDING_COPY_ROOT||'.',relative='frontend/src/pages/CreateBuyerRFQ.tsx',source=fs.readFileSync(path.join(root,relative),'utf8'),ast=ts.createSourceFile(relative,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function declaration(name,tree=ast){const n=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);return n.getText(tree).replace(/^export (?:default )?/,'');}
+ const names=['getBuyerFundingCopy','BuyerFundingNotice','PublishConfirmModal','ConfirmPaymentLine','RiskSettlementSummary','ModuleSixField','ModuleSixFeeRow','Row'];
+-function components(){const vars={React,useState:React.useState,useEffect:()=>{},structureLabel:{option:'期权结构',spread:'差价结构',winwin:'共赢结构'},formatMoney:value=>`${value} USDT`,formatNumber:value=>String(value),getFeedRuleLabel:()=> '市价成交',ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children)};
++function components(){const vars={React,useState:React.useState,useEffect:()=>{},PublicationReferenceSummary:()=>null,getPublicationReferencePriceError:()=>'',structureLabel:{option:'期权结构',spread:'差价结构',winwin:'共赢结构'},formatMoney:value=>`${value} USDT`,formatNumber:value=>String(value),getFeedRuleLabel:()=> '市价成交',ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children)};
+  const code=ts.transpileModule(names.map(n=>declaration(n)).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+  return new Function(...Object.keys(vars),code+';return {getBuyerFundingCopy,BuyerFundingNotice,PublishConfirmModal,RiskSettlementSummary};')(...Object.values(vars));}
+ let ui;try{ui=components();}catch(error){if(!process.env.BUYER_FUNDING_COPY_ROOT)throw error;}
+diff --git a/frontend/src/components/PublicationReferenceSummary.tsx b/frontend/src/components/PublicationReferenceSummary.tsx
+new file mode 100644
+index 00000000..be3d6a43
+--- /dev/null
++++ b/frontend/src/components/PublicationReferenceSummary.tsx
+@@ -0,0 +1,16 @@
++import { getPublicationReferencePriceError } from '../utils/publicationValidation';
++import { getUnderlyingCurrency, type UnderlyingPriceMeta } from '../utils/underlyingPrice';
++
++export function PublicationReferenceSummary({ referencePrice, underlyingMeta }: { referencePrice: string; underlyingMeta: UnderlyingPriceMeta }) {
++  const error = getPublicationReferencePriceError(referencePrice);
++  const currency = getUnderlyingCurrency(underlyingMeta);
++  return (
++    <section aria-label="发布参考价确认" className="mt-3 rounded-lg border border-border/80 bg-secondary/10 px-4 py-3 text-sm">
++      <div className="text-xs text-muted-foreground">标的当前参考价</div>
++      {error ? <p role="alert" className="mt-1 text-destructive">{error}请返回修改。</p> : (
++        <div className="mt-1 break-all font-semibold text-foreground">{referencePrice.trim()} {currency === '--' ? '（币种待核验）' : currency}</div>
++      )}
++      <p className="mt-2 text-xs leading-5 text-muted-foreground">此为发布参考价，不是初始成交价；正式成交价格以初始喂价及成交确认为准。</p>
++    </section>
++  );
++}
+diff --git a/test/publication-reference-price.test.cjs b/test/publication-reference-price.test.cjs
+new file mode 100644
+index 00000000..21f3c378
+--- /dev/null
++++ b/test/publication-reference-price.test.cjs
+@@ -0,0 +1,24 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),esbuild=req('esbuild'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{parseUnits,formatUnits}=req('ethers'),root=process.env.REFERENCE_PRICE_TEST_ROOT||'.';
++function load(f){const m={exports:{}};new Function('require','module','exports',esbuild.buildSync({entryPoints:[path.join(root,f)],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['ethers','react','react/jsx-runtime']}).outputFiles[0].text)(req,m,m.exports);return m.exports;}
++const rules=load('frontend/src/utils/publicationValidation.ts'),{PublicationReferenceSummary}=load('frontend/src/components/PublicationReferenceSummary.tsx');
++function callback(file,name,vars){const text=fs.readFileSync(path.join(root,file),'utf8'),ast=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let value;function visit(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)value=ts.isCallExpression(n.initializer)?n.initializer.arguments[0].getText(ast):n.initializer.getText(ast);ts.forEachChild(n,visit);}visit(ast);assert.ok(value,name);const js=ts.transpileModule('exports.fn='+value,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,m={};new Function('exports',...Object.keys(vars),js)(m,...Object.values(vars));return m.fn;}
++for(const input of[undefined,null,0,NaN,Infinity,'',' ','0','0.00','000.000','-1','-0.01','NaN','Infinity','abc','1e3','0x10','7..28','7,280','$7.28','7.28 CNY','0.0000000000000000001','9'.repeat(90)])test('reject reference '+JSON.stringify(input),()=>{assert.ok(rules.getPublicationReferencePriceError(input));assert.throws(()=>rules.assertPublicationReferencePrice(input));});
++for(const input of['7.28',' 7.28 ','.5','1.','0.000000000000000001','65000','0007.2800'])test('accept positive exact reference '+input,()=>{assert.equal(rules.getPublicationReferencePriceError(input),'');rules.assertPublicationReferencePrice(input);});
++test('reference range uses exact uint256/18-decimal arithmetic',()=>{assert.equal(rules.getPublicationReferencePriceError(formatUnits(rules.PUBLICATION_UINT256_MAX,18)),'');assert.ok(rules.getPublicationReferencePriceError(formatUnits(rules.PUBLICATION_UINT256_MAX+1n,18)));});
++test('draft checks require reference, while balance-only checks keep their existing contract',()=>{assert.match(rules.validatePublicationDraft({notionalUSDT:'100',endDate:'2099-01-01',refPrice:'0'}),/参考价.*大于 0/);assert.equal(rules.validatePublicationDraft({notionalUSDT:'100',endDate:'2099-01-01',refPrice:'7.28'}),'');assert.doesNotThrow(()=>rules.assertPublicationParams({notionalUSDT:1n,expiryTimestamp:4102444800}));});
++for(const[value,meta,expected]of[['7.28',{market:'上交所',assetCategory:'A股',country:'中国大陆'},'7.28 CNY'],['12.34567890123456789',{market:'NASDAQ'},'12.34567890123456789 USD'],['0.000000000000000001',{quoteCurrency:'USDT'},'0.000000000000000001 USDT'],['7.28',{market:'未知市场'},'7.28 （币种待核验）']])test('confirmation preserves exact reference and actual quote unit '+expected,()=>{const html=renderToStaticMarkup(React.createElement(PublicationReferenceSummary,{referencePrice:value,underlyingMeta:meta})).replace(/<!--.*?-->/g,'');assert.ok(html.includes(expected));assert.match(html,/标的当前参考价/);assert.match(html,/不是初始成交价/);});
++test('invalid reference summary is explicit, never blank or zero-as-success',()=>{const html=renderToStaticMarkup(React.createElement(PublicationReferenceSummary,{referencePrice:'0',underlyingMeta:{market:'上交所'}}));assert.match(html,/role="alert"/);assert.match(html,/大于 0/);assert.match(html,/返回修改/);});
++const pages=['frontend/src/pages/CreateBuyerRFQ.tsx','frontend/src/pages/CreateSellerOrder.tsx'];
++function formHarness(file,refPrice){const form={refPrice,notionalUSDT:'100',endDate:'2099-01-01',settlementCurrency:'USDT',sellerType:'open',underlyingName:'农业银行',underlyingCode:'601288',assetCategory:'A股',maxPremiumRate:'5',contractStructure:'option'},state={errors:{},expanded:{},open:false,funding:0,submits:0,error:''},vars={...rules,form,isStockAsset:false,dateRangeError:'',SETTLEMENT_CURRENCIES:['USDT'],getSettlementCurrencyError:()=>'',getAssetRequiredError:()=>'',getFirstMarginValidationError:()=>'',validateMarginFieldErrors:()=>({}),validateFieldErrors:()=>({}),validateSellerOrderDraft:()=>'',setFieldErrors:v=>state.errors=typeof v==='function'?v(state.errors):v,setExpanded:v=>state.expanded=typeof v==='function'?v(state.expanded):v};const validate=callback(file,'validate',vars);return{form,state,validate,vars};}
++for(const file of pages){
++ for(const input of['0','-1','','NaN','Infinity','0.0000000000000000001'])test(path.basename(file)+' rejects '+JSON.stringify(input)+' before funding or confirmation',async()=>{const h=formHarness(file,input),vars={...h.vars,validate:h.validate,validateAssetRequiredFields:()=>true,setSubmitError:v=>h.state.error=v,setPublishConfirmOpen:v=>h.state.open=v,setOpenSections:()=>{},getValidationSectionKey:()=> '1',termsConfirmed:true,confirmed:true,funding:{check:async()=>h.state.funding++}};await callback(file,'requestPublishConfirmation',vars)();assert.equal(h.state.open,false);assert.equal(h.state.funding,0);assert.ok(h.state.errors.refPrice);if(file.includes('Buyer'))assert.equal(h.state.expanded.asset,true);});
++ test(path.basename(file)+' final submit rejects a reference invalidated after confirmation',async()=>{const h=formHarness(file,'0');await callback(file,'handleSubmit',{...h.vars,validate:h.validate,validateAssetRequiredFields:()=>true,setSubmitError:v=>h.state.error=v,setPublishConfirmOpen:v=>h.state.open=v,setOpenSections:()=>{},getValidationSectionKey:()=> '1',submitLock:{current:false},createBuyerRFQ:()=>h.state.submits++,createSellerOrder:()=>h.state.submits++})();assert.equal(h.state.submits,0);assert.match(h.state.error,/参考价/);});
++ test(path.basename(file)+' rechecks after delayed balance lookup',async()=>{const h=formHarness(file,'7.28');await callback(file,'requestPublishConfirmation',{...h.vars,parseUnits,validate:h.validate,validateAssetRequiredFields:()=>true,setSubmitError:v=>h.state.error=v,setPublishConfirmOpen:v=>h.state.open=v,setOpenSections:()=>{},getValidationSectionKey:()=> '1',termsConfirmed:true,confirmed:true,clampPercent:v=>v,percentInputToBp:()=>0,buildSellerOrderCreateParams:()=>({}),marginAmount:10,getContractAddresses:()=>({USDT:'token'}),TARGET_CHAIN_ID:97,funding:{check:async()=>{h.form.refPrice='0';return{};}}})();assert.equal(h.state.open,false);assert.match(h.state.error,/参考价/);});
++ test(path.basename(file)+' form and confirmation both carry price validation and metadata',()=>{const src=fs.readFileSync(path.join(root,file),'utf8');assert.match(src,/error=\{fieldErrors.refPrice\}/);assert.match(src,/aria-label="标的当前参考价"/);assert.match(src,/referencePrice=\{form.refPrice\}/);assert.match(src,/underlyingMeta=\{form\}/);assert.match(src,/Boolean\(getPublicationReferencePriceError\(referencePrice\)\)/);assert.match(src,/<PublicationReferenceSummary referencePrice=\{referencePrice\} underlyingMeta=\{underlyingMeta\} \/>/);});
++}
++test('seller reference validation expands asset module, not contract dates',()=>{const file=pages[1],h=formHarness(file,'0');assert.equal(callback(file,'getValidationSectionKey',h.vars)(),'1');});
++for(const name of['createBuyerRFQ','createSellerOrder']){
++ test(name+' compatibility entry rejects invalid reference before binding, RPC, approvals or sends',async()=>{let effects=0;const fn=callback('frontend/src/hooks/useContracts.ts',name,{...rules,setLoading:()=>{},setError:()=>{},getReadableContractError:e=>e.message,requireTradingChannel:()=>effects++,getRuntimeContracts:()=>effects++});for(const refPrice of['0','-1','',undefined])await assert.rejects(fn({notionalUSDT:1n,expiryTimestamp:4102444800,refPrice}),/参考价/);assert.equal(effects,0);});
++ test(name+' rechecks reference after async preparation before any allowance',async()=>{let approvals=0;const params={notionalUSDT:parseUnits('100',18),expiryTimestamp:4102444800,refPrice:'7.28'},fn=callback('frontend/src/hooks/useContracts.ts',name,{...rules,setLoading:()=>{},setError:()=>{},getReadableContractError:e=>e.message,account:'wallet',chainId:97,provider:{},requireTradingChannel:async()=>{},getRuntimeContracts:async()=>({optionsCore:{},usdt:{}}),assertNoActiveSameClassBuyerRFQ:async()=>{},getVaultManagerAddress:()=> 'vault',checkPublicationFunding:async()=>{params.refPrice='0';return{publicationRequired:1n};},ensureReusableTokenAllowance:async()=>approvals++,ensureInitialFeedFeeAllowance:async()=>approvals++});await assert.rejects(fn(params),/参考价/);assert.equal(approvals,0);});
++}

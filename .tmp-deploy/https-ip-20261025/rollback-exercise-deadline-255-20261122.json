@@ -1,0 +1,7 @@
+{
+  "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-exercise-deadline-255-20261122.sh --check",
+  "stdout": "ROLLBACK_ARTIFACTS_AND_DB_BACKUP_VERIFIED\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nEXERCISE_DEADLINE_255_ROLLBACK_READY no-mutation\n",
+  "stderr": "",
+  "exitStatus": 0,
+  "elapsedSeconds": 0.375
+}

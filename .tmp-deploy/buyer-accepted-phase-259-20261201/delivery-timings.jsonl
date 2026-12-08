@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-01T08:54:45.816008+00:00", "label": "buyer-accepted-phase-259-20261201-build", "seconds": 16.048, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-accepted-phase-259-20261201\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

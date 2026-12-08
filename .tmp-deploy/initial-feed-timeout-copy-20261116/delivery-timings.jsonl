@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-16T14:40:47.357068+00:00", "label": "initial-feed-timeout-copy-20261116-build", "seconds": 16.928, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-feed-timeout-copy-20261116\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

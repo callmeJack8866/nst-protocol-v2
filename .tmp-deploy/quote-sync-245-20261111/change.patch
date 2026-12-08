@@ -1,0 +1,221 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 744ebceb..93f2fd39 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -40,6 +40,8 @@ import { readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment,
+ import { DynamicFeedChoices, DynamicFeedConfirmation } from '../components/DynamicFeedConfirmation';
+ import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
+ import { QuoteOrderHeading, QuoteOrderTag } from '../components/QuoteOrderHeading';
++import { BuyerQuoteSyncNotice } from '../components/BuyerQuoteSyncNotice';
++import { getBuyerQuoteRead, type BuyerQuoteReadPhase } from '../utils/buyerQuoteRead';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+ import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+@@ -4242,7 +4244,7 @@ export function MyOrders() {
+   const [buyerOrders, setBuyerOrders] = useState<any[]>([]);
+   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+   const [loading, setLoading] = useState(true);
+-  const [quotesLoadingByOrder, setQuotesLoadingByOrder] = useState<Record<number, boolean>>({});
++  const [quoteReadStateByOrder, setQuoteReadStateByOrder] = useState<Record<number, BuyerQuoteReadPhase>>({});
+   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+   const [holdingFilter, setHoldingFilter] = useState<HoldingFilter>('all');
+   const [selectedHoldingOrderId, setSelectedHoldingOrderId] = useState<number | null>(null);
+@@ -4454,7 +4456,7 @@ export function MyOrders() {
+         baseOrdersReadyAccountRef.current = '';
+         setBuyerOrders([]);
+         setSellerOrders([]);
+-        setQuotesLoadingByOrder({});
++        setQuoteReadStateByOrder({});
+         setManualRefreshing(false);
+         setLoading(false);
+         return;
+@@ -4466,7 +4468,7 @@ export function MyOrders() {
+         baseOrdersReadyAccountRef.current = '';
+         setBuyerOrders([]);
+         setSellerOrders([]);
+-        setQuotesLoadingByOrder({});
++        setQuoteReadStateByOrder({});
+         setLoading(true);
+       }
+ 
+@@ -4532,13 +4534,13 @@ export function MyOrders() {
+         });
+         if (quoteLifecycleOrders.length === 0) return;
+ 
+-        if (baseOrdersReadyAccountRef.current !== accountKey) {
+-          setQuotesLoadingByOrder((previous) => {
+-            const next = { ...previous };
+-            quoteLifecycleOrders.forEach((order) => { next[Number(order.orderId)] = true; });
+-            return next;
+-          });
+-        }
++        // Every read, including refreshes after the base order is visible, owns
++        // an explicit state. Unknown, pending and failed are never an empty result.
++        setQuoteReadStateByOrder((previous) => {
++          const next = { ...previous };
++          quoteLifecycleOrders.forEach((order) => { next[Number(order.orderId)] = 'loading'; });
++          return next;
++        });
+         await Promise.allSettled(quoteLifecycleOrders.map(async (order) => {
+           const orderId = Number(order.orderId);
+           try {
+@@ -4547,12 +4549,10 @@ export function MyOrders() {
+             setBuyerOrders((previous) => previous.map((item) => (
+               Number(item.orderId) === orderId ? { ...item, quotes } : item
+             )));
++            setQuoteReadStateByOrder((previous) => ({ ...previous, [orderId]: 'ready' }));
+           } catch (err) {
+             console.warn(`Failed to load quotes for buyer order #${orderId}:`, err);
+-          } finally {
+-            if (isCurrentRequest()) {
+-              setQuotesLoadingByOrder((previous) => ({ ...previous, [orderId]: false }));
+-            }
++            if (isCurrentRequest()) setQuoteReadStateByOrder((previous) => ({ ...previous, [orderId]: 'error' }));
+           }
+         }));
+       };
+@@ -6497,7 +6497,6 @@ export function MyOrders() {
+                     : getChineseOrderStatusLabel(status);
+             const activeQuotes = !isSellerOrder ? getActiveQuotes(order) : [];
+             const displayQuotes = !isSellerOrder ? getDisplayQuotes(order) : [];
+-            const quotesLoading = !isSellerOrder && Boolean(quotesLoadingByOrder[orderId]);
+             const isBuyerInquiryOrder = !isSellerOrder && getPreTradeOrderTab(order, account) === 'inquiry';
+             const buyerInquiryExpanded = isBuyerInquiryOrder ? expandedBuyerInquiryIds[orderId] !== false : false;
+             const isPublicSellerQuoteCard = isSellerOrder && !order.sellerQuotePending && statusFilter === 'quote';
+@@ -6532,6 +6531,7 @@ export function MyOrders() {
+             const visibleQuoteCapacity = Math.min(5, isBuyerInquiryOrder
+               ? activeQuotes.length + (displayQuotes.some((quote: any) => Number(quote.status) === 1) ? 1 : 0)
+               : Math.max(0, quoteCapacity));
++            const buyerQuoteRead = getBuyerQuoteRead(quoteReadStateByOrder[orderId], Array.isArray(order.quotes), visibleQuoteCapacity);
+             const sellerQuoteStatusLabel = getQuoteStatusLabel(order);
+             const sellerQuoteLifecycle = getSellerQuoteLifecycle(order);
+             const feedEngineProfile = feedEngineProfilesByOrder[orderId];
+@@ -6558,7 +6558,8 @@ export function MyOrders() {
+             const sellerQuoteChangeRows = order.sellerQuotePending ? getSubmittedSellerQuoteChangeRows(order) : [];
+             const sellerQuoteAllChangeRows = order.sellerQuotePending ? getSubmittedSellerQuoteChangeRows(order, true) : [];
+             const sellerQuoteArchiveEnabled = order.sellerQuotePending ? canArchiveSellerQuote(order, currentTime) : false;
+-            const buyerInquiryStatusLabel = getBuyerInquiryCollapsedStatus(order, quoteCapacity, currentTime);
++            const buyerInquiryStatusLabel = buyerQuoteRead.state==='ready'
++              ? getBuyerInquiryCollapsedStatus(order, quoteCapacity, currentTime) : buyerQuoteRead.title;
+             const phaseLabel = getMyOrderPhaseLabel(order, isSellerOrder, currentTime);
+             const sellerReasonOptions = getSellerExerciseReasons(order);
+             const selectedBuyerReason = findExerciseReason(
+@@ -6644,7 +6645,7 @@ export function MyOrders() {
+                             <QuoteOrderTag tone="status" title={buyerInquiryStatusLabel}>
+                               {openOrderExpired ? '已过期' : '询价中'}
+                             </QuoteOrderTag>
+-                            <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
++                            <span className="text-muted-foreground">报价容量 {buyerQuoteRead.capacity}</span>
+                             <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span></>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+  actions={<><button
+@@ -6862,21 +6863,14 @@ export function MyOrders() {
+                     <>
+                       <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+                         onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
+-                        <span>{quotesLoading ? '报价同步中...' : `卖方报价（${visibleQuoteCapacity}/5）`}</span>
++                        <span>{buyerQuoteRead.title}</span>
+                         <small>{buyerInquiryExpanded ? '查看已失效报价记录' : '查看已失效报价记录'}<QuoteIcon name="caret" /></small>
+                       </button>
+ 
+                       {buyerInquiryExpanded ? (
+                         <div className="space-y-3">
+-                          {quotesLoading ? (
+-                            <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
+-                              正在同步报价，订单基础信息可正常查看。
+-                            </div>
+-                          ) : displayQuotes.length === 0 ? (
+-                            <div className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
+-                              暂无有效报价。
+-                            </div>
+-                          ) : (
++                          <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0} />
++                          {displayQuotes.length > 0 ? (
+                             [{ title: '报价记录', selected: false, collapsed: false, quotes: displayQuotes }].map((group) => <QuoteRecordsGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
+                               const index = displayQuotes.indexOf(quote);
+                               const quoteKey = getQuoteKey(orderId, quote, index);
+@@ -6927,7 +6921,7 @@ export function MyOrders() {
+                                 </QuoteConditionRow>
+                               );
+                             })}</QuoteRecordsGroup>)
+-                          )}
++                          ) : null}
+                           {acceptedBuyerQuote ? <QuoteTradeInfo
+                             seller={`${getSellerNameText(order, acceptedBuyerQuote, displayQuotes).replace('开放', '')} · 报价${displayQuotes.indexOf(acceptedBuyerQuote) + 1}`}
+                             status="已接受并锁定" feedStatus={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus}
+diff --git a/test/seller-order-refresh.test.cjs b/test/seller-order-refresh.test.cjs
+index 5cfc4472..a04863c2 100644
+--- a/test/seller-order-refresh.test.cjs
++++ b/test/seller-order-refresh.test.cjs
+@@ -93,7 +93,7 @@ function pageHarness({ failSellerIndex = false, delaySellerIndex = false } = {})
+     ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: { current: '' },
+     baseOrdersReadyAccountRef: { current: '' }, isConnected: true, account: 'wallet', chainId: 97,
+     targetChain: { chainId: 97 }, SELLER_ORDER_READ_BATCH_SIZE: 4,
+-    setBuyerOrders() {}, setQuotesLoadingByOrder() {}, setManualRefreshing() {}, setLoading: (value) => { loading = value; },
++    setBuyerOrders() {}, setQuoteReadStateByOrder() {}, setManualRefreshing() {}, setLoading: (value) => { loading = value; },
+     setSellerOrders: (value) => { sellerOrders = typeof value === 'function' ? value(sellerOrders) : value; },
+     getBuyerOrders: async () => [],
+     getSellerOrders: async () => {
+diff --git a/frontend/src/utils/buyerQuoteRead.ts b/frontend/src/utils/buyerQuoteRead.ts
+new file mode 100644
+index 00000000..04c3faa0
+--- /dev/null
++++ b/frontend/src/utils/buyerQuoteRead.ts
+@@ -0,0 +1,9 @@
++export type BuyerQuoteReadPhase = 'loading' | 'ready' | 'error';
++export function getBuyerQuoteRead(phase:BuyerQuoteReadPhase|undefined,hasSnapshot:boolean,count:number){
++  const state:BuyerQuoteReadPhase=phase==='error'?'error':phase==='ready'&&hasSnapshot?'ready':'loading';
++  const known=count>0?`${count}/5`:'--/5';
++  const capacity=state==='ready'?`${count}/5`:`${known} · ${state==='error'?'报价读取失败':'报价同步中'}`;
++  const title=state==='ready'?`卖方报价（${count}/5）`:state==='error'?'报价读取失败':'报价同步中';
++  return {state,capacity,title};
++}
++export type BuyerQuoteRead = ReturnType<typeof getBuyerQuoteRead>;
+diff --git a/frontend/src/components/BuyerQuoteSyncNotice.tsx b/frontend/src/components/BuyerQuoteSyncNotice.tsx
+new file mode 100644
+index 00000000..145b23ee
+--- /dev/null
++++ b/frontend/src/components/BuyerQuoteSyncNotice.tsx
+@@ -0,0 +1,11 @@
++import type { BuyerQuoteRead } from '../utils/buyerQuoteRead';
++export function BuyerQuoteSyncNotice({read,hasQuotes}:{read:BuyerQuoteRead;hasQuotes:boolean}){
++  if(read.state==='ready'&&hasQuotes)return null;
++  return <div role={read.state==='error'?'alert':'status'} className="rounded-xl border border-border/80 bg-secondary/15 px-4 py-5 text-sm text-muted-foreground">
++    {read.state==='loading'
++      ? `报价同步中，${hasQuotes?'保留上次已读取的报价，正在更新链上结果。':'正在读取链上报价，请稍候，订单基础信息可正常查看。'}`
++      :read.state==='error'
++        ? `报价读取失败，请刷新订单重试。${hasQuotes?'以下保留上次已读取的报价，不代表最新结果。':'当前报价数量待核验，不代表无人报价。'}`
++        :'暂无有效报价。'}
++  </div>;
++}
+diff --git a/test/buyer-quote-sync.test.cjs b/test/buyer-quote-sync.test.cjs
+new file mode 100644
+index 00000000..3b81c946
+--- /dev/null
++++ b/test/buyer-quote-sync.test.cjs
+@@ -0,0 +1,25 @@
++const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),prefix=process.env.QUOTE_SYNC_ROOT||'';
++const read=f=>fs.readFileSync(prefix+f,'utf8');
++function load(f){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(req,m,m.exports);return m.exports;}
++const {getBuyerQuoteRead}=load('frontend/src/utils/buyerQuoteRead.ts'),{BuyerQuoteSyncNotice}=load('frontend/src/components/BuyerQuoteSyncNotice.tsx');
++const notice=(phase,snapshot,count,hasQuotes)=>renderToStaticMarkup(React.createElement(BuyerQuoteSyncNotice,{read:getBuyerQuoteRead(phase,snapshot,count),hasQuotes}));
++const deferred=()=>{let resolve,reject;return{promise:new Promise((r,j)=>{resolve=r;reject=j;}),resolve,reject};},flush=()=>new Promise(r=>setImmediate(r));
++function harness({cached=[],initial=false,ids=[245]}={}){
++ const page=read('frontend/src/pages/MyOrders.tsx'),ast=ts.createSourceFile('MyOrders.tsx',page,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let effect;
++ function visit(n){if(ts.isCallExpression(n)&&n.expression.getText(ast)==='useEffect'&&n.arguments[0]?.getText(ast).includes('const loadSellerBase ='))effect=n.arguments[0];ts.forEachChild(n,visit);}visit(ast);assert.ok(effect);
++ const key='97:wallet',active={current:initial?'':key},generation={current:0},base={current:initial?'':key},calls=new Map(ids.map(id=>[id,deferred()]));let orders=cached,states={},loading=false;
++ const vars={ordersLoadGenerationRef:generation,activeOrdersAccountRef:active,baseOrdersReadyAccountRef:base,isConnected:true,account:'wallet',chainId:97,targetChain:{chainId:97},SELLER_ORDER_READ_BATCH_SIZE:4,
++ setBuyerOrders:x=>{orders=typeof x==='function'?x(orders):x;},setSellerOrders:()=>{},setQuoteReadStateByOrder:x=>{states=typeof x==='function'?x(states):x;},setManualRefreshing:()=>{},setLoading:x=>{loading=x;},
++ getBuyerOrders:async()=>ids,getSellerOrders:async()=>[],getSellerQuotedOrders:async()=>[],getOrder:async id=>({orderId:id,status:1,buyer:'wallet',notionalUSDT:1n}),getQuotesForOrder:id=>calls.get(id).promise,
++ toPlainOrder:o=>o,getOrderId:o=>o.orderId,readOrderField:(o,k)=>o[k],ZERO_ADDRESS:'zero',toNumber:Number,isSameAddress:(a,b)=>a===b,isLegacyActiveInquiryOrQuote:()=>false,getStatusValue:o=>o.status,ORDER_STATUS:{RFQ_CREATED:0,QUOTING:1,MATCHED:2,WAITING_INITIAL_FEED:3,LIVE:4},mergeAuthoritativeOrderSnapshot:(a,b)=>({...a,...b}),mergeSellerOrderSnapshots:(a,b)=>[...a,...b],console:{warn(){},error(){}}};
++ const code=ts.transpileModule('const run='+effect.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,run=new Function(...Object.keys(vars),code+';return run;')(...Object.values(vars));
++ return{run,calls,active,generation,orders:()=>orders,states:()=>states,loading:()=>loading};
++}
++test('unknown and pending never show zero or an empty quote result',()=>{for(const phase of[undefined,'loading']){const r=getBuyerQuoteRead(phase,false,0);assert.equal(r.state,'loading');assert.match(r.capacity,/报价同步中/);assert.ok(!r.capacity.includes('0/5'));const html=notice(phase,false,0,false);assert.match(html,/报价同步中/);assert.ok(!html.includes('暂无有效报价'));}});
++test('only a successful empty snapshot shows zero and no valid quote; failure remains unverified',()=>{assert.match(getBuyerQuoteRead('ready',true,0).capacity,/^0\/5$/);assert.match(notice('ready',true,0,false),/暂无有效报价/);assert.equal(getBuyerQuoteRead('ready',false,0).state,'loading');const html=notice('error',true,0,false);assert.match(html,/报价读取失败/);assert.match(html,/不代表无人报价/);assert.ok(!html.includes('暂无有效报价'));});
++test('background refresh preserves previous quotes and their nonzero count',async()=>{const quote={quoteId:24501,status:0},h=harness({cached:[{orderId:245,quotes:[quote]}]});h.run();await flush();assert.equal(h.states()[245],'loading');assert.deepEqual(h.orders()[0].quotes,[quote]);assert.match(getBuyerQuoteRead('loading',true,1).capacity,/1\/5.*报价同步中/);h.calls.get(245).resolve([quote,{quoteId:24502,status:0}]);await flush();assert.equal(h.states()[245],'ready');assert.equal(h.orders()[0].quotes.length,2);});
++test('first #245 quote resolves without a page reload and transitions syncing to ready',async()=>{const h=harness({initial:true});h.run();await flush();assert.equal(h.states()[245],'loading');assert.equal(h.orders()[0].quotes,undefined);h.calls.get(245).resolve([{quoteId:24501,status:0}]);await flush();assert.equal(h.states()[245],'ready');assert.equal(h.orders()[0].quotes[0].quoteId,24501);});
++test('failed reads preserve previous data but never become ready/empty; independent orders resolve separately',async()=>{const quote={quoteId:24501,status:0},h=harness({ids:[245,246],cached:[{orderId:245,quotes:[quote]}]});h.run();await flush();h.calls.get(245).reject(Error('RPC_TIMEOUT'));h.calls.get(246).resolve([]);await flush();assert.equal(h.states()[245],'error');assert.deepEqual(h.orders().find(o=>o.orderId===245).quotes,[quote]);assert.equal(h.states()[246],'ready');assert.deepEqual(h.orders().find(o=>o.orderId===246).quotes,[]);});
++test('cleanup prevents stale success or failure from changing the next wallet/order generation',async()=>{for(const success of[true,false]){const h=harness();const cleanup=h.run();await flush();cleanup();const before=JSON.stringify(h.states());success?h.calls.get(245).resolve([{quoteId:999}]):h.calls.get(245).reject(Error('late'));await flush();assert.equal(JSON.stringify(h.states()),before);assert.equal(h.orders()[0].quotes,undefined);}});
++test('visible heading and expanded state use the same per-order result and keep cached quote rows mounted',()=>{const page=read('frontend/src/pages/MyOrders.tsx');assert.ok(page.includes('报价容量 {buyerQuoteRead.capacity}'));assert.ok(page.includes('<span>{buyerQuoteRead.title}</span>'));assert.ok(page.includes('<BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0}'));assert.ok(page.includes('{displayQuotes.length > 0 ? ('));assert.ok(!page.includes('Boolean(quotesLoadingByOrder[orderId])'));assert.ok(!page.includes('if (baseOrdersReadyAccountRef.current !== accountKey)'));});

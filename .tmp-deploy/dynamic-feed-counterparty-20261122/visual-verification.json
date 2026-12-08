@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "actualPaymentDetails": true,
+  "states": [
+    "seller-pending",
+    "buyer-pending",
+    "rpc-unverified"
+  ],
+  "mobileFits": true,
+  "chainWrites": 0
+}

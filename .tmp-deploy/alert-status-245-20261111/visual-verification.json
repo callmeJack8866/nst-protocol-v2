@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "actualComponent": true,
+  "strictMode": true,
+  "checks": [
+    "no automatic signature/read",
+    "duplicate click dedup",
+    "progress and disabled state",
+    "buyer/seller cancellation requires no action; no deadline",
+    "email/TG acknowledgements separate from task status",
+    "original seller confirmation deadline retained",
+    "temporary failure not reported as unconfigured",
+    "retry succeeds",
+    "wallet switch drops old response",
+    "mobile no overflow"
+  ],
+  "walletSignatures": 0,
+  "actualMessagesSent": 0,
+  "pageErrors": []
+}

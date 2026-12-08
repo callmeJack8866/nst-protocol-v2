@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.813,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-quote-sync-245-20261111 && tar -xf - -C /tmp/nst-stream-quote-sync-245-20261111 && test \"$(sha256sum /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-frontend-quote-sync-245-20261111.tgz | cut -d ' ' -f1)\" = c5712674afdfff80dfbc0809f7eeacd5babe53a4260758b3fe5ee158ab249b0f && test \"$(sha256sum /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-quote-sync-245-20261111.sha256 | cut -d ' ' -f1)\" = 1ed5e0e9fbf761cf97792ca489e5ff034ff345966c2a90139eec641903bb345c && test \"$(sha256sum /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-quote-sync-245-20261111-before.sha256 | cut -d ' ' -f1)\" = 2ea8497fc5601c29d96ae0bbbefb89749425eaa7a86c5256171917940ae8ace1 && test \"$(sha256sum /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-deploy-quote-sync-245-20261111.sh | cut -d ' ' -f1)\" = 90035719111b7d45b9dd83bc8b7cbf8cdd29a4af647ed0bdf2d8694ae5bf8ae5 && test \"$(sha256sum /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-rollback-quote-sync-245-20261111.sh | cut -d ' ' -f1)\" = 8047e06423d41f60b4d3931be8d69c32a1ca716b1779376a6b967d7cde6295e2 && mv -f /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-frontend-quote-sync-245-20261111.tgz /tmp/nst-https-ip-20261025-frontend-quote-sync-245-20261111.tgz && mv -f /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-quote-sync-245-20261111.sha256 /tmp/nst-https-ip-20261025-quote-sync-245-20261111.sha256 && mv -f /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-quote-sync-245-20261111-before.sha256 /tmp/nst-https-ip-20261025-quote-sync-245-20261111-before.sha256 && mv -f /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-deploy-quote-sync-245-20261111.sh /tmp/nst-https-ip-20261025-deploy-quote-sync-245-20261111.sh && mv -f /tmp/nst-stream-quote-sync-245-20261111/nst-https-ip-20261025-rollback-quote-sync-245-20261111.sh /tmp/nst-https-ip-20261025-rollback-quote-sync-245-20261111.sh && rmdir /tmp/nst-stream-quote-sync-245-20261111",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.484
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-quote-sync-245-20261111.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DmskG0vP.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-PKHwy0II.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nQUOTE_SYNC_245_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.953
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DmskG0vP.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-PKHwy0II.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nQUOTE_SYNC_245_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

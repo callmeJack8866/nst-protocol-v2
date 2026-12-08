@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T10:10:50.858592+00:00", "label": "margin-zero-warning-20261122-build", "seconds": 17.253, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\margin-zero-warning-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

@@ -1,0 +1,61 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "block": 144190802,
+  "records": [
+    {
+      "id": 1861,
+      "orderId": 254,
+      "feedType": 0,
+      "tier": 0,
+      "totalFeeders": 1,
+      "submittedCount": 0,
+      "createdAt": 1794920496,
+      "deadline": 1794921096,
+      "finalPrice": "31000000000000000000",
+      "price": "31.0",
+      "finalized": true,
+      "failureReason": ""
+    },
+    {
+      "id": 1862,
+      "orderId": 254,
+      "feedType": 1,
+      "tier": 3,
+      "totalFeeders": 1,
+      "submittedCount": 0,
+      "createdAt": 1795020685,
+      "deadline": 1795021285,
+      "finalPrice": "0",
+      "price": "0.0",
+      "finalized": false,
+      "failureReason": ""
+    }
+  ],
+  "profiles": [
+    {
+      "id": "7d684d11-bfae-4f11-8618-11b1a2ce85b1",
+      "externalOrderId": "254",
+      "externalRequestId": "1862",
+      "status": "EXPIRED",
+      "sourceProtocol": "NST",
+      "feedType": "DYNAMIC",
+      "requiredFeeders": 1,
+      "consensusThreshold": "1/1",
+      "finalPrice": null
+    },
+    {
+      "id": "33c86647-2a64-423e-b6b2-af81222bc0f2",
+      "externalOrderId": "254",
+      "externalRequestId": "1861",
+      "status": "SETTLED",
+      "sourceProtocol": "NST",
+      "feedType": "INITIAL",
+      "requiredFeeders": 1,
+      "consensusThreshold": "1/1",
+      "finalPrice": 31
+    }
+  ],
+  "initialValidReveals": 1,
+  "chainWrites": 0
+}

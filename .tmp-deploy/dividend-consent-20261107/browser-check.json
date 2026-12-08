@@ -1,0 +1,18 @@
+{
+  "initial": [
+    {
+      "checked": true,
+      "label": "分红不调整（确认同意）"
+    },
+    {
+      "checked": true,
+      "label": "分红不调整（确认同意）"
+    }
+  ],
+  "uncheckedMessage": "请勾选“分红不调整（确认同意）”后继续。",
+  "final": [
+    true,
+    true
+  ],
+  "errors": []
+}

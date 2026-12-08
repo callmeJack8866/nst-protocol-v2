@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.922,
+  "script": "audit-exercise-deadline-255-20261122.sh",
+  "scriptSha256": "ec09c7869b85e9ca549d9fb9e44565924da04b3b5ebf0b300103c4abf0c41ca0",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-audit-exercise-deadline-255-20261122.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"release\": \"/opt/nst-alerts/releases/20261111-alert-status245-v1\", \"sourceHashes\": {\"src/api.ts\": \"64a5bda5743c3b42041316bc83e82946e548e01b55640cafb41fe476694ba240\", \"src/domain.ts\": \"f5330bb8160bc6722f203b4334c8a7a94707b58b5d97999097ee5ec385024bf4\", \"src/jobs.ts\": \"f50f46c5846507e8a6d81c19ebbd21b3dbe66844645cd4d8edcc71fdda2139be\", \"src/chain.ts\": \"a131bff86263ca7220ad66e4803d50c3a909bf626e2e776451f6697bfd63da7b\", \"dist/api.js\": \"8d652ef6e1a89048e29f4dfb6d4bf1b0aa81c5da6bf9fbee70e11f16337c4ba4\", \"dist/domain.js\": \"14143edd60893781f57eb882162bad95069ba4077ac66142ab546c5b39a91d1d\", \"dist/jobs.js\": \"d104b4a4fe6e8ea3451d45485e4a242c205b586e6db280765121312b3a3d8b70\", \"dist/chain.js\": \"7a31d7ec34165bb0a5659bd94f1a7106aca3e32864fca4ba940cbd0bc0d67220\"}, \"snapshot\": {\"orderId\": 255, \"blockNumber\": 143708383, \"status\": 6, \"exerciseRequested\": false, \"exerciseRequestAt\": null, \"exerciseDeadline\": null, \"finalDeadline\": 0, \"observedAt\": 1795122692, \"startedAt\": 1795118893}, \"tasks\": [{\"id\": \"0b650a8ae3a77768b4d7022cc3359c20f45644703db7e6861a29d357df31cde6\", \"sourceEventId\": \"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab:ec8e3b4cc2296f349f382f49261ae5be88097420b4d6a0dc8ba9d44d9ac93cc6\", \"state\": \"completed\", \"deadline\": 1795738200000, \"remindAt\": 1795737600000, \"payload\": {\"orderId\": 255, \"asset\": \"农业银行 Codex1120综合验收 (601288)\", \"title\": \"买方行权申请已提交\", \"action\": \"查看行权及终期喂价状态；已存在喂价任务时不要重复发起，需授权时按订单提示处理\", \"responsible\": \"卖方\", \"deadline\": 1795738200, \"link\": \"https://165.154.40.91/nst/orders?chainId=97&orderId=255&task=exercise\", \"status\": 5, \"eventTime\": 1795122159}, \"source\": [{\"orderId\": 255, \"blockNumber\": 143705729, \"status\": 5, \"exerciseRequested\": true, \"exerciseRequestAt\": null, \"exerciseDeadline\": null, \"finalDeadline\": 1795738200, \"observedAt\": 1795121492, \"startedAt\": 1795118893}], \"deliveries\": [{\"channel\": \"email\", \"phase\": \"initial\", \"state\": \"sent\", \"attempts\": 1, \"dispatchedAt\": 1795121533890}, {\"channel\": \"telegram\", \"phase\": \"initial\", \"state\": \"sent\", \"attempts\": 1, \"dispatchedAt\": 1795121551124}]}]}\n",
+  "stderr": ""
+}

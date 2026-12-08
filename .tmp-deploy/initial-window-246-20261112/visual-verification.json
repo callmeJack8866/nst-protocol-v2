@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "actualNoticeProgressQuoteTradeInfoAndButtons": true,
+  "checks": [
+    "initial 10:00 and real deadline",
+    "one second before boundary enabled",
+    "at boundary both disabled",
+    "past deadline no pending confirmation label",
+    "+42 and reload do not reset clock",
+    "unknown window disabled, explicit legacy zero preserved",
+    "confirmed cancellation only then history",
+    "mobile no horizontal overflow"
+  ],
+  "pageErrors": [],
+  "walletSignatures": 0,
+  "broadcasts": 0
+}

@@ -1,0 +1,26 @@
+{
+  "chainId": 97,
+  "block": 142119532,
+  "buyerModule": "0x9eFB50d8174d6A5AB1019014064F25AC8F78208a",
+  "sellerModule": "0x7A24feF8bcD2744E34B8982e7389Ad9F3a17aa7b",
+  "configAddress": "0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D",
+  "tokenAddress": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+  "owner": "0x5563...B036",
+  "quote": {
+    "notionalUSDT": "100000000000000000000",
+    "decimals": 18,
+    "creationFee": "1000000000000000000",
+    "premiumReserve": "5000000000000000000",
+    "marginReserve": "0",
+    "protocolReserve": "100000000000000000",
+    "protocolRateBp": "10",
+    "publicationRequired": "6100000000000000000",
+    "additionalReserve": "0",
+    "requiredBalance": "6100000000000000000",
+    "balance": "60878967506154732596511"
+  },
+  "extremePrincipal": "1000000000000000000 USDT",
+  "extremeBlocked": "USDT 余额不足。发布需扣除或锁定 51,000,000,000,000,001 USDT；当前余额 60,878.967506154732596511 USDT，还差 50,999,999,999,939,122.032493845267403489 USDT。请补足后重试。",
+  "broadcast": false,
+  "signatures": 0
+}

@@ -1,0 +1,232 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 1dadc65a..dedf47f3 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -38,7 +38,7 @@ import { DynamicFeedPaymentDetails } from '../components/DynamicFeedPaymentDetai
+ import { readDynamicFeedQuote, readDynamicFeedChoices, submitDynamicFeedPayment, parseDynamicFeedPayment, assertSameQuote, withFeedReadTimeout, type DynamicFeedChoice, type DynamicFeedQuote, type FeedPaymentProgress, type FeedPaymentResult } from '../utils/dynamicFeedPayment';
+ import { DynamicFeedChoices, DynamicFeedConfirmation } from '../components/DynamicFeedConfirmation';
+ import { mergeTradeInitialFeed } from '../utils/initialFeedHistory';
+-import { QuoteOrderHeading } from '../components/QuoteOrderHeading';
++import { QuoteOrderHeading, QuoteOrderTag } from '../components/QuoteOrderHeading';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+ import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+@@ -6412,6 +6412,8 @@ export function MyOrders() {
+             const quoteCardKey = `${chainId || TARGET_CHAIN_ID}:${(account || '').toLowerCase()}:${orderId}`;
+             const quoteCardExpanded = !collapsedQuoteCardIds[quoteCardKey];
+             const quotingCard = Boolean(order.sellerQuotePending || isPublicSellerQuoteCard);
++            const shortDirectionLabel = getDirectionLabel(order).replace(' Call', '').replace(' Put', '');
++            const directionTone = shortDirectionLabel === '看涨' ? 'call' : 'put';
+             const quoteSummaryItems = [
+               { label: '方向', value: `卖出${getDirectionLabel(order)}` },
+               { label: '名义本金', value: formatMoney(order.notionalUSDT) },
+@@ -6496,15 +6498,14 @@ export function MyOrders() {
+                 className={`alert-order-${orderId} overflow-hidden ${order.sellerQuotePending || isBuyerInquiryOrder || isPublicSellerQuoteCard ? 'quote-order-card' : ''} ${sellerQuoteExpanded || buyerInquiryExpanded || publicSellerQuoteExpanded ? 'border-primary/60 shadow-[0_0_0_1px_rgba(16,185,129,0.22)]' : ''}`}
+                 title={
+                   order.sellerQuotePending ? (
+-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">
++                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><QuoteOrderTag tone="seller">
+                               {getMyOrderTypeLabel(order, false)}
+-                            </span>
+-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
+-                            <span className="text-muted-foreground">｜</span>
+-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
+-                            <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
++                            </QuoteOrderTag>
++                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
++                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
++                            <QuoteOrderTag tone="status">
+                               {activeSellerQuoteExpired ? '已过期' : (Number(order.quoteStatus ?? 0) <= 1 ? '报价中' : sellerQuoteStatusLabel)}
+-                            </span>
++                            </QuoteOrderTag>
+                             
+                             <span className="text-rose-400">倒计时 {Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}</span></>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+@@ -6542,15 +6543,14 @@ export function MyOrders() {
+                             归档历史
+                           </button><QuoteCardToggle expanded={quoteCardExpanded} onToggle={() => setCollapsedQuoteCardIds((prev) => ({ ...prev, [quoteCardKey]: !prev[quoteCardKey] }))} /></>} />
+                   ) : isBuyerInquiryOrder ? (
+-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><span className="rounded-full border border-sky-400/35 bg-sky-400/10 px-2 py-1 text-sky-300">
++                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, false)}</>} tags={<><QuoteOrderTag tone="buyer">
+                               {getMyOrderTypeLabel(order, false)}
+-                            </span>
+-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
+-                            <span className="text-muted-foreground">｜</span>
+-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
+-                            <span title={buyerInquiryStatusLabel} className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-1 text-amber-300">
++                            </QuoteOrderTag>
++                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
++                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
++                            <QuoteOrderTag tone="status" title={buyerInquiryStatusLabel}>
+                               {openOrderExpired ? '已过期' : '询价中'}
+-                            </span>
++                            </QuoteOrderTag>
+                             <span className="text-muted-foreground">报价容量 {visibleQuoteCapacity}/5</span>
+                             <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span></>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+@@ -6596,10 +6596,9 @@ export function MyOrders() {
+                             归档历史
+                           </button></>} />
+                   ) : isPublicSellerQuoteCard ? (
+-                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, true)}</>} tags={<><span className="rounded-full border border-orange-400/35 bg-orange-400/10 px-2 py-1 text-orange-300">{getMyOrderTypeLabel(order, true)}</span>
+-                            <span className="text-muted-foreground">{getContractStructureLabel(order.contractStructure)}</span>
+-                            <span className="text-muted-foreground">｜</span>
+-                            <span className="text-muted-foreground">{getDirectionLabel(order).replace(' Call', '').replace(' Put', '')}</span>
++                    <QuoteOrderHeading title={<>{order.underlyingName}（{order.underlyingCode}）</>} number={<>{getMyOrderNumberText(orderId, true)}</>} tags={<><QuoteOrderTag tone="seller">{getMyOrderTypeLabel(order, true)}</QuoteOrderTag>
++                            <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
++                            <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
+                             <StatusBadge status={statusBadgeValue} customLabel={statusBadgeLabel} />
+                             {rfqDeadline ? <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span> : null}</>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+diff --git a/frontend/src/components/QuoteOrderHeading.tsx b/frontend/src/components/QuoteOrderHeading.tsx
+index 3928ab24..150d0de3 100644
+--- a/frontend/src/components/QuoteOrderHeading.tsx
++++ b/frontend/src/components/QuoteOrderHeading.tsx
+@@ -1,11 +1,19 @@
+ import type { ReactNode } from 'react';
+ 
++export function QuoteOrderTag({ tone, children, title }: {
++  tone: 'buyer' | 'seller' | 'structure' | 'call' | 'put' | 'status';
++  children: ReactNode;
++  title?: string;
++}) {
++  return <span className={`quote-core-tag quote-core-tag--${tone}`} title={title}>{children}</span>;
++}
++
+ export function QuoteOrderHeading({ title, number, tags, created, market, actions }: {
+   title: ReactNode; number: ReactNode; tags: ReactNode; created: ReactNode; market: ReactNode; actions: ReactNode;
+ }) {
+   return <div className="quote-template-heading">
+     <div className="quote-template-title">{title}</div>
+-    <div className="quote-template-tags"><span>{number}</span>{tags}</div>
++    <div className="quote-template-tags"><span className="quote-template-number">{number}</span>{tags}</div>
+     <div className="quote-template-meta"><span>{created}</span><span>{market}</span></div>
+     <div className="quote-template-actions">{actions}</div>
+   </div>;
+diff --git a/frontend/src/components/quoteConditions.css b/frontend/src/components/quoteConditions.css
+index 5edf6f15..9b1d040a 100644
+--- a/frontend/src/components/quoteConditions.css
++++ b/frontend/src/components/quoteConditions.css
+@@ -1,4 +1,4 @@
+-.quote-order-card { border: 1px solid #32464c !important; border-radius: 10px !important; box-shadow: none !important; }
++.quote-order-card { container: quote-card / inline-size; border: 1px solid #32464c !important; border-radius: 10px !important; box-shadow: none !important; }
+ .quote-order-card > div:first-child { width: 100%; padding: 12px; }
+ .quote-order-card > div:first-child > div:first-child { width: 100%; }
+ .quote-order-card > div:first-child button { border-radius: 6px; padding: 5px 12px; font-size: 12px; box-shadow: none; }
+@@ -75,14 +75,21 @@
+ .quote-order-card > div:nth-child(2) > .space-y-4 > * { margin-top: 0 !important; }
+ .quote-order-card .space-y-3 { display: grid; gap: 6px; }
+ .quote-order-card .space-y-3 > *, .quote-order-card .space-y-2 > * { margin-top: 0 !important; }
+-.quote-template-heading { position: relative; width: 100%; font-weight: 400; }
+-.quote-template-title { padding-right: 340px; font-size: 15px; line-height: 21px; font-weight: 600; }
+-.quote-template-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; font-size: 10px; line-height: 16px; }
+-.quote-template-tags > span { flex: none; }
+-.quote-template-tags > span:first-child { margin-right: 10px; }
+-.quote-template-tags > span[class*="rounded-full"] { padding: 1px 8px; font-size: 10px; line-height: 15px; border-radius: 5px; }
+-.quote-template-meta { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; margin-top: 4px; color: var(--muted-foreground); font-size: 10px; line-height: 14px; }
+-.quote-template-actions { position: absolute; top: 2px; right: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
++.quote-template-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; width: 100%; font-weight: 400; }
++.quote-template-title { grid-column: 1; font-size: 15px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
++.quote-template-tags { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: 10px; line-height: 16px; }
++.quote-template-number { color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; margin-inline-end: 3px; }
++.quote-template-tags > span:is([class*="rounded-full"], .nst-badge-neutral, .nst-badge-active),
++.quote-core-tag { display: inline-flex; align-items: center; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 650; line-height: 16px; }
++.quote-core-tag { border: 1px solid color-mix(in srgb, currentColor 44%, transparent); background: color-mix(in srgb, currentColor 13%, transparent); }
++.quote-core-tag--buyer { color: #bae6fd; }
++.quote-core-tag--seller { color: #fed7aa; }
++.quote-core-tag--structure { color: #ddd6fe; }
++.quote-core-tag--call { color: #a7f3d0; }
++.quote-core-tag--put { color: #fecdd3; }
++.quote-core-tag--status { color: #fde68a; }
++.quote-template-meta { grid-column: 1; display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; margin-top: 4px; color: var(--muted-foreground); font-size: 10px; line-height: 14px; overflow-wrap: anywhere; }
++.quote-template-actions { grid-area: 1 / 2 / span 3; align-self: start; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+ .quote-order-card .quote-template-actions button { height: 26px; padding: 4px 12px; font-size: 11px; line-height: 16px; border-radius: 6px; }
+ .quote-order-card .quote-template-actions .quote-card-toggle { width: 22px; min-width: 22px; height: 26px; }
+ .quote-condition-row { margin: 0 8px; min-height: 81px; padding: 6px 14px; }
+@@ -113,8 +120,6 @@
+ .my-orders-template .my-orders-filter-card button { height: 24px; min-height: 24px; padding: 3px 11px; font-size: 11px; line-height: 16px; }
+ .quote-order-card > div:first-child { padding-block: 6px; }
+ .quote-template-title { font-size: 14px; line-height: 18px; }
+-.quote-template-tags { line-height: 16px; }
+-.quote-template-tags > span[class*="rounded-full"] { padding-block: 0; line-height: 14px; }
+ .quote-template-meta { line-height: 13px; }
+ .quote-order-card > div:nth-child(2) > .space-y-4 > *, .quote-order-card .space-y-3 > *, .quote-order-card .space-y-2 > * { margin-block: 0 !important; }
+ .quote-order-card .space-y-3 > .quote-trade-info { margin-top: 8px !important; }
+@@ -146,9 +151,11 @@
+   .quote-condition-actions button { padding-inline: 7px; }
+   .quote-decision { flex-basis: 114px; }
+ }
++@container quote-card (max-width: 700px) {
++  .quote-template-heading { grid-template-columns: minmax(0, 1fr); }
++  .quote-template-actions { grid-area: auto / 1; margin-top: 6px; flex-wrap: wrap; }
++}
+ @media (max-width: 700px) {
+-  .quote-template-title { padding-right: 0; }
+-  .quote-template-actions { position: static; margin-top: 6px; flex-wrap: wrap; }
+   .quote-template-meta { font-size: 10px; }
+   .quote-own-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
+ }
+diff --git a/test/quote-template.test.cjs b/test/quote-template.test.cjs
+index 25bc1191..73227d66 100644
+--- a/test/quote-template.test.cjs
++++ b/test/quote-template.test.cjs
+@@ -84,6 +84,6 @@ test('Feed source/time come from verified returned event, not request initiation
+ test('geometry uses same row frames, spacing and responsive wrap without redesigning colors',()=>{
+  const css=read('frontend/src/components/quoteConditions.css');
+  assert.ok(css.includes('.quote-order-card .space-y-2 { display: grid; gap: 6px; }'));
+- assert.ok(css.includes('@media (max-width: 560px)')&&css.includes('.quote-template-actions { position: static'));
++ assert.ok(css.includes('@media (max-width: 560px)')&&css.includes('.quote-template-actions { grid-area: auto / 1'));
+  assert.ok(css.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
+ });
+diff --git a/test/order-core-tags.test.cjs b/test/order-core-tags.test.cjs
+new file mode 100644
+index 00000000..601ea716
+--- /dev/null
++++ b/test/order-core-tags.test.cjs
+@@ -0,0 +1,46 @@
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { readFileSync } = require('node:fs');
++const { resolve } = require('node:path');
++const React = require('../frontend/node_modules/react');
++const ts = require('../frontend/node_modules/typescript');
++const { renderToStaticMarkup } = require('../frontend/node_modules/react-dom/server');
++
++const read = (file) => readFileSync(resolve(process.env.NST_TEST_ROOT || '.', 'frontend/src', file), 'utf8');
++const page = read('pages/MyOrders.tsx');
++const css = read('components/quoteConditions.css');
++const exportsObject = {};
++new Function('exports', 'React', ts.transpileModule(read('components/QuoteOrderHeading.tsx'), {
++  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
++}).outputText)(exportsObject, React);
++
++test('buyer inquiry heading renders all four core facts as prominent labels', () => {
++  const inquiry = page.slice(page.indexOf(') : isBuyerInquiryOrder ? ('), page.indexOf(') : isPublicSellerQuoteCard ? ('));
++  for (const tone of ['tone="buyer"', 'tone="structure"', 'tone={directionTone}', 'tone="status"']) assert.ok(inquiry.includes(tone), tone);
++  assert.match(inquiry, /openOrderExpired \? '已过期' : '询价中'/);
++  assert.doesNotMatch(inquiry, />｜</);
++  const { QuoteOrderHeading, QuoteOrderTag } = exportsObject;
++  const labels = [['buyer', '买单'], ['structure', '差价结构'], ['put', '看跌'], ['status', '询价中']];
++  const html = renderToStaticMarkup(React.createElement(QuoteOrderHeading, {
++    title: 'feifei123（987063）', number: '买单 240 · #B-00240', created: '创建时间', market: '市场',
++    tags: labels.map(([tone, label]) => React.createElement(QuoteOrderTag, { tone, key: tone }, label)),
++    actions: React.createElement('button', null, '查看订单详情'),
++  }));
++  assert.match(html, /quote-template-number">买单 240 · #B-00240/);
++  for (const [tone, label] of labels) assert.ok(html.includes('quote-core-tag--' + tone + '">' + label));
++});
++
++test('seller branches keep status sources and use the same structure and direction labels', () => {
++  assert.equal((page.match(/<QuoteOrderTag tone="structure">/g) || []).length, 3);
++  assert.equal((page.match(/<QuoteOrderTag tone=\{directionTone\}>/g) || []).length, 3);
++  assert.match(page, /shortDirectionLabel === '看涨' \? 'call' : 'put'/);
++  assert.match(page, /activeSellerQuoteExpired \? '已过期' : \(Number\(order.quoteStatus \?\? 0\) <= 1 \? '报价中' : sellerQuoteStatusLabel\)/);
++  assert.match(page, /<StatusBadge status=\{statusBadgeValue\} customLabel=\{statusBadgeLabel\} \/>/);
++});
++
++test('core tags are larger and bold while header actions get a dedicated column', () => {
++  assert.match(css, /\.quote-core-tag \{[^}]*font-size: 12px; font-weight: 650/);
++  assert.match(css, /\.quote-template-heading \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto/);
++  assert.match(css, /@container quote-card \(max-width: 700px\) \{[^}]*\.quote-template-heading \{ grid-template-columns: minmax\(0, 1fr\);/);
++  assert.match(css, /\.quote-template-tags \{[^}]*flex-wrap: wrap/);
++});

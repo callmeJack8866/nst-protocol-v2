@@ -1,0 +1,21 @@
+{
+  "cursor": 141364560,
+  "nextOrderEvent": {
+    "orderId": 242,
+    "event": "FeedRequested",
+    "block": 141364780,
+    "tx": "0xdc01c2d1755dd650207a2e23d3f8c4a164dd87b67a65ab3b56ed1807c36c44e7"
+  },
+  "oldReader": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+  "baselineFailure": {
+    "code": "CALL_EXCEPTION",
+    "message": "missing revert data"
+  },
+  "modifiedHistoricalRead": {
+    "status": 4,
+    "orderId": 242,
+    "block": 141364780,
+    "marginRate": null,
+    "reader": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f"
+  }
+}

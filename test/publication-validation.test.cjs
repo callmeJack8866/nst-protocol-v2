@@ -41,7 +41,7 @@ test('expiry compares exact submitted UTC timestamp, including equality and one 
 });
 test('restored expired draft is blocked even with correctly ordered dates', () => {
   assert.match(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-03'}, now), /已到期/);
-  assert.equal(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-05'}, now), '');
+  assert.equal(validation.validatePublicationDraft({notionalUSDT:'100',endDate:'2026-11-05',refPrice:'7.28'}, now), '');
 });
 const buyer = 'frontend/src/pages/CreateBuyerRFQ.tsx', seller = 'frontend/src/pages/CreateSellerOrder.tsx';
 for (const file of [buyer, seller]) {
@@ -62,10 +62,11 @@ for (const file of [buyer, seller]) {
       setPublishConfirmOpen:v=>opened=v,termsConfirmed:true,confirmed:true});
     fn(); assert.equal(opened,false);assert.match(error,/大于 0/);
   });
-  test(path.basename(file) + ' valid draft reaches final confirmation', () => {
+  test(path.basename(file) + ' valid funded draft reaches final confirmation', async () => {
     let opened=false;
-    extract(file,'requestPublishConfirmation')({setSubmitError:()=>{},validateAssetRequiredFields:()=>true,
-      validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>opened=v})();
+    await extract(file,'requestPublishConfirmation')({...validation,parseUnits:req('ethers').parseUnits,form:{notionalUSDT:'100',endDate:'2099-11-05',maxPremiumRate:'5',contractStructure:'option'},clampPercent:v=>v,percentInputToBp:()=>0,
+      funding:{check:async()=>({})},buildSellerOrderCreateParams:()=>({}),marginAmount:10,isStockAsset:false,getContractAddresses:()=>({USDT:'token'}),TARGET_CHAIN_ID:97,
+      setSubmitError:()=>{},validateAssetRequiredFields:()=>true,validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>opened=v})();
     assert.equal(opened,true);
   });
   test(path.basename(file) + ' expiry while confirmation is open blocks final submit', async () => {

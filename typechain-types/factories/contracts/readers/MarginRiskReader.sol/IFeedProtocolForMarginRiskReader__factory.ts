@@ -31,6 +31,25 @@ const _abi = [
   {
     inputs: [
       {
+        internalType: "uint8",
+        name: "tier",
+        type: "uint8",
+      },
+    ],
+    name: "getFeedFee",
+    outputs: [
+      {
+        internalType: "uint256",
+        name: "",
+        type: "uint256",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
         internalType: "uint256",
         name: "requestId",
         type: "uint256",
@@ -51,12 +70,12 @@ const _abi = [
             type: "uint256",
           },
           {
-            internalType: "enum FeedType",
+            internalType: "uint8",
             name: "feedType",
             type: "uint8",
           },
           {
-            internalType: "enum FeedTier",
+            internalType: "uint8",
             name: "tier",
             type: "uint8",
           },
@@ -96,7 +115,8 @@ const _abi = [
             type: "address",
           },
         ],
-        internalType: "struct FeedRequest",
+        internalType:
+          "struct IFeedProtocolForMarginRiskReader.ReaderFeedRequest",
         name: "",
         type: "tuple",
       },

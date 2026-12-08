@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.843,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-exercise-deadline-255-20261122 && tar -xf - -C /tmp/nst-stream-exercise-deadline-255-20261122 && test \"$(sha256sum /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-exercise-deadline-255-20261122.tgz | cut -d ' ' -f1)\" = 8eec4ec3ac2d2538113ff48e5db9859b1e7baca621208ed85699a1adb20bf8f4 && test \"$(sha256sum /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-exercise-deadline-255-20261122-release.json | cut -d ' ' -f1)\" = 59eb98d5766c4b8a42f14840798e4e11dd12daf3526d9756473a0a04d78a0c12 && test \"$(sha256sum /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-deploy-exercise-deadline-255-20261122.sh | cut -d ' ' -f1)\" = 887a02b291057e3babd6b5cb9df781f7adb0432724a94cff940bb7df9201dc90 && test \"$(sha256sum /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-rollback-exercise-deadline-255-20261122.sh | cut -d ' ' -f1)\" = 67c44dc70dedd8dfcb03a4796b7ddeaf36828bc9ad079a0b8ac5f449851ad377 && test \"$(sha256sum /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-verify-exercise-deadline-255-20261122.sh | cut -d ' ' -f1)\" = 43b7e3be9aab3277d0d02e578c9b66d57bbb6061891e2710f9781638cfbe5b67 && mv -f /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-exercise-deadline-255-20261122.tgz /tmp/nst-https-ip-20261025-exercise-deadline-255-20261122.tgz && mv -f /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-exercise-deadline-255-20261122-release.json /tmp/nst-https-ip-20261025-exercise-deadline-255-20261122-release.json && mv -f /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-deploy-exercise-deadline-255-20261122.sh /tmp/nst-https-ip-20261025-deploy-exercise-deadline-255-20261122.sh && mv -f /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-rollback-exercise-deadline-255-20261122.sh /tmp/nst-https-ip-20261025-rollback-exercise-deadline-255-20261122.sh && mv -f /tmp/nst-stream-exercise-deadline-255-20261122/nst-https-ip-20261025-verify-exercise-deadline-255-20261122.sh /tmp/nst-https-ip-20261025-verify-exercise-deadline-255-20261122.sh && rmdir /tmp/nst-stream-exercise-deadline-255-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.75
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-exercise-deadline-255-20261122.sh",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 1,
+      "elapsedSeconds": 0.266
+    }
+  ],
+  "exitStatus": 1,
+  "stdout": "",
+  "stderr": ""
+}

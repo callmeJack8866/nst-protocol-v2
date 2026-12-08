@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url = env("DATABASE_URL")
+}
+model Wallet {
+  address String @id
+  version Int @default(1)
+  createdAt DateTime @default(now())
+}
+model Channel {
+  id String @id @default(cuid())
+  wallet String
+  kind String
+  encrypted String
+  masked String
+  state String @default("active")
+  version Int @default(1)
+  verifiedAt DateTime @default(now())
+  @@unique([wallet, kind])
+}
+model Challenge {
+  id String @id @default(cuid())
+  wallet String
+  kind String
+  digest String
+  encrypted String @default("")
+  data String @default("{}")
+  attempts Int @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([wallet, kind, createdAt])
+}
+model Session {
+  digest String @id
+  wallet String
+  expiresAt DateTime
+}
+model RateLimit {
+  key String @id
+  count Int @default(0)
+  expiresAt DateTime
+}
+model OrderSnapshot {
+  id String @id
+  chainId Int
+  contract String
+  orderId Int
+  buyer String
+  seller String
+  data String
+  blockNumber Int
+  updatedAt DateTime @default(now())
+  @@index([buyer])
+  @@index([seller])
+}
+model ChainCursor {
+  id String @id
+  blockNumber Int
+  blockHash String
+}
+model ChainEvent {
+  id String @id
+  blockNumber Int
+  blockHash String
+  snapshotId String
+  data String
+  canonical Boolean @default(true)
+  @@index([blockNumber])
+}
+model Task {
+  id String @id
+  snapshotId String
+  wallet String
+  kind String
+  cycle String
+  sourceEventId String @default("")
+  state String @default("active")
+  actionable Boolean
+  startedAt DateTime
+  deadline DateTime?
+  remindAt DateTime?
+  payload String
+  initialAt DateTime
+  reminderCovered Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([state, remindAt])
+}
+model Outbox {
+  id String @id @default(cuid())
+  taskId String
+  channelId String
+  channelVersion Int
+  phase String
+  state String @default("queued")
+  availableAt DateTime
+  leaseUntil DateTime?
+  leaseToken String?
+  dispatchedAt DateTime?
+  attempts Int @default(0)
+  errorCode String?
+  providerId String?
+  createdAt DateTime @default(now())
+  @@unique([taskId, channelId, channelVersion, phase])
+  @@index([state, availableAt])
+}
+model Attempt {
+  id String @id @default(cuid())
+  outboxId String
+  state String
+  code String?
+  providerId String?
+  createdAt DateTime @default(now())
+  @@index([outboxId])
+}

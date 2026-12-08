@@ -1,0 +1,143 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index e711c2ce..a06572aa 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -2319,44 +2319,38 @@ function MarginRiskScale({ snapshot }: { snapshot: HoldingSideSnapshot }) {
+   const activeColor = danger ? 'bg-rose-500' : warning ? 'bg-orange-400' : 'bg-emerald-400';
+   const activeText = danger ? 'text-rose-300' : warning ? 'text-orange-300' : 'text-emerald-300';
+   const points = [
+-    { label: '强平线', value: snapshot.liquidationRateBp },
+-    { label: '追保线', value: snapshot.marginCallRateBp },
+-    { label: '初始保证金率', value: snapshot.initialMarginRateBp },
+-    { label: '当前点', value: snapshot.currentMarginRateBp },
+-  ];
+-  const scaleMax = Math.max(1, ...points.map((point) => Number(point.value || 0)));
+-  const currentPosition = Math.max(3, Math.min(100, (Number(snapshot.currentMarginRateBp || 0) / scaleMax) * 100));
++    { key: 'liquidation', label: '强平线', value: snapshot.liquidationRateBp, color: danger ? activeColor : 'bg-slate-400' },
++    { key: 'marginCall', label: '追保线', value: snapshot.marginCallRateBp, color: warning ? activeColor : 'bg-slate-400' },
++    { key: 'initial', label: '初始保证金率', value: snapshot.initialMarginRateBp, color: 'bg-slate-400' },
++    { key: 'current', label: '当前点', value: snapshot.currentMarginRateBp, color: activeColor },
++  ].sort((a, b) => a.value - b.value);
++  const scaleMax = Math.max(1, ...points.map(({ value }) => value));
++  const position = (value: number) => (value / scaleMax) * 100;
+ 
+   return (
+     <div className="mt-4">
+-      <div className="relative mx-2 h-2 rounded-full bg-border/70">
+-        <div className={`absolute inset-y-0 left-0 rounded-full ${activeColor}`} style={{ width: `${currentPosition}%` }} />
+-        <div className="absolute inset-0">
+-          {points.map((point, index) => (
+-            <span
+-              key={point.label}
+-              className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card ${
+-                danger && index === 0
+-                  ? 'bg-rose-500'
+-                  : warning && index === 1
+-                    ? 'bg-orange-400'
+-                    : !warning && !danger
+-                      ? 'bg-emerald-400'
+-                      : 'bg-slate-500'
+-              }`}
+-              style={{ left: `${Math.max(1.5, Math.min(98.5, (Number(point.value || 0) / scaleMax) * 100))}%` }}
+-            />
+-          ))}
+-        </div>
++      <div aria-hidden="true" data-margin-scale-track className="relative mx-2 h-2 rounded-full bg-border/70">
++        <div data-margin-scale-fill className={`absolute inset-y-0 left-0 rounded-full ${activeColor}`} style={{ width: `${position(snapshot.currentMarginRateBp)}%` }} />
++        {points.map((point) => (
++          <span
++            key={point.key}
++            data-margin-scale-point={point.key}
++            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card ${point.color} ${
++              point.key === 'current' ? 'z-10 h-4 w-4 ring-1 ring-current' : 'h-3 w-3'
++            } ${point.key === 'current' ? activeText : ''}`}
++            style={{ left: `${position(point.value)}%` }}
++            title={`${point.label} ${formatPercentFromBp(point.value)}`}
++          />
++        ))}
+       </div>
+-      <div className="mt-2 grid grid-cols-4 gap-1 text-center text-[10px] text-muted-foreground sm:text-xs">
+-        {points.map((point, index) => (
+-          <div key={point.label} className={index === 3 ? activeText : ''}>
++      <ul aria-label="保证金刻度（从低到高）" className="mt-2 grid list-none grid-cols-4 gap-1 text-center text-[10px] text-muted-foreground sm:text-xs">
++        {points.map((point) => (
++          <li key={point.key} data-margin-scale-label={point.key} className={point.key === 'current' ? `font-semibold ${activeText}` : ''}>
+             <div>{point.label}</div>
+             <div className="mt-1 font-medium">{formatPercentFromBp(point.value)}</div>
+-          </div>
++          </li>
+         ))}
+-      </div>
++      </ul>
+     </div>
+   );
+ }
+diff --git a/test/margin-risk-scale.test.cjs b/test/margin-risk-scale.test.cjs
+new file mode 100644
+index 00000000..2d0f92c6
+--- /dev/null
++++ b/test/margin-risk-scale.test.cjs
+@@ -0,0 +1,63 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const assert = require('node:assert/strict');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const React = req('react');
++const ts = req('typescript');
++const { renderToStaticMarkup } = req('react-dom/server');
++
++function renderScale(snapshot, file = path.resolve('frontend/src/pages/MyOrders.tsx')) {
++  const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const names = ['formatPercentFromBp', 'MarginRiskScale'];
++  const source = names.map(name => ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name).getText(ast)).join('\n');
++  const { outputText } = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } });
++  const Component = new Function('React', `${outputText}; return MarginRiskScale;`)(React);
++  return renderToStaticMarkup(React.createElement(Component, { snapshot }));
++}
++
++const fixture = { liquidationRateBp: 100, marginCallRateBp: 500, initialMarginRateBp: 4000, currentMarginRateBp: 2387, riskStatus: 'normal' };
++const labels = html => [...html.matchAll(/data-margin-scale-label="([\w]+)"/g)].map(match => match[1]);
++const dot = (html, name) => html.match(new RegExp(`<span[^>]*data-margin-scale-point="${name}"[^>]*>`))?.[0];
++const position = (html, name) => Number(dot(html, name)?.match(/left:([\d.]+)%/)?.[1]);
++const fill = html => Number(html.match(/data-margin-scale-fill="true"[^>]*width:([\d.]+)%/)?.[1]);
++
++if (require.main === module) {
++  const { test } = require('node:test');
++  const file = process.env.MARGIN_SCALE_SOURCE;
++  if (process.argv.includes('--baseline')) {
++    const html = renderScale(fixture, file);
++    assert.match(html, /<div>初始保证金率<\/div>.*40\.00%.*<div>当前点<\/div>.*23\.87%/);
++    console.log('BASELINE_CONFIRMED: 40.00% is left of 23.87% in the legend; track and labels disagree');
++  } else {
++    test('the screenshot case sorts 23.87% before 40.00% and pins the green dot to the fill end', () => {
++      const html = renderScale(fixture, file);
++      assert.deepEqual(labels(html), ['liquidation', 'marginCall', 'current', 'initial']);
++      assert.equal(position(html, 'current'), 2387 / 4000 * 100);
++      assert.equal(position(html, 'initial'), 100);
++      assert.equal(fill(html), position(html, 'current'));
++      assert.match(dot(html, 'current'), /bg-emerald-400.*title="当前点 23\.87%"/);
++      assert.match(dot(html, 'initial'), /bg-slate-400.*title="初始保证金率 40\.00%"/);
++    });
++    test('current position and legend follow real values below, inside, above and equal to the risk thresholds', () => {
++      for (const [bp, status, order, tone] of [
++        [0, 'liquidation', ['current', 'liquidation', 'marginCall', 'initial'], 'rose-500'],
++        [350, 'margin_call', ['liquidation', 'current', 'marginCall', 'initial'], 'orange-400'],
++        [500, 'margin_call_timeout', ['liquidation', 'marginCall', 'current', 'initial'], 'orange-400'],
++        [4000, 'normal', ['liquidation', 'marginCall', 'initial', 'current'], 'emerald-400'],
++        [5200, 'normal', ['liquidation', 'marginCall', 'initial', 'current'], 'emerald-400'],
++      ]) {
++        const html = renderScale({ ...fixture, currentMarginRateBp: bp, riskStatus: status }, file);
++        assert.deepEqual(labels(html), order);
++        const coordinates = order.map(key => position(html, key));
++        assert.ok(coordinates.every((value, idx) => value >= 0 && value <= 100 && (!idx || coordinates[idx - 1] <= value)));
++        assert.equal(fill(html), position(html, 'current'));
++        assert.ok(dot(html, 'current').includes(`bg-${tone}`));
++        if (status === 'liquidation') assert.match(dot(html, 'liquidation'), /bg-rose-500/);
++        if (status.startsWith('margin_call')) assert.match(dot(html, 'marginCall'), /bg-orange-400/);
++      }
++    });
++  }
++}
++
++module.exports = { renderScale, fixture };

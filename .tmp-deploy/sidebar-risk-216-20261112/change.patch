@@ -1,0 +1,458 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index edddd512..93c9b1d4 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -5,7 +5,9 @@ import { canAddPositionMargin, hasMarginAccount } from '../utils/marginActions';
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { createRpcHoldingRiskReader } from '../utils/holdingRiskReader';
+ import { dynamicFeedCompletion, matchesPendingDynamicFeed, type PendingDynamicFeed } from '../utils/dynamicRiskSync';
+-import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
++import { normalizeRiskSnapshot, getHoldingRiskReadKey, selectCurrentRiskRead, resolveHoldingRiskSides, type HoldingRiskStatus, type HoldingRiskSnapshot, type HoldingRiskRead } from '../utils/holdingRiskSnapshot';
++import { getHoldingRiskSummary } from '../utils/holdingPortfolioRisk';
++import { HoldingRiskBadge } from '../components/HoldingRiskBadge';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+@@ -1531,19 +1533,8 @@ function getRiskAdjustedMarginAmount(order: any, side: 'buyer' | 'seller') {
+   return Math.max(0, current + floating);
+ }
+ 
+-function getHoldingRiskStatus(order: any, status: number, side: 'buyer' | 'seller'): HoldingRiskStatus {
+-  if (
+-    status === ORDER_STATUS.WAITING_FINAL_FEED ||
+-    status === ORDER_STATUS.PENDING_SETTLEMENT ||
+-    status === ORDER_STATUS.ARBITRATION ||
+-    status === ORDER_STATUS.SETTLED ||
+-    status === ORDER_STATUS.LIQUIDATED
+-  ) {
+-    return 'locked';
+-  }
+-
+-  // A failed Reader call is not evidence of a normal or topped-up account.
+-  return hasMarginAccount(Number(order.contractStructure || 0), side) ? 'unknown' : 'normal';
++function getHoldingRiskStatus(order: any, status: number, side: 'buyer' | 'seller', read?: HoldingRiskRead): HoldingRiskStatus {
++  return resolveHoldingRiskSides({ ...order, status }, read)[side];
+ }
+ 
+ function normalizeFeedRecord(request: any): HoldingFeedRecord {
+@@ -2114,10 +2105,10 @@ function buildHoldingSnapshot(
+   const viewerSide = getOrderSide(order, account);
+   riskSnapshots = selectCurrentRiskRead(order, riskSnapshots);
+   const viewerRiskSnapshot = viewerSide === 'buyer' ? riskSnapshots?.buyer : riskSnapshots?.seller;
+-  const myRisk = viewerRiskSnapshot?.riskStatus ?? getHoldingRiskStatus(order, status, viewerSide);
++  const myRisk = getHoldingRiskStatus(order, status, viewerSide, riskSnapshots);
+   const counterSide = viewerSide === 'buyer' ? 'seller' : 'buyer';
+   const counterRiskSnapshot = counterSide === 'buyer' ? riskSnapshots?.buyer : riskSnapshots?.seller;
+-  const counterRisk = counterRiskSnapshot?.riskStatus ?? getHoldingRiskStatus(order, status, counterSide);
++  const counterRisk = getHoldingRiskStatus(order, status, counterSide, riskSnapshots);
+   const riskStatusText = getRiskStatusText(myRisk);
+   const isLocked = myRisk === 'locked';
+   const finalGraceActive = sellerFinalFeedGraceDeadline > 0 && currentTime <= sellerFinalFeedGraceDeadline && status === ORDER_STATUS.LIVE;
+@@ -2201,8 +2192,8 @@ function buildHoldingSnapshot(
+       { label: '最新喂价时间', value: formatDate(latestFeedTime) },
+       { label: '最新喂价状态', value: latestFeedStatus },
+       { label: '最新喂价交易时段', value: tradingSessionText },
+-      { label: '买方当前状态', value: getRiskStatusText(riskSnapshots?.buyer?.riskStatus ?? getHoldingRiskStatus(order, status, 'buyer')) },
+-      { label: '卖方当前状态', value: getRiskStatusText(riskSnapshots?.seller?.riskStatus ?? getHoldingRiskStatus(order, status, 'seller')) },
++      { label: '买方当前状态', value: getRiskStatusText(getHoldingRiskStatus(order, status, 'buyer', riskSnapshots)) },
++      { label: '卖方当前状态', value: getRiskStatusText(getHoldingRiskStatus(order, status, 'seller', riskSnapshots)) },
+       { label: '买方追保线/强平线', value: `${formatPercentFromBp(order.buyerMaintenanceMarginRate)} / ${formatPercentFromBp(order.buyerLiquidationMarginRate)}` },
+       { label: '卖方追保线/强平线', value: `${formatPercentFromBp(order.sellerMaintenanceMarginRate || order.minMarginRate)} / ${formatPercentFromBp(order.sellerLiquidationMarginRate)}` },
+       { label: '合同约定买方追保时限', value: formatHoursFromSeconds(getConfiguredMarginCallDuration(order, 'buyer')) },
+@@ -3700,19 +3691,15 @@ function HoldingValuationTable({
+   );
+ }
+ 
+-function getHoldingState(order: any) {
+-  const status = getStatusValue(order);
+-  if (status === ORDER_STATUS.WAITING_FINAL_FEED) return { label: '行权中', category: 'exercise' as HoldingFilter, tone: 'border-blue-400/40 text-blue-300' };
+-  if (Number(order.marginCallDeadline || 0) > 0) return { label: '待处理', category: 'attention' as HoldingFilter, tone: 'border-orange-400/40 text-orange-300' };
+-  if (status === ORDER_STATUS.MATCHED) return { label: '待卖方确认标的价格', category: 'attention' as HoldingFilter, tone: 'border-amber-400/40 text-amber-300' };
+-  if (status === ORDER_STATUS.WAITING_INITIAL_FEED) return { label: '报价已接受，待初始喂价', category: 'attention' as HoldingFilter, tone: 'border-amber-400/40 text-amber-300' };
+-  return { label: '正常', category: 'normal' as HoldingFilter, tone: 'border-emerald-400/40 text-emerald-300' };
++function getHoldingState(order: any,read?:HoldingRiskRead) {
++  return getHoldingRiskSummary(order,read);
+ }
+ 
+ function HoldingPortfolioSummary({
+   orders,
+   account,
+   feeRecordsByOrder,
++  riskSnapshotsByOrder={},
+   selectedOrderId,
+   holdingFilter,
+   compact,
+@@ -3723,6 +3710,7 @@ function HoldingPortfolioSummary({
+   orders: any[];
+   account?: string | null;
+   feeRecordsByOrder: Record<number, HoldingFeeRecord[]>;
++  riskSnapshotsByOrder?:Record<number,HoldingRiskRead>;
+   selectedOrderId: number | null;
+   holdingFilter: HoldingFilter;
+   compact: boolean;
+@@ -3756,7 +3744,7 @@ function HoldingPortfolioSummary({
+         {orders.map((order) => {
+           const side = getOrderSide(order, account);
+           const pnl = calculatePnL(order, side, feeRecordsByOrder[Number(order.orderId)] || []);
+-          const state = getHoldingState(order);
++          const state = getHoldingState(order,riskSnapshotsByOrder[Number(order.orderId)]);
+           return (
+             <button
+               type="button"
+@@ -3772,7 +3760,7 @@ function HoldingPortfolioSummary({
+               </div>
+               {!compact && <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">浮动盈亏</span><span className={pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{pnl.floating >= 0 ? '+' : '-'}{Math.abs(pnl.floating).toFixed(2)} {getSettlementCurrencyLabel(order)}</span></div>}
+               <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">净盈亏</span><span className={pnl.verified ? pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' : 'text-amber-300'}>{pnl.verified ? `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}` : '待资金流水核验'}</span></div>
+-              <span className={`rounded-md border px-3 py-1 text-xs font-semibold ${state.tone}`}>{state.label}</span>
++              <HoldingRiskBadge state={state}/>
+             </button>
+           );
+         })}
+@@ -5319,9 +5307,9 @@ export function MyOrders() {
+ 
+   const visibleHoldingOrders = useMemo(
+     () => statusFilter === 'live'
+-      ? orders.filter((order) => holdingFilter === 'all' || getHoldingState(order).category === holdingFilter)
++      ? orders.filter((order) => holdingFilter === 'all' || getHoldingState(order,riskSnapshotsByOrder[Number(order.orderId)]).category === holdingFilter)
+       : orders,
+-    [holdingFilter, orders, statusFilter]
++    [holdingFilter, orders, statusFilter,riskSnapshotsByOrder]
+   );
+ 
+   const effectiveSelectedHoldingOrderId = statusFilter === 'live'
+@@ -5369,7 +5357,7 @@ export function MyOrders() {
+ 
+   const sidebarHoldings = (statusFilter === 'live' ? visibleHoldingOrders
+     : filterOrders(sourceOrders, 'live', currentTime, account)
+-      .filter(order => holdingFilter === 'all' || getHoldingState(order).category === holdingFilter))
++      .filter(order => holdingFilter === 'all' || getHoldingState(order,riskSnapshotsByOrder[Number(order.orderId)]).category === holdingFilter))
+     .slice()
+     .sort((a, b) => Number(b.orderId) - Number(a.orderId));
+   const showHoldingSidebar = statusFilter === 'live' || statusFilter === 'all';
+@@ -6461,6 +6449,7 @@ export function MyOrders() {
+               orders={sidebarHoldings}
+               account={account}
+               feeRecordsByOrder={feeRecordsByOrder}
++              riskSnapshotsByOrder={riskSnapshotsByOrder}
+               selectedOrderId={effectiveSelectedHoldingOrderId}
+               holdingFilter={holdingFilter}
+               compact={holdingListCompact}
+diff --git a/frontend/src/utils/holdingRiskSnapshot.ts b/frontend/src/utils/holdingRiskSnapshot.ts
+index 0357c604..ae7be897 100644
+--- a/frontend/src/utils/holdingRiskSnapshot.ts
++++ b/frontend/src/utils/holdingRiskSnapshot.ts
+@@ -1,3 +1,5 @@
++import { hasMarginAccount } from './marginActions';
++
+ export type HoldingRiskStatus = 'normal' | 'margin_call' | 'pending_feed_confirm' | 'margin_call_timeout' | 'liquidation' | 'locked' | 'unknown';
+ 
+ const riskCodes: HoldingRiskStatus[] = ['normal', 'margin_call', 'pending_feed_confirm', 'margin_call_timeout', 'liquidation', 'locked'];
+@@ -57,3 +59,16 @@ export function selectCurrentRiskRead(order: any, read?: HoldingRiskRead): Holdi
+   if (!read || read.orderKey !== getHoldingRiskReadKey(order)) return { error: '正在读取与最新价格及保证金一致的链上风险状态，请稍后或重试。' };
+   return read;
+ }
++// Both the portfolio list and the detailed panel resolve risk through the same
++// current-order key. Missing/failed risk is not a normal position. Option buyers
++// have no margin account and must not conceal or inherit the seller's risk.
++export function resolveHoldingRiskSides(order: any, read?: HoldingRiskRead) {
++  const current = selectCurrentRiskRead(order, read);
++  const structure = Number(order.contractStructure || 0);
++  const state = (side: 'buyer' | 'seller'): HoldingRiskStatus => {
++    const value = current[side]?.riskStatus;
++    return value && riskCodes.includes(value) ? value : 'unknown';
++  };
++  const buyer: HoldingRiskStatus = hasMarginAccount(structure, 'buyer') ? state('buyer') : 'normal';
++  return { read: current, buyer, seller: state('seller') };
++}
+diff --git a/test/holding-sidebar-sort.test.cjs b/test/holding-sidebar-sort.test.cjs
+index 23406123..e6d743db 100644
+--- a/test/holding-sidebar-sort.test.cjs
++++ b/test/holding-sidebar-sort.test.cjs
+@@ -1,15 +1,19 @@
+ const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
+-const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),esbuild=req('esbuild');
+ const root=process.env.SIDEBAR_TEST_ROOT||'.',file=path.join(root,'frontend/src/pages/MyOrders.tsx'),source=fs.readFileSync(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function evaluate(text,vars){const js=ts.transpileModule('exports.value='+text,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,m={};new Function('exports',...Object.keys(vars),js)(m,...Object.values(vars));return m.value;}
+ function declaration(name){let text;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)text=n.initializer.getText(ast);if(ts.isFunctionDeclaration(n)&&n.name?.text===name)text=n.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.ok(text,name);return text;}
+ const ORDER_STATUS={RFQ_CREATED:0,QUOTING:1,MATCHED:2,WAITING_INITIAL_FEED:3,LIVE:4,WAITING_FINAL_FEED:5,PENDING_SETTLEMENT:6,ARBITRATION:7,SETTLED:8,LIQUIDATED:9,CANCELLED:10};
+ const ZERO_ADDRESS='0x'+'0'.repeat(40),account='0x'+'1'.repeat(40),seller='0x'+'2'.repeat(40);
+-const getStatusValue=o=>Number(o.status),getHoldingState=evaluate(declaration('getHoldingState'),{getStatusValue,ORDER_STATUS});
++function load(f){const m={exports:{}};new Function('require','module','exports',esbuild.buildSync({entryPoints:[path.join(root,f)],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',external:['react','react/jsx-runtime']}).outputFiles[0].text)(req,m,m.exports);return m.exports;}
++const {getHoldingRiskSummary}=load('frontend/src/utils/holdingPortfolioRisk.ts'),{getHoldingRiskReadKey}=load('frontend/src/utils/holdingRiskSnapshot.ts'),{HoldingRiskBadge}=load('frontend/src/components/HoldingRiskBadge.tsx');
++const getStatusValue=o=>Number(o.status),getHoldingState=evaluate(declaration('getHoldingState'),{getHoldingRiskSummary});
+ const filterOrders=evaluate(declaration('filterOrders'),{ORDER_STATUS,ZERO_ADDRESS,getStatusValue,getPreTradeOrderTab:()=>null,isExpiredMarketWindowOrder:()=>false,isSellerQuoteExpired:()=>false});
++const risksFor=input=>Object.fromEntries(input.map(o=>[Number(o.orderId),{seller:{riskStatus:Number(o.status)===5?'locked':o.marginCallDeadline?'margin_call':'normal',currentMarginRateBp:1000n,liquidationRateBp:100n},orderKey:getHoldingRiskReadKey(o)}]));
+ function sidebar(input,statusFilter='all',holdingFilter='all'){
+- const visibleHoldingOrders=filterOrders(input,'live',0,account).filter(o=>holdingFilter==='all'||getHoldingState(o).category===holdingFilter);
+- return evaluate(declaration('sidebarHoldings'),{statusFilter,visibleHoldingOrders,sourceOrders:input,filterOrders,currentTime:0,account,holdingFilter,getHoldingState});
++ const riskSnapshotsByOrder=risksFor(input);
++ const visibleHoldingOrders=filterOrders(input,'live',0,account).filter(o=>holdingFilter==='all'||getHoldingState(o,riskSnapshotsByOrder[Number(o.orderId)]).category===holdingFilter);
++ return evaluate(declaration('sidebarHoldings'),{statusFilter,visibleHoldingOrders,sourceOrders:input,filterOrders,currentTime:0,account,holdingFilter,getHoldingState,riskSnapshotsByOrder});
+ }
+ const order=(id,extra={})=>({orderId:id,status:4,buyer:account,seller,underlyingName:'标的 '+id,underlyingCode:'TEST',...extra});
+ const ids=rows=>rows.map(o=>Number(o.orderId));
+@@ -25,7 +29,7 @@ test('all and live keep identical normal, attention and exercise filters and exc
+ test('every holding remains in the list without a newest-N truncation',()=>{const input=Array.from({length:40},(_,i)=>order(i+1));for(const tab of['all','live']){const rows=sidebar(input,tab);assert.equal(rows.length,40);assert.equal(rows[0].orderId,40);assert.equal(rows.at(-1).orderId,1);}});
+ test('empty, one-order and delayed arrivals remain sorted in both tabs',()=>{for(const tab of['all','live']){assert.deepEqual(sidebar([],tab),[]);assert.deepEqual(ids(sidebar([order('242')],tab)),[242]);assert.deepEqual(ids(sidebar([order(242),order(99),order(243),order(118)],tab)),[243,242,118,99]);}});
+ test('actual portfolio component renders sorted buttons, preserves selection and opens the clicked order',()=>{
+- const selected=[],Portfolio=evaluate(declaration('HoldingPortfolioSummary'),{React,getOrderSide:()=> 'buyer',calculatePnL:()=>({floating:0,net:0,verified:false}),getHoldingState,getDirectionLabel:()=> '看涨 Call',getContractStructureLabel:()=> '期权结构',getSettlementCurrencyLabel:()=> 'USDT',SectionCard:({children})=>React.createElement('section',null,children),NstSelect:()=>null,ActionButton:({children,onClick})=>React.createElement('button',{onClick},children),Link:({children,to})=>React.createElement('a',{href:to},children)});
++ const selected=[],Portfolio=evaluate(declaration('HoldingPortfolioSummary'),{React,getOrderSide:()=> 'buyer',calculatePnL:()=>({floating:0,net:0,verified:false}),getHoldingState,HoldingRiskBadge,getDirectionLabel:()=> '看涨 Call',getContractStructureLabel:()=> '期权结构',getSettlementCurrencyLabel:()=> 'USDT',SectionCard:({children})=>React.createElement('section',null,children),NstSelect:()=>null,ActionButton:({children,onClick})=>React.createElement('button',{onClick},children),Link:({children,to})=>React.createElement('a',{href:to},children)});
+  for(const tab of['all','live']){
+   const element=Portfolio({orders:sidebar([order(99),order(242),order(118)],tab),account,feeRecordsByOrder:{},selectedOrderId:118,holdingFilter:'all',compact:false,onSelectOrder:id=>selected.push(id),onFilterChange:()=>{},onToggleCompact:()=>{}});
+   const html=renderToStaticMarkup(element).replace(/<!--.*?-->/g,'');assert.ok(html.indexOf('#242')<html.indexOf('#118')&&html.indexOf('#118')<html.indexOf('#99'));assert.match(html,/我的持仓（3）/);
+diff --git a/frontend/src/utils/holdingPortfolioRisk.ts b/frontend/src/utils/holdingPortfolioRisk.ts
+new file mode 100644
+index 00000000..9fd0d2ad
+--- /dev/null
++++ b/frontend/src/utils/holdingPortfolioRisk.ts
+@@ -0,0 +1,38 @@
++import { resolveHoldingRiskSides, type HoldingRiskRead, type HoldingRiskStatus } from './holdingRiskSnapshot';
++import { hasMarginAccount } from './marginActions';
++export type HoldingRiskSummary = {
++  label: string;
++  status: HoldingRiskStatus;
++  category: 'normal' | 'attention' | 'exercise';
++  tone: string;
++  danger: boolean;
++  detail?: string;
++};
++
++const attention = ['liquidation', 'margin_call_timeout', 'margin_call', 'pending_feed_confirm'] as const;
++function percent(value: unknown) {
++  if ((typeof value !== 'bigint' && typeof value !== 'number') || !Number.isFinite(Number(value)) || Number(value) < 0) return null;
++  return `${(Number(value) / 100).toFixed(2)}%`;
++}
++
++export function getHoldingRiskSummary(order: any, read?: HoldingRiskRead): HoldingRiskSummary {
++  const risks = resolveHoldingRiskSides(order, read);
++  const required = (['seller', 'buyer'] as const).filter(side => hasMarginAccount(Number(order.contractStructure || 0), side));
++  // Preserve an already verified danger even if the other required side is still loading.
++  const issue = attention.flatMap(status => required.filter(side => risks[side] === status).map(side => ({ side, status })))[0];
++  if (issue) {
++    const labels = { liquidation: '已触发强平线', margin_call_timeout: '追保超时', margin_call: '追保中', pending_feed_confirm: '待动态喂价确认' };
++    const risk = risks.read[issue.side];
++    const rate = percent(risk?.currentMarginRateBp), line = percent(risk?.liquidationRateBp), danger = issue.status === 'liquidation';
++    return {
++      label: labels[issue.status], status: issue.status, category: 'attention', danger,
++      tone: danger ? 'border-rose-400/50 bg-rose-500/15 text-rose-200' : 'border-orange-400/40 bg-orange-400/10 text-orange-300',
++      ...(danger ? { detail: rate !== null && line !== null ? `风险保证金率 ${rate} · 强平线 ${line}` : '风险比率待核实' } : {}),
++    };
++  }
++  const exercising = Number(order.status) === 5;
++  if (required.some(side => risks[side] === 'unknown')) return { label: '风险待核实', status: 'unknown', category: exercising ? 'exercise' : 'attention', tone: 'border-amber-400/40 bg-amber-400/5 text-amber-300', danger: false };
++  if (exercising) return { label: '行权中', status: 'locked', category: 'exercise', tone: 'border-blue-400/40 text-blue-300', danger: false };
++  if (required.some(side => risks[side] === 'locked')) return { label: '不可操作', status: 'locked', category: 'attention', tone: 'border-border text-muted-foreground', danger: false };
++  return { label: '正常', status: 'normal', category: 'normal', tone: 'border-emerald-400/40 text-emerald-300', danger: false };
++}
+diff --git a/frontend/src/components/HoldingRiskBadge.tsx b/frontend/src/components/HoldingRiskBadge.tsx
+new file mode 100644
+index 00000000..0fbc442c
+--- /dev/null
++++ b/frontend/src/components/HoldingRiskBadge.tsx
+@@ -0,0 +1,9 @@
++import type { HoldingRiskSummary } from '../utils/holdingPortfolioRisk';
++export function HoldingRiskBadge({ state }: { state: HoldingRiskSummary }) {
++  return (
++    <div role={state.danger ? 'alert' : 'status'} className={`min-w-0 rounded-md border px-3 py-1.5 text-xs ${state.tone}`}>
++      <div className="flex items-center gap-2 font-semibold">{state.danger && <span aria-hidden="true">⚠</span>}<span>{state.label}</span></div>
++      {state.detail && <div className="mt-1 break-words text-[11px] leading-4 opacity-90">{state.detail}</div>}
++    </div>
++  );
++}
+diff --git a/test/holding-sidebar-risk.test.cjs b/test/holding-sidebar-risk.test.cjs
+new file mode 100644
+index 00000000..6d841785
+--- /dev/null
++++ b/test/holding-sidebar-risk.test.cjs
+@@ -0,0 +1,60 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const root=process.env.SIDEBAR_TEST_ROOT||'.',req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),esbuild=req('esbuild'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++function load(f){const m={exports:{}};new Function('require','module','exports',esbuild.buildSync({entryPoints:[path.join(root,f)],bundle:true,write:false,jsx:'automatic',platform:'node',format:'cjs',external:['react','react/jsx-runtime']}).outputFiles[0].text)(req,m,m.exports);return m.exports;}
++const utils=load('frontend/src/utils/holdingRiskSnapshot.ts'),{getHoldingRiskSummary}=load('frontend/src/utils/holdingPortfolioRisk.ts'),{HoldingRiskBadge}=load('frontend/src/components/HoldingRiskBadge.tsx');
++const source=fs.readFileSync(path.join(root,'frontend/src/pages/MyOrders.tsx'),'utf8'),ast=ts.createSourceFile('MyOrders.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
++function evaluate(name,vars){const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);const js=ts.transpileModule('exports.result='+n.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,m={};new Function('exports',...Object.keys(vars),js)(m,...Object.values(vars));return m.result;}
++const getHoldingState=evaluate('getHoldingState',{getHoldingRiskSummary}),getHoldingRiskStatus=evaluate('getHoldingRiskStatus',{...utils}),proof=JSON.parse(fs.readFileSync(path.join(root,'test/fixtures/holding-risk-216.json'),'utf8'),(_k,v)=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):v),order=proof.order,read=proof.read;
++const withRisk=(status='normal',rate=1000n)=>({...read,seller:{...read.seller,riskStatus:status,currentMarginRateBp:rate}});
++const render=(o,r)=>renderToStaticMarkup(React.createElement(HoldingRiskBadge,{state:getHoldingState(o,r)}));
++
++test('#216 captured current Reader response agrees with both detail roles, never actual liquidation',()=>{
++ assert.equal(Number(order.status),4);assert.equal(order.currentMargin,10000000000000000000n);assert.equal(read.seller.currentMarginRateBp,0n);
++ for(const viewer of['buyer','seller']){
++  const own=getHoldingRiskStatus(order,4,viewer,read),other=getHoldingRiskStatus(order,4,viewer==='buyer'?'seller':'buyer',read);
++  assert.equal([own,other].includes('liquidation'),true);assert.equal(getHoldingState(order,read).status,'liquidation');
++ }
++ const html=render(order,read);assert.match(html,/已触发强平线/);assert.match(html,/风险保证金率 0.00% · 强平线 1.00%/);assert.match(html,/role="alert"/);assert.match(html,/border-rose-400\/50/);assert.ok(!html.includes('已强平'));assert.ok(!html.includes('正常'));assert.ok(!html.includes('10.00%'));
++});
++test('verified normal is green, missing/error/stale/malformed snapshots stay unverified',()=>{
++ const normal=withRisk();assert.equal(getHoldingState(order,normal).label,'正常');assert.match(render(order,normal),/emerald/);
++ for(const r of[undefined,{}, {...normal,error:'RPC429'}, {...normal,orderKey:'old'}, {...normal,seller:undefined}, {...normal,seller:{riskStatus:99}}, {...normal,seller:{riskStatus:'bad'}}]){
++  const s=getHoldingState(order,r);assert.equal(s.label,'风险待核实');assert.equal(s.category,'attention');assert.equal(getHoldingRiskStatus(order,4,'seller',r),'unknown');assert.ok(!render(order,r).includes('emerald'));
++ }
++});
++test('feed, deposit and status changes invalidate old normal data for sidebar and detail together',()=>{
++ const normal=withRisk();for(const changes of[{lastFeedPrice:9000000000000000000n},{currentMargin:12000000000000000000n},{status:5}]){
++  const current={...order,...changes};assert.equal(getHoldingState(current,normal).status,'unknown');assert.equal(getHoldingRiskStatus(current,Number(current.status),'seller',normal),'unknown');
++ }
++});
++test('option buyer has no margin, seller risk controls aggregate for both wallets',()=>{
++ const buyerMalformed={...read,buyer:{riskStatus:'liquidation'},seller:withRisk().seller};assert.equal(getHoldingState(order,buyerMalformed).status,'normal');assert.equal(getHoldingRiskStatus(order,4,'buyer',buyerMalformed),'normal');
++ for(const buyer of[undefined,read.buyer])assert.equal(getHoldingState(order,{...read,buyer}).status,'liquidation');
++});
++test('spread buyer risk is required, known danger wins over partially missing other side',()=>{
++ const o={...order,contractStructure:1},r={...withRisk(),orderKey:utils.getHoldingRiskReadKey(o),buyer:undefined};assert.equal(getHoldingState(o,r).label,'风险待核实');
++ r.buyer={...read.buyer,riskStatus:'liquidation',currentMarginRateBp:50n,liquidationRateBp:100n};r.seller=undefined;const s=getHoldingState(o,r);assert.equal(s.label,'已触发强平线');assert.match(s.detail,/0.50%/);
++});
++test('actual risk flag takes precedence, no inference from deposit or margin-call deadline',()=>{
++ const o={...order,marginCallDeadline:1800000000},r={...withRisk(),orderKey:utils.getHoldingRiskReadKey(o)};assert.equal(getHoldingState(o,r).status,'normal');
++ for(const status of['margin_call','margin_call_timeout','pending_feed_confirm']){const state=getHoldingState(order,withRisk(status,397n));assert.equal(state.status,status);assert.equal(state.category,'attention');assert.ok(!state.label.includes('已强平'));}
++ assert.equal(getHoldingState(order,{...read,seller:{...read.seller,currentMarginRateBp:undefined}}).detail,'风险比率待核实');
++});
++test('per-order map is isolated, unknown and danger never enter normal filter',()=>{
++ const normalOrder={...order,orderId:224},normal={...withRisk(),orderKey:utils.getHoldingRiskReadKey(normalOrder)},map={216:read,224:normal},rows=[order,normalOrder];
++ assert.deepEqual(rows.filter(o=>getHoldingState(o,map[Number(o.orderId)]).category==='normal').map(o=>Number(o.orderId)),[224]);
++ assert.equal(getHoldingState(order,map[224]).label,'风险待核实');delete map[216];assert.equal(getHoldingState(order,map[216]).label,'风险待核实');map[216]=read;assert.equal(getHoldingState(order,map[216]).label,'已触发强平线');
++});
++test('actual sidebar component renders red and green cards, preserves PnL, selection and callbacks',()=>{
++ const selected=[],Portfolio=evaluate('HoldingPortfolioSummary',{React,getHoldingState,HoldingRiskBadge,getOrderSide:(o,a)=>o.buyer.toLowerCase()===a.toLowerCase()?'buyer':'seller',calculatePnL:o=>({floating:Number(o.orderId)===216?-17.65:5.71,net:0,verified:false}),getDirectionLabel:()=> '看涨 Call',getContractStructureLabel:()=> '期权结构',getSettlementCurrencyLabel:()=> 'USDT',SectionCard:({children})=>React.createElement('section',null,children),NstSelect:()=>null,ActionButton:({children})=>React.createElement('button',null,children),Link:({children,to})=>React.createElement('a',{href:to},children)}),normalOrder={...order,orderId:224},normal={...withRisk(),orderKey:utils.getHoldingRiskReadKey(normalOrder)};
++ for(const account of[order.seller,order.buyer]){
++  const element=Portfolio({orders:[normalOrder,order],account,feeRecordsByOrder:{},riskSnapshotsByOrder:{216:read,224:normal},selectedOrderId:216,holdingFilter:'all',compact:false,onSelectOrder:id=>selected.push(id),onFilterChange:()=>{},onToggleCompact:()=>{}}),html=renderToStaticMarkup(element);
++  assert.match(html,/已触发强平线/);assert.match(html,/正常/);assert.match(html,/-17.65/);assert.match(html,/待资金流水核验/);
++  const buttons=[];function walk(n){if(!React.isValidElement(n))return;if(n.type==='button'&&n.key!==null)buttons.push(n);React.Children.forEach(n.props.children,walk);}walk(element);assert.equal(buttons.find(b=>b.props['aria-pressed']).key,'216');buttons[0].props.onClick();
++ }assert.deepEqual(selected,[224,224]);
++});
++test('all/live filtering, memo refresh and both detail statuses use the shared current read',()=>{
++ assert.match(source,/riskSnapshotsByOrder=\{riskSnapshotsByOrder\}/);assert.match(source,/getHoldingState\(order,riskSnapshotsByOrder\[Number\(order.orderId\)\]\)/);
++ assert.match(source,/\[holdingFilter, orders, statusFilter,riskSnapshotsByOrder\]/);assert.match(source,/getHoldingRiskStatus\(order, status, viewerSide, riskSnapshots\)/);assert.match(source,/getHoldingRiskStatus\(order, status, counterSide, riskSnapshots\)/);
++ assert.ok(!source.includes("if (status === ORDER_STATUS.MATCHED) return { label:"));
++});
+diff --git a/test/fixtures/holding-risk-216.json b/test/fixtures/holding-risk-216.json
+new file mode 100644
+index 00000000..27157ba5
+--- /dev/null
++++ b/test/fixtures/holding-risk-216.json
+@@ -0,0 +1,124 @@
++{
++  "chainId": 97,
++  "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
++  "reader": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
++  "orderId": 216,
++  "blockNumber": 142255513,
++  "order": {
++    "orderId": "216",
++    "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
++    "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
++    "underlyingName": "农业银行 Codex0928动态验收A",
++    "underlyingCode": "601288",
++    "market": "上交所",
++    "country": "中国大陆",
++    "refPrice": "6.8",
++    "settlementToken": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
++    "contractStructure": "0",
++    "direction": "0",
++    "notionalUSDT": "100000000000000000000",
++    "strikePrice": "6800000000000000000",
++    "expiryTimestamp": "1791158400",
++    "premiumRate": "480",
++    "premiumAmount": "4800000000000000000",
++    "buyerPremiumReserve": "0",
++    "initialMargin": "10000000000000000000",
++    "currentMargin": "10000000000000000000",
++    "buyerInitialMargin": "0",
++    "buyerCurrentMargin": "0",
++    "buyerMarginRate": "0",
++    "buyerMaintenanceMarginRate": "0",
++    "buyerLiquidationMarginRate": "0",
++    "minMarginRate": "1000",
++    "maxPremiumRate": "500",
++    "premiumEscrowAmount": "4800000000000000000",
++    "premiumReleasedAmount": "0",
++    "overnightRateBp": "0",
++    "profitShareRate": "0",
++    "buyerAdditionalMarginRate": "0",
++    "buyerMarginCallDeadline": "0",
++    "buyerWithdrawableMarginRate": "0",
++    "buyerMaxOvernightRateBp": "5",
++    "sellerAdditionalMarginRate": "300",
++    "sellerMarginCallDeadline": "43200",
++    "sellerMaintenanceMarginRate": "500",
++    "sellerLiquidationMarginRate": "100",
++    "sellerWithdrawableMarginRate": "0",
++    "liquidationRule": "0",
++    "consecutiveDays": "1",
++    "dailyLimitPercent": "0",
++    "exerciseDelay": "0",
++    "sellerType": "0",
++    "designatedSeller": "0x0000000000000000000000000000000000000000",
++    "arbitrationWindow": "86400",
++    "marginCallDeadline": "0",
++    "dividendAdjustment": false,
++    "feedRule": "0",
++    "status": "4",
++    "createdAt": "1790540806",
++    "matchedAt": "1790541621",
++    "settledAt": "0",
++    "finalFeedRequestedAt": "0",
++    "lastFeedPrice": "8000000000000000000",
++    "dividendAmount": "0",
++    "marginCallSide": "0"
++  },
++  "read": {
++    "buyer": {
++      "buyerSide": true,
++      "riskStatus": "normal",
++      "currentMargin": "0",
++      "initialMargin": "0",
++      "addedMargin": "0",
++      "currentMarginRateBp": "0",
++      "marginCallRateBp": "0",
++      "liquidationRateBp": "0",
++      "marginCallDeadline": "0",
++      "requiredToMarginCallLine": "0",
++      "withdrawableMargin": "0",
++      "canDynamicFeed": true,
++      "canWithdrawMargin": false,
++      "canAddMargin": true,
++      "needDynamicFeedConfirm": false,
++      "buttonStatus": "dynamic_feed=enabled;withdraw=disabled;add=enabled;confirm=not_required",
++      "lastFeedTime": "1790543927",
++      "lastFeedStatus": "finalized",
++      "isTradingSession": true,
++      "premiumFeeAmount": "4800000000000000000",
++      "releasedPremiumAmount": "0",
++      "overnightRateBp": "0",
++      "latestFeedFeeAmount": "3000000000000000000",
++      "feeDetailsStatus": "reader_summary"
++    },
++    "seller": {
++      "buyerSide": false,
++      "riskStatus": "liquidation",
++      "currentMargin": "10000000000000000000",
++      "initialMargin": "10000000000000000000",
++      "addedMargin": "0",
++      "currentMarginRateBp": "0",
++      "marginCallRateBp": "500",
++      "liquidationRateBp": "100",
++      "marginCallDeadline": "0",
++      "requiredToMarginCallLine": "0",
++      "withdrawableMargin": "0",
++      "canDynamicFeed": true,
++      "canWithdrawMargin": false,
++      "canAddMargin": false,
++      "needDynamicFeedConfirm": false,
++      "buttonStatus": "dynamic_feed=enabled;withdraw=disabled;add=disabled;confirm=not_required",
++      "lastFeedTime": "1790543927",
++      "lastFeedStatus": "finalized",
++      "isTradingSession": true,
++      "premiumFeeAmount": "4800000000000000000",
++      "releasedPremiumAmount": "0",
++      "overnightRateBp": "0",
++      "latestFeedFeeAmount": "3000000000000000000",
++      "feeDetailsStatus": "reader_summary"
++    },
++    "orderKey": "216|4|0|0|100000000000000000000|6800000000000000000|8000000000000000000|false|0|10000000000000000000|0|10000000000000000000|0|0|0|500|0|100|0|1000",
++    "blockNumber": 142255513
++  },
++  "verified": true,
++  "broadcasts": 0
++}

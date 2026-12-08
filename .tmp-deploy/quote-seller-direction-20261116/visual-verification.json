@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "actualSharedModal": true,
+  "checks": [
+    {
+      "raw": "Call",
+      "requote": false,
+      "label": "卖出看涨 Call"
+    },
+    {
+      "raw": "Call",
+      "requote": true,
+      "label": "卖出看涨 Call"
+    },
+    {
+      "raw": "Put",
+      "requote": false,
+      "label": "卖出看跌 Put"
+    },
+    {
+      "raw": "Put",
+      "requote": true,
+      "label": "卖出看跌 Put"
+    },
+    {
+      "raw": "0",
+      "requote": false,
+      "label": "卖出看涨 Call"
+    },
+    {
+      "raw": "0",
+      "requote": true,
+      "label": "卖出看涨 Call"
+    },
+    {
+      "raw": "1",
+      "requote": false,
+      "label": "卖出看跌 Put"
+    },
+    {
+      "raw": "1",
+      "requote": true,
+      "label": "卖出看跌 Put"
+    }
+  ],
+  "pageErrors": [],
+  "transactions": 0
+}

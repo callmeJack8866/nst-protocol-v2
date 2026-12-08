@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-01T09:07:22.162362+00:00", "label": "seller-initial-switch-20261201-build", "seconds": 10.229, "exitCode": 2, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-initial-switch-20261201\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}
+{"timestamp": "2026-12-01T09:08:05.431641+00:00", "label": "seller-initial-switch-20261201-build", "seconds": 12.485, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-initial-switch-20261201\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

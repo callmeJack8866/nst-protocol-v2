@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.484,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-quote-seller-direction-20261116 && tar -xf - -C /tmp/nst-stream-quote-seller-direction-20261116 && test \"$(sha256sum /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-frontend-quote-seller-direction-20261116.tgz | cut -d ' ' -f1)\" = 32e7ccbc93287b55226ffdf50358f6db3a9388a26e4848ef5798a9ecdfc0794a && test \"$(sha256sum /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-quote-seller-direction-20261116.sha256 | cut -d ' ' -f1)\" = 6d46e58b2257be1b66e938eeab6c55e57a506e866368970e595e9577b9d9f426 && test \"$(sha256sum /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-quote-seller-direction-20261116-before.sha256 | cut -d ' ' -f1)\" = 5ea0e420d15520fada34a359f4f2505f62ac5e616ab91daf06bd926060ed97a5 && test \"$(sha256sum /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-deploy-quote-seller-direction-20261116.sh | cut -d ' ' -f1)\" = 95c0c89221e266f43a89204f3dfec1653a9a00bbe0973f72dded65da2adf98c8 && test \"$(sha256sum /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-rollback-quote-seller-direction-20261116.sh | cut -d ' ' -f1)\" = 415ebe5abd8a3837578127e2cc4b4bcb6810d74bc63246029f4eee6c45add6cb && mv -f /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-frontend-quote-seller-direction-20261116.tgz /tmp/nst-https-ip-20261025-frontend-quote-seller-direction-20261116.tgz && mv -f /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-quote-seller-direction-20261116.sha256 /tmp/nst-https-ip-20261025-quote-seller-direction-20261116.sha256 && mv -f /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-quote-seller-direction-20261116-before.sha256 /tmp/nst-https-ip-20261025-quote-seller-direction-20261116-before.sha256 && mv -f /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-deploy-quote-seller-direction-20261116.sh /tmp/nst-https-ip-20261025-deploy-quote-seller-direction-20261116.sh && mv -f /tmp/nst-stream-quote-seller-direction-20261116/nst-https-ip-20261025-rollback-quote-seller-direction-20261116.sh /tmp/nst-https-ip-20261025-rollback-quote-seller-direction-20261116.sh && rmdir /tmp/nst-stream-quote-seller-direction-20261116",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.547
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-quote-seller-direction-20261116.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DMscz9Z9.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CXOEC2Et.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nQUOTE_SELLER_DIRECTION_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.938
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DMscz9Z9.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CXOEC2Et.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nQUOTE_SELLER_DIRECTION_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

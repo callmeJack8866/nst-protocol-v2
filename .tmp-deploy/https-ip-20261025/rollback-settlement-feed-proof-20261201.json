@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.468,
+  "script": "rollback-settlement-feed-proof-20261201.sh",
+  "scriptSha256": "4470c6fc860fefd35bf3d79500265473e05134b1eb6e235b8d453a3d94f8b112",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-settlement-feed-proof-20261201.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CIri4qjn.css: OK\nassets/index-ipBKnhjm.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CIri4qjn.css: OK\nassets/index-DB5i4woe.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nSETTLEMENT_FEED_PROOF_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

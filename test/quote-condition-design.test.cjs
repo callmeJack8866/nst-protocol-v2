@@ -37,7 +37,8 @@ test('page integration preserves gating, details, and conditional trade informat
   const page = fs.readFileSync(path.join(prefix, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
   assert.equal((page.match(/<QuoteConditionRow/g) || []).length, 2);
   assert.ok(page.includes('status={Number(quote.status ?? 0)}') && page.includes('<QuoteSellerTerms'));
-  assert.ok(page.includes('acceptedBuyerQuote ? <QuoteTradeInfo') && page.includes('Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
+  assert.match(page, /!buyerInquiryOpen && initialWindow\.stage && \([\s\S]*?<QuoteTradeInfo/);
+  assert.ok(page.includes('Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
   assert.ok(page.includes('busy || openOrderExpired || !quoteLifecycle.canBuyerAct'));
   assert.ok(page.includes('handleConfirmTradeAfterInitialFeed(order)') && page.includes('handleRejectTradeAfterInitialFeed(order)'));
   assert.ok(page.includes('quoteChangeOpen ? (') && page.includes('sellerQuoteDetailsOpen ? ('));

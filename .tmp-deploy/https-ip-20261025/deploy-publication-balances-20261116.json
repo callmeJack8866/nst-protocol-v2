@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.578,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-publication-balances-20261116 && tar -xf - -C /tmp/nst-stream-publication-balances-20261116 && test \"$(sha256sum /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-frontend-publication-balances-20261116.tgz | cut -d ' ' -f1)\" = a48d940becfc7aca63d2e9f1e5eddc5d2f38d2db69c30aa9d2aeea25a7edb81b && test \"$(sha256sum /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-publication-balances-20261116.sha256 | cut -d ' ' -f1)\" = 5ea0e420d15520fada34a359f4f2505f62ac5e616ab91daf06bd926060ed97a5 && test \"$(sha256sum /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-publication-balances-20261116-before.sha256 | cut -d ' ' -f1)\" = 9c52b5ee3d7110db869ea0958c10e95a7863be6da00a81921f7cbdf91180aabf && test \"$(sha256sum /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-deploy-publication-balances-20261116.sh | cut -d ' ' -f1)\" = d1d1f413c3325c13b8e3e8dad6b94d220089ffb9807861d402d65b288deb4dec && test \"$(sha256sum /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-rollback-publication-balances-20261116.sh | cut -d ' ' -f1)\" = dac06faf0c9e8c6ec943f70ddb8f0058d4af80ca263e5461f5964f22ac52b150 && mv -f /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-frontend-publication-balances-20261116.tgz /tmp/nst-https-ip-20261025-frontend-publication-balances-20261116.tgz && mv -f /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-publication-balances-20261116.sha256 /tmp/nst-https-ip-20261025-publication-balances-20261116.sha256 && mv -f /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-publication-balances-20261116-before.sha256 /tmp/nst-https-ip-20261025-publication-balances-20261116-before.sha256 && mv -f /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-deploy-publication-balances-20261116.sh /tmp/nst-https-ip-20261025-deploy-publication-balances-20261116.sh && mv -f /tmp/nst-stream-publication-balances-20261116/nst-https-ip-20261025-rollback-publication-balances-20261116.sh /tmp/nst-https-ip-20261025-rollback-publication-balances-20261116.sh && rmdir /tmp/nst-stream-publication-balances-20261116",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.141
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-publication-balances-20261116.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CiKidxvN.css: OK\nassets/index-DrYAW-Bu.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DMscz9Z9.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nPUBLICATION_BALANCES_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.906
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CiKidxvN.css: OK\nassets/index-DrYAW-Bu.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DMscz9Z9.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nPUBLICATION_BALANCES_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

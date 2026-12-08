@@ -1,0 +1,13 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "blockNumber": 144205210,
+  "orderId": 255,
+  "orderStatus": 6,
+  "market": "上交所",
+  "underlyingCode": "601288",
+  "requestId": 1870,
+  "feedPrice": "7.73",
+  "currency": "CNY",
+  "chainWrites": 0
+}

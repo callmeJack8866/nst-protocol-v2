@@ -1,0 +1,22 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "orderId": 245,
+  "wallet": "0x5563...B036",
+  "elapsedMs": 11092,
+  "progress": [
+    "正在核验链上取消交易及资金记录...",
+    "主节点读取暂时失败，正在使用备用节点核验..."
+  ],
+  "result": {
+    "txHash": "0x8f5d3b0db209626419b7290d6cb544af733a6b20c9344092ebc6b831f4b9ffad",
+    "reason": "sct",
+    "buyerRefund": "4000000000000000000",
+    "sellerRefund": "10000000000000000000",
+    "sellerPenalty": "0",
+    "blockNumber": 141601759,
+    "decimals": 18
+  },
+  "broadcast": false,
+  "signatures": 0
+}

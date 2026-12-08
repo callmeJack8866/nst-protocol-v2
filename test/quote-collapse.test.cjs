@@ -41,7 +41,7 @@ test('real page wiring covers submitted and public seller quote cards with accou
   assert.ok(page.includes("${chainId || TARGET_CHAIN_ID}:${(account || '').toLowerCase()}:${orderId}"));
   assert.ok(page.includes('!quotingCard && !isBuyerInquiryOrder ? <OrderProgressPanel'));
   assert.ok(page.includes('QuoteTradeInfo collapsible'));
-  assert.ok(page.includes('disabled={busy || !sellerQuoteLifecycle.sellerDecisionReady}'));
+  assert.ok(page.includes('disabled={busy || !canSellerDecideInitial}'));
 });
 test('baseline lacked master collapse and always rendered six summary tiles', () => {
   const baseline = fs.readFileSync('.tmp-deploy/quote-collapse-20261004/original/MyOrders.root.tsx', 'utf8');

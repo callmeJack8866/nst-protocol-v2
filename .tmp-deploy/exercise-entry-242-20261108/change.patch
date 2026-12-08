@@ -1,0 +1,464 @@
+diff --git a/frontend/src/pages/OrderDetail.tsx b/frontend/src/pages/OrderDetail.tsx
+index ab7568c3..60d3c5e7 100644
+--- a/frontend/src/pages/OrderDetail.tsx
++++ b/frontend/src/pages/OrderDetail.tsx
+@@ -7,6 +7,8 @@ import { useOptions, useWallet } from '../hooks';
+ import { ORDER_STATUS } from '../constants/orderStatus';
+ import { registerNstArbitrationCase } from '../services/feedEngineArbitration';
+ import { getSellerQuoteLifecycle } from '../../../shared/sellerQuoteLifecycle.mts';
++import { orderWorkspacePath } from '../utils/orderWorkspace';
++import { TARGET_CHAIN_ID } from '../contracts/config';
+ 
+ function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+   if (value === null || value === undefined || value === '') return '--';
+@@ -34,17 +36,6 @@ function formatAddress(address?: string) {
+   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+ }
+ 
+-function formatDate(value: any) {
+-  const timestamp = typeof value === 'bigint' ? Number(value) : Number(value || 0);
+-  if (!timestamp) return '--';
+-  return new Date(timestamp * 1000).toLocaleDateString('zh-CN', {
+-    month: 'short',
+-    day: 'numeric',
+-    hour: '2-digit',
+-    minute: '2-digit',
+-  });
+-}
+-
+ function formatRate(value: any) {
+   const amount = Number(value || 0);
+   if (!amount) return '--';
+@@ -63,13 +54,6 @@ function formatHours(value: any) {
+   return `${Math.round(seconds / 3600)} 小时`;
+ }
+ 
+-function getExerciseEnableAt(order: any) {
+-  const matchedAt = Number(order?.matchedAt || 0);
+-  const exerciseDelay = Number(order?.exerciseDelay || 0);
+-  if (!matchedAt) return 0;
+-  return matchedAt + exerciseDelay * 24 * 60 * 60;
+-}
+-
+ function statusLabel(status: number) {
+   switch (status) {
+     case ORDER_STATUS.RFQ_CREATED:
+@@ -111,7 +95,6 @@ export function OrderDetail() {
+     rejectTradeAfterInitialFeed,
+     settleOrder,
+     withdrawExcessMargin,
+-    earlyExercise,
+     initiateArbitration,
+     loading,
+   } =
+@@ -122,7 +105,6 @@ export function OrderDetail() {
+   const [error, setError] = useState('');
+   const [notice, setNotice] = useState('');
+   const [acceptingQuoteId, setAcceptingQuoteId] = useState<number | null>(null);
+-  const [currentTime, setCurrentTime] = useState(() => Math.floor(Date.now() / 1000));
+ 
+   const load = async () => {
+     if (!orderId) return;
+@@ -139,11 +121,6 @@ export function OrderDetail() {
+     load();
+   }, [orderId]);
+ 
+-  useEffect(() => {
+-    const timer = window.setInterval(() => setCurrentTime(Math.floor(Date.now() / 1000)), 1000);
+-    return () => window.clearInterval(timer);
+-  }, []);
+-
+   const status = Number(order?.status || 0);
+   const isBuyer = account?.toLowerCase() === order?.buyer?.toLowerCase();
+   const ownQuote = useMemo(
+@@ -188,9 +165,6 @@ export function OrderDetail() {
+       })),
+     [quotes],
+   );
+-  const exerciseEnableAt = getExerciseEnableAt(order);
+-  const exerciseReady = Boolean(exerciseEnableAt && currentTime >= exerciseEnableAt);
+-
+   const handleAcceptQuote = async (quote: any) => {
+     if (!order) return;
+     setError('');
+@@ -231,22 +205,6 @@ export function OrderDetail() {
+     }
+   };
+ 
+-  const handleEarlyExercise = async () => {
+-    if (!orderId || !order) return;
+-    const enableAt = getExerciseEnableAt(order);
+-    if (!enableAt || currentTime < enableAt) {
+-      setError(`未到提前行权时间，${formatDate(enableAt)} 后才可行权。`);
+-      return;
+-    }
+-    setError('');
+-    try {
+-      await earlyExercise(Number(orderId));
+-      await load();
+-    } catch (err: any) {
+-      setError(err?.reason || err?.shortMessage || err?.message || '提前行权失败');
+-    }
+-  };
+-
+   const handleArbitration = async () => {
+     if (!orderId || !order) return;
+     setError('');
+@@ -305,7 +263,7 @@ export function OrderDetail() {
+     <div className="mx-auto max-w-6xl space-y-6">
+       <PageHeader
+         title={`订单详情 #${orderId}`}
+-        description="查看订单参数、报价记录、资金状态与当前可执行动作。"
++        description="独立订单参数与报价详情页；行权操作统一在“我的订单”中处理。"
+         action={<StatusBadge status={statusLabel(status)} />}
+       />
+ 
+@@ -513,9 +471,12 @@ export function OrderDetail() {
+               ) : null}
+ 
+               {isBuyer && status === ORDER_STATUS.LIVE ? (
+-                <ActionButton onClick={handleEarlyExercise} disabled={loading || !exerciseReady}>
+-                  {exerciseReady ? '提前行权' : '未到提前行权日'}
+-                </ActionButton>
++                <div className="space-y-2">
++                  <ActionButton className="w-full" onClick={() => navigate(orderWorkspacePath(orderId, TARGET_CHAIN_ID))}>
++                    前往持仓处理
++                  </ActionButton>
++                  <p className="text-xs leading-5 text-muted-foreground">进入该订单查看实时行权条件、风险状态并申请行权；此按钮只打开订单，不发起钱包交易。</p>
++                </div>
+               ) : null}
+ 
+               {status === ORDER_STATUS.PENDING_SETTLEMENT ? (
+@@ -542,7 +503,7 @@ export function OrderDetail() {
+                 </ActionButton>
+               ) : null}
+ 
+-              <Link to="/orders">
++              <Link to={orderWorkspacePath(orderId, TARGET_CHAIN_ID)}>
+                 <ActionButton className="w-full" variant="ghost">
+                   返回订单工作台
+                 </ActionButton>
+diff --git a/frontend/src/pages/UserProfile.tsx b/frontend/src/pages/UserProfile.tsx
+index 143636c6..1f8c8017 100644
+--- a/frontend/src/pages/UserProfile.tsx
++++ b/frontend/src/pages/UserProfile.tsx
+@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
+ import { ActionButton, EmptyState, PageHeader, SectionCard, StatCard, StatusBadge } from '../components/UI';
+ import { useOptions, usePoints, useWallet } from '../hooks';
+ import { TradeAlertSettings } from '../components/TradeAlerts';
++import { latestOrderIds, orderWorkspacePath, recentOrders } from '../utils/orderWorkspace';
++import { TARGET_CHAIN_ID } from '../contracts/config';
+ 
+ const Icon = ({ path, className = 'h-6 w-6 text-primary' }: { path: string; className?: string }) => (
+   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+@@ -22,8 +24,12 @@ export function UserProfile() {
+   const [sellerOrders, setSellerOrders] = useState<any[]>([]);
+   const [claimableNST, setClaimableNST] = useState('0');
+   const [loading, setLoading] = useState(true);
++  const [totalOrders, setTotalOrders] = useState(0);
++  const [ordersError, setOrdersError] = useState('');
+ 
+   useEffect(() => {
++    let cancelled = false;
++    setBuyerOrders([]); setSellerOrders([]); setTotalOrders(0); setOrdersError(''); setClaimableNST('0');
+     const load = async () => {
+       if (!isConnected || !account) {
+         setLoading(false);
+@@ -31,30 +37,34 @@ export function UserProfile() {
+       }
+ 
+       setLoading(true);
++      // Points availability must not hide successfully read orders.
++      void Promise.all([fetchUserPoints(), calculateClaimableNST()]).then(([, claimable]) => {
++        if (!cancelled) setClaimableNST(claimable);
++      }).catch(err => console.warn('Account points temporarily unavailable', err));
+       try {
+-        await fetchUserPoints();
+-        const [claimable, buyerIds, sellerIds] = await Promise.all([calculateClaimableNST(), getBuyerOrders(), getSellerOrders()]);
+-
+-        const [buyerData, sellerData] = await Promise.all([
+-          Promise.all(buyerIds.slice(0, 5).map((id: number) => getOrder(id))),
+-          Promise.all(sellerIds.slice(0, 5).map((id: number) => getOrder(id))),
+-        ]);
+-
+-        setClaimableNST(claimable);
+-        setBuyerOrders(buyerData);
+-        setSellerOrders(sellerData);
++        const [buyerIds, sellerIds] = await Promise.all([getBuyerOrders(), getSellerOrders()]);
++        const allIds = latestOrderIds([...buyerIds, ...sellerIds], Number.MAX_SAFE_INTEGER);
++        const results = await Promise.allSettled(allIds.slice(0, 6).map(id => getOrder(id)));
++        if (cancelled) return;
++        const data = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
++        setTotalOrders(allIds.length);
++        setBuyerOrders(data.filter(order => buyerIds.some((id: number) => Number(id) === Number(order.orderId))));
++        setSellerOrders(data.filter(order => sellerIds.some((id: number) => Number(id) === Number(order.orderId))));
++        if (results.some(result => result.status === 'rejected')) setOrdersError('部分最近订单读取暂未完成，请刷新重试；也可前往“我的订单”查看全部。');
+       } catch (err) {
+         console.error('Failed to load user profile', err);
++        if (!cancelled) setOrdersError('最近订单读取失败，请刷新重试或前往“我的订单”。');
+       } finally {
+-        setLoading(false);
++        if (!cancelled) setLoading(false);
+       }
+     };
+ 
+-    load();
+-  }, [account, calculateClaimableNST, fetchUserPoints, getBuyerOrders, getOrder, getSellerOrders, isConnected]);
++    void load();
++    return () => { cancelled = true; };
++  }, [account, chainId, calculateClaimableNST, fetchUserPoints, getBuyerOrders, getOrder, getSellerOrders, isConnected]);
+ 
+   const formatAddress = (addr: string) => (addr ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : '--');
+-  const totalOrders = buyerOrders.length + sellerOrders.length;
++  const latestOrders = recentOrders([...buyerOrders, ...sellerOrders]);
+   const activeBuyer = buyerOrders.filter((order) => ACTIVE_STATUSES.includes(Number(order.status || 0))).length;
+   const activeSeller = sellerOrders.filter((order) => ACTIVE_STATUSES.includes(Number(order.status || 0))).length;
+ 
+@@ -107,8 +117,8 @@ export function UserProfile() {
+       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+         <div className="col-span-full"><TradeAlertSettings /></div>
+         <StatCard label="订单总数" value={totalOrders} description="买卖双方订单合计" floatDelay="0s" icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" />} />
+-        <StatCard label="活跃买方订单" value={activeBuyer} description="仍在流转中的买方单" floatDelay="0.8s" icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" className="h-6 w-6 text-sky-400" />} />
+-        <StatCard label="活跃卖方订单" value={activeSeller} description="当前在市场中的卖方单" floatDelay="1.6s" icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" className="h-6 w-6 text-violet-400" />} />
++        <StatCard label="近期活跃买方订单" value={activeBuyer} description="最近六笔订单中的活跃买方单" floatDelay="0.8s" icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" className="h-6 w-6 text-sky-400" />} />
++        <StatCard label="近期活跃卖方订单" value={activeSeller} description="最近六笔订单中的活跃卖方单" floatDelay="1.6s" icon={<Icon path="M4 5h16v14H4zM8 9h8M8 13h5" className="h-6 w-6 text-violet-400" />} />
+         <StatCard label="可领取 NST" value={Number(claimableNST).toFixed(2)} description="当前空投可领取数量" floatDelay="2.4s" icon={<Icon path="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6" className="h-6 w-6 text-cyan-400" />} />
+       </div>
+ 
+@@ -152,21 +162,22 @@ export function UserProfile() {
+         <StatCard label="钱包状态" value="已连接" description="当前设备已连接钱包" icon={<Icon path="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2H5a2 2 0 0 0-2 2V7Zm0 4a2 2 0 0 1 2-2h16v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6Zm13 3h3" />} />
+       </div>
+ 
+-      <SectionCard title="最近订单">
++      <SectionCard title="最近订单（最新六笔）" action={<Link to="/orders" className="text-sm text-primary underline">查看全部订单</Link>}>
++        {ordersError ? <p role="status" className="mb-3 text-sm text-amber-300">{ordersError}</p> : null}
+         {loading ? (
+           <div className="py-10 text-center text-sm text-muted-foreground">正在加载订单...</div>
+-        ) : totalOrders === 0 ? (
++        ) : latestOrders.length === 0 ? (
+           <EmptyState title="暂无订单记录" message="创建买方 RFQ 或卖方挂单后，最近订单会展示在这里。" />
+         ) : (
+           <div className="space-y-3">
+-            {[...buyerOrders, ...sellerOrders].slice(0, 6).map((order, index) => (
+-              <Link key={`${order.orderId ?? index}`} to={`/order/${Number(order.orderId || index)}`} className="block rounded-lg border border-border/80 bg-secondary/30 p-4 transition-colors hover:bg-secondary/40">
++            {latestOrders.map((order) => (
++              <Link key={Number(order.orderId)} to={orderWorkspacePath(order.orderId, TARGET_CHAIN_ID)} className="block rounded-lg border border-border/80 bg-secondary/30 p-4 transition-colors hover:bg-secondary/40">
+                 <div className="flex items-center justify-between gap-3">
+                   <div>
+                     <div className="text-sm font-semibold text-foreground">
+                       {order.underlyingName} ({order.underlyingCode})
+                     </div>
+-                    <div className="mt-1 text-xs text-muted-foreground">订单 #{Number(order.orderId || index)}</div>
++                    <div className="mt-1 text-xs text-muted-foreground">订单 #{Number(order.orderId)}</div>
+                   </div>
+                   <StatusBadge status={String(order.status)} />
+                 </div>
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 984d73b4..4025944a 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -13,6 +13,7 @@ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyAct
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { assertPublicationParams } from '../utils/publicationValidation';
++import { submitBuyerExercise } from '../utils/exerciseRequest';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+@@ -1691,9 +1692,7 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
+-            const tx = await optionsSettlement.earlyExercise(orderId);
+-            const receipt = await tx.wait();
+-            return receipt;
++            return await submitBuyerExercise(optionsSettlement, orderId);
+         } catch (err) {
+             const message = err instanceof Error ? err.message : 'Early exercise failed';
+             setError(message);
+@@ -1701,7 +1700,7 @@ export function useOptions() {
+         } finally {
+             setLoading(false);
+         }
+-    }, [optionsCore]);
++    }, [optionsCore, optionsSettlement]);
+ 
+     /**
+      * 结算订单
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index e80661cc..1e3da3e7 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -3508,6 +3508,13 @@ function ExerciseStatusPerspectives({
+   const sellerInitiatorReady = Number(order.marginCallSide || 0) === 2 &&
+     Number(order.marginCallDeadline || 0) > 0 &&
+     currentTime > Number(order.marginCallDeadline || 0);
++  const exerciseUnavailableReason = exerciseLockedByMargin
++    ? snapshot.mySide.riskStatus === 'unknown' || snapshot.counterSide.riskStatus === 'unknown'
++      ? '风险状态待核验，系统正在自动同步；读取成功前暂停申请行权，时间条件需另行核验。'
++      : snapshot.mySide.riskStatus === 'pending_feed_confirm' || snapshot.counterSide.riskStatus === 'pending_feed_confirm'
++        ? '风险状态待动态喂价确认，当前暂停申请行权；请先完成动态喂价确认。'
++        : '当前处于追保处理阶段，请先处理追保；行权时间已满足也不代表当前可提交。'
++    : undefined;
+   const canSubmitQuote = status === ORDER_STATUS.WAITING_FINAL_FEED;
+   const sellerConditionOptions: ExerciseReasonOption[] = [{
+     value: 'buyer_margin_timeout',
+@@ -3547,6 +3554,7 @@ function ExerciseStatusPerspectives({
+             onSubmitQuote={onSellerExerciseFeed}
+             onTimeoutQuote={onTimeoutFinalFeed}
+             currentTime={currentTime}
++            unavailableReason={exerciseUnavailableReason}
+           />
+         </div>
+       </div>
+@@ -3574,6 +3582,7 @@ function ExerciseStatusPerspectives({
+             onSubmitQuote={onSellerExerciseFeed}
+             onTimeoutQuote={onTimeoutFinalFeed}
+             currentTime={currentTime}
++            unavailableReason={exerciseUnavailableReason}
+           />
+         </div>
+       </div>
+diff --git a/frontend/src/utils/orderWorkspace.ts b/frontend/src/utils/orderWorkspace.ts
+new file mode 100644
+index 00000000..bf348d87
+--- /dev/null
++++ b/frontend/src/utils/orderWorkspace.ts
+@@ -0,0 +1,15 @@
++export function latestOrderIds(ids: readonly unknown[], limit = 6) {
++  return [...new Set(ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
++    .sort((a, b) => b - a).slice(0, limit);
++}
++
++export function recentOrders(orders: readonly any[], limit = 6) {
++  const byId = new Map(orders.filter(Boolean).map(order => [Number(order.orderId), order]));
++  return latestOrderIds([...byId.keys()], limit).map(id => byId.get(id));
++}
++
++export function orderWorkspacePath(orderId: unknown, chainId: unknown) {
++  const id = Number(orderId), chain = Number(chainId);
++  if (!Number.isSafeInteger(id) || id <= 0 || ![56, 97].includes(chain)) return '/orders';
++  return `/orders?chainId=${chain}&orderId=${id}`;
++}
+diff --git a/frontend/src/utils/exerciseRequest.ts b/frontend/src/utils/exerciseRequest.ts
+new file mode 100644
+index 00000000..82aa02d7
+--- /dev/null
++++ b/frontend/src/utils/exerciseRequest.ts
+@@ -0,0 +1,31 @@
++import { Interface } from 'ethers';
++
++const exerciseErrors = new Interface([
++  'error ExerciseDelayNotMet()', 'error MarginCallMustBeResolvedFirst()',
++  'error OrderNotLive()', 'error NotBuyer()', 'error InvalidOrder()',
++]);
++const messages: Record<string, string> = {
++  ExerciseDelayNotMet: '尚未满足链上行权条件，请在“我的订单”查看 T+N 时间及可用行权原因。',
++  MarginCallMustBeResolvedFirst: '当前仍在链上追保期限内，请先处理追保；倒计时结束或追保解除后再核验行权。',
++  OrderNotLive: '订单已不处于持仓状态，请刷新“我的订单”查看当前处理阶段。',
++  NotBuyer: '请切换到该订单的买方钱包后申请行权。',
++  InvalidOrder: '链上未找到该订单，请核对订单号和钱包网络。',
++};
++
++export function exerciseRequestError(error: any): Error {
++  let name = error?.revert?.name;
++  const data = error?.data ?? error?.info?.error?.data;
++  if (!name && typeof data === 'string') {
++    try { name = exerciseErrors.parseError(data)?.name; } catch { /* Preserve unrelated wallet/RPC errors. */ }
++  }
++  return messages[name] ? new Error(messages[name], { cause: error }) : error;
++}
++
++export async function submitBuyerExercise(settlement: any, orderId: number) {
++  try {
++    // Simulate against current chain state before opening a transaction signature.
++    await settlement.earlyExercise.staticCall(orderId);
++    const tx = await settlement.earlyExercise(orderId);
++    return await tx.wait();
++  } catch (error) { throw exerciseRequestError(error); }
++}
+diff --git a/test/exercise-entry.test.cjs b/test/exercise-entry.test.cjs
+new file mode 100644
+index 00000000..78adb2b6
+--- /dev/null
++++ b/test/exercise-entry.test.cjs
+@@ -0,0 +1,79 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),esbuild=req('esbuild'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{Interface}=req('ethers');
++const root=process.env.EXERCISE_ENTRY_ROOT||'.';
++function load(file){const entry=path.join(root,file);if(!fs.existsSync(entry))return{};const js=esbuild.buildSync({entryPoints:[entry],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text,m={exports:{}};new Function('require','module','exports',js)(req,m,m.exports);return m.exports;}
++function source(file){return fs.readFileSync(path.join(root,file),'utf8');}
++function ast(file){return ts.createSourceFile(file,source(file),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);}
++function evaluate(expression,vars){const js=ts.transpileModule('exports.value='+expression,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,m={exports:{}};new Function('exports',...Object.keys(vars),js)(m.exports,...Object.values(vars));return m.exports.value;}
++const workspace=load('frontend/src/utils/orderWorkspace.ts'),exercise=load('frontend/src/utils/exerciseRequest.ts');
++const flush=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
++test('one canonical exercise entry implementation exists',()=>{assert.equal(typeof workspace.orderWorkspacePath,'function');assert.equal(typeof exercise.submitBuyerExercise,'function');});
++test('workspace links preserve exact order and network, reject malformed IDs, and never execute an action',()=>{
++ assert.equal(workspace.orderWorkspacePath(242,97),'/orders?chainId=97&orderId=242');assert.equal(workspace.orderWorkspacePath('242',56),'/orders?chainId=56&orderId=242');
++ for(const id of[0,-1,NaN,'242x',1.5])assert.equal(workspace.orderWorkspacePath(id,97),'/orders');assert.equal(workspace.orderWorkspacePath(242,1),'/orders');
++});
++test('oldest-first contract indices are sorted before limiting; newest #242 is retained and duplicates are removed',()=>{
++ const ids=[...Array.from({length:20},(_,i)=>130+i),242,241,242];
++ assert.deepEqual(workspace.latestOrderIds(ids),[242,241,149,148,147,146]);
++ assert.deepEqual(workspace.recentOrders([{orderId:2},{orderId:242},{orderId:241},{orderId:242},{orderId:0}]).map(o=>o.orderId),[242,241,2]);
++});
++test('legacy detail renders navigation, not a separate time-only exercise action',()=>{
++ const file='frontend/src/pages/OrderDetail.tsx',tree=ast(file);let button;
++ function walk(n){if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(tree)==='ActionButton'&&n.getText(tree).includes('前往持仓处理'))button=n;ts.forEachChild(n,walk);}walk(tree);assert.ok(button,'canonical navigation replaces the legacy exercise button');
++ const paths=[],el=evaluate(button.getText(tree),{React,ActionButton:({children,...p})=>React.createElement('button',p,children),navigate:p=>paths.push(p),orderId:'242',chainId:56,TARGET_CHAIN_ID:97,...workspace});
++ assert.match(renderToStaticMarkup(el),/前往持仓处理/);el.props.onClick();assert.deepEqual(paths,['/orders?chainId=97&orderId=242']);
++ assert.doesNotMatch(source(file),/handleEarlyExercise|exerciseReady|await earlyExercise\(/);
++ assert.match(source(file),/此按钮只打开订单，不发起钱包交易/);
++});
++function profileHarness(overrides={}){
++ const state={buyer:[],seller:[],count:0,error:'',loading:true,claimable:'0',calls:[]},allBuyer=[...Array.from({length:20},(_,i)=>130+i),242],allSeller=[241,140];
++ const vars={isConnected:true,account:'WALLET',chainId:97,...workspace,
++  setBuyerOrders:v=>state.buyer=v,setSellerOrders:v=>state.seller=v,setTotalOrders:v=>state.count=v,setOrdersError:v=>state.error=v,setLoading:v=>state.loading=v,setClaimableNST:v=>state.claimable=v,
++  getBuyerOrders:async()=>allBuyer,getSellerOrders:async()=>allSeller,getOrder:async id=>{state.calls.push(id);return{orderId:id,status:4};},
++  fetchUserPoints:async()=>{},calculateClaimableNST:async()=>'1',console:{warn:()=>{},error:()=>{}},...overrides,
++ };
++ const file='frontend/src/pages/UserProfile.tsx',tree=ast(file);let effect;
++ function walk(n){if(ts.isCallExpression(n)&&n.expression.getText(tree)==='useEffect')effect=n.arguments[0].getText(tree);ts.forEachChild(n,walk);}walk(tree);
++ const cleanup=evaluate(effect,vars)();return{state,cleanup};
++}
++test('profile loads latest six globally across both sides and reports full unique count',async()=>{
++ const h=profileHarness();await flush();assert.deepEqual(h.state.calls,[242,241,149,148,147,146]);assert.equal(h.state.count,22);assert.equal(h.state.buyer[0].orderId,242);assert.equal(h.state.seller[0].orderId,241);assert.equal(h.state.loading,false);h.cleanup();
++ const text=source('frontend/src/pages/UserProfile.tsx');assert.match(text,/to=\{orderWorkspacePath\(order.orderId, TARGET_CHAIN_ID\)\}/);assert.match(text,/最新六笔/);assert.match(text,/查看全部订单/);
++});
++test('points service failure does not hide recent orders',async()=>{
++ const h=profileHarness({fetchUserPoints:async()=>{throw Error('POINTS_FAILED');}});await flush();assert.equal(h.state.buyer[0].orderId,242);assert.equal(h.state.error,'');assert.equal(h.state.loading,false);h.cleanup();
++});
++test('one order read failure keeps the other recent orders visible and reports partial failure',async()=>{
++ const h=profileHarness({getOrder:async id=>{if(id===242)throw Error('RPC_FAILED');return{orderId:id,status:4};}});await flush();assert.equal(h.state.seller[0].orderId,241);assert.match(h.state.error,/部分最近订单/);assert.equal(h.state.count,22);h.cleanup();
++});
++test('wallet/network cleanup ignores late profile data from the previous session',async()=>{
++ let resolve;const h=profileHarness({getBuyerOrders:()=>new Promise(r=>resolve=r)});h.cleanup();resolve([242]);await flush();assert.deepEqual(h.state.buyer,[]);assert.equal(h.state.count,0);
++ assert.match(source('frontend/src/pages/UserProfile.tsx'),/\[account, chainId,/);
++});
++test('current-chain simulation precedes signature and a receipt is awaited only after success',async()=>{
++ const calls=[],early=async id=>{calls.push(['send',id]);return{wait:async()=>{calls.push(['receipt']);return{status:1};}}};early.staticCall=async id=>calls.push(['simulate',id]);
++ assert.deepEqual(await exercise.submitBuyerExercise({earlyExercise:early},242),{status:1});assert.deepEqual(calls,[['simulate',242],['send',242],['receipt']]);
++});
++test('reverting simulation opens no transaction and returns specific chain-rule reasons',async()=>{
++ const iface=new Interface(['error ExerciseDelayNotMet()','error MarginCallMustBeResolvedFirst()','error OrderNotLive()','error NotBuyer()','error InvalidOrder()']);
++ for(const[name,pattern]of[['ExerciseDelayNotMet',/尚未满足链上行权条件/],['MarginCallMustBeResolvedFirst',/链上追保期限/],['OrderNotLive',/已不处于持仓/],['NotBuyer',/买方钱包/],['InvalidOrder',/核对订单号/]]){
++  let sends=0;const early=async()=>{sends++;};early.staticCall=async()=>{throw{code:'CALL_EXCEPTION',data:iface.encodeErrorResult(name)};};
++  await assert.rejects(exercise.submitBuyerExercise({earlyExercise:early},242),pattern);assert.equal(sends,0);
++ }
++ const error=Error('WALLET_REJECTED');assert.equal(exercise.exerciseRequestError(error),error);
++});
++test('shared transaction Hook uses the guarded helper and updates when settlement connection changes',()=>{
++ const tree=ast('frontend/src/hooks/useContracts.ts');let declaration;
++ function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(tree)==='earlyExercise')declaration=n;ts.forEachChild(n,walk);}walk(tree);assert.ok(declaration);
++ assert.match(declaration.initializer.arguments[0].getText(tree),/submitBuyerExercise\(optionsSettlement, orderId\)/);
++ assert.match(declaration.initializer.arguments[1].getText(tree),/optionsSettlement/);
++});
++test('canonical workspace explains unknown risk, pending feed and margin restrictions instead of implying T+N is unmet',()=>{
++ const file='frontend/src/pages/MyOrders.tsx',tree=ast(file),node=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='ExerciseStatusPerspectives');assert.ok(node);
++ for(const[risk,reason]of[['unknown',/风险状态待核验/],['pending_feed_confirm',/待动态喂价确认/],['margin_call',/追保处理阶段/],['normal',undefined]]){
++  const cards=[],fn=evaluate(node.getText(tree),{React,getStatusValue:o=>o.status,ORDER_STATUS:{LIVE:4,WAITING_FINAL_FEED:5,PENDING_SETTLEMENT:6},findExerciseReason:list=>list[0],buyerExerciseReasons:[],ExercisePerspectiveCard:props=>{cards.push(props);return React.createElement('button',{disabled:!!props.unavailableReason||!props.canRequest},props.unavailableReason||'申请行权');}});
++  const el=fn({order:{status:4},snapshot:{mySide:{riskStatus:'normal'},counterSide:{riskStatus:risk}},viewerSide:'buyer',selectedBuyerReason:{label:'T+0'},selectedSellerReason:{value:''},busy:false,exerciseLockedByMargin:risk!=='normal',buyerExerciseReady:true,counterpartyDefaultExercise:false,currentTime:100});
++  renderToStaticMarkup(el);const buyer=cards.find(card=>card.initiator==='buyer');assert.equal(buyer.canRequest,risk==='normal');
++  if(reason)assert.match(buyer.unavailableReason,reason);else assert.equal(buyer.unavailableReason,undefined);
++ }
++});

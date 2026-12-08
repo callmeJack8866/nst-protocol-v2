@@ -55,7 +55,7 @@ test('on-demand block lookup is bounded and includes cancellation exactly at cha
     getTransactionReceipt: async () => receipt,
     getTransaction: async () => ({ data }),
   };
-  const result = await readCancellationFunds(provider, 1790458105, parties);
+  const result = await readCancellationFunds(provider, 1790458105, {...parties,core:'0x0000000000000000000000000000000000000012'});
   assert.ok(blockReads <= 32); assert.equal(queried.fromBlock, 134000000); assert.equal(queried.toBlock, 134000000);
   assert.equal(result.sellerPenalty, 500000000000000000n);
 });

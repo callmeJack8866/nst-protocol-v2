@@ -39,4 +39,39 @@ describe('BSC Testnet dynamic 1/1 tier',function(){
   await feed.setTierConfig(3,1,1,ethers.parseEther('0.1'),ethers.parseEther('0.9'),ethers.parseEther('1'));
   for(const type of [0,2,3])await expect(feed.connect(buyer).requestFeedPublic(1,type,3)).revertedWithCustomError(feed,'InvalidRequest');
  });
+ it('applies one active request to both parties; expiry unlocks new work and closes late dynamic writeback',async()=>{
+  const {admin,buyer,seller,feed,token,core}=await fixture();
+  const impl=await upgrades.erc1967.getImplementationAddress(await feed.getAddress());
+  const runtime=ethers.getBytes(await ethers.provider.getCode(impl));
+  expect(runtime.length).at.most(24576);
+  for(const offset of [7311,7561,10714]){
+   expect(ethers.hexlify(runtime.slice(offset,offset+32))).eq(ethers.zeroPadValue(impl,32).toLowerCase());
+   runtime.fill(0,offset,offset+32);
+  }
+  expect(ethers.keccak256(runtime)).eq('0x2ad13201514f756b3c81b70be9e36f699602bb39e4002ad34be1c20fc0b01e95');
+  await feed.grantProtocolRole(admin.address); await token.mint(admin.address,ethers.parseEther('20'));
+  await token.approve(await feed.getAddress(),ethers.MaxUint256);
+  await feed.createFeedRequest(1,1,0);
+  const original=await feed.getFeedRequest(1), retained=await token.balanceOf(await feed.getAddress());
+  for(const side of [buyer,seller]) await expect(feed.connect(side).requestFeedPublic(1,1,0)).revertedWithCustomError(feed,'ActiveFeedRequestExists');
+  await expect(feed.createFeedRequest(1,1,0)).revertedWithCustomError(feed,'ActiveFeedRequestExists');
+  expect(await token.balanceOf(await feed.getAddress())).eq(retained);
+  await ethers.provider.send('evm_setNextBlockTimestamp',[Number(original.deadline)+1]);
+  await expect(feed.submitExternalConsensus(1,ethers.parseEther('7.10'))).revertedWithCustomError(feed,'RequestExpired');
+  await feed.createFeedRequest(1,1,0);
+  await feed.submitExternalConsensus(2,ethers.parseEther('7.21'));
+  expect((await core.getOrder(1)).lastFeedPrice).eq(ethers.parseEther('7.21'));
+  await expect(feed.submitExternalConsensus(1,ethers.parseEther('7.10'))).revertedWithCustomError(feed,'RequestExpired');
+  expect((await core.getOrder(1)).lastFeedPrice).eq(ethers.parseEther('7.21'));
+  expect((await feed.getFeedRequest(1)).finalized).eq(false);
+  expect(await token.balanceOf(await feed.getAddress())).eq(retained+await feed.getFeedFee(0));
+ });
+ it('does not introduce a timeout on the existing non-dynamic relay path',async()=>{
+  const {admin,feed,token,core}=await fixture();await feed.grantProtocolRole(admin.address);
+  await token.mint(admin.address,ethers.parseEther('10'));await token.approve(await feed.getAddress(),ethers.MaxUint256);
+  await feed.createFeedRequest(1,0,0);const original=await feed.getFeedRequest(1);
+  await ethers.provider.send('evm_setNextBlockTimestamp',[Number(original.deadline)+1]);
+  await feed.submitExternalConsensus(1,ethers.parseEther('7.28'));
+  expect((await core.getOrder(1)).lastFeedPrice).eq(ethers.parseEther('7.28'));
+ });
 });

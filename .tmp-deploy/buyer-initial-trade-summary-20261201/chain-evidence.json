@@ -1,0 +1,17 @@
+{
+  "chainId": 97,
+  "orderId": 260,
+  "block": 145911925,
+  "status": 4,
+  "matchedAt": 1795984546,
+  "initialFeedDeadline": 1795984378,
+  "sellerConfirmationDeadline": 1795984828,
+  "price": "36000000000000000000",
+  "latestFeed": {
+    "id": 1881,
+    "type": 1,
+    "finalized": false,
+    "price": "0"
+  },
+  "chainWrites": 0
+}

@@ -1,5 +1,6 @@
 ﻿import { useState, useCallback } from 'react';
-import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
+import { Contract, JsonRpcProvider, formatUnits, parseUnits, type ContractRunner } from 'ethers';
+import { createRpcOrderListRunner } from '../services/orderListRpc';
 import { prepareQuoteStep } from '../utils/quoteTransaction';
 import type { QuoteProgress } from '../utils/quoteTransaction';
 import { useWalletContext } from '../context/WalletContext';
@@ -7,12 +8,16 @@ import { requireTradingChannel } from '../services/tradeAlerts';
 import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
 import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
 import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
-import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
+import { buildCreateSellerOrderArgs } from '../utils/optionsCoreArgs';
 import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
 import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
-import { assertPublicationParams } from '../utils/publicationValidation';
+import { assertPublicationParams, assertPublicationReferencePrice } from '../utils/publicationValidation';
+import { submitBuyerExercise } from '../utils/exerciseRequest';
+import { readPublicationFunding, publicationTokenShortfallMessage, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
+import { readPublicationGas, assertPublicationBalances, assertPublicationNativeTransaction, preparePublicationApproval } from '../utils/publicationGas';
+import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
 
 const readResultField = (value: any, key: string, index: number) => {
     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
@@ -40,18 +45,21 @@ const targetReadProvider = new JsonRpcProvider(
 );
 const targetOptionsCoreAddress = getContractAddresses(TARGET_CHAIN_ID).OptionsCore;
 
-async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feedRule: number) {
+async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feedRule: number, beforeApprove?: (spender: string, amount: bigint) => Promise<{ gasLimit: bigint; gasPrice: bigint }>) {
     const addresses = getContractAddresses(TARGET_CHAIN_ID);
     const spender = feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol;
     if (!spender) throw new Error('初始喂价合约地址未配置。');
     const decimals = await usdt.decimals();
     const perPartyFee = parseUnits('1.5', decimals);
     await assertSufficientTokenBalance(usdt, owner, perPartyFee, '初始喂价授权', decimals);
-    return ensureReusableTokenAllowance(usdt, owner, spender, perPartyFee);
+    return ensureReusableTokenAllowance(usdt, owner, spender, perPartyFee, beforeApprove ? amount => beforeApprove(spender, amount) : undefined);
 }
 const targetReadOptionsCore = targetOptionsCoreAddress
     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
     : null;
+const listReadChain = getTargetChainConfig();
+const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls]);
+const orderListCore = targetOptionsCoreAddress ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, orderListRunner) : null;
 const ORDER_READ_BATCH_SIZE = 12;
 const QUOTE_INDEX_READ_BATCH_SIZE = 8;
 const OrderBookQuoteIndexABI = [
@@ -111,12 +119,19 @@ const withAssetCategory = (order: unknown, assetCategory: unknown): any => {
     return { ...indexedFields, ...namedFields, assetCategory: String(assetCategory || '') };
 };
 
-const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number, blockTag?: number) => {
+const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: number, blockTag?: number, windows: 'strict' | 'display' | 'base' = 'strict') => {
     const overrides = blockTag === undefined ? {} : { blockTag };
     const withInitialWindows = async (order: ReturnType<typeof withAssetCategory>) => {
         if (Number(order.status) !== 2 && Number(order.status) !== 3) return order;
-        const [initialFeedExpiresAt, sellerConfirmationExpiresAt] = await readOptionsCore.getInitialWindowDeadlines(orderId, overrides);
-        return { ...order, initialFeedExpiresAt, sellerConfirmationExpiresAt };
+        const unverified = { ...order, initialFeedExpiresAt:undefined, sellerConfirmationExpiresAt:undefined, initialWindowsRead:false };
+        if (windows === 'base') return unverified;
+        try {
+            const [initialFeedExpiresAt, sellerConfirmationExpiresAt] = await readOptionsCore.getInitialWindowDeadlines(orderId, overrides);
+            return { ...order, initialFeedExpiresAt, sellerConfirmationExpiresAt, initialWindowsRead:true };
+        } catch (error) {
+            if (windows === 'display') return unverified;
+            throw error;
+        }
     };
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
@@ -166,11 +181,14 @@ const readSellerQuotedOrderIds = async (
     sellerAddress: string,
     onBatch: (orderIds: number[]) => Promise<void>,
     isCurrent: () => boolean,
+    runner: ContractRunner = targetReadProvider,
 ) => {
     const orderBookAddress = await readOptionsCore.orderBook();
     if (!isCurrent()) return;
-    const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, targetReadProvider);
+    const orderBook = new Contract(orderBookAddress, OrderBookQuoteIndexABI, runner);
     const nextQuoteId = Number(await orderBook.nextQuoteId());
+    if (!Number.isSafeInteger(nextQuoteId) || nextQuoteId < 1) throw Error('ORDER_LIST_QUOTE_INDEX_INVALID');
+    let complete = true;
     // Resolve this wallet's newest quotes before reading older global entries.
     for (let end = nextQuoteId - 1; end > 0 && isCurrent(); end -= QUOTE_INDEX_READ_BATCH_SIZE) {
         const ids = Array.from({ length: Math.min(end, QUOTE_INDEX_READ_BATCH_SIZE) }, (_, index) => end - index);
@@ -182,12 +200,15 @@ const readSellerQuotedOrderIds = async (
             }
         }));
         if (!isCurrent()) return;
+        if (quotes.every(quote => quote === null)) return false;
+        if (quotes.some(quote => quote === null)) complete = false;
         const orderIds = selectSellerQuotedOrderIds(
             quotes.filter((quote): quote is Record<string, unknown> => quote !== null),
             sellerAddress,
         );
         if (orderIds.length > 0) await onBatch(orderIds);
     }
+    return complete;
 };
 
 const formatTokenAmount = (value: bigint, decimals: number | bigint) => {
@@ -308,6 +329,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
 
 const getReadableContractError = (err: any) => {
     const text = errorText(err);
+    if (/InitialWindowExpired|0x27247a5e/i.test(text)) return '卖方确认期限已到，等待链上取消与退款；请刷新订单，不再提交成交或拒绝交易。';
     if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额未同时满足订单单次最低值及恢复初始风险保证金率，请重新计算本次补足金额。';
     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
@@ -456,8 +478,39 @@ export function useUSDT() {
 // Options Core Operations Hook
 export function useOptions() {
     const { account, chainId, provider, optionsCore, optionsSettlement, usdt, isConnected } = useWalletContext();
+    const readCore = targetReadOptionsCore ?? optionsCore;
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const checkPublicationFunding = useCallback(async (params: PublicationFundingParams) => {
+        assertPublicationParams(params);
+        if (!account || !chainId) throw new Error('钱包未连接，请先连接钱包。');
+        if (chainId !== TARGET_CHAIN_ID) throw new Error(`请切换至目标链 ID ${TARGET_CHAIN_ID} 后检查发布资金。`);
+        return withPublicationFundingTimeout(async () => {
+            const [height, actualChain] = await Promise.all([targetReadProvider.getBlockNumber(), targetReadProvider.send('eth_chainId', [])]);
+            if (Number(actualChain) !== TARGET_CHAIN_ID || !targetReadOptionsCore) throw new Error('发布资金读取链 ID 不匹配，请重试。');
+            const core = new Contract(targetOptionsCoreAddress, ['function buyerRFQModule() view returns(address)', 'function sellerOrderModule() view returns(address)'], targetReadProvider);
+            const moduleAddress = params.kind === 'buyer' ? await core.buyerRFQModule({ blockTag: height }) : await core.sellerOrderModule({ blockTag: height });
+            const module = new Contract(moduleAddress, ['function config() view returns(address)', 'function usdt() view returns(address)'], targetReadProvider);
+            const [configAddress, tokenAddress] = await Promise.all([module.config({ blockTag: height }), module.usdt({ blockTag: height })]);
+            if (String(tokenAddress).toLowerCase() !== getContractAddresses(TARGET_CHAIN_ID).USDT.toLowerCase()) throw new Error('发布模块的 USDT 配置不一致，请刷新后重试。');
+            const config = new Contract(configAddress, ['function creationFee() view returns(uint256)', 'function tradingFeeRate() view returns(uint256)'], targetReadProvider);
+            const token = new Contract(tokenAddress, ERC20ABI, targetReadProvider);
+            const quote = await readPublicationFunding(token, config, account, params, height, false);
+            const addresses = getContractAddresses(TARGET_CHAIN_ID), symbol = getTargetChainConfig().nativeCurrency.symbol;
+            const requirements = [{ spender: addresses.VaultManager, amount: quote.publicationRequired }];
+            if (params.kind === 'seller') requirements.push({ spender: params.feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol, amount: quote.additionalReserve });
+            try {
+                const nativeGas = await readPublicationGas({ provider: targetReadProvider, token, owner: account, symbol,
+                    creationGasLimit: params.kind === 'buyer' ? BUYER_RFQ_CREATE_GAS_LIMIT : SELLER_ORDER_CREATE_GAS_FLOOR,
+                    tokenBalance: quote.balance, requirements, blockTag: height, minimumBudget: params.kind === 'seller' });
+                return assertPublicationBalances(quote, nativeGas);
+            } catch (error) {
+                if ((error as {code?:string})?.code === 'PUBLICATION_BALANCE_SHORTFALL') throw error;
+                const knownShortfall = publicationTokenShortfallMessage(quote);
+                throw new Error([knownShortfall, `${symbol} 余额或 Gas 预算读取失败，所需金额及差额待核验，请重试；尚未授权或提交交易。`].filter(Boolean).join('\n'));
+            }
+        });
+    }, [account, chainId]);
 
     const getOptionsCoreAddress = useCallback(() => {
         if (!chainId) return '';
@@ -553,28 +606,18 @@ export function useOptions() {
         setError(null);
         try {
             assertPublicationParams(params);
+            assertPublicationReferencePrice(params.refPrice);
             await requireTradingChannel(account, chainId, provider, 'createBuyerRFQ');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
             await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
-            // 动态获取 USDT 精度（可能是 6 或 18）
-            const decimals = await activeUsdt.decimals();
-            const creationFee = parseUnits('1', decimals);
-            const { totalAuthorization: totalRequired } = calculateBuyerRfqFunding({
-                notional: params.notionalUSDT,
-                maxPremiumRateBp: params.maxPremiumRate,
-                buyerMarginRateBp: params.buyerMarginRate ?? 0,
-                creationFee,
-            });
+            const funding = await checkPublicationFunding({ ...params, kind: 'buyer' });
+            const totalRequired = funding.publicationRequired;
             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
-            const balance = await activeUsdt.balanceOf(account);
-            if (balance < totalRequired) {
-                const needed = formatTokenAmount(totalRequired, decimals);
-                const has = formatTokenAmount(balance, decimals);
-                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
-            }
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
-            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired,
+                amount => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, vaultAddr, amount));
 
             const rfqParams = {
                 underlyingName: params.underlyingName,
@@ -613,11 +656,15 @@ export function useOptions() {
                 feedRule: params.feedRule,
             };
 
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
             await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
+            const nativeOverrides = await assertPublicationNativeTransaction(targetReadProvider, account as string, getTargetChainConfig().nativeCurrency.symbol, BUYER_RFQ_CREATE_GAS_LIMIT);
             const tx = await activeOptionsCore.createBuyerRFQWithAssetCategory(rfqParams, params.assetCategory, {
                 gasLimit: BUYER_RFQ_CREATE_GAS_LIMIT,
+                gasPrice: nativeOverrides.gasPrice,
             });
 
             return await tx.wait();
@@ -628,7 +675,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [account, getRuntimeContracts, getVaultManagerAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress, checkPublicationFunding]);
 
     const cancelBuyerRFQ = useCallback(async (orderId: number) => {
         if (!optionsCore) {
@@ -707,36 +754,34 @@ export function useOptions() {
         try {
             onProgress?.('正在检查钱包网络和资金');
             assertPublicationParams(params);
+            assertPublicationReferencePrice(params.refPrice);
             await requireTradingChannel(account, chainId, provider, 'createSellerOrder');
             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
-            // 动态获取 USDT 精度（可能是 6 或 18）
-            const decimals = await activeUsdt.decimals();
-            const creationFee = parseUnits('1', decimals);
-            const totalRequired = creationFee + params.marginAmount;
+            const funding = await checkPublicationFunding({ ...params, kind: 'seller' });
+            const totalRequired = funding.publicationRequired;
             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
             const vaultAddr = getVaultManagerAddress();
 
-            // 检查用户 USDT 余额
-            const balance = await activeUsdt.balanceOf(account);
-            if (balance < totalRequired + parseUnits('1.5', decimals)) {
-                const needed = formatTokenAmount(totalRequired + parseUnits('1.5', decimals), decimals);
-                const has = formatTokenAmount(balance, decimals);
-                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
-            }
 
             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
-            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired,
+                amount => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, vaultAddr, amount));
 
             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
-            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
+            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule,
+                (spender, amount) => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, spender, amount));
 
             // Estimate with a bounded ceiling, add headroom, then use exactly
             // the same selected budget for static preflight and the real send.
             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+            assertPublicationReferencePrice(params.refPrice);
             assertPublicationParams(params);
-            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
+            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress,
+                gasLimit => assertPublicationNativeTransaction(targetReadProvider, account as string, getTargetChainConfig().nativeCurrency.symbol, gasLimit));
         } catch (err) {
             const message = getReadableContractError(err);
             setError(message);
@@ -744,16 +789,17 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [account, getRuntimeContracts, getVaultManagerAddress]);
+    }, [account, getRuntimeContracts, getVaultManagerAddress, checkPublicationFunding]);
 
-    const getOrder = useCallback(async (orderId: number, blockTag?: number) => {
-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+    const getOrder = useCallback(async (orderId: number, blockTag?: number, listRead = false, windows: 'strict' | 'display' | 'base' = 'strict') => {
+        const readOptionsCore = listRead ? orderListCore : readCore;
         if (!readOptionsCore) throw new Error('Contract not initialized');
-        return readOrderWithAssetCategory(readOptionsCore, orderId, blockTag);
-    }, [optionsCore]);
+        return readOrderWithAssetCategory(readOptionsCore, orderId, blockTag, windows);
+    }, [readCore]);
 
-    const getBuyerOrders = useCallback(async () => {
-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+    const getBuyerOrders = useCallback(async (listRead = false): Promise<number[]> => {
+        const readOptionsCore = listRead ? orderListCore : readCore;
+        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
         if (!readOptionsCore || !account) return [];
         try {
             const orderIds = await readOptionsCore.getBuyerOrders(account);
@@ -762,10 +808,11 @@ export function useOptions() {
             console.error('Fetch buyer orders error:', err);
             throw err;
         }
-    }, [optionsCore, account]);
+    }, [readCore, account]);
 
-    const getSellerOrders = useCallback(async () => {
-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+    const getSellerOrders = useCallback(async (listRead = false): Promise<number[]> => {
+        const readOptionsCore = listRead ? orderListCore : readCore;
+        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
         if (!readOptionsCore || !account) return [];
         try {
             const orderIds = await readOptionsCore.getSellerOrders(account);
@@ -774,7 +821,7 @@ export function useOptions() {
             console.error('Fetch seller orders error:', err);
             throw err;
         }
-    }, [optionsCore, account]);
+    }, [readCore, account]);
 
     // Fetch public buyer RFQs. RFQ_CREATED and QUOTING remain public until the
     // quote capacity is full; MATCHED orders are excluded by status.
@@ -1110,8 +1157,9 @@ export function useOptions() {
     }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     // Get all quotes for a specific order
-    const getQuotesForOrder = useCallback(async (orderId: number) => {
-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+    const getQuotesForOrder = useCallback(async (orderId: number, listRead = false) => {
+        const readOptionsCore = listRead ? orderListCore : readCore;
+        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
         if (!readOptionsCore) return [];
         try {
             const quotes = await readQuotesSafely(readOptionsCore, orderId);
@@ -1153,15 +1201,16 @@ export function useOptions() {
             console.error('Fetch quotes error:', err);
             throw err;
         }
-    }, [optionsCore]);
+    }, [readCore]);
 
     const getSellerQuotedOrders = useCallback(async (
         candidateOrderIds: Promise<number[]>,
         onBatch: (orders: Record<string, unknown>[]) => void,
         isCurrent: () => boolean,
     ) => {
-        const readOptionsCore = targetReadOptionsCore ?? optionsCore;
-        if (!readOptionsCore || !account || !isCurrent()) return;
+        const readOptionsCore = orderListCore;
+        if (!readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
+        if (!account || !isCurrent()) return;
         try {
             const sellerAddress = account.toLowerCase();
             const readQuotedOrder = async (orderId: number) => {
@@ -1172,7 +1221,7 @@ export function useOptions() {
 	                    const ownQuoteId = readResultNumber(ownQuote, 'quoteId', 0);
                         const [ownQuoteMeta, rawOrder] = await Promise.all([
                             readQuoteMeta(readOptionsCore, ownQuoteId),
-                            readOrderWithAssetCategory(readOptionsCore, orderId),
+                            readOrderWithAssetCategory(readOptionsCore, orderId, undefined, 'display'),
                         ]);
 	                    const order = normalizeLegacyBuyerRfq(rawOrder);
 
@@ -1180,6 +1229,7 @@ export function useOptions() {
 	                        orderId: readResultNumber(order, 'orderId', 0),
 	                        buyer: readResultAddress(order, 'buyer', 1),
 	                        seller: readResultAddress(ownQuote, 'seller', 2),
+                            onChainSeller: readResultAddress(order, 'seller', 2),
 	                        underlyingName: readResultText(order, 'underlyingName', 3),
 	                        underlyingCode: readResultText(order, 'underlyingCode', 4),
 	                        assetCategory: String(order.assetCategory || ''),
@@ -1240,6 +1290,9 @@ export function useOptions() {
 	                        status: readResultNumber(order, 'status', 49),
 	                        createdAt: readResultNumber(order, 'createdAt', 50) || readResultNumber(ownQuote, 'createdAt', 18),
 	                        matchedAt: readResultNumber(order, 'matchedAt', 51),
+                            initialFeedExpiresAt:order.initialFeedExpiresAt,
+                            sellerConfirmationExpiresAt:order.sellerConfirmationExpiresAt,
+                            initialWindowsRead:order.initialWindowsRead,
 	                        settledAt: readResultNumber(order, 'settledAt', 52),
 	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 53),
 	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 54),
@@ -1264,52 +1317,47 @@ export function useOptions() {
 	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 19),
 	                        sellerQuotePending: true,
 	                    };
-	                } catch {
-	                    // Skip orders that cannot be read.
-                        return null;
+                } catch {
+                    return undefined; // Unverified is distinct from a confirmed absent quote.
                 }
             };
 
             const seen = new Set<number>();
+            const failed = new Set<number>();
             const publishQuotedOrders = async (orderIds: number[]) => {
                 const unread = [...new Set(orderIds)].filter((id) => !seen.has(id));
                 for (let start = 0; start < unread.length && isCurrent(); start += 4) {
                     const batch = unread.slice(start, start + 4);
                     const results = await Promise.all(batch.map(readQuotedOrder));
                     if (!isCurrent()) return;
-                    const orders = results.filter((order) => order !== null);
-                    // A failed read can still be recovered by a later quote/candidate.
-                    orders.forEach((order) => seen.add(order.orderId));
+                    const orders = results.filter((order) => order != null);
+                    results.forEach((order, i) => {
+                        const id = batch[i];
+                        if (order === undefined) failed.add(id);
+                        else { failed.delete(id); seen.add(id); }
+                    });
                     if (orders.length > 0) onBatch(orders);
                 }
             };
 
-            let foundIndexedQuotes = false;
+            let complete = false;
             try {
-                await readSellerQuotedOrderIds(readOptionsCore, sellerAddress, async (ids) => {
-                    foundIndexedQuotes = true;
-                    await publishQuotedOrders(ids);
-                }, isCurrent);
+                complete = (await readSellerQuotedOrderIds(readOptionsCore, sellerAddress, publishQuotedOrders, isCurrent, orderListRunner)) === true;
             } catch (err) {
-                console.warn('Fetch seller quote index error, falling back to order scan:', err);
+                console.warn('Seller quote index read incomplete:', err);
             }
             if (!isCurrent()) return;
-            const candidateIds = await candidateOrderIds;
-            if (!isCurrent()) return;
-            if (candidateIds.length > 0) {
-                await publishQuotedOrders(candidateIds);
-            } else if (!foundIndexedQuotes) {
-                const totalOrders = Number(await readOptionsCore.nextOrderId());
-                await publishQuotedOrders(Array.from(
-                    { length: Math.max(0, totalOrders - 1) },
-                    (_, index) => totalOrders - index - 1,
-                ));
+            if (!complete || failed.size > 0) {
+                const candidateIds = await candidateOrderIds;
+                if (!isCurrent()) return;
+                await publishQuotedOrders([...failed, ...(!complete ? candidateIds : [])]);
             }
+            return complete && failed.size === 0;
         } catch (err) {
             console.error('Fetch seller quoted orders error:', err);
             throw err;
         }
-    }, [account, optionsCore]);
+    }, [account]);
 
     const getUserOrdersByScan = useCallback(async () => {
         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
@@ -1410,13 +1458,17 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
+            const block=await targetReadProvider.getBlock('latest');
+            if(!block||!targetReadOptionsCore)throw Error('确认期限读取失败，请刷新订单后重试。');
+            assertInitialTradeDecision(await readOrderWithAssetCategory(targetReadOptionsCore,orderId,block.number),block.timestamp);
             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            await activeOptionsCore.confirmTradeAfterInitialFeed.staticCall(orderId);
             const tx = await activeOptionsCore.confirmTradeAfterInitialFeed(orderId);
             return await tx.wait();
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Confirm trade failed';
+            const message = getReadableContractError(err);
             setError(message);
-            throw err;
+            throw new Error(message);
         } finally {
             setLoading(false);
         }
@@ -1426,13 +1478,17 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
+            const block=await targetReadProvider.getBlock('latest');
+            if(!block||!targetReadOptionsCore)throw Error('确认期限读取失败，请刷新订单后重试。');
+            assertInitialTradeDecision(await readOrderWithAssetCategory(targetReadOptionsCore,orderId,block.number),block.timestamp);
             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+            await activeOptionsCore.rejectTradeAfterInitialFeed.staticCall(orderId);
             const tx = await activeOptionsCore.rejectTradeAfterInitialFeed(orderId);
             return await tx.wait();
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Reject trade failed';
+            const message = getReadableContractError(err);
             setError(message);
-            throw err;
+            throw new Error(message);
         } finally {
             setLoading(false);
         }
@@ -1691,9 +1747,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const tx = await optionsSettlement.earlyExercise(orderId);
-            const receipt = await tx.wait();
-            return receipt;
+            return await submitBuyerExercise(optionsSettlement, orderId);
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Early exercise failed';
             setError(message);
@@ -1701,7 +1755,7 @@ export function useOptions() {
         } finally {
             setLoading(false);
         }
-    }, [optionsCore]);
+    }, [optionsCore, optionsSettlement]);
 
     /**
      * 结算订单
@@ -1929,6 +1983,7 @@ export function useOptions() {
         isConnected,
         createBuyerRFQ,
         createSellerOrder,
+        checkPublicationFunding,
         cancelBuyerRFQ,
         cancelSellerOrder,
         submitQuote,

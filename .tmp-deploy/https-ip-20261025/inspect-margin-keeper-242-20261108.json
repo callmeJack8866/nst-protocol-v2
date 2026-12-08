@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.031,
+  "script": "inspect-margin-keeper-242-20261108.sh",
+  "scriptSha256": "8248ec38eba2768bd51a6ac9807e916f21f8ad81c990cf31ee6cbfdc0e8999f6",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-margin-keeper-242-20261108.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "{\"files\": [\"margin-service.cjs\", \".env\"]}\n{\"oldReaderOccurrences\": 0, \"readsEnv\": true, \"dotenv\": true}\n{\"file\": \"/home/ubuntu/nst-margin-keeper/.env\", \"reader\": \"0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36\"}\n",
+  "stderr": ""
+}

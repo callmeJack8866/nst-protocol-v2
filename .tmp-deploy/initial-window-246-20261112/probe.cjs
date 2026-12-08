@@ -1,0 +1,21 @@
+const fs=require('node:fs'),path=require('node:path'),{JsonRpcProvider,FetchRequest,Contract,Interface}=require('ethers');
+const root=path.resolve(__dirname,'../..'),audit=JSON.parse(fs.readFileSync(path.join(root,'.tmp-deploy/https-ip-20261025/audit-initial-window-246-20261112.json'))),data=JSON.parse(audit.stdout.split('\n')[0]),events=data.events.filter(e=>e.canonical),ready=events.find(e=>e.data.status===2&&BigInt(e.data.strike)>0n),cancel=data.snapshots[0].data,addresses=require(path.join(root,'deployed-addresses.bscTestnet.uups.json'));
+const coreAbi=require(path.join(root,'artifacts/contracts/core/OptionsCore.sol/OptionsCore.json')).abi,quoteAbi=require(path.join(root,'artifacts/contracts/modules/QuoteModule.sol/QuoteModule.json')).abi,request=new FetchRequest('https://bsc-testnet-rpc.publicnode.com');request.timeout=12000;
+const provider=new JsonRpcProvider(request,97,{staticNetwork:true,batchMaxCount:1}),core=new Contract(addresses.OptionsCore,coreAbi,provider),out={orderId:246,chainId:97,rpcReads:0,broadcasts:0,transactionsSent:0};
+const clean=o=>JSON.parse(JSON.stringify(o,(_k,v)=>typeof v==='bigint'?v.toString():v)),call=async(fn)=>{out.rpcReads++;return fn();},save=()=>fs.writeFileSync(path.join(__dirname,'chain-evidence.json'),JSON.stringify(out,null,2)),bj=t=>new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+(async()=>{
+ if(Number(await call(()=>provider.send('eth_chainId',[])))!==97)throw Error('CHAIN_MISMATCH');
+ const [order,windows,feedBlock,module,receipt]=await Promise.all([call(()=>core.getOrder(246,{blockTag:ready.blockNumber})),call(()=>core.getInitialWindowDeadlines(246,{blockTag:ready.blockNumber})),call(()=>provider.getBlock(ready.blockNumber)),call(()=>core.quoteModule({blockTag:ready.blockNumber})),call(()=>provider.getTransactionReceipt(cancel.cancellationTransaction))]);
+ if(Number(order.status)!==2||String(order.seller).toLowerCase()!==cancel.seller||receipt.status!==1)throw Error('SNAPSHOT_RECEIPT_MISMATCH');
+ const cancelledBlock=await call(()=>provider.getBlock(receipt.blockNumber)),previous=await call(()=>core.getOrder(246,{blockTag:receipt.blockNumber-1}));
+ out.returnedPrice=order.strikePrice.toString();out.seller=order.seller;out.windows=clean(windows);out.feed={blockNumber:feedBlock.number,timestamp:feedBlock.timestamp,beijing:bj(feedBlock.timestamp)};out.deadline={timestamp:Number(windows[1]),beijing:bj(Number(windows[1]))};out.confirmationDurationSeconds=out.deadline.timestamp-feedBlock.timestamp;
+ const iface=new Interface(quoteAbi),matches=receipt.logs.filter(l=>l.address.toLowerCase()===module.toLowerCase()).flatMap(l=>{try{const e=iface.parseLog(l);return e?.name==='InitialWindowTimeout'&&Number(e.args.orderId)===246?[{name:e.name,args:clean(e.args.toObject())}]:[];}catch{return[];}});
+ if(matches.length!==1||matches[0].args.confirmationTimeout!==true)throw Error('TIMEOUT_EVENT_MISMATCH');
+ out.cancellation={hash:receipt.hash,status:receipt.status,blockNumber:receipt.blockNumber,timestamp:cancelledBlock.timestamp,beijing:bj(cancelledBlock.timestamp),secondsAfterDeadline:cancelledBlock.timestamp-out.deadline.timestamp,moduleEvent:matches[0]};out.beforeCancellationStatus=Number(previous.status);save();
+ for(const [label,blockTag]of[['beforeDeadline',ready.blockNumber],['expiredBeforeCancel',receipt.blockNumber-1]]){
+  try{await call(()=>core.confirmTradeAfterInitialFeed.staticCall(246,{from:order.seller,blockTag}));out[label]={call:'confirmTradeAfterInitialFeed',result:'success',blockTag};}
+  catch(e){const raw=e.data||e.info?.error?.data;let name;try{name=iface.parseError(typeof raw==='string'?raw:raw?.data)?.name;}catch{}out[label]={call:'confirmTradeAfterInitialFeed',result:'revert',code:e.code,errorName:name,data:typeof raw==='string'?raw:undefined,blockTag};}save();
+ }
+ if(out.confirmationDurationSeconds!==600||out.beforeDeadline.result!=='success'||out.expiredBeforeCancel.errorName!=='InitialWindowExpired')throw Error('WINDOW_RULE_VERIFICATION_FAILED');
+ out.verified=true;save();console.log(JSON.stringify(out,null,2));
+})().catch(e=>{out.failure={code:e.code,message:e.shortMessage||e.message};save();console.error(out.failure);process.exitCode=1;}).finally(()=>provider.destroy());

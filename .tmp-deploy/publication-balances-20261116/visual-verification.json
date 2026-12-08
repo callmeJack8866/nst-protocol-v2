@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "actualBuyerAndSellerPages": true,
+  "checks": [
+    "buyer: USDT blocked before confirmation, exact deficit or explicitly unknown",
+    "buyer: tBNB blocked before confirmation, exact deficit or explicitly unknown",
+    "buyer: both blocked before confirmation, exact deficit or explicitly unknown",
+    "buyer: read-failure blocked before confirmation, exact deficit or explicitly unknown",
+    "buyer: budget shown; approvals counted; equality accepted; live doubled fee blocks next check; reference 7.28 CNY preserved",
+    "seller: USDT blocked before confirmation, exact deficit or explicitly unknown",
+    "seller: tBNB blocked before confirmation, exact deficit or explicitly unknown",
+    "seller: both blocked before confirmation, exact deficit or explicitly unknown",
+    "seller: read-failure blocked before confirmation, exact deficit or explicitly unknown",
+    "seller: budget shown; approvals counted; equality accepted; live doubled fee blocks next check; reference 7.28 CNY preserved"
+  ],
+  "walletSignatures": 0,
+  "chainTransactions": 0,
+  "pageErrors": []
+}

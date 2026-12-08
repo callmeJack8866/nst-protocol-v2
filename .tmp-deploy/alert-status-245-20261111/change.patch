@@ -1,0 +1,244 @@
+diff --git a/frontend/src/components/TradeAlerts.tsx b/frontend/src/components/TradeAlerts.tsx
+index 54fe8349..d1195760 100644
+--- a/frontend/src/components/TradeAlerts.tsx
++++ b/frontend/src/components/TradeAlerts.tsx
+@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
+ import { useWalletContext } from '../context/WalletContext';
+ import { ALERT_CHANGED, ALERT_REQUIRED, alertsEnabled, alertsRequest, clearAlertProof, loginAlerts, readAlertStatus, saveAlertStatus, type AlertPolicy, type AlertStatus } from '../services/tradeAlerts';
+ import { ActionButton } from './UI';
+-const errorText=(error:any)=>({AUTH_REQUIRED:'请先用当前钱包验证提醒身份。',CODE_INVALID:'验证码不正确。',CODE_EXPIRED:'验证码已过期，请重新获取。',CODE_ATTEMPTS_EXCEEDED:'验证码尝试次数已用完，请重新获取。',RATE_LIMITED:'操作过于频繁，请稍后再试。',EMAIL_NOT_CONFIGURED:'邮件服务尚未配置。',TG_NOT_CONFIGURED:'TG 官方机器人尚未配置。',TG_LINK_EXPIRED:'TG 绑定链接已过期，请重新发起。',NO_ACTIVE_CHANNEL:'请先完成渠道验证。'} as Record<string,string>)[error?.message]||'提醒服务暂未完成，请检查渠道或稍后重试；已有订单操作始终可用。';
++const errorText=(error:any)=>({AUTH_REQUIRED:'请先用当前钱包验证提醒身份。',CODE_INVALID:'验证码不正确。',CODE_EXPIRED:'验证码已过期，请重新获取。',CODE_ATTEMPTS_EXCEEDED:'验证码尝试次数已用完，请重新获取。',RATE_LIMITED:'操作过于频繁，请稍后再试。',EMAIL_NOT_CONFIGURED:'邮件服务尚未配置。',TG_NOT_CONFIGURED:'TG 官方机器人尚未配置。',TG_LINK_EXPIRED:'TG 绑定链接已过期，请重新发起。',NO_ACTIVE_CHANNEL:'请先完成渠道验证。'} as Record<string,string>)[error?.message]||'本次提醒请求未完成，请稍后重试；这不表示已有通知未发送，已有订单操作始终可用。';
+ type TgBindingLink={id:string;url:string;expiresAt?:string};
+ export function useTelegramBindingWatch(wallet:string|null,link:TgBindingLink|null,onReceived:(pending:{received:boolean;masked:string|null})=>void){
+   const key=wallet&&link?`${wallet.toLowerCase()}:${link.id}`:'';
+@@ -147,20 +147,43 @@ export function AlertReadinessBadge(){
+ }
+ export function OrderAlertsPanel({orderId,chainId}:{orderId:number;chainId:number}){
+   const{account,provider}=useWalletContext();
+-  const[data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
++  const[data,setData]=useState<{key:string;response:any}|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
++  const request=useRef(0),inFlight=useRef('');
+   const current=useRef('');current.current=`${account?.toLowerCase()}:${chainId}:${orderId}`;
+-  useEffect(()=>{setData(null);setError('');setBusy(false);},[account,chainId,orderId]);
++  useEffect(()=>{setData(null);setError('');setBusy(false);inFlight.current='';return()=>{request.current++;};},[account,chainId,orderId]);
+   const load=async()=>{
+-    if(!account||!provider||busy)return;const wallet=account,key=current.current;setBusy(true);
+-    try{await loginAlerts(wallet,provider);const response=await alertsRequest(`/orders/${chainId}/${orderId}`,wallet);if(current.current===key){setData(response);setError('');}}
+-    catch(e){if(current.current===key)setError(errorText(e));}
+-    finally{if(current.current===key)setBusy(false);}
++    if(!account||!provider||inFlight.current===current.current)return;const wallet=account,key=current.current,id=++request.current;inFlight.current=key;setBusy(true);setError('');
++    try{await loginAlerts(wallet,provider);if(current.current!==key||request.current!==id)return;const response=await alertsRequest(`/orders/${chainId}/${orderId}`,wallet);if(current.current===key&&request.current===id){setData({key,response});setError('');}}
++    catch(e){if(current.current===key&&request.current===id)setError(orderAlertErrorText(e));}
++    finally{if(current.current===key&&request.current===id){setBusy(false);inFlight.current='';}}
+   };
++  const response=data?.key===current.current?data.response:null;
+   return <section className="space-y-2 rounded-lg border border-border p-3">
+     <h3 className="text-sm font-semibold">订单交易提醒</h3>
+-    <ActionButton size="sm" variant="ghost" disabled={busy||!alertsEnabled} onClick={()=>{void load();}}>{busy?'正在核验提醒记录...':'查看提醒状态（仅相关交易方）'}</ActionButton>
+-    {error&&<p className="text-xs text-amber-300">{error}</p>}
+-    {data?.records?.map((r:any,i:number)=><div key={i} className="text-xs"><strong>{r.title} · {r.state==='active'?'当前提醒':r.state==='expired'?'已到期':r.state==='orphaned'?'链上回滚待核验':'已处理'}</strong><p>{r.state==='active'?`下一步：${r.responsible} · ${r.action}`:'历史提醒，不再按此待办催办。'}</p><p>截止：{r.deadline?new Date(r.deadline).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' 北京时间':'链上未设置'}</p><p>{r.recipient==='self'?r.deliveries.map((d:any)=>`${d.kind}：${({sent:'发送已确认',failed:'发送失败',unknown:'结果未确认',queued:'排队中',processing:'处理中',cancelled:'待办已停止'} as any)[d.state]||d.state}`).join('；')||'暂无发送记录':`对方提醒：${r.summary}`}</p></div>)}
++    <p className="text-xs text-muted-foreground">查看各渠道实际发送结果；“待办已结束”与“发送已确认”是两个独立状态。</p>
++    <ActionButton size="sm" variant="ghost" disabled={busy||!alertsEnabled||!account||!provider} onClick={()=>{void load();}}>{busy?'正在读取提醒记录...':error?'重新读取提醒记录':'查看提醒状态（仅相关交易方）'}</ActionButton>
++    {error&&<p role="alert" className="text-xs text-amber-300">{error}</p>}
++    {response&&<OrderAlertRecords records={response.records||[]} recordedAt={response.recordedAt} stale={!!error}/>}
+     <p className="text-xs text-muted-foreground">发送记录不表示已读，不决定扣罚。已有订单操作不受提醒状态限制。</p>
+   </section>;
+ }
++export function orderAlertErrorText(error:any){
++  if(error?.code==='ACTION_REJECTED'||error?.code===4001)return '已取消提醒身份验证；尚未读取发送记录，不表示通知未发送。可重新读取。';
++  return ({AUTH_REQUIRED:'提醒身份已过期，请重新用当前钱包验证后读取。已有通知的发送结果不受影响。',ORDER_PARTICIPANT_REQUIRED:'仅相关交易方可查看该订单的提醒记录。',RATE_LIMITED:'提醒记录读取较频繁，请稍后重试；这不表示通知未发送。'} as Record<string,string>)[error?.message]||'提醒记录暂时读取失败，发送结果待核验；这不表示通知未发送。请重新读取，已有订单操作不受影响。';
++}
++export function OrderAlertRecords({records,recordedAt,stale=false}:{records:any[];recordedAt?:string|null;stale?:boolean}){
++  return <div className="space-y-3">
++    <p role="status" className="text-xs text-muted-foreground">{stale?'以下为上次成功读取的提醒记录，本次刷新失败':'提醒记录读取成功'}{recordedAt?` · 链上同步记录时间：${new Date(recordedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间`:''}。发送已确认仅代表渠道服务接受，不代表已读。</p>
++    {!records.length&&<p className="text-xs">暂无已生成的提醒记录，不代表订单操作失败。</p>}
++    {records.map((r:any,i:number)=>{
++      const result=r.kind==='result'&&r.title==='订单已取消',actionable=r.actionable??['initial_confirm','margin','exercise'].includes(r.kind);
++      const label=!actionable?'通知记录（无需操作）':r.state==='active'?'待处理':r.state==='expired'?'待办已到期':r.state==='orphaned'?'链上回滚待核验':'待办已结束';
++      return <div key={i} className="space-y-1 rounded-lg border border-border p-2 text-xs">
++        <strong>{r.title} · {label}</strong>
++        <p>{result?'无需操作，可查看退款记录':r.state==='active'?`下一步：${r.responsible} · ${r.action}`:'历史提醒，不再按此待办催办。'}</p>
++        {!result&&r.deadline&&<p>{r.state==='active'?'截止时间':'原截止时间'}：{new Date(r.deadline).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间</p>}
++        {r.recipient==='self'?(r.deliveries?.length?r.deliveries.map((d:any,n:number)=><p key={n}>{d.kind==='email'?'邮箱':d.kind==='telegram'?'TG':'渠道'} · {d.phase==='reminder'?'临期催办':'首次提醒'}：{({sent:'发送已确认',failed:'发送失败',unknown:'结果未确认',queued:'排队中',processing:'处理中',cancelled:'待办已停止'} as any)[d.state]||'待核验'}{d.state==='sent'&&d.confirmedAt?` · ${new Date(d.confirmedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} 北京时间`:''}</p>):<p>暂无发送记录</p>):<p>对方提醒：{r.summary}</p>}
++      </div>;
++    })}
++  </div>;
++}
+diff --git a/services/trade-alerts/src/api.ts b/services/trade-alerts/src/api.ts
+index 30240afb..a7ac0a71 100644
+--- a/services/trade-alerts/src/api.ts
++++ b/services/trade-alerts/src/api.ts
+@@ -8,6 +8,7 @@ import { ChainReader } from './chain';
+ import { Jobs } from './jobs';
+ import { hash, publicJwk } from './crypto';
+ import type { ReadSnapshot } from './jobs';
++import { currentNotificationPayload, type Snapshot } from './domain';
+ export function createApp(client:PrismaClient,config:Config,transport:Transports,read:ReadSnapshot){
+   const app=express(),bindings=new Bindings(client,config,transport),jobs=new Jobs(client,config,transport,read);
+   app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(express.json({limit:'8kb'}));
+@@ -33,13 +34,24 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports
+   app.post('/v1/channels/telegram/confirm',protectedRoute(async(wallet,req,res)=>res.json(await bindings.telegramConfirm(wallet,String(req.body.id||'')))));
+   app.delete('/v1/channels/:kind',protectedRoute(async(wallet,req,res)=>res.json(await bindings.unlink(wallet,String(req.params.kind)))));
+   app.post('/v1/channels/:kind/test',protectedRoute(async(wallet,req,res)=>{await limit(client,`test:${wallet}`,3,300);res.status(202).json(await jobs.test(wallet,String(req.params.kind)));}));
+-  app.get('/v1/deliveries',protectedRoute(async(wallet,_req,res)=>{const tasks=await client.task.findMany({where:{wallet},orderBy:{createdAt:'desc'},take:30});const rows=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}},orderBy:{createdAt:'desc'},take:60});res.json({records:rows.map(r=>({id:r.id,taskId:r.taskId,state:r.state,phase:r.phase,errorCode:r.errorCode,createdAt:r.createdAt,attempts:r.attempts}))});}));
++  app.get('/v1/deliveries',protectedRoute(async(wallet,_req,res)=>{const tasks=await client.task.findMany({where:{wallet},orderBy:{createdAt:'desc'},take:30});const rows=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}},orderBy:{createdAt:'desc'},take:60});res.json({records:rows.map(r=>({id:r.id,taskId:r.taskId,state:r.state,phase:r.phase,errorCode:r.state==='sent'?null:r.errorCode,createdAt:r.createdAt,attempts:r.attempts}))});}));
+   app.get('/v1/orders/:chainId/:orderId',protectedRoute(async(wallet,req,res)=>{
+     const chainId=Number(req.params.chainId),orderId=Number(req.params.orderId);if(chainId!==97||chainId!==config.chain.id||!Number.isSafeInteger(orderId)||orderId<=0)throw Object.assign(Error('INVALID_ORDER'),{status:400});
+-    const snapshot=await read(orderId),principal=snapshot.buyer===wallet||snapshot.seller===wallet;
++    // Delivery receipts are persisted facts, not a live-risk query. A temporary
++    // RPC outage must not hide already acknowledged sends. Scope the cached
++    // identity to the configured chain AND core; never trust client participants.
++    const stored=await client.orderSnapshot.findUnique({where:{id:`${chainId}:${config.chain.core.toLowerCase()}:${orderId}`}});
++    let snapshot:Snapshot;
++    if(stored){
++      snapshot=JSON.parse(stored.data);
++      if(snapshot.id!==stored.id||snapshot.chainId!==chainId||snapshot.contract.toLowerCase()!==config.chain.core.toLowerCase()||snapshot.orderId!==orderId||snapshot.buyer!==stored.buyer||snapshot.seller!==stored.seller)throw Object.assign(Error('ALERT_RECORDS_UNAVAILABLE'),{status:503});
++    }else{
++      try{snapshot=await read(orderId);}catch{throw Object.assign(Error('ALERT_RECORDS_UNAVAILABLE'),{status:503});}
++    }
++    const principal=snapshot.buyer===wallet||snapshot.seller===wallet;
+     if(!principal&&!(snapshot as any).quoteSellers?.includes(wallet))throw Object.assign(Error('ORDER_PARTICIPANT_REQUIRED'),{status:403});
+     const tasks=await client.task.findMany({where:{snapshotId:snapshot.id,...(!principal?{wallet}:{})},orderBy:{createdAt:'desc'},take:30}),outbox=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}}}),channels=await client.channel.findMany({where:{wallet},select:{id:true,kind:true}});
+-    res.json({orderId,chainId,status:snapshot.status,records:tasks.map(t=>{const p=JSON.parse(t.payload),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;return{kind:t.kind,recipient:self?'self':'counterparty',state:t.state,title:p.title,action:p.action,responsible:p.responsible,deadline:t.deadline,deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.errorCode})):undefined,summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};})});
++    res.json({orderId,chainId,status:snapshot.status,source:stored?'confirmed-records':'chain',recordedAt:stored?.updatedAt||null,blockNumber:snapshot.blockNumber,records:tasks.map(t=>{const p=currentNotificationPayload(t.kind,JSON.parse(t.payload),snapshot,t.wallet),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;return{kind:t.kind,recipient:self?'self':'counterparty',state:t.state,actionable:t.actionable,title:p.title,action:p.action,responsible:p.responsible,deadline:t.kind==='result'&&p.status===10?null:t.deadline,deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.state==='sent'?null:o.errorCode,confirmedAt:o.state==='sent'?o.dispatchedAt:null})):undefined,summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};})});
+   }));
+   app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});
+   return app;
+diff --git a/services/trade-alerts/src/domain.ts b/services/trade-alerts/src/domain.ts
+index 8298598c..e67b5903 100644
+--- a/services/trade-alerts/src/domain.ts
++++ b/services/trade-alerts/src/domain.ts
+@@ -1,6 +1,6 @@
+ import { formatUnits } from 'ethers';
+ export type Snapshot = { id: string; chainId: number; contract: string; orderId: number; buyer: string; seller: string; status: number; name: string; code: string; quoteCurrency: string; price: string; strike: string; feedCycle: string; feedVerified?: boolean; exerciseRequested?: boolean; finalDeadline?: number; initialCycle: string; initialDeadline: number; startedAt: number; marginDeadline: number; marginSide: number; marginWindowSeconds?: number; requiredMargin?: string; minimumMargin?: string; marginRate?: string; decimals: number; outcomes: string; blockNumber: number; observedAt?:number; cancellationReason?: 'initial_confirmation_timeout'|'initial_feed_timeout'; cancellationTransaction?:string };
+-export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string };
++export type Payload = { orderId: number; asset: string; title: string; action: string; responsible: string; deadline: number | null; price?: string; funds?: string; link: string; status: number; expectedDeadline?: number; feedCycle?: string; subject?:string; reason?:string };
+ export type QuoteCancellation = {quoteId:number;wallet:string};
+ export type Intent = { kind: string; wallet: string; cycle: string; actionable: boolean; startedAt: number; deadline: number | null; payload: Payload };
+ const amount=(raw:string|undefined,decimals:number)=>raw===undefined?'待核验':`${formatUnits(raw,decimals)} USDT`;
+@@ -25,12 +25,18 @@ export function marginAction(s:Snapshot,recipientIsSeller:boolean){
+ // Recheck before dispatch: a delayed price notification must neither omit an
+ // active margin call nor keep an old top-up demand after that call is resolved.
+ export function currentNotificationPayload(kind:string,payload:Payload,s:Snapshot,wallet:string):Payload{
++  if(kind==='result'&&payload.status===10&&s.status===10)return cancelledNotificationPayload(payload,s);
+   if(kind!=='feed'&&kind!=='margin')return payload;
+   const isSeller=wallet.toLowerCase()===s.seller.toLowerCase();
+   if(sellerMarginActive(s))return{...payload,action:marginAction(s,isSeller),responsible:'卖方',deadline:s.marginDeadline};
+   if(kind==='feed')return{...payload,action:isSeller?'查看最新价格及订单风险状态':'查看最新价格和是否需要处理',responsible:'买卖双方',deadline:null};
+   return payload;
+ }
++export function cancelledNotificationPayload(payload:Payload,s?:Snapshot):Payload{
++  const reason=s?.cancellationReason;
++  return {...payload,action:'无需操作，可查看退款记录',responsible:'无需操作',deadline:null,
++    ...(reason?{reason:`#${payload.orderId} 因${reason==='initial_confirmation_timeout'?'卖方未在期限内确认初始价格':'初始喂价未在期限内回传'}，订单已取消。`}:{})};
++}
+ export function reminderTime(start: number, deadline: number) { return deadline - Math.min(600, Math.floor((deadline-start)/2)); }
+ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: string, eventCycle: string, initial = false): Intent[] {
+   const rows: Intent[]=[];
+@@ -55,8 +61,9 @@ export function deriveIntents(previous: Snapshot | null, s: Snapshot, web: strin
+   if(!initial&&previous?.status!==s.status&&[4,8,9,10].includes(s.status)){
+     const title=({4:'合约已生效',8:'订单已结算',9:'订单已强平',10:'订单已取消'} as Record<number,string>)[s.status];
+     const timeout=s.status===10&&s.cancellationReason;
+-    const action=timeout?`#${s.orderId} 因${timeout==='initial_confirmation_timeout'?'卖方未在期限内确认初始价格':'初始喂价未在期限内回传'}，订单已取消。请打开订单查看退款记录。`:'查看实际处理结果及资金记录';
+-    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,action,'买卖双方',null,{funds:s.outcomes||'实际资金情况待核验',...(timeout?{subject:`【NST 通知】#${s.orderId} ${s.name}（${s.code}）：订单已取消`}:{})});
++    const cancellation=s.status===10?cancelledNotificationPayload({orderId:s.orderId} as Payload,s):null;
++    const action=cancellation?.action||'查看实际处理结果及资金记录';
++    for(const wallet of[s.buyer,s.seller])add('result',wallet,eventCycle,false,title,action,cancellation?'无需操作':'买卖双方',null,{funds:s.outcomes||'实际资金情况待核验',...(cancellation?.reason?{reason:cancellation.reason}:{}),...(timeout?{subject:`【NST 通知】#${s.orderId} ${s.name}（${s.code}）：订单已取消`}:{})});
+   }
+   return rows;
+ }
+@@ -69,4 +76,8 @@ export function taskStillValid(kind:string,payload:Payload,s:Snapshot,cycle:stri
+   if(kind==='feed')return s.feedCycle===payload.feedCycle&&![8,9,10].includes(s.status);
+   return s.status===payload.status;
+ }
+-export function renderMessage(payload:Payload,phase:string){return `${payload.subject||`订单 #${payload.orderId} · ${payload.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${payload.title}${payload.price?`\n标的价格：${payload.price}`:''}\n需要谁处理：${payload.responsible}\n${payload.action}\n截止时间：${payload.deadline?new Date(payload.deadline*1000).toISOString()+'（UTC）':payload.status===10?'已取消，无待处理期限':'链上未设置该步骤截止时间'}${payload.funds?`\n资金情况：${payload.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;}
++export function renderMessage(payload:Payload,phase:string){
++  const p=payload.status===10?cancelledNotificationPayload(payload):payload;
++  const deadline=p.status===10?'':`\n截止时间：${p.deadline?new Date(p.deadline*1000).toISOString()+'（UTC）':'链上未设置该步骤截止时间'}`;
++  return `${p.subject||`订单 #${p.orderId} · ${p.asset}`}\n${phase==='urgent'?'紧急提醒（首次与临期合并）：':phase==='reminder'?'临近截止提醒：':''}${p.title}${p.price?`\n标的价格：${p.price}`:''}${p.reason?`\n取消原因：${p.reason}`:''}\n需要谁处理：${p.responsible}\n${p.action}${deadline}${p.funds?`\n资金情况：${p.funds}`:''}\n通知仅作提醒，确认、签名及转账请在 NST 和钱包内完成。发送不代表已读。`;
++}
+diff --git a/services/trade-alerts/src/jobs.ts b/services/trade-alerts/src/jobs.ts
+index 281306ec..757e367b 100644
+--- a/services/trade-alerts/src/jobs.ts
++++ b/services/trade-alerts/src/jobs.ts
+@@ -81,7 +81,7 @@ export class Jobs {
+     const retry=result.state==='failed'&&!result.permanent&&attempts<=delays.length;
+     await this.db.$transaction(async tx=>{
+       await tx.attempt.create({data:{outboxId:row.id,state:result.state,code:result.code,providerId:result.providerId}});
+-      await tx.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:retry?'queued':result.state,attempts,errorCode:result.code,providerId:result.providerId,availableAt:new Date(this.now().getTime()+Math.max(delays[attempts-1]||0,result.retryAfter||0)*1000),dispatchedAt:retry?null:this.now(),leaseToken:null,leaseUntil:null}});
++      await tx.outbox.updateMany({where:{id:row.id,leaseToken},data:{state:retry?'queued':result.state,attempts,errorCode:result.code||null,providerId:result.providerId||null,availableAt:new Date(this.now().getTime()+Math.max(delays[attempts-1]||0,result.retryAfter||0)*1000),dispatchedAt:retry?null:this.now(),leaseToken:null,leaseUntil:null}});
+       if(result.invalidChannel){await tx.channel.updateMany({where:{id:channel.id,version:row.channelVersion},data:{state:'invalid',version:{increment:1}}});await tx.wallet.update({where:{address:channel.wallet},data:{version:{increment:1}}});}
+     });return true;
+   }
+diff --git a/test/order-alert-status.test.cjs b/test/order-alert-status.test.cjs
+new file mode 100644
+index 00000000..fa434501
+--- /dev/null
++++ b/test/order-alert-status.test.cjs
+@@ -0,0 +1,10 @@
++const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server');
++const file=(process.env.ALERT_STATUS_UI_ROOT||'')+'frontend/src/components/TradeAlerts.tsx',source=fs.readFileSync(file,'utf8'),m={exports:{}};
++const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
++new Function('require','module','exports',code)(name=>name==='../context/WalletContext'?{useWalletContext:()=>({})}:name==='../services/tradeAlerts'?{}:name==='./UI'?{ActionButton:p=>React.createElement('button',p,p.children)}:req(name),m,m.exports);
++const render=records=>renderToStaticMarkup(React.createElement(m.exports.OrderAlertRecords,{records,recordedAt:'2026-11-09T04:00:00Z'}));
++test('a cancelled result and its acknowledged channels do not appear as an unfinished actionable task',()=>{const html=render([{kind:'result',title:'订单已取消',actionable:false,state:'active',recipient:'self',deadline:'2026-11-09T05:00:00Z',deliveries:['email','telegram'].map(kind=>({kind,phase:'initial',state:'sent',errorCode:'CHAIN_STATE_UNVERIFIED',confirmedAt:'2026-11-09T04:00:00Z'}))}]);assert.match(html,/无需操作，可查看退款记录/);assert.match(html,/邮箱.*发送已确认/);assert.match(html,/TG.*发送已确认/);assert.ok(!html.includes('截止时间'));assert.ok(!html.includes('CHAIN_STATE_UNVERIFIED'));assert.ok(!html.includes('当前提醒'));assert.match(html,/不代表已读/);});
++test('seller initial-confirm notification preserves its real active and historical deadlines',()=>{for(const state of['active','expired']){const html=render([{kind:'initial_confirm',title:'初始喂价已回传，等待确认',actionable:true,state,recipient:'self',deadline:'2026-11-09T05:00:00Z',deliveries:[]}]);assert.match(html,/截止时间/);assert.match(html,/2026/);assert.match(html,/北京时间/);}assert.ok(!render([{kind:'initial_confirm',state:'active',recipient:'self',deadline:null,deliveries:[]}]).includes('截止时间'));});
++test('read and signature errors do not claim the service is unconfigured or the message unsent',()=>{for(const e of[{message:'REQUEST_FAILED'},{message:'ALERT_RECORDS_UNAVAILABLE'},{message:'AUTH_REQUIRED'},{code:'ACTION_REJECTED'}]){const text=m.exports.orderAlertErrorText(e);assert.ok(!text.includes('提醒服务暂未完成'));assert.match(text,/不表示|不受影响/);}assert.ok(source.includes('inFlight.current===current.current'));assert.ok(source.includes('data?.key===current.current'));assert.ok(source.includes('重新读取提醒记录'));});
++test('failed refresh labels retained acknowledged results as previous records, not a successful new read',()=>{const html=renderToStaticMarkup(React.createElement(m.exports.OrderAlertRecords,{records:[],stale:true}));assert.match(html,/上次成功读取/);assert.match(html,/本次刷新失败/);assert.ok(!html.includes('提醒记录读取成功'));});
+diff --git a/services/trade-alerts/test/cancellation-status-245.test.cjs b/services/trade-alerts/test/cancellation-status-245.test.cjs
+new file mode 100644
+index 00000000..d87ec8db
+--- /dev/null
++++ b/services/trade-alerts/test/cancellation-status-245.test.cjs
+@@ -0,0 +1,50 @@
++const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),http=require('node:http');
++const {PrismaClient}=require('@prisma/client'),{Wallet}=require('ethers');
++const dist=process.env.ALERT_STATUS_DIST||path.resolve(__dirname,'../dist'),{deriveIntents,renderMessage,currentNotificationPayload}=require(dist+'/domain'),{createApp}=require(dist+'/api'),{Jobs}=require(dist+'/jobs'),{loadConfig}=require(dist+'/config'),{seal,hash}=require(dist+'/crypto');
++const addr=n=>'0x'+n.toString(16).padStart(40,'0'),core=addr(90),buyer=Wallet.createRandom().address.toLowerCase(),seller=Wallet.createRandom().address.toLowerCase(),other=Wallet.createRandom().address.toLowerCase(),key=crypto.randomBytes(32).toString('hex'),now=1794171800000;
++const config=loadConfig({ALERTS_CORE_ADDRESS:core,CONTACT_ENCRYPTION_KEY:key,PUBLIC_WEB_URL:'https://nst.test',ALLOWED_ORIGINS:'https://nst.test'});
++const pending={id:`97:${core}:245`,chainId:97,contract:core,orderId:245,buyer,seller,status:2,name:'农业银行',code:'601288',quoteCurrency:'CNY',price:'7300000000000000000',strike:'7300000000000000000',feedCycle:'',initialCycle:'initial245',initialDeadline:1794171524,startedAt:1794170924,marginDeadline:0,marginSide:0,decimals:18,outcomes:'实际资金情况待核验',blockNumber:100};
++const cancelled={...pending,status:10,blockNumber:101,cancellationReason:'initial_confirmation_timeout',outcomes:'买方 4.0 USDT，卖方 10.0 USDT；回执已核验'};
++const directory=path.join(__dirname,'.tmp');fs.mkdirSync(directory,{recursive:true});const file=path.join(directory,`status245-${process.pid}.db`).replaceAll('\\','/'),db=new PrismaClient({datasources:{db:{url:`file:${file}`}}});let server,port,reads=0;
++const tokens={};
++async function request(wallet){return new Promise((resolve,reject)=>{const q=http.get({host:'127.0.0.1',port,path:'/v1/orders/97/245',headers:{authorization:'Bearer '+tokens[wallet],origin:'https://nst.test'}},res=>{let text='';res.on('data',c=>text+=c);res.on('end',()=>resolve({status:res.statusCode,body:JSON.parse(text)}));});q.on('error',reject);});}
++before(async()=>{
++ for(const sql of fs.readFileSync(path.join(__dirname,'../prisma/migrations/202610250001_init/migration.sql'),'utf8').split(';').map(x=>x.trim()).filter(Boolean))await db.$executeRawUnsafe(sql);
++ for(const w of[buyer,seller,other]){tokens[w]=crypto.randomBytes(32).toString('base64url');await db.session.create({data:{digest:hash(tokens[w]),wallet:w,expiresAt:new Date(Date.now()+60000)}});await db.wallet.create({data:{address:w}});}
++ await db.orderSnapshot.create({data:{id:cancelled.id,chainId:97,contract:core,orderId:245,buyer,seller,data:JSON.stringify(cancelled),blockNumber:101}});
++ const app=createApp(db,config,{send:async()=>{throw Error('NO_REAL_SEND')}},async()=>{reads++;throw Error('RPC_UNAVAILABLE');});await new Promise(r=>{server=app.listen(0,'127.0.0.1',r)});port=server.address().port;
++});
++after(async()=>{await new Promise(r=>server.close(r));await db.$disconnect();for(const s of['','-wal','-shm'])if(fs.existsSync(file+s))fs.unlinkSync(file+s);});
++test('buyer and seller cancellation results require no action and omit the entire deadline line',()=>{
++ const rows=deriveIntents(pending,cancelled,config.web,'cancel245').filter(r=>r.kind==='result');assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>r.wallet).sort(),[buyer,seller].sort());
++ for(const row of rows){assert.equal(row.actionable,false);assert.equal(row.deadline,null);assert.equal(row.payload.action,'无需操作，可查看退款记录');const text=renderMessage(row.payload,'initial');assert.match(text,/无需操作，可查看退款记录/);assert.match(text,/#245 因卖方未在期限内确认初始价格，订单已取消/);assert.ok(!text.includes('截止'));assert.match(row.payload.link,/orderId=245&task=result/);}
++});
++test('all cancellation reasons including legacy queued payloads have no deadline; pending seller retains actual deadline',()=>{
++ const legacy={orderId:245,asset:'农业银行',status:10,title:'订单已取消',action:'查看资金',responsible:'买卖双方',deadline:123,link:config.web};
++ const normalized=currentNotificationPayload('result',legacy,cancelled,seller);assert.equal(normalized.deadline,null);assert.equal(normalized.responsible,'无需操作');assert.ok(!renderMessage(legacy,'initial').includes('截止'));
++ const confirm=deriveIntents(null,pending,config.web,'pending245').find(x=>x.kind==='initial_confirm');assert.equal(confirm.deadline,pending.initialDeadline);assert.match(renderMessage(confirm.payload,'initial'),new RegExp(new Date(pending.initialDeadline*1000).toISOString().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
++ const unlimited=deriveIntents(null,{...pending,initialDeadline:0},config.web,'no-limit').find(x=>x.kind==='initial_confirm');assert.equal(unlimited.deadline,null);assert.match(renderMessage(unlimited.payload,'initial'),/链上未设置/);
++});
++test('persisted acknowledged deliveries remain readable while RPC fails; participants see no foreign contact data',async()=>{
++ for(const wallet of[buyer,seller]){
++  const intent=deriveIntents(pending,cancelled,config.web,'cancel245api').find(r=>r.wallet===wallet),taskId='receipt-'+wallet;
++  await db.task.create({data:{id:taskId,snapshotId:cancelled.id,wallet,kind:'result',cycle:'cancel245api',state:'active',actionable:false,startedAt:new Date(now),deadline:null,initialAt:new Date(now),payload:JSON.stringify({...intent.payload,action:'旧文案',responsible:'买卖双方'})}});
++  for(const kind of['email','telegram']){const channel=await db.channel.create({data:{wallet,kind,encrypted:seal(key,'private-contact'),masked:'SECRET_CONTACT'}});await db.outbox.create({data:{taskId,channelId:channel.id,channelVersion:1,phase:'initial',state:'sent',availableAt:new Date(now),dispatchedAt:new Date(now),providerId:'ack',errorCode:'CHAIN_STATE_UNVERIFIED'}});}
++ }
++ for(const wallet of[buyer,seller]){const r=await request(wallet);assert.equal(r.status,200);assert.equal(r.body.source,'confirmed-records');assert.ok(r.body.recordedAt);const own=r.body.records.find(x=>x.recipient==='self');assert.equal(own.action,'无需操作，可查看退款记录');assert.equal(own.actionable,false);assert.equal(own.deadline,null);assert.equal(own.deliveries.length,2);assert.ok(own.deliveries.every(d=>d.state==='sent'&&d.errorCode===null&&d.confirmedAt));const counterpart=r.body.records.find(x=>x.recipient==='counterparty');assert.equal(counterpart.summary,'发送已确认');assert.equal(counterpart.deliveries,undefined);assert.ok(!JSON.stringify(r.body).includes('SECRET_CONTACT'));}
++ assert.equal(reads,0);assert.equal((await request(other)).status,403);assert.equal(reads,0);
++});
++test('records only trust configured chain/core snapshots and return a specific read failure for missing data',async()=>{
++ const original=await db.orderSnapshot.findUnique({where:{id:cancelled.id}});await db.orderSnapshot.delete({where:{id:cancelled.id}});
++ await db.orderSnapshot.create({data:{...original,id:'foreign:245',contract:addr(99)}});
++ const r=await request(seller);assert.equal(r.status,503);assert.equal(r.body.code,'ALERT_RECORDS_UNAVAILABLE');assert.equal(reads,1);
++ await db.orderSnapshot.delete({where:{id:'foreign:245'}});await db.orderSnapshot.create({data:original});
++});
++test('a recovered delivery clears its current error but preserves attempt evidence and does not resend after restart',async()=>{
++ const s={...cancelled,id:`97:${core}:246`,orderId:246},sent=[],j=new Jobs(db,config,{send:async(kind,to,text)=>{sent.push({kind,text});return{state:'sent',providerId:'new-ack'};}},async()=>s,()=>new Date(now));
++ await j.record({...s,status:2},'before246','h');await j.record(s,'cancel246','h');await j.queue();
++ const tasks=await db.task.findMany({where:{snapshotId:s.id,kind:'result'}});await db.outbox.updateMany({where:{taskId:{in:tasks.map(t=>t.id)}},data:{errorCode:'CHAIN_STATE_UNVERIFIED'}});
++ while(await j.deliverOne()){}assert.equal(sent.length,4);for(const r of sent){assert.match(r.text,/无需操作，可查看退款记录/);assert.ok(!r.text.includes('截止'));}
++ const rows=await db.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}}});assert.ok(rows.every(r=>r.state==='sent'&&r.errorCode===null&&r.providerId==='new-ack'));
++ const restarted=new Jobs(db,config,j.transport,async()=>s,()=>new Date(now));await restarted.record(s,'cancel246','h');await restarted.queue();assert.equal(await restarted.deliverOne(),false);assert.equal(sent.length,4);
++});

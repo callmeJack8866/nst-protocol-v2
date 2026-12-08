@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{getInitialTradeWindow}=require('../../shared/initialTradeWindow.mts');
+const text=fs.readFileSync(path.join(__dirname,'original/frontend/src/pages/MyOrders.tsx'),'utf8'),order={status:3,strikePrice:0n,lastFeedPrice:0n,initialFeedExpiresAt:1000,sellerConfirmationExpiresAt:0,initialWindowsRead:true},window=getInitialTradeWindow(order,1000);
+assert.equal(window.stage,'feed');assert.equal(window.kind,'expired');assert.equal(window.canDecide,false);assert.equal((text.match(/feedStatus=\{initialWindow.kind==='expired'\?'确认已超时，等待链上处理'/g)||[]).length,2);
+console.log(JSON.stringify({reproduced:true,stage:window.stage,expiredLabel:'确认已超时，等待链上处理',actualExpected:'初始喂价已超时，等待链上处理',buttonsRemainDisabled:true,transactions:0}));

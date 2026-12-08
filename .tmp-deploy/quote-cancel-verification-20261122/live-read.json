@@ -1,0 +1,18 @@
+{
+  "verified": true,
+  "chainId": 97,
+  "orderId": 254,
+  "quoteId": 155,
+  "cancellation": {
+    "hash": "0x33f024e5adab5cc5054fe5337af8166dae5c78467abbb80abf61b10d8ae5b51c",
+    "block": 143258595,
+    "refundUSDT": "30.0"
+  },
+  "original": {
+    "hash": "0x24604cb59ad466523a0546a1dbc12cc6d1d7535f10f2a2f773795e215a13a719",
+    "block": 143258044,
+    "feeUSDT": "1.0"
+  },
+  "feeLookupMs": 5227,
+  "chainWrites": 0
+}

@@ -1,0 +1,275 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 018ef5ee..263cb180 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -4331,10 +4331,10 @@ export function MyOrders() {
+   const acceptedBuyerBlocks = useRef(new Map<string, number>());
+   const getBuyerOrderForDisplay = useCallback(async (orderId: number, session: string) => {
+     const minimum = acceptedBuyerBlocks.current.get(`${session}:${orderId}`);
+-    if (!minimum) return getOrder(orderId, undefined, true);
+-    const block = await readProvider.getBlock('latest');
++    if (!minimum) return getOrder(orderId, undefined, true, 'display');
++    const block = await withFeedReadTimeout(readProvider.getBlock('latest'), 8_000);
+     if (!block || block.number < minimum) throw Error('BUYER_ACCEPTANCE_BLOCK_NOT_READY');
+-    return { ...toPlainOrder(await getOrder(orderId, block.number, true)), __buyerOrderReadBlock: block.number };
++    return { ...toPlainOrder(await getOrder(orderId, block.number, true, 'display')), __buyerOrderReadBlock: block.number };
+   }, [getOrder, readProvider]);
+   const ordersLoadGenerationRef = useRef(0);
+   const lastOrdersWalletRef = useRef('');
+@@ -4810,11 +4810,21 @@ export function MyOrders() {
+       .join(',');
+   }, [sourceOrders]);
+ 
++  // A buyer card can still be on the open RFQ snapshot after acceptance (e.g.
++  // another tab or a stale node response). Keep probing its order, not quotes.
++  const buyerOpenOrderIdsKey = useMemo(() => sourceOrders
++    .filter(order => !order.sellerQuotePending && isSameAddress(order.buyer, account) && isOpenBuyerQuotePhase(getStatusValue(order)))
++    .map(order => Number(order.orderId || 0))
++    .filter(Boolean)
++    .sort((a, b) => a - b)
++    .join(','), [account, sourceOrders]);
++
+   useEffect(() => {
+-    if (!isConnected || !waitingFeedOrderIdsKey) return;
+-    const accountKey = `${chainId || targetChain.chainId}:${account?.toLowerCase() || ''}`;
+-    const orderIds = waitingFeedOrderIdsKey.split(',').map(Number).filter(Boolean).reverse();
+-    let cancelled = false, inFlight = false, cursor = 0;
++    if (!isConnected || !account || chainId !== targetChain.chainId || (!waitingFeedOrderIdsKey && !buyerOpenOrderIdsKey)) return;
++    const accountKey = `${chainId}:${account.toLowerCase()}`;
++    const waitingIds = waitingFeedOrderIdsKey.split(',').map(Number).filter(Boolean).reverse();
++    const openIds = buyerOpenOrderIdsKey.split(',').map(Number).filter(Boolean).reverse();
++    let cancelled = false, inFlight = false, waitingCursor = 0, openCursor = 0;
+ 
+     const refreshWaitingOrders = async () => {
+       if (
+@@ -4826,23 +4836,27 @@ export function MyOrders() {
+ 
+       inFlight = true;
+       try {
+-        const batch = orderIds.slice(cursor, cursor + 6);
+-        cursor = cursor + 6 >= orderIds.length ? 0 : cursor + 6;
+-        const results = await Promise.allSettled(batch.map((orderId) => acceptedBuyerBlocks.current.has(`${accountKey}:${orderId}`)
+-          ? getBuyerOrderForDisplay(orderId, accountKey) : getOrder(orderId, undefined, true, 'display')));
+-        if (cancelled || activeOrdersAccountRef.current !== accountKey) return;
+-
+-        const freshById = new Map<number, any>();
+-        results.forEach((result) => {
+-          if (result.status !== 'fulfilled') return;
+-          const freshOrder = toPlainOrder(result.value);
+-          const orderId = Number(freshOrder?.orderId || 0);
+-          if (orderId) freshById.set(orderId, freshOrder);
+-        });
+-        if (freshById.size === 0) return;
+-
+-        setBuyerOrders((current) => mergeSilentlyRefreshedOrders(current, freshById));
+-        setSellerOrders((current) => mergeSellerOrderSnapshots(current, Array.from(freshById.values())));
++        // Share the existing six-read budget; reserve space for both groups.
++        const waiting = waitingIds.slice(waitingCursor, waitingCursor + (openIds.length ? 4 : 6));
++        const open = openIds.slice(openCursor, openCursor + 6 - waiting.length);
++        waitingCursor = waitingCursor + waiting.length >= waitingIds.length ? 0 : waitingCursor + waiting.length;
++        openCursor = openCursor + open.length >= openIds.length ? 0 : openCursor + open.length;
++        await Promise.allSettled([...waiting, ...open].map(async (orderId) => {
++          const result = acceptedBuyerBlocks.current.has(`${accountKey}:${orderId}`)
++            ? await getBuyerOrderForDisplay(orderId, accountKey) : await getOrder(orderId, undefined, true, 'display');
++          if (cancelled || activeOrdersAccountRef.current !== accountKey) return;
++          const fresh = toPlainOrder(result);
++          if (Number(fresh?.orderId) !== orderId) return;
++
++          // Publish independently of a slow sibling read and only to the
++          // wallet's existing rows. Quote reads can finish or fail separately.
++          if (isSameAddress(fresh.buyer, account)) {
++            const existing = new Map([[orderId, fresh]]);
++            setBuyerOrders(current => mergeSilentlyRefreshedOrders(current, existing));
++          }
++          setSellerOrders(current => current.some(row => Number(row.orderId) === orderId)
++            ? mergeSellerOrderSnapshots(current, [fresh]) : current);
++        }));
+       } catch (err) {
+         console.warn('Waiting Feed order refresh skipped:', err);
+       } finally {
+@@ -4863,7 +4877,7 @@ export function MyOrders() {
+       window.removeEventListener('focus', handleFocus);
+       document.removeEventListener('visibilitychange', handleVisibility);
+     };
+-  }, [account, chainId, getBuyerOrderForDisplay, getOrder, isConnected, targetChain.chainId, waitingFeedOrderIdsKey]);
++  }, [account, buyerOpenOrderIdsKey, chainId, getBuyerOrderForDisplay, getOrder, isConnected, targetChain.chainId, waitingFeedOrderIdsKey]);
+ 
+   const pendingSettlementOrderIdsKey = useMemo(() => {
+     return Array.from(
+diff --git a/frontend/src/utils/buyerQuoteAcceptance.ts b/frontend/src/utils/buyerQuoteAcceptance.ts
+index d763c797..184a13a9 100644
+--- a/frontend/src/utils/buyerQuoteAcceptance.ts
++++ b/frontend/src/utils/buyerQuoteAcceptance.ts
+@@ -34,5 +34,16 @@ export function mergeBuyerOrderRead(previous: OrderRow, fresh: OrderRow) {
+   // An in-flight unpinned or older RPC response cannot overwrite a newer receipt.
+   if (Number(fresh.__buyerOrderReadBlock || 0) < Number(previous.__buyerOrderReadBlock || 0)) return previous;
+   // A genuinely newer read is allowed to return to quoting (legacy rejection/reopen).
+-  return { ...previous, ...fresh };
++  const merged = { ...previous, ...fresh };
++  const matchesVerifiedWindow = fresh.initialWindowsRead === false && previous.initialWindowsRead === true
++    && Number(fresh.status) === Number(previous.status)
++    && Number(fresh.matchedAt) > 0 && Number(fresh.matchedAt) === Number(previous.matchedAt)
++    && same(fresh.seller, previous.seller)
++    && (Number(fresh.strikePrice || fresh.lastFeedPrice || 0) > 0) === (Number(previous.strikePrice || previous.lastFeedPrice || 0) > 0);
++  if (matchesVerifiedWindow) {
++    merged.initialFeedExpiresAt = previous.initialFeedExpiresAt;
++    merged.sellerConfirmationExpiresAt = previous.sellerConfirmationExpiresAt;
++    merged.initialWindowsRead = true;
++  }
++  return merged;
+ }
+diff --git a/test/seller-initial-switch.test.cjs b/test/seller-initial-switch.test.cjs
+index 97d14f37..efcfbf9b 100644
+--- a/test/seller-initial-switch.test.cjs
++++ b/test/seller-initial-switch.test.cjs
+@@ -32,9 +32,9 @@ if(process.argv.includes('--baseline')){
+  });
+  test('first valid seller poll starts while buyer poll remains pending; late buyer result cannot publish',async()=>{
+   const active={current:'97:buyer'},old=deferred(),now=deferred(),calls=[],updates=[];
+-  const dependencies=account=>({useEffect:fn=>fn(),isConnected:true,account,chainId:97,targetChain:{chainId:97},waitingFeedOrderIdsKey:'259',activeOrdersAccountRef:active,acceptedBuyerBlocks:{current:new Map()},
++  const dependencies=account=>({useEffect:fn=>fn(),isConnected:true,account,chainId:97,targetChain:{chainId:97},waitingFeedOrderIdsKey:'259',buyerOpenOrderIdsKey:'',activeOrdersAccountRef:active,acceptedBuyerBlocks:{current:new Map()},
+     getBuyerOrderForDisplay:()=>{throw Error('unexpected');},getOrder:(id,block,list,mode)=>{calls.push({account,id,list,mode});return account==='buyer'?old.promise:now.promise;},
+-    toPlainOrder:o=>o,setBuyerOrders:fn=>fn([]),setSellerOrders:fn=>fn([]),mergeSilentlyRefreshedOrders:()=>[],mergeSellerOrderSnapshots:(_a,b)=>{updates.push(...b);return b;},
++    isSameAddress:(a,b)=>a===b,toPlainOrder:o=>o,setBuyerOrders:fn=>fn([]),setSellerOrders:fn=>fn(account==='seller'?[oldStatus]:[]),mergeSilentlyRefreshedOrders:()=>[],mergeSellerOrderSnapshots:(_a,b)=>{updates.push(...b);return b;},
+     document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},window:{setInterval:()=>1,clearInterval(){},addEventListener(){},removeEventListener(){}},console});
+   const closeBuyer=load('return '+deadlineText+';',dependencies('buyer'));
+   closeBuyer();active.current='97:seller';const closeSeller=load('return '+deadlineText+';',dependencies('seller'));
+diff --git a/test/buyer-initial-live-sync.test.cjs b/test/buyer-initial-live-sync.test.cjs
+new file mode 100644
+index 00000000..71ae31bf
+--- /dev/null
++++ b/test/buyer-initial-live-sync.test.cjs
+@@ -0,0 +1,133 @@
++const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
++const { test } = require('node:test'), { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json')), ts = req('typescript');
++const root = process.env.BUYER_LIVE_SYNC_ROOT || '.';
++const reader = file => fs.readFileSync(path.join(root, file), 'utf8');
++const compile = text => ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
++function evalCode(text, scope = {}) { return new Function(...Object.keys(scope), compile(text))(...Object.values(scope)); }
++const tree = ts.createSourceFile('MyOrders.tsx', reader('frontend/src/pages/MyOrders.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++function find(predicate) {
++  let found;
++  const visit = node => { if (predicate(node)) found = node; if (!found) ts.forEachChild(node, visit); };
++  visit(tree); return found;
++}
++const decl = name => find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === name)?.initializer?.getText(tree);
++const functionSource = name => find(n => ts.isFunctionDeclaration(n) && n.name?.getText(tree) === name).getText(tree);
++function loadModule(source, resolve = req) {
++  const m = { exports: {} };
++  new Function('require', 'exports', 'module', compile(source))(resolve, m.exports, m);
++  return m.exports;
++}
++const ORDER_STATUS = loadModule(fs.readFileSync('frontend/src/constants/orderStatus.ts', 'utf8')).ORDER_STATUS;
++const { RFQ_CREATED, QUOTING, MATCHED, WAITING_INITIAL_FEED, LIVE, CANCELLED } = ORDER_STATUS;
++const getStatusValue = order => Number(order.status);
++const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
++const statusImports = name => name.includes('orderStatus') ? { ORDER_STATUS } : req(name);
++const { isOpenBuyerQuotePhase, mergeBuyerOrderRead } = loadModule(reader('frontend/src/utils/buyerQuoteAcceptance.ts'), statusImports);
++const { mergeOrderSnapshot, mergeSellerOrderSnapshots } = loadModule(fs.readFileSync('shared/sellerOrderSync.mts', 'utf8'), statusImports);
++const { getInitialTradeWindow } = loadModule(fs.readFileSync('shared/initialTradeWindow.mts', 'utf8'));
++const mergeSilentlyRefreshedOrders = evalCode(functionSource('getSilentOrderRefreshVersion') + '\n' + functionSource('mergeSilentlyRefreshedOrders') + '\nreturn mergeSilentlyRefreshedOrders;', { getStatusValue, mergeOrderSnapshot, mergeBuyerOrderRead });
++const effect = find(n => ts.isCallExpression(n) && n.expression.getText(tree) === 'useEffect' && n.arguments[0]?.getText(tree).includes('const refreshWaitingOrders =')).getText(tree);
++const buyer = 'test-buyer', seller = 'test-seller', accountKey = '97:' + buyer;
++const inquiry = { orderId: 260, buyer, seller: '', status: QUOTING, quotes: [{ quoteId: 160, status: 0 }] };
++const pending = { orderId: 260, buyer, seller, status: WAITING_INITIAL_FEED, matchedAt: 1795983778, strikePrice: 0n, lastFeedPrice: 0n, initialFeedExpiresAt: 1795984378, sellerConfirmationExpiresAt: 0, initialWindowsRead: true };
++const returned = { ...pending, status: MATCHED, strikePrice: 36000000000000000000n, lastFeedPrice: 36000000000000000000n, sellerConfirmationExpiresAt: 1795984828 };
++const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
++const flush = () => new Promise(resolve => setImmediate(resolve));
++function select(rows, account = buyer) {
++  const env = { sourceOrders: rows, useMemo: fn => fn(), account, ORDER_STATUS, getStatusValue, isSameAddress: same, isOpenBuyerQuotePhase };
++  return { waitingFeedOrderIdsKey: evalCode('return ' + decl('waitingFeedOrderIdsKey'), env),
++    buyerOpenOrderIdsKey: decl('buyerOpenOrderIdsKey') ? evalCode('return ' + decl('buyerOpenOrderIdsKey'), env) : '' };
++}
++function start(rows, read, options = {}) {
++  let buyerRows = rows, sellerRows = options.sellers || [], tick;
++  const activeOrdersAccountRef = { current: accountKey }, calls = [], acceptedBuyerBlocks = { current: options.accepted || new Map() };
++  const scope = { ...select([...rows, ...sellerRows]), useEffect: fn => fn(), isConnected: true, account: buyer, chainId: options.chainId ?? 97, targetChain: { chainId: 97 }, activeOrdersAccountRef,
++    getBuyerOrderForDisplay: (id, session) => { calls.push([id, 'pinned', session]); return read(id); },
++    getOrder: (id, block, list, mode) => { calls.push([id, mode, list]); return read(id); }, acceptedBuyerBlocks,
++    toPlainOrder: o => o, isSameAddress: same, setBuyerOrders: fn => { buyerRows = fn(buyerRows); }, setSellerOrders: fn => { sellerRows = fn(sellerRows); },
++    mergeSilentlyRefreshedOrders, mergeSellerOrderSnapshots, console,
++    document: { visibilityState: options.hidden ? 'hidden' : 'visible', addEventListener() {}, removeEventListener() {} },
++    window: { setInterval: fn => { tick = fn; return 1; }, clearInterval() {}, addEventListener() {}, removeEventListener() {} } };
++  const close = evalCode('return ' + effect, scope);
++  return { close, calls, activeOrdersAccountRef, buyerRows: () => buyerRows, sellerRows: () => sellerRows, tick: () => tick?.() };
++}
++if (process.argv.includes('--baseline')) {
++  const h = start([inquiry], async () => returned);
++  assert.deepEqual(select([inquiry]), { waitingFeedOrderIdsKey: '', buyerOpenOrderIdsKey: '' });
++  assert.deepEqual(h.calls, []);
++  assert.equal(h.buyerRows()[0].status, QUOTING);
++  console.log('BASELINE_CONFIRMED: buyer #260 stuck in QUOTING does not poll even though chain has MATCHED and a positive price');
++} else {
++  test('an already-returned #260 advances directly from stale inquiry, independent of quotes and without reload', async () => {
++    let next = inquiry;
++    const h = start([inquiry], async () => next);
++    await flush(); assert.equal(h.buyerRows()[0].status, QUOTING);
++    next = returned; h.tick(); await flush();
++    const row = h.buyerRows()[0];
++    assert.equal(row.status, MATCHED);
++    assert.equal(row.lastFeedPrice, 36000000000000000000n);
++    assert.equal(getInitialTradeWindow(row, 1795984520).stage, 'confirmation');
++    assert.equal(getInitialTradeWindow(row, 1795984520).deadline, 1795984828);
++    assert.equal(row.quotes, inquiry.quotes);
++    assert.deepEqual(h.sellerRows(), []);
++    assert.deepEqual(h.calls, [[260, 'display', true], [260, 'display', true]]);
++    h.close();
++  });
++  test('the same open card can pass through feed, price return and seller confirmation in-place', async () => {
++    const h = start([{ ...inquiry, status: RFQ_CREATED }], async () => pending);
++    await flush(); assert.equal(h.buyerRows()[0].status, WAITING_INITIAL_FEED); h.close();
++    const accepted = new Map([[accountKey + ':260', 100]]);
++    const h2 = start(h.buyerRows(), async () => ({ ...returned, __buyerOrderReadBlock: 101 }), { accepted });
++    await flush(); assert.equal(h2.buyerRows()[0].status, MATCHED);
++    assert.deepEqual(h2.calls, [[260, 'pinned', accountKey]]); h2.close();
++    const h3 = start(h2.buyerRows(), async () => ({ ...returned, status: LIVE, __buyerOrderReadBlock: 102 }), { accepted });
++    await flush(); assert.equal(h3.buyerRows()[0].status, LIVE); h3.close();
++    assert.deepEqual(select(h3.buyerRows()), { waitingFeedOrderIdsKey: '', buyerOpenOrderIdsKey: '' });
++  });
++  test('a stalled unrelated order does not block publishing a returned price; hidden and wrong-wallet reads do not publish', async () => {
++    const slow = deferred(), older = { ...pending, orderId: 250 };
++    const h = start([older, inquiry], id => id === 250 ? slow.promise : Promise.resolve(returned));
++    await flush(); assert.equal(h.buyerRows().find(o => o.orderId === 260).status, MATCHED);
++    h.activeOrdersAccountRef.current = '97:other'; slow.resolve({ ...older, status: CANCELLED }); await flush();
++    assert.equal(h.buyerRows().find(o => o.orderId === 250).status, WAITING_INITIAL_FEED); h.close();
++    const other = start([inquiry], async () => ({ ...returned, buyer: 'other' })); await flush();
++    assert.equal(other.buyerRows()[0].status, QUOTING); other.close();
++    for (const options of [{ hidden: true }, { chainId: 56 }]) {
++      const skipped = start([inquiry], async () => returned, options); assert.deepEqual(skipped.calls, []); skipped.close?.();
++    }
++  });
++  test('buyer and existing wait polls share a six-read budget and both make progress', async () => {
++    const waiting = Array.from({ length: 10 }, (_, i) => ({ ...pending, orderId: 240 + i }));
++    const open = Array.from({ length: 7 }, (_, i) => ({ ...inquiry, orderId: 254 + i }));
++    const unrelated = [{ ...inquiry, orderId: 261, buyer: 'other' }, { ...inquiry, orderId: 262, sellerQuotePending: true }];
++    const h = start([...waiting, ...open, ...unrelated], async () => { throw Error('RPC_LIMIT'); });
++    await flush(); assert.deepEqual(h.calls.map(c => c[0]), [249, 248, 247, 246, 260, 259]);
++    h.tick(); await flush(); assert.deepEqual(h.calls.slice(6).map(c => c[0]), [245, 244, 243, 242, 258, 257]);
++    h.close();
++  });
++  test('display read keeps the acceptance block fence and lets a price through even with no deadline', async () => {
++    let head = 99;
++    const calls = [], acceptedBuyerBlocks = { current: new Map([[accountKey + ':260', 100]]) };
++    const unverified = { ...returned, initialWindowsRead: false, initialFeedExpiresAt: undefined, sellerConfirmationExpiresAt: undefined };
++    const read = evalCode('return ' + decl('getBuyerOrderForDisplay'), { useCallback: fn => fn, acceptedBuyerBlocks,
++      getOrder: async (...args) => { calls.push(args); return unverified; }, readProvider: { getBlock: async () => ({ number: head }) },
++      withFeedReadTimeout: (work, ms) => { assert.equal(ms, 8000); return work; }, toPlainOrder: o => o });
++    await assert.rejects(read(260, accountKey), /BUYER_ACCEPTANCE_BLOCK_NOT_READY/);
++    assert.deepEqual(calls, []); head = 101;
++    const row = await read(260, accountKey);
++    assert.equal(row.__buyerOrderReadBlock, 101); assert.equal(row.status, MATCHED); assert.equal(row.lastFeedPrice, returned.lastFeedPrice);
++    assert.equal(getInitialTradeWindow(row, 1795984520).kind, 'loading');
++    await read(261, accountKey);
++    assert.deepEqual(calls, [[260, 101, true, 'display'], [261, undefined, true, 'display']]);
++  });
++  test('an optional deadline failure preserves only a verified deadline for the same acceptance and stage', () => {
++    const previous = { ...returned, __buyerOrderReadBlock: 101 };
++    const fresh = { ...previous, __buyerOrderReadBlock: 102, initialWindowsRead: false, sellerConfirmationExpiresAt: undefined, initialFeedExpiresAt: undefined };
++    assert.equal(mergeBuyerOrderRead(previous, fresh).sellerConfirmationExpiresAt, 1795984828);
++    assert.equal(mergeBuyerOrderRead(previous, { ...fresh, matchedAt: fresh.matchedAt + 1 }).sellerConfirmationExpiresAt, undefined);
++    assert.equal(mergeBuyerOrderRead(previous, { ...fresh, seller: 'other' }).sellerConfirmationExpiresAt, undefined);
++    assert.equal(mergeBuyerOrderRead(previous, { ...fresh, status: QUOTING }).status, QUOTING);
++    assert.equal(mergeBuyerOrderRead(previous, { ...fresh, __buyerOrderReadBlock: 100, status: QUOTING }), previous);
++  });
++}

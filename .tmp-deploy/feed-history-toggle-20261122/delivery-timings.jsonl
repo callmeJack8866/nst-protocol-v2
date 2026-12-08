@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-22T09:41:54.233696+00:00", "label": "feed-history-toggle-20261122-build", "seconds": 18.707, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\feed-history-toggle-20261122\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

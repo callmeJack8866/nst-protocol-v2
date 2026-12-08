@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "script": "verify-alerts243-20261108.sh",
+  "scriptSha256": "98a99c84957e0e35a635d68546c891d0856b6927554a1b209b27c41e051ee913",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-verify-alerts243-20261108.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "MainPID=906396\nActiveState=active\nSubState=running\n\nMainPID=906397\nActiveState=active\nSubState=running\n/opt/nst/app/frontend/index.html: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/etc/nginx/sites-enabled/feedengine: OK\n{\"verify243\": {\"at\": \"2026-11-08T09:02:44.071558+00:00\", \"reader\": \"0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f\", \"required\": false, \"cursors\": [{\"id\": \"tg-offset\", \"blockNumber\": 945347383, \"blockHash\": \"telegram\"}, {\"id\": \"nst:97:0x727ee51074cec53123a7e1b10353a9ae98a4b4ab\", \"blockNumber\": 141364560, \"blockHash\": \"0x0e943998d95d004d7a21d20b66a70811338561b8620b4d085b02ff83e2fe6b3f\"}], \"heartbeats\": [{\"key\": \"worker-heartbeat\", \"count\": 1, \"expiresAt\": 1793424998686}, {\"key\": \"worker-process-heartbeat\", \"count\": 0, \"expiresAt\": 1794128652534}, {\"key\": \"worker-delivery-heartbeat\", \"count\": 0, \"expiresAt\": 1794128647529}, {\"key\": \"worker-sync-heartbeat\", \"count\": 0, \"expiresAt\": 1794065043513}, {\"key\": \"worker-telegram-heartbeat\", \"count\": 0, \"expiresAt\": 1794128649332}], \"replayProgress\": [{\"eventCount\": 6, \"lastEventBlock\": 141413783}], \"snapshot\": [], \"events\": [], \"tasks\": [], \"deliveries\": [], \"attempts\": [], \"channels\": [{\"wallet\": \"0x556330070784c7c963d0c8b1889e072f7980b036\", \"kind\": \"email\", \"masked\": \"z***@gmail.com\", \"state\": \"active\", \"version\": 1}, {\"wallet\": \"0x556330070784c7c963d0c8b1889e072f7980b036\", \"kind\": \"telegram\", \"masked\": \"@Th***\", \"state\": \"active\", \"version\": 1}], \"protectedProcesses\": [{\"pid\": 904257, \"unchanged\": true}]}}\n{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":false,\"chainHealthy\":false,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}\n{\"service\":\"nst-alerts-worker\",\"enabled\":true,\"ready\":true,\"telegram\":true}\n",
+  "stderr": ""
+}

@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.422,
+  "script": "rollback-buyer-accepted-phase-259-20261201.sh",
+  "scriptSha256": "c34149ae2d648d65d76011221c8787dbafc8a294d2962fed7b1a8e24a9b3829f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-buyer-accepted-phase-259-20261201.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-B3OJ2Xub.js: OK\nassets/index-DR2D8H31.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DR2D8H31.css: OK\nassets/index-bnEJsoW3.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nBUYER_ACCEPTED_PHASE_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

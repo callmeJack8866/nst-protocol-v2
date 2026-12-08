@@ -1,0 +1,233 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index c21b0408..d0b6b7fe 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -54,7 +54,7 @@ import { OrderCancellationDetails } from '../components/OrderCancellationDetails
+ import { createRpcCancellationReader } from '../services/cancellationReader';
+ import { OrderAlertsPanel } from '../components/TradeAlerts';
+ import { CancellationResultCard } from '../components/CancellationResultCard';
+-import { parseCancellationResult, readPaidCancellationServiceFee, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
++import { parseCancellationResult, readCancellationServiceFeeWithFallback, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
+ import { isInitialFeedTimeoutEligible } from '../../../shared/initialFeedTimeout';
+ import { getFeedEngineOrderProfiles, selectInitialFeedProfilesByOrder, type FeedEngineOrderProfile } from '../services/feedEngineOrders';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
+@@ -4294,6 +4294,7 @@ export function MyOrders() {
+   useEffect(() => {
+     cancellationReadVersion.current += 1;
+     setCancelResult(null); setCancelTermsOpen(false); setCancelTarget(null);
++    return () => { cancellationReadVersion.current += 1; };
+   }, [account, chainId, provider]);
+   const [confirmSettlementTarget, setConfirmSettlementTarget] = useState<any | null>(null);
+ 
+@@ -5760,17 +5761,19 @@ export function MyOrders() {
+       if (current()) setCancelResult(previous => previous?.receipt.hash === result.receipt.hash ? { ...previous, ...patch } : previous);
+     };
+     // Independent evidence reads: a missing fee index must not hide the refund.
+-    const decimals = withFeedReadTimeout((async () => {
++    const decimals = result.decimals !== undefined ? Promise.resolve() : withFeedReadTimeout((async () => {
+       if (Number((await readProvider.getNetwork()).chainId) !== result.context.chainId) throw Error('网络已变化，请重新核验');
+       return Number(await new Contract(result.context.token, ['function decimals() view returns(uint8)'], readProvider).decimals());
+     })(), 8_000).then(value => {
+       if (!Number.isInteger(value) || value < 0 || value > 36) throw Error('USDT 精度读取异常');
+       update({ decimals: value, ...(result.refund ? { refundError: undefined } : {}) });
+-    }).catch(error => update({ refundError: error.message || 'USDT 精度待核验' }));
+-    const fees = withFeedReadTimeout((async () => {
+-      const indexed = await getOrderFunding(result.context.orderId, result.context.chainId, AbortSignal.timeout(4_000)).catch(() => undefined);
+-      return readPaidCancellationServiceFee(readProvider, result.context, indexed);
+-    })(), 10_000).then(serviceFee => update({ serviceFee })).catch(error => update({ feeError: error.message || '原服务费金额待核验' }));
++    }).catch(() => update({ refundError: true }));
++    const fees = result.serviceFee ? Promise.resolve() : (async () => {
++      const indexed = await getOrderFunding(result.context.orderId, result.context.chainId, AbortSignal.timeout(3_000), 30_000).catch(() => undefined);
++      if (!current()) return;
++      const serviceFee = await readCancellationServiceFeeWithFallback(result.context, indexed, [targetChain.rpcUrl, ...targetChain.rpcFallbackUrls]);
++      update({ serviceFee });
++    })().catch(() => update({ feeError: true }));
+     await Promise.all([decimals, fees]);
+     update({ loading: false });
+   };
+@@ -5788,7 +5791,7 @@ export function MyOrders() {
+     };
+     const result: CancellationOutcome = { context, terms: { ...terms }, receipt, loading: true };
+     try { result.refund = parseCancellationResult(receipt, context); }
+-    catch (error: any) { result.refundError = error.message || '保证金退款待核验'; }
++    catch { result.refundError = true; }
+     setCancelResult(result); setCancelTermsOpen(false);
+     void verifyCancellationResult(result);
+   };
+diff --git a/frontend/src/services/cancellationResult.ts b/frontend/src/services/cancellationResult.ts
+index 7b948bb2..246cb1c8 100644
+--- a/frontend/src/services/cancellationResult.ts
++++ b/frontend/src/services/cancellationResult.ts
+@@ -1,4 +1,4 @@
+-import { Interface, formatUnits, toBeHex, zeroPadValue, type Provider, type TransactionReceipt } from 'ethers';
++import { FetchRequest, Interface, JsonRpcProvider, formatUnits, toBeHex, zeroPadValue, type Provider, type TransactionReceipt } from 'ethers';
+ 
+ const core = new Interface([
+   'event QuoteCancelled(uint256 indexed orderId,uint256 indexed quoteId,address indexed seller,uint256 timestamp)',
+@@ -22,7 +22,7 @@ export type CancellationServiceFee = { amount: bigint; txHash: string };
+ export type CancellationOutcome = {
+   context: CancellationContext; terms: Record<string, any>; receipt: Receipt;
+   refund?: CancellationRefund; decimals?: number; serviceFee?: CancellationServiceFee;
+-  loading: boolean; refundError?: string; feeError?: string;
++  loading: boolean; refundError?: boolean; feeError?: boolean;
+ };
+ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+ export const isCancellationHash = (hash: string) => /^0x[0-9a-f]{64}$/i.test(hash);
+@@ -65,27 +65,102 @@ export function parsePaidCancellationServiceFee(receipt: Receipt, c: Cancellatio
+ }
+ // Prefer an existing validated index entry. Otherwise locate only the creation
+ // timestamp's bounded 33-block window, never scan the full log history.
+-export async function readPaidCancellationServiceFee(provider: Provider, c: CancellationContext, ledger?: { events: { name: string; source: string; args: Record<string, string>; transactionHash: string }[] }): Promise<CancellationServiceFee> {
++type FeeLedger = { events: { name: string; source: string; args: Record<string, string>; transactionHash: string }[] };
++async function readFeeFromCreationBlocks(provider: Provider, c: CancellationContext, start: number, latest: number, signal?: AbortSignal) {
++  let candidateReads = 0;
++  // BSC can produce multiple blocks in the same second. Read only the
++  // creation second and receipts for direct transactions by this wallet.
++  for (let height = start; height <= Math.min(latest, start + 3); height++) {
++    signal?.throwIfAborted();
++    const block = await provider.getBlock(height, true);
++    if (!block || block.timestamp !== c.createdAt) break;
++    for (const tx of block.prefetchedTransactions) {
++      if (!tx.to || !same(tx.to, c.core) || !same(tx.from, c.wallet)) continue;
++      signal?.throwIfAborted();
++      if (++candidateReads > 4) return undefined;
++      const receipt = await provider.getTransactionReceipt(tx.hash);
++      if (!receipt || receipt.hash !== tx.hash || receipt.blockHash !== block.hash) continue;
++      try { return parsePaidCancellationServiceFee(receipt, c); } catch { /* unrelated transaction */ }
++    }
++  }
++  return undefined;
++}
++
++export async function readPaidCancellationServiceFee(provider: Provider, c: CancellationContext, ledger?: FeeLedger, signal?: AbortSignal): Promise<CancellationServiceFee> {
+   if (Number((await provider.getNetwork()).chainId) !== c.chainId) throw Error('网络已变化，请重新核验');
++  signal?.throwIfAborted();
+   const indexed = ledger?.events.find(e => e.source === 'core' && isCreation({ ...e, args: { ...e.args, isBuyerOrder: e.args.isBuyerOrder === 'true' } }, c));
+   let hash = indexed?.transactionHash;
+   if (!hash) {
+     if (!Number.isSafeInteger(c.createdAt) || c.createdAt <= 0) throw Error('原报价或挂单创建时间待核验');
+     const latest = await provider.getBlockNumber(); let low = 0, high = latest, reads = 0;
+     while (low < high) {
++      signal?.throwIfAborted();
+       if (++reads > 32) throw Error('原服务费区块定位超出读取限额，请重试');
+       const mid = Math.floor((low + high) / 2), block = await provider.getBlock(mid);
+       if (!block) throw Error('原服务费区块读取失败，请重试');
+       if (block.timestamp < c.createdAt) low = mid + 1; else high = mid;
+     }
+     const name = c.kind === 'quote' ? 'QuoteSubmitted' : 'OrderCreated';
++    signal?.throwIfAborted();
+     const topics = [core.getEvent(name)!.topicHash, zeroPadValue(toBeHex(c.orderId), 32)];
+     if (c.kind === 'quote') topics.push(zeroPadValue(toBeHex(c.quoteId!), 32));
+-    const logs = await provider.getLogs({ address: c.core, fromBlock: low, toBlock: Math.min(latest, low + 32), topics });
++    const logs = await provider.getLogs({ address: c.core, fromBlock: low, toBlock: Math.min(latest, low + 32), topics }).catch(() => []);
+     hash = logs.find(log => { try { const e = core.parseLog(log); return e && isCreation(e, c) && Number(e.args.timestamp) === c.createdAt; } catch { return false; } })?.transactionHash;
++    if (!hash) {
++      const fee = await readFeeFromCreationBlocks(provider, c, low, latest, signal);
++      if (fee) return fee;
++    }
+   }
+   if (!hash || !isCancellationHash(hash)) throw Error('未读取到原服务费交易，请重试核验');
++  signal?.throwIfAborted();
+   const receipt = await provider.getTransactionReceipt(hash);
+   if (!receipt) throw Error('原服务费交易回执读取失败，请重试');
+   return parsePaidCancellationServiceFee(receipt, c);
+ }
++
++// Own short-lived, read-only transports. A rate-limited log read must not
++// invalidate the mined cancellation or create another wallet request.
++type FeeRpc = Pick<JsonRpcProvider, 'send' | 'destroy'> & Provider;
++function createFeeRpc(url: string, chainId: number): FeeRpc {
++  const request = new FetchRequest(url);
++  request.timeout = 5_000;
++  request.setThrottleParams({ maxAttempts: 1, slotInterval: 1_000 });
++  return new JsonRpcProvider(request, chainId, { staticNetwork: true, batchMaxCount: 1 });
++}
++
++export async function readCancellationServiceFeeWithFallback(
++  c: CancellationContext,
++  ledger: FeeLedger | undefined,
++  rpcUrls: readonly string[],
++  createRpc: (url: string, chainId: number) => FeeRpc = createFeeRpc,
++  timeoutMs = 10_000,
++): Promise<CancellationServiceFee> {
++  for (const url of [...new Set(rpcUrls.filter(Boolean))].slice(0, 2)) {
++    const controller = new AbortController();
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    let provider: FeeRpc | undefined;
++    try {
++      provider = createRpc(url, c.chainId);
++      const activeProvider = provider;
++      const timeout = new Promise<never>((_, reject) => {
++        timer = setTimeout(() => {
++          controller.abort();
++          reject(Error('CANCELLATION_FEE_TIMEOUT'));
++        }, timeoutMs);
++      });
++      const read = (async () => {
++        if (Number(await activeProvider.send('eth_chainId', [])) !== c.chainId) throw Error('RPC_CHAIN_MISMATCH');
++        controller.signal.throwIfAborted();
++        return readPaidCancellationServiceFee(activeProvider, c, ledger, controller.signal);
++      })();
++      return await Promise.race([read, timeout]);
++    } catch {
++      // A different RPC can independently verify the same original receipt.
++    } finally {
++      if (timer !== undefined) clearTimeout(timer);
++      provider?.destroy();
++    }
++  }
++  throw Error('原服务费记录暂时未核验，请稍后重试。');
++}
+diff --git a/frontend/src/components/CancellationResultCard.tsx b/frontend/src/components/CancellationResultCard.tsx
+index dc72f113..5d87341a 100644
+--- a/frontend/src/components/CancellationResultCard.tsx
++++ b/frontend/src/components/CancellationResultCard.tsx
+@@ -7,6 +7,7 @@ export function CancellationResultCard({ result, onRetry, onShowTerms }: {
+ }) {
+   const { context, refund, decimals, serviceFee, receipt } = result;
+   const verified = refund !== undefined && decimals !== undefined;
++  const feeVerified = serviceFee !== undefined && decimals !== undefined;
+   const explorer = getChainConfig(context.chainId).blockExplorer;
+   return <section aria-label="取消结果" className="space-y-3 rounded-xl border border-primary/35 bg-primary/5 p-4">
+     <h2 className="font-semibold">{context.kind === 'quote' ? '报价已取消' : '订单已取消'} · #{context.orderId}{context.quoteId ? ` · 报价 #${context.quoteId}` : ''}</h2>
+@@ -18,10 +19,12 @@ export function CancellationResultCard({ result, onRetry, onShowTerms }: {
+     <p className="text-xs text-muted-foreground">金额仅在链上记录核验后展示；服务费为原报价/创建交易已收取费用，不是本次取消再次收取。网络 Gas 单独计算。</p>
+     {isCancellationHash(receipt.hash) && <a className="block break-all text-sm text-primary underline" href={`${explorer}/tx/${receipt.hash}`} target="_blank" rel="noreferrer">查看取消交易：{receipt.hash}</a>}
+     {serviceFee && <a className="block break-all text-xs text-primary underline" href={`${explorer}/tx/${serviceFee.txHash}`} target="_blank" rel="noreferrer">查看原服务费交易</a>}
+-    {(result.refundError || result.feeError) && <p role="alert" className="text-xs text-amber-300">{[result.refundError, result.feeError].filter(Boolean).join('；')}。取消交易已确认，请仅重试核验，不要重复取消。</p>}
++    {!result.loading && (result.refundError || result.feeError) && <p role="alert" className="text-xs text-amber-300">
++      取消交易已确认。{!verified && !feeVerified ? '退款与原服务费金额' : !verified ? '退款金额' : '原服务费记录'}暂未核验，请稍后点击“重试核验”。此操作只读取记录，请勿重复取消。
++    </p>}
+     <div className="flex flex-wrap gap-2">
+       <ActionButton size="sm" variant="ghost" onClick={onShowTerms}>查看原始条款</ActionButton>
+-      {(!verified || !serviceFee) && <ActionButton size="sm" variant="ghost" onClick={onRetry} disabled={result.loading}>{result.loading ? '正在核验资金记录...' : '重试核验退款与服务费'}</ActionButton>}
++      {(!verified || !feeVerified) && <ActionButton size="sm" variant="ghost" onClick={onRetry} disabled={result.loading}>{result.loading ? '正在核验资金记录...' : verified ? '重试核验原服务费' : '重试核验资金记录'}</ActionButton>}
+     </div>
+   </section>;
+ }
+diff --git a/test/cancellation-result.test.cjs b/test/cancellation-result.test.cjs
+index 024b9b1a..cd6ad540 100644
+--- a/test/cancellation-result.test.cjs
++++ b/test/cancellation-result.test.cjs
+@@ -40,9 +40,20 @@ function verifierHarness(){
+  const emitted=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+  let state=outcome,feeResolve;const version={current:0},session={current:`97:${context.wallet.toLowerCase()}`};
+  const deferred=new Promise(resolve=>feeResolve=resolve),provider={getNetwork:async()=>({chainId:97n})};
+- const run=new Function('cancellationReadVersion','cancellationSession','setCancelResult','withFeedReadTimeout','readProvider','Contract','getOrderFunding','readPaidCancellationServiceFee',emitted+';return verifyCancellationResult;')(version,session,v=>{state=typeof v==='function'?v(state):v},p=>p,provider,function(){return{decimals:async()=>18}},async()=>undefined,()=>deferred);
++ const run=new Function('cancellationReadVersion','cancellationSession','setCancelResult','withFeedReadTimeout','readProvider','Contract','getOrderFunding','readCancellationServiceFeeWithFallback','targetChain',emitted+';return verifyCancellationResult;')(version,session,v=>{state=typeof v==='function'?v(state):v},p=>p,provider,function(){return{decimals:async()=>18}},async()=>undefined,()=>deferred,{rpcUrl:'primary',rpcFallbackUrls:['backup']});
+  return{run,get state(){return state},session,version,feeResolve};
+ }
+ test('fee read completes independently; account change discards old responses',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});await Promise.resolve();h.session.current='97:another-wallet';h.feeResolve({amount:unit('9'),txHash:hash(90)});await pending;assert.equal(h.state.serviceFee,undefined);});
+ test('later read supersedes earlier read without sending another wallet transaction',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});h.version.current++;h.feeResolve({amount:unit('9'),txHash:hash(90)});await pending;assert.equal(h.state.serviceFee,undefined);});
+ test('successful readonly verification fills actual fee and finishes loading',async()=>{const h=verifierHarness(),pending=h.run({...outcome,serviceFee:undefined});h.feeResolve({amount:unit('2.5'),txHash:hash(91)});await pending;assert.equal(h.state.serviceFee.amount,unit('2.5'));assert.equal(h.state.loading,false);});
++
++const rpcError=()=>Object.assign(Error('could not coalesce error (error={ "code": -32005, "message": "limit exceeded" }, payload={ "method": "eth_getLogs" })'),{code:'UNKNOWN_ERROR'});
++const rpc=({chain=97,logs=async()=>[{...original.logs.at(-1),transactionHash:original.hash}],receipt=original,destroy=()=>{}}={})=>({send:async(method,args)=>{assert.equal(method,'eth_chainId');assert.deepEqual(args,[]);return '0x'+chain.toString(16);},getNetwork:async()=>({chainId:BigInt(chain)}),getBlockNumber:async()=>100,getBlock:async n=>({timestamp:n}),getLogs:logs,getTransactionReceipt:async()=>receipt,destroy});
++test('primary eth_getLogs -32005 falls back once and verifies the original service fee receipt',async()=>{const used=[],closed=[];const result=await service.readCancellationServiceFeeWithFallback(context,undefined,['main','main','backup','not-needed'],url=>{used.push(url);return rpc({...(url==='main'?{logs:async()=>{throw rpcError();}}:{}),destroy:()=>closed.push(url)});});assert.deepEqual(result,{amount:unit('1'),txHash:original.hash});assert.deepEqual(used,['main','backup']);assert.deepEqual(closed,used);});
++test('real lookup shape: -32005 recovers by matching a direct receipt in the second block of the creation second',async()=>{const blocks=[],receipts=[],blockHash=hash(44);const p=rpc({logs:async()=>{throw rpcError();}});p.getBlockNumber=async()=>180;p.getBlock=async(n,full)=>{if(!full)return{timestamp:n<=101?Math.min(n,100):n};blocks.push(n);return{timestamp:100,hash:blockHash,prefetchedTransactions:n===100?[{from:address(9),to:context.core,hash:hash(77)}]:[{from:context.wallet,to:context.core,hash:original.hash}]};};p.getTransactionReceipt=async h=>{receipts.push(h);return{...original,blockHash};};assert.deepEqual(await service.readPaidCancellationServiceFee(p,context),{amount:unit('1'),txHash:original.hash});assert.deepEqual(blocks,[100,101]);assert.deepEqual(receipts,[original.hash]);});
++test('block receipt fallback rejects a mismatched block and does not broaden creation-second or wallet scope',async()=>{const reads=[],p=rpc({logs:async()=>[]});p.getBlockNumber=async()=>200;p.getBlock=async(n,full)=>full?(reads.push(n),{timestamp:n,hash:hash(44),prefetchedTransactions:[{from:context.wallet,to:context.core,hash:original.hash}]}):{timestamp:n};p.getTransactionReceipt=async()=>({...original,blockHash:hash(45)});await assert.rejects(service.readPaidCancellationServiceFee(p,context),/未读取到/);assert.deepEqual(reads,[100,101]);});
++test('all RPCs fail: fixed message, capped attempts, no raw payload or invented fee',async()=>{let attempts=0,closed=0;await assert.rejects(service.readCancellationServiceFeeWithFallback(context,undefined,['main','backup','extra'],()=>{attempts++;return rpc({logs:async()=>{throw rpcError();},destroy:()=>closed++});}),e=>e.message==='原服务费记录暂时未核验，请稍后重试。');assert.equal(attempts,2);assert.equal(closed,2);});
++test('RPC chain mismatch skips logs; a timeout switches nodes and prevents a late receipt read',async()=>{let receiptReads=0,closed=0,resolveLate;const timed=rpc({logs:()=>new Promise(r=>resolveLate=r),destroy:()=>closed++});timed.getTransactionReceipt=async()=>{receiptReads++;return original;};const fee=await service.readCancellationServiceFeeWithFallback(context,undefined,['main','backup'],url=>url==='main'?timed:rpc(),20);resolveLate([{...original.logs.at(-1),transactionHash:original.hash}]);await new Promise(r=>setImmediate(r));assert.equal(receiptReads,0);assert.equal(closed,1);assert.equal(fee.amount,unit('1'));let wrongChainLogs=0;const fixed=await service.readCancellationServiceFeeWithFallback(context,undefined,['wrong','right'],url=>url==='wrong'?rpc({chain:56,logs:async()=>{wrongChainLogs++;return [];}}):rpc());assert.equal(wrongChainLogs,0);assert.equal(fixed.txHash,original.hash);});
++test('a successful RPC response without the correct quote or fee transfer still does not verify',async()=>{const mismatched={...context,quoteId:13};await assert.rejects(service.readCancellationServiceFeeWithFallback(mismatched,undefined,['main','backup'],()=>rpc()),/暂时未核验/);const withoutTransfer={...original,logs:original.logs.filter(x=>x.address!==context.token)};await assert.rejects(service.readCancellationServiceFeeWithFallback(context,undefined,['main','backup'],()=>rpc({receipt:withoutTransfer})),/暂时未核验/);});
++test('result card does not expose raw provider errors even if stale state carries copied details',()=>{const html=render({...outcome,serviceFee:undefined,feeError:rpcError().message});assert.match(html,/保证金已退 10 USDT/);assert.match(html,/原服务费金额待核验/);assert.match(html,/取消交易已确认/);assert.match(html,/重试核验原服务费/);assert.match(html,/请勿重复取消/);assert.match(html,/查看原始条款/);assert.ok(html.includes(receipt.hash));assert.doesNotMatch(html,/eth_getLogs|-32005|could not coalesce|服务费 1 USDT 不退/);});
++test('actual verifier leaves verified refund intact on fee failure, then a read-only retry fills fee',async()=>{const page=fs.readFileSync(prefix+'frontend/src/pages/MyOrders.tsx','utf8'),source=page.slice(page.indexOf('const verifyCancellationResult ='),page.indexOf('const showCancellationResult ='));let state={...outcome,serviceFee:undefined},indexReads=0,feeReads=0;const emitted=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;const deps={cancellationReadVersion:{current:0},cancellationSession:{current:'97:'+context.wallet},setCancelResult:v=>state=typeof v==='function'?v(state):v,getOrderFunding:async()=>{indexReads++;throw rpcError();},readCancellationServiceFeeWithFallback:async(c,ledger,urls)=>{assert.equal(c,context);assert.equal(ledger,undefined);assert.deepEqual(urls,['main','backup']);if(++feeReads===1)throw rpcError();return outcome.serviceFee;},targetChain:{rpcUrl:'main',rpcFallbackUrls:['backup']}};const verify=new Function(...Object.keys(deps),emitted+';return verifyCancellationResult;')(...Object.values(deps));await verify(state);assert.equal(state.feeError,true);assert.equal(state.refund,outcome.refund);assert.equal(state.loading,false);await verify(state);assert.equal(state.feeError,undefined);assert.equal(state.serviceFee,outcome.serviceFee);assert.equal(state.loading,false);await verify(state);assert.equal(feeReads,2);assert.equal(indexReads,2);});

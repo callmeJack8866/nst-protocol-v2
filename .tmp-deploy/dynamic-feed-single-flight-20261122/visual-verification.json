@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "actualPaymentDetails": true,
+  "states": [
+    "pending",
+    "expired",
+    "sync"
+  ],
+  "mobileFits": true,
+  "chainWrites": 0
+}

@@ -1,0 +1,9 @@
+{
+  "chainId": 97,
+  "block": 145941996,
+  "orderId": 260,
+  "status": 4,
+  "exerciseDelay": 1,
+  "agreedDisplay": "T+1",
+  "chainWrites": 0
+}

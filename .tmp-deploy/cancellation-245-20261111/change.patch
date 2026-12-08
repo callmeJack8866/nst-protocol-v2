@@ -1,0 +1,252 @@
+diff --git a/frontend/src/services/orderCancellation.ts b/frontend/src/services/orderCancellation.ts
+index 4e58ca00..1a7dcb8a 100644
+--- a/frontend/src/services/orderCancellation.ts
++++ b/frontend/src/services/orderCancellation.ts
+@@ -1,4 +1,4 @@
+-import { Interface, zeroPadValue, toBeHex, type Provider, type TransactionReceipt } from 'ethers';
++import { Contract, Interface, zeroPadValue, toBeHex, type Provider, type TransactionReceipt } from 'ethers';
+ 
+ const settlementInterface = new Interface([
+   'event OrderCancelled(uint256 indexed orderId, string reason, uint256 timestamp)',
+@@ -10,7 +10,7 @@ const tokenInterface = new Interface(['event Transfer(address indexed from, addr
+ const windowInterface = new Interface(['event InitialWindowTimeout(uint256 indexed orderId, bool confirmationTimeout, uint256 buyerRefund, uint256 sellerRefund, uint256 timestamp)']);
+ const coreInterface = new Interface(['function cancelInitialWindowTimeout(uint256 orderId)']);
+ 
+-export type CancellationFunds = { txHash: string; reason: string; buyerRefund: bigint; sellerRefund: bigint; sellerPenalty: bigint };
++export type CancellationFunds = { txHash: string; reason: string; buyerRefund: bigint; sellerRefund: bigint; sellerPenalty: bigint; decimals?:number; blockNumber?:number };
+ type Parties = { orderId: number; buyer: string; seller: string; settlement: string; vault: string; token: string; core?: string; quoteModule?: string };
+ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+ 
+@@ -51,26 +51,39 @@ export function parseCancellationFunds(receipt: Pick<TransactionReceipt, 'status
+ 
+ // On-demand only. Locate settledAt by block timestamps, then query at most 33
+ // blocks instead of scanning chain history on every orders refresh.
+-export async function readCancellationFunds(provider: Provider, settledAt: number, parties: Parties): Promise<CancellationFunds> {
++export async function readCancellationFunds(provider: Provider, settledAt: number, parties: Parties, signal?:AbortSignal): Promise<CancellationFunds> {
++  const active=()=>{if(signal?.aborted)throw Error('CANCELLATION_READ_ABORTED');};active();
+   if (!Number.isSafeInteger(settledAt) || settledAt <= 0) throw new Error('取消时间待链上同步');
+   const latest = await provider.getBlockNumber();
+   let low = 0, high = latest;
+   let reads = 0;
+   while (low < high) {
++    active();
+     if (++reads > 32) throw new Error('取消区块定位超出读取限额，请重试');
+     const mid = Math.floor((low + high) / 2);
+     const block = await provider.getBlock(mid);
+     if (!block) throw new Error('取消区块读取失败，请重试');
+     if (block.timestamp < settledAt) low = mid + 1; else high = mid;
+   }
++  active();
+   const logs = await provider.getLogs({ address: parties.settlement, fromBlock: low, toBlock: Math.min(latest, low + 32),
+     topics: [settlementInterface.getEvent('OrderCancelled')!.topicHash, zeroPadValue(toBeHex(parties.orderId), 32)] });
+-  const windowLogs = parties.quoteModule ? await provider.getLogs({ address: parties.quoteModule, fromBlock: low, toBlock: Math.min(latest, low + 32),
++  active();
++  const settlementEvent=logs.find(log => Number(settlementInterface.parseLog(log)?.args.timestamp) === settledAt);
++  // Legacy cancellations already have an authoritative settlement event and
++  // must not depend on a module getter introduced by a later implementation.
++  if (!settlementEvent && parties.core && !parties.quoteModule) {
++    const quoteModule=await new Contract(parties.core,['function quoteModule() view returns(address)'],provider).quoteModule({blockTag:low});
++    parties={...parties,quoteModule};
++  }
++  const windowLogs = !settlementEvent && parties.quoteModule ? await provider.getLogs({ address: parties.quoteModule, fromBlock: low, toBlock: Math.min(latest, low + 32),
+     topics: [windowInterface.getEvent('InitialWindowTimeout')!.topicHash, zeroPadValue(toBeHex(parties.orderId), 32)] }) : [];
+   const event = windowLogs.find(log => Number(windowInterface.parseLog(log)?.args.timestamp) === settledAt)
+-    || logs.find(log => Number(settlementInterface.parseLog(log)?.args.timestamp) === settledAt);
++    || settlementEvent;
+   if (!event) throw new Error('未读取到结算合约取消记录；其他取消路径需资金索引核验');
++  active();
+   const [receipt, tx] = await Promise.all([provider.getTransactionReceipt(event.transactionHash), provider.getTransaction(event.transactionHash)]);
+   if (!receipt || !tx) throw new Error('取消交易回执读取失败，请重试');
+-  return parseCancellationFunds(receipt, tx.data, parties);
++  active();
++  return {...parseCancellationFunds(receipt, tx.data, parties),blockNumber:receipt.blockNumber};
+ }
+diff --git a/frontend/src/components/OrderCancellationDetails.tsx b/frontend/src/components/OrderCancellationDetails.tsx
+index 7fc6370f..77351341 100644
+--- a/frontend/src/components/OrderCancellationDetails.tsx
++++ b/frontend/src/components/OrderCancellationDetails.tsx
+@@ -1,45 +1,50 @@
+-import { useRef, useState } from 'react';
+-import { Contract, formatUnits, type Provider } from 'ethers';
++import { useEffect, useRef, useState } from 'react';
++import { formatUnits } from 'ethers';
+ import { getContractAddresses } from '../contracts/config';
+-import { readCancellationFunds, type CancellationFunds } from '../services/orderCancellation';
++import type { CancellationFunds } from '../services/orderCancellation';
++import type { CancellationReader } from '../services/cancellationReader';
+ import { ActionButton } from './UI';
+ 
+-export function OrderCancellationDetails({ order, chainId, provider }: { order: any; chainId: number; provider: Provider }) {
++export function OrderCancellationDetails({ order, chainId, reader }: { order: any; chainId: number; reader: CancellationReader }) {
+   const [record, setRecord] = useState<CancellationFunds | null>(null);
+   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState('');
++  const [progress,setProgress]=useState('');
+   const inFlight = useRef(false);
++  const session=useRef(0);
++  useEffect(()=>{session.current++;inFlight.current=false;setRecord(null);setError('');setLoading(false);setProgress('');return()=>{session.current++;};},[chainId,order.orderId,reader]);
+   const load = async () => {
+     if (inFlight.current) return;
++    const version=++session.current,current=()=>version===session.current;
+     inFlight.current = true; setLoading(true); setError('');
+     try {
+-      if (Number((await provider.getNetwork()).chainId) !== chainId) throw new Error('钱包网络已变化，请刷新订单');
+       const addresses = getContractAddresses(chainId);
+-      const quoteModule = await new Contract(addresses.OptionsCore, ['function quoteModule() view returns(address)'], provider).quoteModule();
+-      setRecord(await readCancellationFunds(provider, Number(order.settledAt), {
++      const result=await reader.read(Number(order.settledAt), {
+         orderId: Number(order.orderId), buyer: String(order.buyer), seller: String(order.seller),
+         settlement: addresses.OptionsSettlement, vault: addresses.VaultManager, token: addresses.USDT,
+-        core: addresses.OptionsCore, quoteModule,
+-      }));
+-    } catch (e: any) { setError(e.shortMessage || e.message || '资金记录读取失败，请重试'); }
+-    finally { inFlight.current = false; setLoading(false); }
++        core: addresses.OptionsCore,
++      },text=>{if(current())setProgress(text);});
++      if(current())setRecord(result);
++    } catch(e:any) {if(current())setError(/^(取消时间待链上同步|订单编号待核验)/.test(e.message)?e.message:'链上取消及资金记录暂时读取失败，请稍后重试；退款和扣费金额仍待核验。');}
++    finally {if(current()){inFlight.current = false;setLoading(false);setProgress('');}}
+   };
+   return <section className="rounded-xl border border-border bg-secondary/20 p-4">
+     <div className="flex flex-wrap items-center justify-between gap-2">
+       <h3 className="text-sm font-semibold">取消原因与扣退款</h3>
+-      {!record && <ActionButton size="sm" variant="ghost" disabled={loading} onClick={load}>{loading ? '正在核验取消交易...' : '读取链上取消及资金记录'}</ActionButton>}
++      {!record && <ActionButton size="sm" variant="ghost" disabled={loading} onClick={load}>{loading ? '正在核验取消交易...' : error?'重新读取链上取消及资金记录':'读取链上取消及资金记录'}</ActionButton>}
+     </div>
+     {record ? <div className="mt-3 space-y-2 text-xs text-muted-foreground">
+       <div>链上记录的原因：{record.reason === 'ift' ? '初始喂价超时' : record.reason === 'sct' ? '卖方确认初始价格超时' : record.reason === 'fft' ? '最终喂价超时' : record.reason}</div>
+       <div className="grid gap-2 sm:grid-cols-3">
+-        <div>买方实际退款：{formatUnits(record.buyerRefund, 18)} USDT</div>
+-        <div>卖方实际退款：{formatUnits(record.sellerRefund, 18)} USDT</div>
+-        <div>卖方实际罚金：{formatUnits(record.sellerPenalty, 18)} USDT</div>
++        <div>买方实际退款：{formatUnits(record.buyerRefund, record.decimals??18)} USDT</div>
++        <div>卖方实际退款：{formatUnits(record.sellerRefund, record.decimals??18)} USDT</div>
++        <div>卖方实际罚金：{formatUnits(record.sellerPenalty, record.decimals??18)} USDT</div>
+       </div>
+       {record.reason === 'ift' && BigInt(order.strikePrice || 0) > 0n && <p className="text-amber-300">初始价格已回传，但这笔历史交易仍按初始喂价超时取消，属于待处理异常。代码修复不会自动恢复订单或返还历史罚金。</p>}
+       <a className="break-all text-primary underline" href={`https://${chainId === 97 ? 'testnet.' : ''}bscscan.com/tx/${record.txHash}`} target="_blank" rel="noreferrer">取消交易：{record.txHash}</a>
+       <p>以上金额来自该笔交易的 USDT 转账及罚金事件；此前收取的服务费不包含在退款中。</p>
+     </div> : <p className="mt-2 text-xs text-muted-foreground">原因和扣退款金额待链上记录核验，不以“已取消”状态推算。</p>}
+     {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
++    {loading&&progress&&<p role="status" className="mt-2 text-xs text-muted-foreground">{progress}</p>}
+   </section>;
+ }
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 3dd110c1..744ebceb 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -44,6 +44,7 @@ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+ import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
++import { createRpcCancellationReader } from '../services/cancellationReader';
+ import { OrderAlertsPanel } from '../components/TradeAlerts';
+ import { CancellationResultCard } from '../components/CancellationResultCard';
+ import { parseCancellationResult, readPaidCancellationServiceFee, type CancellationOutcome, type CancellationContext } from '../services/cancellationResult';
+@@ -4200,6 +4201,8 @@ export function MyOrders() {
+     const addresses = getContractAddresses(targetChain.chainId);
+     return createRpcHoldingRiskReader(targetChain.chainId, [targetChain.rpcUrl, ...targetChain.rpcFallbackUrls], addresses.OptionsCore, addresses.MarginRiskReader);
+   }, [targetChain.chainId, targetChain.rpcUrl]);
++  const [cancellationFundsReader,setCancellationFundsReader]=useState<ReturnType<typeof createRpcCancellationReader>|null>(null);
++  useEffect(()=>{const reader=createRpcCancellationReader(targetChain.chainId,[targetChain.rpcUrl,...targetChain.rpcFallbackUrls]);setCancellationFundsReader(reader);return()=>reader.destroy();},[targetChain.chainId,targetChain.rpcUrl]);
+ 
+   const {
+     getBuyerOrders,
+@@ -7015,7 +7018,7 @@ export function MyOrders() {
+                     ) : null}
+                   </div>}
+ 
+-                  {status === ORDER_STATUS.CANCELLED && !order.sellerQuotePending ? <OrderCancellationDetails key={`${chainId}-${orderId}`} order={order} chainId={chainId || TARGET_CHAIN_ID} provider={readProvider} /> : null}
++                  {status === ORDER_STATUS.CANCELLED && !order.sellerQuotePending && cancellationFundsReader ? <OrderCancellationDetails key={`${targetChain.chainId}-${account?.toLowerCase()}-${orderId}`} order={order} chainId={targetChain.chainId} reader={cancellationFundsReader} /> : null}
+                   <OrderAlertsPanel orderId={orderId} chainId={chainId || TARGET_CHAIN_ID} />
+                   {[ORDER_STATUS.SETTLED, ORDER_STATUS.PENDING_SETTLEMENT, ORDER_STATUS.ARBITRATION].some(value => value === status) ? (
+                     <>
+diff --git a/test/order-cancellation.test.mjs b/test/order-cancellation.test.mjs
+index e53e376f..c176a1df 100644
+--- a/test/order-cancellation.test.mjs
++++ b/test/order-cancellation.test.mjs
+@@ -55,7 +55,7 @@ test('on-demand block lookup is bounded and includes cancellation exactly at cha
+     getTransactionReceipt: async () => receipt,
+     getTransaction: async () => ({ data }),
+   };
+-  const result = await readCancellationFunds(provider, 1790458105, parties);
++  const result = await readCancellationFunds(provider, 1790458105, {...parties,core:'0x0000000000000000000000000000000000000012'});
+   assert.ok(blockReads <= 32); assert.equal(queried.fromBlock, 134000000); assert.equal(queried.toBlock, 134000000);
+   assert.equal(result.sellerPenalty, 500000000000000000n);
+ });
+diff --git a/frontend/src/services/cancellationReader.ts b/frontend/src/services/cancellationReader.ts
+new file mode 100644
+index 00000000..8d4d4cf9
+--- /dev/null
++++ b/frontend/src/services/cancellationReader.ts
+@@ -0,0 +1,51 @@
++import { Contract, FetchRequest, JsonRpcProvider } from 'ethers';
++import { readCancellationFunds, type CancellationFunds } from './orderCancellation';
++
++type Parties={orderId:number;buyer:string;seller:string;settlement:string;vault:string;token:string;core:string};
++type Source={chainId():Promise<unknown>;read(time:number,parties:Parties,signal?:AbortSignal):Promise<CancellationFunds>;destroy?():void};
++export type CancellationReader={read(time:number,parties:Parties,onProgress?:(text:string)=>void):Promise<CancellationFunds>;destroy():void};
++const failed=()=>Error('链上取消及资金记录暂时读取失败，已尝试备用节点。请稍后重试；退款和扣费金额仍待核验。');
++async function timed<T>(read:(signal:AbortSignal)=>Promise<T>,ms:number){let timer:ReturnType<typeof setTimeout>|undefined;const controller=new AbortController();try{return await Promise.race([read(controller.signal),new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('CANCELLATION_READ_TIMEOUT'));},ms);})]);}finally{if(timer!==undefined)clearTimeout(timer);}}
++export function createCancellationReader(chainId:number,sources:Source[],timeoutMs=12000):CancellationReader{
++  let preferred=0,disposed=false;
++  const pending=new Map<string,Promise<CancellationFunds>>();
++  return{
++    read(time,parties,onProgress){
++      if(disposed)return Promise.reject(failed());
++      if(!Number.isSafeInteger(time)||time<=0)return Promise.reject(Error('取消时间待链上同步，请刷新订单后重试。'));
++      if(!Number.isSafeInteger(parties.orderId)||parties.orderId<=0)return Promise.reject(Error('订单编号待核验，请刷新订单后重试。'));
++      const key=JSON.stringify([chainId,time,parties]);const existing=pending.get(key);if(existing)return existing;
++      const run=(async()=>{
++        const attempts:{source:number;code:string}[]=[];
++        for(const[index,source]of[preferred,...sources.map((_,i)=>i).filter(i=>i!==preferred)].map(i=>[i,sources[i]]as const)){
++          if(!source||disposed)continue;
++          onProgress?.(index===preferred?'正在核验链上取消交易及资金记录...':'主节点读取暂时失败，正在使用备用节点核验...');
++          try{
++            const result=await timed(async signal=>{if(Number(await source.chainId())!==chainId)throw Error('RPC_CHAIN_MISMATCH');if(signal.aborted)throw Error('CANCELLATION_READ_ABORTED');return source.read(time,parties,signal);},timeoutMs);
++            if(disposed)throw failed();preferred=index;return result;
++          }catch(error:any){const code=String(error?.code||error?.message||'');attempts.push({source:index,code:/^[A-Z0-9_-]{1,64}$/.test(code)?code:'READ_FAILED'});}
++        }
++        throw Object.assign(failed(),{code:'CANCELLATION_READ_UNAVAILABLE',attempts});
++      })();
++      pending.set(key,run);void run.finally(()=>{if(pending.get(key)===run)pending.delete(key);}).catch(()=>{});return run;
++    },
++    destroy(){disposed=true;pending.clear();sources.forEach(s=>s.destroy?.());},
++  };
++}
++export function createRpcCancellationReader(chainId:number,urls:string[]):CancellationReader{
++  return createCancellationReader(chainId,[...new Set(urls.filter(Boolean))].map(url=>{
++    const request=new FetchRequest(url);request.timeout=8000;request.setThrottleParams({maxAttempts:1,slotInterval:1000});
++    const provider=new JsonRpcProvider(request,chainId,{staticNetwork:true,batchMaxCount:1});
++    return{
++      chainId:()=>provider.send('eth_chainId',[]),
++      read:async(time:number,parties:Parties,signal?:AbortSignal)=>{
++        const result=await readCancellationFunds(provider,time,parties,signal);
++        if(signal?.aborted)throw Error('CANCELLATION_READ_ABORTED');
++        const decimals=Number(await new Contract(parties.token,['function decimals() view returns(uint8)'],provider).decimals(result.blockNumber?{blockTag:result.blockNumber}:{}));
++        if(!Number.isInteger(decimals)||decimals<0||decimals>36)throw Error('TOKEN_DECIMALS_UNVERIFIED');
++        return{...result,decimals};
++      },
++      destroy:()=>provider.destroy(),
++    };
++  }));
++}
+diff --git a/test/cancellation-reader.test.cjs b/test/cancellation-reader.test.cjs
+new file mode 100644
+index 00000000..145b18a8
+--- /dev/null
++++ b/test/cancellation-reader.test.cjs
+@@ -0,0 +1,13 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),prefix=process.env.CANCELLATION_TEST_ROOT||'';
++const load=(file,overrides={})=>{const m={exports:{}};const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;new Function('require','module','exports',js)(n=>overrides[n]||req(n),m,m.exports);return m.exports;};
++const service=load('frontend/src/services/cancellationReader.ts',{'./orderCancellation':load('frontend/src/services/orderCancellation.ts')});
++const parties={orderId:245,buyer:'buyer',seller:'seller',settlement:'settlement',core:'core',vault:'vault',token:'token'},funds={txHash:'0x'+'a'.repeat(64),reason:'sct',buyerRefund:4n*10n**18n,sellerRefund:10n*10n**18n,sellerPenalty:0n,decimals:18};
++test('cancellation panel uses the isolated resilient reader, not the failing single provider',()=>{const source=fs.readFileSync(prefix+'frontend/src/components/OrderCancellationDetails.tsx','utf8');assert.match(source,/await reader\.read/);assert.doesNotMatch(source,/provider\.getNetwork|e\.shortMessage/);assert.match(source,/重新读取链上取消及资金记录/);assert.match(source,/version===session\.current/);});
++test('UNKNOWN_ERROR switches source, deduplicates clicks and prefers the successful source next time',async()=>{let first=0,second=0;const r=service.createCancellationReader(97,[{chainId:async()=>97,read:async()=>{first++;throw Object.assign(Error('could not coalesce error'),{code:'UNKNOWN_ERROR'});}},{chainId:async()=>97,read:async()=>{second++;return funds;}}]);const a=r.read(100,parties),b=r.read(100,parties);assert.equal(a,b);assert.deepEqual(await a,funds);await Promise.resolve();assert.deepEqual(await r.read(100,parties),funds);assert.equal(first,1);assert.equal(second,2);r.destroy();});
++test('wrong-chain source is not allowed to read or contribute amounts',async()=>{let wrong=0;const r=service.createCancellationReader(97,[{chainId:async()=>56,read:async()=>{wrong++;return funds;}},{chainId:async()=>97,read:async()=>funds}]);assert.deepEqual(await r.read(100,parties),funds);assert.equal(wrong,0);r.destroy();});
++test('timeout aborts the stale source and permits fallback',async()=>{let signal;const r=service.createCancellationReader(97,[{chainId:async()=>97,read:async(_t,_p,s)=>{signal=s;return new Promise(()=>{});}},{chainId:async()=>97,read:async()=>funds}],10);assert.deepEqual(await r.read(100,parties),funds);assert.equal(signal.aborted,true);r.destroy();});
++test('all-source failure reports retryable verification, not success, raw RPC errors or zero refunds',async()=>{const r=service.createCancellationReader(97,[{chainId:async()=>97,read:async()=>{throw Object.assign(Error('could not coalesce error'),{code:'UNKNOWN_ERROR'});}}]);await assert.rejects(r.read(100,parties),e=>{assert.match(e.message,/暂时读取失败/);assert.ok(!e.message.includes('coalesce'));assert.equal(e.code,'CANCELLATION_READ_UNAVAILABLE');assert.deepEqual(e.attempts,[{source:0,code:'UNKNOWN_ERROR'}]);assert.equal(e.sellerRefund,undefined);return true;});r.destroy();});
++test('missing timestamps are not turned into a genesis scan; disposed readers never return stale money',async()=>{let calls=0,release;const r=service.createCancellationReader(97,[{chainId:async()=>{calls++;return 97;},read:async()=>new Promise(resolve=>release=resolve)}]);await assert.rejects(r.read(0,parties),/取消时间待链上同步/);assert.equal(calls,0);const pending=r.read(100,parties);await Promise.resolve();r.destroy();release(funds);await assert.rejects(pending);await assert.rejects(r.read(100,parties));});
++test('aborting historical lookup stops the next block request and does not query logs',async()=>{const c=new AbortController();let blocks=0,logs=0;const provider={getBlockNumber:async()=>100,getBlock:async()=>{blocks++;c.abort();return{timestamp:10};},getLogs:async()=>{logs++;return[];}};await assert.rejects(load('frontend/src/services/orderCancellation.ts').readCancellationFunds(provider,50,parties,c.signal),/ABORTED/);assert.equal(blocks,1);assert.equal(logs,0);});
++test('verified panel displays the supplied chain evidence with correct currency precision',()=>{const hooks={...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:()=>{},useRef:v=>({current:v})};let index=0;hooks.useState=v=>[index++===0?funds:(typeof v==='function'?v():v),()=>{}];const ui=load('frontend/src/components/OrderCancellationDetails.tsx',{'react':hooks,'../contracts/config':{getContractAddresses:()=>({})},'./UI':{ActionButton:({children,...p})=>React.createElement('button',p,children)}});const html=renderToStaticMarkup(React.createElement(ui.OrderCancellationDetails,{order:{orderId:245},chainId:97,reader:{}}));assert.match(html,/卖方确认初始价格超时/);assert.match(html,/买方实际退款：4\.0 USDT/);assert.match(html,/卖方实际退款：10\.0 USDT/);assert.match(html,/卖方实际罚金：0\.0 USDT/);assert.match(html,/testnet.bscscan.com/);});

@@ -1,0 +1,36 @@
+{
+  "readOnly": true,
+  "transactions": 0,
+  "attempts": [
+    {
+      "url": "https://data-seed-prebsc-1-s1.bnbchain.org:8545/",
+      "passed": true,
+      "block": 143076578,
+      "quote": {
+        "symbol": "tBNB",
+        "balance": "23400000000000000",
+        "gasPrice": "100000000",
+        "creationGasLimit": "5000000",
+        "approvalGasLimit": "57954",
+        "approvalCount": 1,
+        "required": "505795400000000",
+        "minimumBudget": false
+      },
+      "message": "",
+      "unfunded": {
+        "quote": {
+          "symbol": "tBNB",
+          "balance": "0",
+          "gasPrice": "100000000",
+          "creationGasLimit": "5000000",
+          "approvalGasLimit": "57954",
+          "approvalCount": 1,
+          "required": "505795400000000",
+          "minimumBudget": false
+        },
+        "message": "tBNB 余额不足。按当前网络费率及本次 Gas 额度预算，预计需要 0.0005057954 tBNB，当前余额 0 tBNB，预计还差 0.0005057954 tBNB。网络费按实际 Gas 消耗收取。"
+      }
+    }
+  ],
+  "passed": true
+}

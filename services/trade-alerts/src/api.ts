@@ -8,6 +8,7 @@ import { ChainReader } from './chain';
 import { Jobs } from './jobs';
 import { hash, publicJwk } from './crypto';
 import type { ReadSnapshot } from './jobs';
+import { currentNotificationPayload, isBuyerExerciseNotice, verifiedExerciseDeadline, type Snapshot } from './domain';
 export function createApp(client:PrismaClient,config:Config,transport:Transports,read:ReadSnapshot){
   const app=express(),bindings=new Bindings(client,config,transport),jobs=new Jobs(client,config,transport,read);
   app.disable('x-powered-by');app.set('trust proxy','loopback');app.use(express.json({limit:'8kb'}));
@@ -33,13 +34,33 @@ export function createApp(client:PrismaClient,config:Config,transport:Transports
   app.post('/v1/channels/telegram/confirm',protectedRoute(async(wallet,req,res)=>res.json(await bindings.telegramConfirm(wallet,String(req.body.id||'')))));
   app.delete('/v1/channels/:kind',protectedRoute(async(wallet,req,res)=>res.json(await bindings.unlink(wallet,String(req.params.kind)))));
   app.post('/v1/channels/:kind/test',protectedRoute(async(wallet,req,res)=>{await limit(client,`test:${wallet}`,3,300);res.status(202).json(await jobs.test(wallet,String(req.params.kind)));}));
-  app.get('/v1/deliveries',protectedRoute(async(wallet,_req,res)=>{const tasks=await client.task.findMany({where:{wallet},orderBy:{createdAt:'desc'},take:30});const rows=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}},orderBy:{createdAt:'desc'},take:60});res.json({records:rows.map(r=>({id:r.id,taskId:r.taskId,state:r.state,phase:r.phase,errorCode:r.errorCode,createdAt:r.createdAt,attempts:r.attempts}))});}));
+  app.get('/v1/deliveries',protectedRoute(async(wallet,_req,res)=>{const tasks=await client.task.findMany({where:{wallet},orderBy:{createdAt:'desc'},take:30});const rows=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}},orderBy:{createdAt:'desc'},take:60});res.json({records:rows.map(r=>({id:r.id,taskId:r.taskId,state:r.state,phase:r.phase,errorCode:r.state==='sent'?null:r.errorCode,createdAt:r.createdAt,attempts:r.attempts}))});}));
   app.get('/v1/orders/:chainId/:orderId',protectedRoute(async(wallet,req,res)=>{
     const chainId=Number(req.params.chainId),orderId=Number(req.params.orderId);if(chainId!==97||chainId!==config.chain.id||!Number.isSafeInteger(orderId)||orderId<=0)throw Object.assign(Error('INVALID_ORDER'),{status:400});
-    const snapshot=await read(orderId),principal=snapshot.buyer===wallet||snapshot.seller===wallet;
+    // Delivery receipts are persisted facts, not a live-risk query. A temporary
+    // RPC outage must not hide already acknowledged sends. Scope the cached
+    // identity to the configured chain AND core; never trust client participants.
+    const stored=await client.orderSnapshot.findUnique({where:{id:`${chainId}:${config.chain.core.toLowerCase()}:${orderId}`}});
+    let snapshot:Snapshot;
+    if(stored){
+      snapshot=JSON.parse(stored.data);
+      if(snapshot.id!==stored.id||snapshot.chainId!==chainId||snapshot.contract.toLowerCase()!==config.chain.core.toLowerCase()||snapshot.orderId!==orderId||snapshot.buyer!==stored.buyer||snapshot.seller!==stored.seller)throw Object.assign(Error('ALERT_RECORDS_UNAVAILABLE'),{status:503});
+    }else{
+      try{snapshot=await read(orderId);}catch{throw Object.assign(Error('ALERT_RECORDS_UNAVAILABLE'),{status:503});}
+    }
+    const principal=snapshot.buyer===wallet||snapshot.seller===wallet;
     if(!principal&&!(snapshot as any).quoteSellers?.includes(wallet))throw Object.assign(Error('ORDER_PARTICIPANT_REQUIRED'),{status:403});
     const tasks=await client.task.findMany({where:{snapshotId:snapshot.id,...(!principal?{wallet}:{})},orderBy:{createdAt:'desc'},take:30}),outbox=await client.outbox.findMany({where:{taskId:{in:tasks.map(t=>t.id)}}}),channels=await client.channel.findMany({where:{wallet},select:{id:true,kind:true}});
-    res.json({orderId,chainId,status:snapshot.status,records:tasks.map(t=>{const p=JSON.parse(t.payload),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;return{kind:t.kind,recipient:self?'self':'counterparty',state:t.state,title:p.title,action:p.action,responsible:p.responsible,deadline:t.deadline,deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.errorCode})):undefined,summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};})});
+    res.json({orderId,chainId,status:snapshot.status,source:stored?'confirmed-records':'chain',recordedAt:stored?.updatedAt||null,blockNumber:snapshot.blockNumber,records:tasks.map(t=>{
+      const p=currentNotificationPayload(t.kind,JSON.parse(t.payload),snapshot,t.wallet),rows=outbox.filter(o=>o.taskId===t.id),self=t.wallet===wallet;
+      const exercise=isBuyerExerciseNotice(t.kind,p),verified=exercise?verifiedExerciseDeadline(p):null;
+      const deadline=exercise?(verified?new Date(verified*1000):null):t.kind==='result'&&p.status===10?null:t.deadline;
+      const state=exercise&&t.state==='active'?(snapshot.status!==5||snapshot.exerciseFeedStarted?'completed':verified&&verified*1000<=Date.now()?'expired':t.state):t.state;
+      return{kind:t.kind,recipient:self?'self':'counterparty',state,actionable:t.actionable,title:p.title,action:p.action,responsible:p.responsible,deadline,
+        ...(exercise?{deadlineType:'seller_exercise_feed',exerciseRequestAt:verified?p.exerciseRequestAt:null}:{}),
+        deliveries:self?rows.map(o=>({kind:channels.find(c=>c.id===o.channelId)?.kind||'channel',phase:o.phase,state:o.state,errorCode:o.state==='sent'?null:o.errorCode,confirmedAt:o.state==='sent'?o.dispatchedAt:null})):undefined,
+        summary:self?undefined:rows.some(o=>o.state==='sent')?'发送已确认':rows.some(o=>o.state==='unknown')?'结果未确认':rows.some(o=>o.state==='failed')?'发送失败':rows.length?'排队中':'暂无有效渠道或等待生成'};
+    })});
   }));
   app.use((error:any,_req:Request,res:Response,_next:NextFunction)=>{const message=String(error.message||'');const code=/^[A-Z][A-Z0-9_]{1,90}$/.test(message)?message:'REQUEST_FAILED';res.status(Number(error.status)||400).json({code});});
   return app;

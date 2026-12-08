@@ -49,6 +49,7 @@ function renderHall(account,quotes,error=''){
   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
   if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
   if(id.endsWith('/buyerHallQuotes'))return helper;
+  if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
   if(id.endsWith('/useAlertDraft'))return {useAlertDraft:()=>()=>{}};

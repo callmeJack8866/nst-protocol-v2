@@ -5,15 +5,23 @@ import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
 
 describe('order progress and wallet-specific next action', () => {
   it('keeps the buyer-acceptance deadline for historical orders without new chain deadlines', () => {
-    const value = getOrderProgress({ status: 3, matchedAt: 1000, feedCreatedAt: 1200 }, 'buyer', 600);
+    const value = getOrderProgress({ status: 3, matchedAt: 1000, feedCreatedAt: 1200, initialFeedExpiresAt: 0, sellerConfirmationExpiresAt: 0, initialWindowsRead: true }, 'buyer', 600);
     assert.equal(value.deadline, 1600);
     assert.equal(value.phase, 2);
   });
   it('does not invent a fallback countdown when chain configuration is missing', () => {
     assert.equal(getOrderProgress({ status: 3, matchedAt: 1000 }, 'buyer', null).deadline, null);
   });
+  it('does not treat an unverified read as the historical zero deadline', () => {
+    const order = { status: 3, matchedAt: 1000, initialFeedExpiresAt: 0, sellerConfirmationExpiresAt: 0, initialWindowsRead: false };
+    const progress = getOrderProgress(order, 'buyer', 600, 1500);
+    assert.equal(progress.deadline, null);
+    assert.equal(progress.phase, 2);
+    assert.match(progress.detail, /期限正在核验/);
+    assert.doesNotMatch(progress.detail, /历史订单/);
+  });
   it('does not invent seller-confirmation deadlines for historical orders', () => {
-    const order = { status: 2, matchedAt: 1000, strikePrice: 6.8 };
+    const order = { status: 2, matchedAt: 1000, strikePrice: 6.8,initialWindowsRead:true,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:0 };
     const buyer = getOrderProgress(order, 'buyer', 600);
     const seller = getOrderProgress(order, 'seller', 600);
     assert.equal(buyer.deadline, null);

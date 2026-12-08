@@ -1,0 +1,564 @@
+diff --git a/frontend/src/utils/publicationValidation.ts b/frontend/src/utils/publicationValidation.ts
+index 81cde42f..0c69a35b 100644
+--- a/frontend/src/utils/publicationValidation.ts
++++ b/frontend/src/utils/publicationValidation.ts
+@@ -1,12 +1,16 @@
+ import { parseUnits } from 'ethers';
++export const PUBLICATION_UINT256_MAX = (1n << 256n) - 1n;
+ 
+ export function getPublicationNotionalError(value: string) {
+   const amount = value.trim();
+-  if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
++  if (!amount || /^-/.test(amount)) {
+     return '名义本金必须大于 0。';
+   }
++  if (/^\d+(?:\.\d*)?$/.test(amount) && amount.split('.')[0].replace(/^0+/,'').length > 60) return '名义本金超出链上数值范围，请调小后重试。';
+   try {
+-    if (parseUnits(amount, 18) <= 0n) return '名义本金必须大于 0。';
++    const raw = parseUnits(amount, 18);
++    if (raw <= 0n) return '名义本金必须大于 0。';
++    if (raw > PUBLICATION_UINT256_MAX) return '名义本金超出链上数值范围，请调小后重试。';
+   } catch {
+     return '请填写有效的名义本金，最多支持 18 位小数。';
+   }
+@@ -31,6 +35,7 @@ export function validatePublicationDraft(input: { notionalUSDT: string; endDate:
+ 
+ export function assertPublicationParams(params: { notionalUSDT: bigint; expiryTimestamp: number }, nowMs = Date.now()) {
+   if (params.notionalUSDT <= 0n) throw new Error('名义本金必须大于 0。');
++  if (params.notionalUSDT > PUBLICATION_UINT256_MAX) throw new Error('名义本金超出链上数值范围，请调小后重试。');
+   const expiryError = getPublicationExpiryError(params.expiryTimestamp, nowMs);
+   if (expiryError) throw new Error(expiryError);
+ }
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 4025944a..c05bf200 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -7,13 +7,14 @@ import { requireTradingChannel } from '../services/tradeAlerts';
+ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+ import { ERC20ABI, OptionsCoreABI, OptionsSettlementABI, SettlementConfirmationABI } from '../contracts/abis';
+ import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenForMarket } from '../utils/marketLifecycle';
+-import { buildCreateSellerOrderArgs, calculateBuyerRfqFunding } from '../utils/optionsCoreArgs';
++import { buildCreateSellerOrderArgs } from '../utils/optionsCoreArgs';
+ import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { assertPublicationParams } from '../utils/publicationValidation';
+ import { submitBuyerExercise } from '../utils/exerciseRequest';
++import { readPublicationFunding, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+@@ -459,6 +460,23 @@ export function useOptions() {
+     const { account, chainId, provider, optionsCore, optionsSettlement, usdt, isConnected } = useWalletContext();
+     const [loading, setLoading] = useState(false);
+     const [error, setError] = useState<string | null>(null);
++    const checkPublicationFunding = useCallback(async (params: PublicationFundingParams) => {
++        assertPublicationParams(params);
++        if (!account || !chainId) throw new Error('钱包未连接，请先连接钱包。');
++        if (chainId !== TARGET_CHAIN_ID) throw new Error(`请切换至目标链 ID ${TARGET_CHAIN_ID} 后检查发布资金。`);
++        return withPublicationFundingTimeout(async () => {
++            const [height, actualChain] = await Promise.all([targetReadProvider.getBlockNumber(), targetReadProvider.send('eth_chainId', [])]);
++            if (Number(actualChain) !== TARGET_CHAIN_ID || !targetReadOptionsCore) throw new Error('发布资金读取链 ID 不匹配，请重试。');
++            const core = new Contract(targetOptionsCoreAddress, ['function buyerRFQModule() view returns(address)', 'function sellerOrderModule() view returns(address)'], targetReadProvider);
++            const moduleAddress = params.kind === 'buyer' ? await core.buyerRFQModule({ blockTag: height }) : await core.sellerOrderModule({ blockTag: height });
++            const module = new Contract(moduleAddress, ['function config() view returns(address)', 'function usdt() view returns(address)'], targetReadProvider);
++            const [configAddress, tokenAddress] = await Promise.all([module.config({ blockTag: height }), module.usdt({ blockTag: height })]);
++            if (String(tokenAddress).toLowerCase() !== getContractAddresses(TARGET_CHAIN_ID).USDT.toLowerCase()) throw new Error('发布模块的 USDT 配置不一致，请刷新后重试。');
++            const config = new Contract(configAddress, ['function creationFee() view returns(uint256)', 'function tradingFeeRate() view returns(uint256)'], targetReadProvider);
++            const token = new Contract(tokenAddress, ERC20ABI, targetReadProvider);
++            return readPublicationFunding(token, config, account, params, height);
++        });
++    }, [account, chainId]);
+ 
+     const getOptionsCoreAddress = useCallback(() => {
+         if (!chainId) return '';
+@@ -557,23 +575,10 @@ export function useOptions() {
+             await requireTradingChannel(account, chainId, provider, 'createBuyerRFQ');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+             await assertNoActiveSameClassBuyerRFQ(activeOptionsCore, account as string, params);
+-            // 动态获取 USDT 精度（可能是 6 或 18）
+-            const decimals = await activeUsdt.decimals();
+-            const creationFee = parseUnits('1', decimals);
+-            const { totalAuthorization: totalRequired } = calculateBuyerRfqFunding({
+-                notional: params.notionalUSDT,
+-                maxPremiumRateBp: params.maxPremiumRate,
+-                buyerMarginRateBp: params.buyerMarginRate ?? 0,
+-                creationFee,
+-            });
++            const funding = await checkPublicationFunding({ ...params, kind: 'buyer' });
++            const totalRequired = funding.publicationRequired;
+             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
+             const vaultAddr = getVaultManagerAddress();
+-            const balance = await activeUsdt.balanceOf(account);
+-            if (balance < totalRequired) {
+-                const needed = formatTokenAmount(totalRequired, decimals);
+-                const has = formatTokenAmount(balance, decimals);
+-                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
+-            }
+             assertPublicationParams(params);
+             await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
+ 
+@@ -629,7 +634,7 @@ export function useOptions() {
+         } finally {
+             setLoading(false);
+         }
+-    }, [account, getRuntimeContracts, getVaultManagerAddress]);
++    }, [account, getRuntimeContracts, getVaultManagerAddress, checkPublicationFunding]);
+ 
+     const cancelBuyerRFQ = useCallback(async (orderId: number) => {
+         if (!optionsCore) {
+@@ -710,20 +715,11 @@ export function useOptions() {
+             assertPublicationParams(params);
+             await requireTradingChannel(account, chainId, provider, 'createSellerOrder');
+             const { optionsCore: activeOptionsCore, usdt: activeUsdt } = await getRuntimeContracts();
+-            // 动态获取 USDT 精度（可能是 6 或 18）
+-            const decimals = await activeUsdt.decimals();
+-            const creationFee = parseUnits('1', decimals);
+-            const totalRequired = creationFee + params.marginAmount;
++            const funding = await checkPublicationFunding({ ...params, kind: 'seller' });
++            const totalRequired = funding.publicationRequired;
+             // VaultManager 执行 safeTransferFrom，需要 approve 给 VaultManager
+             const vaultAddr = getVaultManagerAddress();
+ 
+-            // 检查用户 USDT 余额
+-            const balance = await activeUsdt.balanceOf(account);
+-            if (balance < totalRequired + parseUnits('1.5', decimals)) {
+-                const needed = formatTokenAmount(totalRequired + parseUnits('1.5', decimals), decimals);
+-                const has = formatTokenAmount(balance, decimals);
+-                throw new Error('USDT 余额不足。需要 ' + needed + ' USDT，当前余额 ' + has + ' USDT。');
+-            }
+ 
+             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
+             assertPublicationParams(params);
+@@ -745,7 +741,7 @@ export function useOptions() {
+         } finally {
+             setLoading(false);
+         }
+-    }, [account, getRuntimeContracts, getVaultManagerAddress]);
++    }, [account, getRuntimeContracts, getVaultManagerAddress, checkPublicationFunding]);
+ 
+     const getOrder = useCallback(async (orderId: number, blockTag?: number) => {
+         const readOptionsCore = targetReadOptionsCore ?? optionsCore;
+@@ -1928,6 +1924,7 @@ export function useOptions() {
+         isConnected,
+         createBuyerRFQ,
+         createSellerOrder,
++        checkPublicationFunding,
+         cancelBuyerRFQ,
+         cancelSellerOrder,
+         submitQuote,
+diff --git a/frontend/src/pages/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+index d9124da8..88a7d904 100644
+--- a/frontend/src/pages/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -20,6 +20,8 @@ import {
+ } from '../utils/dateInput';
+ import { calculateBuyerRfqFundingDisplay } from '../utils/optionsCoreArgs';
+ import { getPublicationNotionalError, getPublicationExpiryError, publicationExpiryTimestamp } from '../utils/publicationValidation';
++import { usePublicationFunding } from '../hooks/usePublicationFunding';
++import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+ import {
+   parseOrderCreationTransaction,
+   saveOrderCreationTransaction,
+@@ -96,7 +98,7 @@ export function CreateBuyerRFQ() {
+   const navigate = useNavigate();
+   const location = useLocation();
+   const { account, chainId, isConnected } = useWallet();
+-  const { createBuyerRFQ, loading, error } = useOptions();
++  const { createBuyerRFQ, checkPublicationFunding, loading, error } = useOptions();
+   const [submitted, setSubmitted] = useState(false);
+   const [publishedTransaction, setPublishedTransaction] = useState<OrderCreationTransaction | null>(null);
+   const [submitError, setSubmitError] = useState('');
+@@ -161,6 +163,9 @@ export function CreateBuyerRFQ() {
+ 
+   const [dividendNoAdjustmentConfirmed, setDividendNoAdjustmentConfirmed] = useState(true);
+   const clearAlertsDraft = useAlertDraft('buyer-rfq', account, chainId, { form, draftTerms }, saved => { setForm({ ...saved.form, dividendAdjustment: false }); setDraftTerms(saved.draftTerms); });
++  const publicationContext = JSON.stringify([account?.toLowerCase(),chainId,form,draftTerms]);
++  const funding = usePublicationFunding(publicationContext,checkPublicationFunding);
++  useEffect(()=>{setPublishConfirmOpen(false);},[publicationContext]);
+   const assetCategoryOptions = useMemo(() => uniqueValues([...BASE_ASSET_CATEGORIES, ...ASSET_PRESETS.map((preset) => preset.assetCategory)]), []);
+   const marketOptions = useMemo(() => {
+     const allMarkets = uniqueValues([...BASE_MARKETS, ...ASSET_PRESETS.map((preset) => preset.market)]);
+@@ -399,7 +404,7 @@ export function CreateBuyerRFQ() {
+     return missingFields.length ? `${missingFields.join('、')}未填写。` : '';
+   };
+ 
+-  const requestPublishConfirmation = () => {
++  const requestPublishConfirmation = async () => {
+     setSubmitError('');
+     if (!validateAssetRequiredFields()) {
+       setSubmitError(getAssetRequiredError());
+@@ -415,7 +420,13 @@ export function CreateBuyerRFQ() {
+       setSubmitError('请先确认标的信息、合约参数、履约责任、报价条款、费用与结算、风险与结算规则。');
+       return;
+     }
+-    setPublishConfirmOpen(true);
++    try {
++      const quote = await funding.check({kind:'buyer',notionalUSDT:parseUnits(form.notionalUSDT,18),expiryTimestamp:publicationExpiryTimestamp(form.endDate),maxPremiumRate:Math.round(Number(clampPercent(form.maxPremiumRate))*100),buyerMarginRate:form.contractStructure==='option'?0:percentInputToBp(form.buyerMarginRate)});
++      if (!quote) return;
++      const latestError = validate();
++      if (latestError) {setSubmitError(latestError);return;}
++      setPublishConfirmOpen(true);
++    } catch (err) {setSubmitError(err instanceof Error?err.message:'发布资金读取失败，请重试。');}
+   };
+ 
+   const handleSubmit = async () => {
+@@ -662,7 +673,7 @@ export function CreateBuyerRFQ() {
+ 
+               <div className="buyer-rfq-contract-main-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)]">
+                 <FormField label={`名义本金 (${form.settlementCurrency || 'USDT'})`} error={fieldErrors.notionalUSDT}>
+-                  <input className="nst-input" inputMode="decimal" aria-invalid={Boolean(fieldErrors.notionalUSDT)} value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', e.target.value)} />
++                  <input aria-label="名义本金" className="nst-input" inputMode="decimal" aria-invalid={Boolean(fieldErrors.notionalUSDT)} value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', e.target.value)} />
+                 </FormField>
+                 <FormField label="结算币种">
+                   <NstSelect value={form.settlementCurrency} onChange={(value) => setField('settlementCurrency', value)} options={SETTLEMENT_CURRENCIES.map((value) => ({ value, disabled: value === 'USDC', label: value === 'USDC' ? 'USDC（链上暂未接入）' : value }))} />
+@@ -884,7 +895,7 @@ export function CreateBuyerRFQ() {
+               {(submitError || error) ? <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError || error}</div> : null}
+               <div className="grid gap-3 sm:grid-cols-2">
+                 <ActionButton className="w-full" variant="ghost" onClick={saveDraft}>保存草稿</ActionButton>
+-                <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || !termsConfirmed}>{loading ? '提交中...' : '提交询价'}</ActionButton>
++                <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || funding.checking || !termsConfirmed}>{funding.checking?'正在核验发布余额...':loading ? '提交中...' : '提交询价'}</ActionButton>
+               </div>
+             </div>
+           </CollapsibleSection>
+@@ -908,7 +919,8 @@ export function CreateBuyerRFQ() {
+ 
+       <BuyerRfqHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+       <PublishConfirmModal
+-        open={publishConfirmOpen}
++        open={publishConfirmOpen&&!!funding.quote}
++        fundingQuote={funding.quote}
+         loading={loading}
+         contractStructure={form.contractStructure}
+         currency={form.settlementCurrency || 'USDT'}
+@@ -1012,6 +1024,7 @@ function HelpSection({ title, items }: { title: string; items: string[] }) {
+ }
+ 
+ function PublishConfirmModal({
++  fundingQuote,
+   open,
+   loading,
+   contractStructure,
+@@ -1029,6 +1042,7 @@ function PublishConfirmModal({
+   onConfirm,
+   onClose,
+ }: {
++  fundingQuote?: PublicationFundingQuote|null;
+   open: boolean;
+   loading: boolean;
+   contractStructure: ContractStructure;
+@@ -1057,12 +1071,14 @@ function PublishConfirmModal({
+   const formatMoney = (value: number) => `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
+   const formatNumber = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+   const formatRate = (value: number) => `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
++  const exactMoney=(raw:bigint|undefined,fallback:number)=>raw===undefined?formatMoney(fallback):`${formatPublicationAmount(raw,fundingQuote!.decimals)} ${currency}`;
++  const notionalText=fundingQuote?formatPublicationAmount(fundingQuote.notionalUSDT,fundingQuote.decimals):formatNumber(notionalAmount);
+   const isOverviewConfirmStructure = contractStructure === 'option' || contractStructure === 'winwin' || contractStructure === 'spread';
+ 
+   if (isOverviewConfirmStructure) {
+     const marginLine = contractStructure === 'option'
+       ? '无需支付'
+-      : `${formatNumber(notionalAmount)} × ${formatRate(Number.isFinite(buyerMarginAmount / notionalAmount * 100) ? buyerMarginAmount / notionalAmount * 100 : 0)} = ${formatMoney(buyerMarginAmount)}`;
++      : `${notionalText} × ${formatRate(Number.isFinite(buyerMarginAmount / notionalAmount * 100) ? buyerMarginAmount / notionalAmount * 100 : 0)} = ${exactMoney(fundingQuote?.marginReserve,buyerMarginAmount)}`;
+ 
+     return (
+       <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center" onClick={loading ? undefined : onClose}>
+@@ -1122,15 +1138,15 @@ function PublishConfirmModal({
+           <div className="mt-2 rounded-lg border border-border/80 bg-secondary/10 p-4 text-xs">
+             <div className="space-y-2">
+               <div className="text-xs font-semibold text-amber-300">立即扣除</div>
+-              <ConfirmPaymentLine label="询价费（发布成功即扣除，不退）" value={formatMoney(quoteFee)} />
++              <ConfirmPaymentLine label="询价费（发布成功即扣除，不退）" value={exactMoney(fundingQuote?.creationFee,quoteFee)} />
+               <div className="border-t border-border/70 pt-2 text-xs font-semibold text-blue-300">暂时锁定</div>
+-              <ConfirmPaymentLine label="最高开仓费上限" value={`${formatNumber(notionalAmount)} × ${formatRate(maxPremiumRate)} = ${formatMoney(premiumCap)}`} />
++              <ConfirmPaymentLine label="最高开仓费上限" value={`${notionalText} × ${formatRate(maxPremiumRate)} = ${exactMoney(fundingQuote?.premiumReserve,premiumCap)}`} />
+               {contractStructure !== 'option' ? <ConfirmPaymentLine label="买方初始保证金" value={marginLine} /> : null}
+-              <ConfirmPaymentLine label="协议费预留" value={`${formatNumber(notionalAmount)} × 0.1% = ${formatMoney(protocolFee)}`} />
++              <ConfirmPaymentLine label="协议费预留" value={`${notionalText} × ${fundingQuote?formatPublicationAmount(fundingQuote.protocolRateBp,2):'0.1'}% = ${exactMoney(fundingQuote?.protocolReserve,protocolFee)}`} />
+               {contractStructure === 'spread' ? <ConfirmPaymentLine label="隔夜利息（本次不锁定）" value={`预计上限 ${formatMoney(maxOvernightInterest)}，成交后按实际持有天数结算`} /> : null}
+               <ConfirmPaymentLine label="接单范围" value={sellerType === 'designated' ? `指定卖方 ${designatedSeller}` : sellerType === 'seat' ? '席位卖方' : sellerType === 'open' ? '开放卖方' : '开放+席位'} />
+               <div className="border-t border-border/70 pt-2">
+-                <ConfirmPaymentLine label="本次实际需准备" value={formatMoney(totalPayment)} strong />
++                <ConfirmPaymentLine label="本次实际需准备" value={exactMoney(fundingQuote?.publicationRequired,totalPayment)} strong />
+               </div>
+             </div>
+           </div>
+@@ -1190,7 +1206,7 @@ function PublishConfirmModal({
+             <ConfirmPaymentLine label="买方保证金锁定" value={buyerMarginAmount > 0 ? formatMoney(buyerMarginAmount) : '无需支付'} />
+             <ConfirmPaymentLine label="报价费" value={formatMoney(quoteFee)} />
+             <div className="border-t border-border/70 pt-2">
+-              <ConfirmPaymentLine label="合计实际扣款" value={formatMoney(totalPayment)} strong />
++              <ConfirmPaymentLine label="合计实际扣款" value={exactMoney(fundingQuote?.publicationRequired,totalPayment)} strong />
+             </div>
+           </div>
+           <p className="mt-3 text-xs leading-5 text-muted-foreground">
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+index 35e94559..0f1d4430 100644
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -14,6 +14,8 @@ import { getContractAddresses, TARGET_CHAIN_ID } from '../contracts/config';
+ import { useOptions, useWallet } from '../hooks';
+ import { useAlertDraft } from '../hooks/useAlertDraft';
+ import { validatePublicationDraft } from '../utils/publicationValidation';
++import { usePublicationFunding } from '../hooks/usePublicationFunding';
++import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+ import {
+   buildSellerOrderCreateParams,
+   calculateSellerOrderFinancials,
+@@ -361,6 +363,7 @@ function SellerOrderConfirmation({
+ }
+ 
+ function SellerPublishConfirmModal({
++  fundingQuote,
+   open,
+   loading,
+   structure,
+@@ -371,6 +374,7 @@ function SellerPublishConfirmModal({
+   onClose,
+   onConfirm,
+ }: {
++  fundingQuote?: PublicationFundingQuote|null;
+   open: boolean;
+   loading: boolean;
+   structure: ContractStructure;
+@@ -386,9 +390,10 @@ function SellerPublishConfirmModal({
+   if (!open) return null;
+ 
+   const structureText = contractStructureLabel(structure);
+-  const sellerInitialFormula = `${formatTokenDisplayAmount(notionalAmount)} x ${initialMarginRate || '0.00'}% = ${formatSellerOrderMoney(financials.sellerInitialMargin, currency)}`;
+-  const platformFeeText = formatSellerOrderMoney(financials.platformFee, currency);
+-  const totalText = formatSellerOrderMoney(financials.modalLockedTotal, currency);
++  const exact=(value:bigint)=>`${formatPublicationAmount(value,fundingQuote!.decimals)} ${currency}`;
++  const sellerInitialFormula = `${fundingQuote?formatPublicationAmount(fundingQuote.notionalUSDT,fundingQuote.decimals):formatTokenDisplayAmount(notionalAmount)} x ${initialMarginRate || '0.00'}% = ${fundingQuote?exact(fundingQuote.marginReserve):formatSellerOrderMoney(financials.sellerInitialMargin, currency)}`;
++  const platformFeeText = fundingQuote?exact(fundingQuote.creationFee):formatSellerOrderMoney(financials.platformFee, currency);
++  const totalText = fundingQuote?exact(fundingQuote.publicationRequired):formatSellerOrderMoney(financials.modalLockedTotal, currency);
+ 
+   return (
+     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 p-4 backdrop-blur-md sm:items-center" onClick={loading ? undefined : onClose}>
+@@ -437,6 +442,7 @@ function SellerPublishConfirmModal({
+           </div>
+         </div>
+ 
++        {fundingQuote&&<p className="mt-3 text-xs text-muted-foreground">另需预留初始喂价费 {exact(fundingQuote.additionalReserve)}（发布时不扣），本次核验余额至少 {exact(fundingQuote.requiredBalance)}。网络 Gas 另计。</p>}
+         <p className="mt-3 text-xs leading-5 text-muted-foreground">
+           首次使用时钱包需先完成一次 USDT 可复用授权；授权额度不是支出。本次实际扣除或锁定仅为 {totalText}，后续对同一合约操作通常只需确认一笔交易。
+         </p>
+@@ -536,7 +542,7 @@ export function CreateSellerOrder() {
+   const location = useLocation();
+   const { isConnected, account, chainId } = useWallet();
+   const walletDraftStorageKey = account && chainId ? `${DRAFT_STORAGE_KEY}:${chainId}:${account.toLowerCase()}` : '';
+-  const { createSellerOrder, loading, error } = useOptions();
++  const { createSellerOrder, checkPublicationFunding, loading, error } = useOptions();
+   const [submitted, setSubmitted] = useState(false);
+   const [submitError, setSubmitError] = useState('');
+   const [submitProgress, setSubmitProgress] = useState('');
+@@ -674,6 +680,9 @@ export function CreateSellerOrder() {
+     expiryDays,
+   }), [expiryDays, form.initialMarginRate, form.overnightRateBp, form.premiumRate, form.profitShareRate, notionalAmount]);
+   const marginAmount = financials.sellerInitialMargin;
++  const publicationContext=JSON.stringify([account?.toLowerCase(),chainId,form]);
++  const funding=usePublicationFunding(publicationContext,checkPublicationFunding);
++  useEffect(()=>{setPublishConfirmOpen(false);},[publicationContext]);
+   const isStockAsset = useMemo(() => isStockAssetCategory(form.assetCategory), [form.assetCategory]);
+   const assetCategoryOptions = useMemo(() => uniqueValues([...BASE_ASSET_CATEGORIES, ...ASSET_PRESETS.map((preset) => preset.assetCategory)]), []);
+   const marketOptions = useMemo(() => {
+@@ -881,7 +890,7 @@ export function CreateSellerOrder() {
+     setDraftNotice('草稿已保存到当前浏览器。');
+   };
+ 
+-  const requestPublishConfirmation = () => {
++  const requestPublishConfirmation = async () => {
+     setSubmitError('');
+     const validationError = validate();
+     if (validationError) {
+@@ -894,7 +903,13 @@ export function CreateSellerOrder() {
+       setSubmitError('请先确认标的信息、合约参数、履约责任、卖方费用和报价订单确认信息。');
+       return;
+     }
+-    setPublishConfirmOpen(true);
++    try {
++      const params=buildSellerOrderCreateParams({form:{...form,dividendAdjustment:false},marginAmount,isStockAsset,settlementToken:getContractAddresses(TARGET_CHAIN_ID).USDT});
++      const quote=await funding.check({...params,kind:'seller'});
++      if(!quote)return;
++      const latestError=validate();if(latestError){setSubmitError(latestError);return;}
++      setPublishConfirmOpen(true);
++    }catch(err){setSubmitError(err instanceof Error?err.message:'发布资金读取失败，请重试。');}
+   };
+ 
+   const handleSubmit = async () => {
+@@ -1095,7 +1110,7 @@ export function CreateSellerOrder() {
+ 
+           <div className="seller-order-contract-main-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)]">
+             <FormField label={`名义本金 (${form.settlementCurrency || 'USDT'})`}>
+-              <input className="nst-input" inputMode="decimal" value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', sanitize(e.target.value))} />
++              <input aria-label="名义本金" className="nst-input" inputMode="decimal" value={form.notionalUSDT} onChange={(e) => setField('notionalUSDT', sanitize(e.target.value))} />
+             </FormField>
+             <FormField label="结算币种">
+               <NstSelect value={form.settlementCurrency} onChange={(value) => setField('settlementCurrency', value)} options={[{ value: 'USDT', label: 'USDT' }, { value: 'USDC', label: 'USDC（链上暂未接入）', disabled: true }]} />
+@@ -1245,7 +1260,7 @@ export function CreateSellerOrder() {
+       {(submitError || error) ? <SectionCard><div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{submitError || error}</div>{submitTxHash ? <div className="mt-3"><TransactionHashPanel txHash={submitTxHash} /></div> : null}</SectionCard> : null}
+       <div className="grid gap-3 sm:grid-cols-[1fr_1.25fr]">
+         <ActionButton className="w-full" variant="ghost" onClick={saveDraft}>保存草稿</ActionButton>
+-        <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || !confirmed}>{loading ? '提交中...' : '发布报价'}</ActionButton>
++        <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || funding.checking || !confirmed}>{funding.checking?'正在核验发布余额...':loading ? '提交中...' : '发布报价'}</ActionButton>
+       </div>
+         </div>
+         <SellerOrderPreview
+@@ -1257,7 +1272,8 @@ export function CreateSellerOrder() {
+       </div>
+       {publishConfirmOpen ? (
+         <SellerPublishConfirmModal
+-          open={publishConfirmOpen}
++          open={publishConfirmOpen&&!!funding.quote}
++          fundingQuote={funding.quote}
+           loading={loading}
+           structure={form.contractStructure}
+           currency={form.settlementCurrency}
+diff --git a/frontend/src/utils/sellerOrderPresentation.ts b/frontend/src/utils/sellerOrderPresentation.ts
+index b63f5bb2..93e96098 100644
+--- a/frontend/src/utils/sellerOrderPresentation.ts
++++ b/frontend/src/utils/sellerOrderPresentation.ts
+@@ -152,7 +152,7 @@ export function buildSellerOrderCreateParams(input: {
+   isStockAsset: boolean;
+   settlementToken: string;
+ }): SellerOrderCreateParams {
+-  const { form, isStockAsset, marginAmount, settlementToken } = input;
++  const { form, isStockAsset, settlementToken } = input;
+   const contractStructure = form.contractStructure;
+   const submissionRates = buildSellerOrderSubmissionRates({
+     contractStructure,
+@@ -171,7 +171,7 @@ export function buildSellerOrderCreateParams(input: {
+     notionalUSDT: parseUnits(form.notionalUSDT || '0', 18),
+     expiryTimestamp: Math.floor(new Date(form.endDate).getTime() / 1000),
+     premiumRate: submissionRates.premiumRateBp,
+-    marginAmount: parseUnits(marginAmount.toFixed(2), 18),
++    marginAmount: (parseUnits(form.notionalUSDT || '0',18)*BigInt(percentInputToBp(form.initialMarginRate))+9999n)/10000n,
+     sellerAdditionalMarginRate: percentInputToBp(form.sellerAdditionalMarginRate || '0'),
+     sellerMaintenanceMarginRate: percentInputToBp(form.sellerMaintenanceMarginRate || '0'),
+     sellerLiquidationMarginRate: percentInputToBp(form.sellerLiquidationMarginRate || '0'),
+diff --git a/test/publication-validation.test.cjs b/test/publication-validation.test.cjs
+index 59e6a68b..3dffab9d 100644
+--- a/test/publication-validation.test.cjs
++++ b/test/publication-validation.test.cjs
+@@ -62,10 +62,11 @@ for (const file of [buyer, seller]) {
+       setPublishConfirmOpen:v=>opened=v,termsConfirmed:true,confirmed:true});
+     fn(); assert.equal(opened,false);assert.match(error,/大于 0/);
+   });
+-  test(path.basename(file) + ' valid draft reaches final confirmation', () => {
++  test(path.basename(file) + ' valid funded draft reaches final confirmation', async () => {
+     let opened=false;
+-    extract(file,'requestPublishConfirmation')({setSubmitError:()=>{},validateAssetRequiredFields:()=>true,
+-      validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>opened=v})();
++    await extract(file,'requestPublishConfirmation')({...validation,parseUnits:req('ethers').parseUnits,form:{notionalUSDT:'100',endDate:'2099-11-05',maxPremiumRate:'5',contractStructure:'option'},clampPercent:v=>v,percentInputToBp:()=>0,
++      funding:{check:async()=>({})},buildSellerOrderCreateParams:()=>({}),marginAmount:10,isStockAsset:false,getContractAddresses:()=>({USDT:'token'}),TARGET_CHAIN_ID:97,
++      setSubmitError:()=>{},validateAssetRequiredFields:()=>true,validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>opened=v})();
+     assert.equal(opened,true);
+   });
+   test(path.basename(file) + ' expiry while confirmation is open blocks final submit', async () => {
+diff --git a/test/option-buyer-funding-copy.test.cjs b/test/option-buyer-funding-copy.test.cjs
+index 6e694bda..eecd0077 100644
+--- a/test/option-buyer-funding-copy.test.cjs
++++ b/test/option-buyer-funding-copy.test.cjs
+@@ -27,7 +27,10 @@ test('all three overview branches pass contract structure to the notice and help
+  assert.equal((source.match(/<BuyerFundingNotice contractStructure=\{form.contractStructure\} \/>/g)||[]).length,3);
+  assert.match(declaration('BuyerRfqHelpModal'),/期权买方无需缴纳保证金；差价结构、共赢结构按约定锁定买方初始保证金/);
+ });
+-test('publication execution and amount calculations stay byte-identical to the preserved baseline',()=>{
++test('publication payload and funding calculations are preserved while the balance gate is added',()=>{
+  const before=fs.readFileSync('.tmp-deploy/option-buyer-funding-copy-20261108/original/'+relative,'utf8'),tree=ts.createSourceFile(relative,before,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+- assert.equal(declaration('CreateBuyerRFQ'),declaration('CreateBuyerRFQ',tree));
++ const payload=text=>text.slice(text.indexOf('const receipt = await createBuyerRFQ({'),text.indexOf('const transaction = parseOrderCreationTransaction(receipt);'));
++ assert.equal(payload(declaration('CreateBuyerRFQ')),payload(declaration('CreateBuyerRFQ',tree)));
++ const formula=text=>text.slice(text.indexOf('const publishFunding = useMemo('),text.indexOf('const premiumCap ='));
++ assert.equal(formula(declaration('CreateBuyerRFQ')),formula(declaration('CreateBuyerRFQ',tree)));
+ });
+diff --git a/frontend/src/utils/publicationFunding.ts b/frontend/src/utils/publicationFunding.ts
+new file mode 100644
+index 00000000..1aba758d
+--- /dev/null
++++ b/frontend/src/utils/publicationFunding.ts
+@@ -0,0 +1,36 @@
++import { formatUnits, parseUnits } from 'ethers';
++import { assertPublicationParams, PUBLICATION_UINT256_MAX } from './publicationValidation';
++
++export type PublicationFundingParams={kind:'buyer'|'seller';notionalUSDT:bigint;expiryTimestamp:number;maxPremiumRate?:number;buyerMarginRate?:number;marginAmount?:bigint};
++export type PublicationFundingQuote={notionalUSDT:bigint;decimals:number;creationFee:bigint;premiumReserve:bigint;marginReserve:bigint;protocolReserve:bigint;protocolRateBp:bigint;publicationRequired:bigint;additionalReserve:bigint;requiredBalance:bigint;balance:bigint};
++export function formatPublicationAmount(value:bigint,decimals:number){
++  const[whole,fraction='']=formatUnits(value,decimals).split('.');const tail=fraction.replace(/0+$/,'');
++  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(tail?'.'+tail:'');
++}
++const checked=(value:bigint)=>{if(value<0n||value>PUBLICATION_UINT256_MAX)throw Error('发布金额计算超出链上数值范围，请调小名义本金后重试。');return value;};
++export function calculatePublicationFunding(p:PublicationFundingParams,decimals:number,creationFee:bigint,protocolRateBp:bigint){
++  assertPublicationParams(p);
++  const percent=(rate:bigint)=>checked(p.notionalUSDT*checked(rate))/10000n;
++  const premiumReserve=p.kind==='buyer'?percent(BigInt(p.maxPremiumRate??0)):0n;
++  const marginReserve=p.kind==='buyer'?percent(BigInt(p.buyerMarginRate??0)):checked(p.marginAmount??0n);
++  if(p.kind==='seller')checked(marginReserve*10000n); // SellerOrderModule's margin-rate division.
++  const protocolReserve=p.kind==='buyer'?percent(protocolRateBp):0n;
++  const publicationRequired=checked(checked(creationFee)+premiumReserve+marginReserve+protocolReserve);
++  // Preserve the existing seller submission requirement; this reserve is not charged on publication.
++  const additionalReserve=p.kind==='seller'?parseUnits('1.5',decimals):0n;
++  return{notionalUSDT:p.notionalUSDT,decimals,creationFee,premiumReserve,marginReserve,protocolReserve,protocolRateBp,publicationRequired,additionalReserve,requiredBalance:checked(publicationRequired+additionalReserve)};
++}
++export async function readPublicationFunding(token:any,config:any,owner:string,p:PublicationFundingParams,blockTag?:number):Promise<PublicationFundingQuote>{
++  assertPublicationParams(p);const overrides=blockTag===undefined?{}:{blockTag};
++  const[rawDecimals,fee,rate,balance]=await Promise.all([token.decimals(overrides),config.creationFee(overrides),config.tradingFeeRate(overrides),token.balanceOf(owner,overrides)]);
++  const decimals=Number(rawDecimals);if(!Number.isInteger(decimals)||decimals<0||decimals>36)throw Error('USDT 精度读取异常，请重试。');
++  const quote={...calculatePublicationFunding(p,decimals,BigInt(fee),BigInt(rate)),balance:BigInt(balance)};
++  if(quote.balance<quote.requiredBalance){const f=(n:bigint)=>formatPublicationAmount(n,decimals);throw Error(`USDT 余额不足。发布需扣除或锁定 ${f(quote.publicationRequired)} USDT${quote.additionalReserve?`，另需预留初始喂价费 ${f(quote.additionalReserve)} USDT（发布时不扣）`:''}；当前余额 ${f(quote.balance)} USDT，还差 ${f(quote.requiredBalance-quote.balance)} USDT。请补足后重试。`);}
++  return quote;
++}
++export async function withPublicationFundingTimeout<T>(read:()=>Promise<T>,timeoutMs=15000):Promise<T>{
++  let timer:ReturnType<typeof setTimeout>|undefined;
++  try{return await Promise.race([read(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('发布资金读取超时，请重试；尚未授权或提交交易。')),timeoutMs);})]);}
++  catch(error){if(error instanceof Error&&/USDT 余额不足|超出链上|必须大于|已到期|精度读取|读取超时|链 ID|切换|未连接/.test(error.message))throw error;throw Error('发布余额或费用读取失败，请重试；尚未授权或提交交易。');}
++  finally{if(timer!==undefined)clearTimeout(timer);}
++}
+diff --git a/frontend/src/hooks/usePublicationFunding.ts b/frontend/src/hooks/usePublicationFunding.ts
+new file mode 100644
+index 00000000..31c82c91
+--- /dev/null
++++ b/frontend/src/hooks/usePublicationFunding.ts
+@@ -0,0 +1,20 @@
++import { useEffect, useRef, useState } from 'react';
++import type { PublicationFundingParams, PublicationFundingQuote } from '../utils/publicationFunding';
++export function usePublicationFunding(contextKey:string,read:(params:PublicationFundingParams)=>Promise<PublicationFundingQuote>){
++  const current=useRef(contextKey);current.current=contextKey;
++  const sequence=useRef(0),lock=useRef<{key:string;id:number}|null>(null);
++  const[state,setState]=useState<{key:string;checking:boolean;quote:PublicationFundingQuote|null}>({key:contextKey,checking:false,quote:null});
++  useEffect(()=>{
++    setState(s=>s.key===contextKey?s:{key:contextKey,checking:false,quote:null});
++    return()=>{sequence.current++;lock.current=null;};
++  },[contextKey]);
++  const check=async(params:PublicationFundingParams)=>{
++    if(lock.current?.key===contextKey)return null;
++    const id=++sequence.current;lock.current={key:contextKey,id};setState({key:contextKey,checking:true,quote:null});
++    const active=()=>current.current===contextKey&&sequence.current===id;
++    try{const quote=await read(params);if(!active())return null;setState({key:contextKey,checking:false,quote});return quote;}
++    catch(error){if(active())throw error;return null;}
++    finally{if(lock.current?.id===id)lock.current=null;if(active())setState(s=>({...s,checking:false}));}
++  };
++  return{checking:state.key===contextKey&&state.checking,quote:state.key===contextKey?state.quote:null,check};
++}
+diff --git a/test/publication-funding.test.cjs b/test/publication-funding.test.cjs
+new file mode 100644
+index 00000000..cc69988c
+--- /dev/null
++++ b/test/publication-funding.test.cjs
+@@ -0,0 +1,15 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),{parseUnits,formatUnits}=req('ethers'),prefix=process.env.PUBLICATION_TEST_ROOT||'';
++function load(file){const m={exports:{}};const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',js)(n=>n==='./publicationValidation'?load('frontend/src/utils/publicationValidation.ts'):req(n),m,m.exports);return m.exports;}
++const funding=load('frontend/src/utils/publicationFunding.ts'),validation=load('frontend/src/utils/publicationValidation.ts'),eth=n=>parseUnits(n,18),params={kind:'buyer',notionalUSDT:eth('100'),expiryTimestamp:4102444800,maxPremiumRate:500,buyerMarginRate:0};
++function extract(file,name){const ast=ts.createSourceFile(file,fs.readFileSync(prefix+file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let value;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)value=ts.isCallExpression(n.initializer)?n.initializer.arguments[0].getText(ast):n.initializer.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.ok(value);return vars=>new Function(...Object.keys(vars),'return ('+ts.transpileModule('const fn='+value,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.replace(/^const fn = /,'').replace(/;\s*$/,'')+');')(...Object.values(vars));}
++function ports(balance,decimals=18){const calls=[];return{calls,token:{decimals:async o=>{calls.push(o);return decimals;},balanceOf:async(_owner,o)=>{calls.push(o);return balance;},approve:()=>{throw Error('APPROVAL_MUST_NOT_RUN');}},config:{creationFee:async o=>{calls.push(o);return parseUnits('1',decimals);},tradingFeeRate:async o=>{calls.push(o);return 10n;}}};}
++test('buyer exact required balance includes premium cap, protocol reserve and fee, not option collateral',()=>{const q=funding.calculatePublicationFunding(params,18,eth('1'),10n);assert.equal(q.publicationRequired,eth('6.1'));assert.equal(q.marginReserve,0n);assert.equal(q.additionalReserve,0n);});
++test('one wei below is blocked with exact shortfall; equality is sufficient',async()=>{const p=ports(eth('6.1')-1n);await assert.rejects(funding.readPublicationFunding(p.token,p.config,'owner',params,123),/还差 0\.000000000000000001 USDT/);const ok=ports(eth('6.1'));assert.equal((await funding.readPublicationFunding(ok.token,ok.config,'owner',params,123)).balance,eth('6.1'));assert.deepEqual(ok.calls,Array(4).fill({blockTag:123}));});
++test('extreme principal does not lose the one-USDT fee or use floating point comparisons',async()=>{const large={...params,notionalUSDT:eth('1000000000000000000')},q=funding.calculatePublicationFunding(large,18,eth('1'),10n);assert.equal(q.publicationRequired,eth('51000000000000001'));const p=ports(q.publicationRequired-1n);await assert.rejects(funding.readPublicationFunding(p.token,p.config,'owner',large),/还差 0\.000000000000000001/);assert.equal(funding.formatPublicationAmount(q.publicationRequired,18),'51,000,000,000,000,001');});
++test('reject uint256 and multiplication/sum overflow without imposing an arbitrary business cap',()=>{const max=validation.PUBLICATION_UINT256_MAX;assert.ok(validation.getPublicationNotionalError(formatUnits(max+1n,18)));assert.throws(()=>funding.calculatePublicationFunding({...params,notionalUSDT:max},18,1n,10n),/超出链上/);assert.throws(()=>funding.calculatePublicationFunding({...params,notionalUSDT:max+1n},18,1n,10n),/超出链上/);assert.equal(validation.getPublicationNotionalError('1000000000000000000'),'');});
++test('seller preserves separate initial-feed reserve and chain-margin integer math',()=>{const q=funding.calculatePublicationFunding({...params,kind:'seller',notionalUSDT:eth('50'),marginAmount:eth('5')},18,eth('1'),10n);assert.equal(q.publicationRequired,eth('6'));assert.equal(q.requiredBalance,eth('7.5'));assert.equal(q.additionalReserve,eth('1.5'));assert.throws(()=>funding.calculatePublicationFunding({...params,kind:'seller',marginAmount:validation.PUBLICATION_UINT256_MAX},18,1n,10n),/超出链上/);});
++test('fee config and six-decimal token amounts are read rather than hardcoded',async()=>{const p=ports(parseUnits('8.2',6),6);p.config.creationFee=async()=>parseUnits('3',6);p.config.tradingFeeRate=async()=>20n;const q=await funding.readPublicationFunding(p.token,p.config,'owner',{...params,notionalUSDT:parseUnits('100',6)});assert.equal(q.publicationRequired,parseUnits('8.2',6));});
++test('RPC rejection and timeout never mean a zero balance or success',async()=>{await assert.rejects(funding.withPublicationFundingTimeout(async()=>{throw Error('rpc down');}),/读取失败/);await assert.rejects(funding.withPublicationFundingTimeout(()=>new Promise(()=>{}),10),/读取超时/);});
++for(const file of['frontend/src/pages/CreateBuyerRFQ.tsx','frontend/src/pages/CreateSellerOrder.tsx'])for(const scenario of['insufficient','pending','funded'])test(path.basename(file)+' checks funds before opening '+scenario,async()=>{let open=false,error='',release;const promise=new Promise(resolve=>release=resolve),vars={...validation,parseUnits,setSubmitError:v=>error=v,validateAssetRequiredFields:()=>true,getAssetRequiredError:()=>'',validate:()=>'',termsConfirmed:true,confirmed:true,setPublishConfirmOpen:v=>open=v,setExpanded:()=>{},setOpenSections:()=>{},form:{notionalUSDT:'100',endDate:'2099-01-01',contractStructure:'option',maxPremiumRate:'5'},clampPercent:v=>v,percentInputToBp:()=>0,buildSellerOrderCreateParams:()=>params,marginAmount:10,isStockAsset:false,getContractAddresses:()=>({USDT:'token'}),TARGET_CHAIN_ID:97,funding:{check:async()=>{if(scenario==='insufficient')throw Error('USDT 余额不足');if(scenario==='pending')return promise;return{};}}};const run=extract(file,'requestPublishConfirmation')(vars)();if(scenario==='pending'){assert.equal(open,false);release(null);}await run;assert.equal(open,scenario==='funded');if(scenario==='insufficient')assert.match(error,/USDT 余额不足/);});
++test('publication balance reader is read-only, uses the actual modules and final hooks recheck before allowance',()=>{const text=fs.readFileSync('frontend/src/hooks/useContracts.ts','utf8'),start=text.indexOf('const checkPublicationFunding ='),part=text.slice(start,text.indexOf('const getOptionsCoreAddress',start));assert.match(part,/eth_chainId/);assert.match(part,/targetReadProvider/);assert.match(part,/buyerRFQModule/);assert.match(part,/sellerOrderModule/);assert.match(part,/module\.config/);assert.match(part,/module\.usdt/);assert.doesNotMatch(part,/targetReadOptionsCore\.config|getSigner|requireTradingChannel|approve|sendTransaction/);for(const name of['createBuyerRFQ','createSellerOrder']){const pos=text.indexOf('const '+name+' ='),end=text.indexOf('ensureReusableTokenAllowance(',pos);assert.ok(text.indexOf('await checkPublicationFunding(',pos)<end);}});

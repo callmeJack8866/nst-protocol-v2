@@ -1,0 +1,82 @@
+{
+  "oldReader": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+  "refs": [
+    "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+    "0x7a9D47603BcD94d92C6b65cF0eA4f8b2a57CADA6"
+  ],
+  "creationCodeHash": "0x00582517c16d2b50c83f6ed5756d0ded9add8c322ead2d3dbccb7e41b071979f",
+  "transactions": [],
+  "signer": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+  "nonce": 1462,
+  "reader": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
+  "txHash": "0x62ee6efd2492eeb8f63173deb2f3cc51dbcb818a5e24d0663e26560dcc4bc02d",
+  "gasLimit": "2084793",
+  "gasPrice": "333000000",
+  "receiptStatus": "confirmed",
+  "receipt": {
+    "status": 1,
+    "hash": "0x62ee6efd2492eeb8f63173deb2f3cc51dbcb818a5e24d0663e26560dcc4bc02d",
+    "blockNumber": 141482958,
+    "contractAddress": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f",
+    "gasUsed": "1722490"
+  },
+  "readOnlyAcceptance": {
+    "block": 141482968,
+    "order242": {
+      "buyer": {
+        "buyerSide": true,
+        "riskStatus": "0",
+        "currentMargin": "0",
+        "initialMargin": "0",
+        "addedMargin": "0",
+        "currentMarginRateBp": "0",
+        "marginCallRateBp": "0",
+        "liquidationRateBp": "0",
+        "marginCallDeadline": "0",
+        "requiredToMarginCallLine": "0",
+        "withdrawableMargin": "0",
+        "canDynamicFeed": true,
+        "canWithdrawMargin": false,
+        "canAddMargin": true,
+        "needDynamicFeedConfirm": false,
+        "buttonStatus": "dynamic_feed=enabled;withdraw=disabled;add=enabled;confirm=not_required",
+        "lastFeedTime": "1794096105",
+        "lastFeedStatus": "finalized",
+        "isTradingSession": true,
+        "premiumFeeAmount": "4000000000000000000",
+        "releasedPremiumAmount": "0",
+        "overnightRateBp": "0",
+        "latestFeedFeeAmount": "1000000000000000000",
+        "feeDetailsStatus": "reader_summary"
+      },
+      "seller": {
+        "buyerSide": false,
+        "riskStatus": "4",
+        "currentMargin": "10000000000000000000",
+        "initialMargin": "10000000000000000000",
+        "addedMargin": "0",
+        "currentMarginRateBp": "24",
+        "marginCallRateBp": "500",
+        "liquidationRateBp": "100",
+        "marginCallDeadline": "0",
+        "requiredToMarginCallLine": "0",
+        "withdrawableMargin": "0",
+        "canDynamicFeed": true,
+        "canWithdrawMargin": false,
+        "canAddMargin": false,
+        "needDynamicFeedConfirm": false,
+        "buttonStatus": "dynamic_feed=enabled;withdraw=disabled;add=disabled;confirm=not_required",
+        "lastFeedTime": "1794096105",
+        "lastFeedStatus": "finalized",
+        "isTradingSession": true,
+        "premiumFeeAmount": "4000000000000000000",
+        "releasedPremiumAmount": "0",
+        "overnightRateBp": "0",
+        "latestFeedFeeAmount": "1000000000000000000",
+        "feeDetailsStatus": "reader_summary"
+      }
+    }
+  },
+  "runtimeHash": "0x3b8e2dd38dce7d63d693b7ccdc1b3252af415e955e5726ed92f851bea2256b12"
+}

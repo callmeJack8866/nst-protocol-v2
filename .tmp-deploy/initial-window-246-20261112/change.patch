@@ -1,0 +1,401 @@
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index c05bf200..984fa5eb 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -15,6 +15,7 @@ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { assertPublicationParams } from '../utils/publicationValidation';
+ import { submitBuyerExercise } from '../utils/exerciseRequest';
+ import { readPublicationFunding, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
++import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+     if (value?.[key] !== undefined && value?.[key] !== null) return value[key];
+@@ -118,7 +119,7 @@ const readOrderWithAssetCategory = async (readOptionsCore: Contract, orderId: nu
+     const withInitialWindows = async (order: ReturnType<typeof withAssetCategory>) => {
+         if (Number(order.status) !== 2 && Number(order.status) !== 3) return order;
+         const [initialFeedExpiresAt, sellerConfirmationExpiresAt] = await readOptionsCore.getInitialWindowDeadlines(orderId, overrides);
+-        return { ...order, initialFeedExpiresAt, sellerConfirmationExpiresAt };
++        return { ...order, initialFeedExpiresAt, sellerConfirmationExpiresAt, initialWindowsRead:true };
+     };
+     for (let attempt = 0; attempt < 3; attempt++) {
+         try {
+@@ -310,6 +311,7 @@ const readQuotesSafely = async (activeOptionsCore: Contract, orderId: number) =>
+ 
+ const getReadableContractError = (err: any) => {
+     const text = errorText(err);
++    if (/InitialWindowExpired|0x27247a5e/i.test(text)) return '卖方确认期限已到，等待链上取消与退款；请刷新订单，不再提交成交或拒绝交易。';
+     if (/AdditionalMarginBelowMinimum/i.test(text)) return '追加金额未同时满足订单单次最低值及恢复初始风险保证金率，请重新计算本次补足金额。';
+     if (/CannotQuoteOwnOrder/i.test(text)) return '不能给自己创建的买方询价单报价。';
+     if (/CannotAcceptOwnOrder/i.test(text)) return '不能承接自己发布的卖方挂单。';
+@@ -1237,6 +1239,9 @@ export function useOptions() {
+ 	                        status: readResultNumber(order, 'status', 49),
+ 	                        createdAt: readResultNumber(order, 'createdAt', 50) || readResultNumber(ownQuote, 'createdAt', 18),
+ 	                        matchedAt: readResultNumber(order, 'matchedAt', 51),
++                            initialFeedExpiresAt:order.initialFeedExpiresAt,
++                            sellerConfirmationExpiresAt:order.sellerConfirmationExpiresAt,
++                            initialWindowsRead:order.initialWindowsRead,
+ 	                        settledAt: readResultNumber(order, 'settledAt', 52),
+ 	                        finalFeedRequestedAt: readResultNumber(order, 'finalFeedRequestedAt', 53),
+ 	                        lastFeedPrice: readResultBigInt(order, 'lastFeedPrice', 54),
+@@ -1407,13 +1412,17 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
++            const block=await targetReadProvider.getBlock('latest');
++            if(!block||!targetReadOptionsCore)throw Error('确认期限读取失败，请刷新订单后重试。');
++            assertInitialTradeDecision(await readOrderWithAssetCategory(targetReadOptionsCore,orderId,block.number),block.timestamp);
+             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
++            await activeOptionsCore.confirmTradeAfterInitialFeed.staticCall(orderId);
+             const tx = await activeOptionsCore.confirmTradeAfterInitialFeed(orderId);
+             return await tx.wait();
+         } catch (err) {
+-            const message = err instanceof Error ? err.message : 'Confirm trade failed';
++            const message = getReadableContractError(err);
+             setError(message);
+-            throw err;
++            throw new Error(message);
+         } finally {
+             setLoading(false);
+         }
+@@ -1423,13 +1432,17 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
++            const block=await targetReadProvider.getBlock('latest');
++            if(!block||!targetReadOptionsCore)throw Error('确认期限读取失败，请刷新订单后重试。');
++            assertInitialTradeDecision(await readOrderWithAssetCategory(targetReadOptionsCore,orderId,block.number),block.timestamp);
+             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
++            await activeOptionsCore.rejectTradeAfterInitialFeed.staticCall(orderId);
+             const tx = await activeOptionsCore.rejectTradeAfterInitialFeed(orderId);
+             return await tx.wait();
+         } catch (err) {
+-            const message = err instanceof Error ? err.message : 'Reject trade failed';
++            const message = getReadableContractError(err);
+             setError(message);
+-            throw err;
++            throw new Error(message);
+         } finally {
+             setLoading(false);
+         }
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 93f2fd39..edddd512 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -43,6 +43,9 @@ import { QuoteOrderHeading, QuoteOrderTag } from '../components/QuoteOrderHeadin
+ import { BuyerQuoteSyncNotice } from '../components/BuyerQuoteSyncNotice';
+ import { getBuyerQuoteRead, type BuyerQuoteReadPhase } from '../utils/buyerQuoteRead';
+ import { OrderProgressPanel } from '../components/OrderProgressPanel';
++import { InitialTradeWindowNotice } from '../components/InitialTradeWindowNotice';
++import { getInitialTradeWindow, initialWindowCountdown } from '../utils/initialTradeWindow';
++import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
+ import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
+ import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+@@ -541,6 +544,9 @@ function getSilentOrderRefreshVersion(order: any) {
+     String(order?.currentMargin ?? 0),
+     String(order?.buyerCurrentMargin ?? 0),
+     Number(order?.marginCallSide ?? 0),
++    String(order?.initialFeedExpiresAt ?? 'unknown'),
++    String(order?.sellerConfirmationExpiresAt ?? 'unknown'),
++    String(order?.initialWindowsRead ?? 'unknown'),
+   ].join(':');
+ }
+ 
+@@ -5919,6 +5925,7 @@ export function MyOrders() {
+   const handleConfirmTradeAfterInitialFeed = async (order: any) => {
+     const orderId = Number(order.orderId);
+     try {
++      assertInitialTradeDecision(order,currentTime);
+       setWorkingOrderId(orderId);
+       const receipt = await confirmTradeAfterInitialFeed(orderId);
+       const transaction = parseOrderTradeTransaction(receipt);
+@@ -5942,6 +5949,7 @@ export function MyOrders() {
+   const handleRejectTradeAfterInitialFeed = async (order: any) => {
+     const orderId = Number(order.orderId);
+     try {
++      assertInitialTradeDecision(order,currentTime);
+       setWorkingOrderId(orderId);
+       const [fresh, rules] = await Promise.all([
+         getOrder(orderId), readInitialFeedFinancialRules(getContractAddresses(chainId || TARGET_CHAIN_ID), readProvider),
+@@ -6533,7 +6541,8 @@ export function MyOrders() {
+               : Math.max(0, quoteCapacity));
+             const buyerQuoteRead = getBuyerQuoteRead(quoteReadStateByOrder[orderId], Array.isArray(order.quotes), visibleQuoteCapacity);
+             const sellerQuoteStatusLabel = getQuoteStatusLabel(order);
+-            const sellerQuoteLifecycle = getSellerQuoteLifecycle(order);
++            const initialWindow=getInitialTradeWindow(order,currentTime,initialFeedRules?.deadlineSeconds??null);
++            const sellerQuoteLifecycle = getSellerQuoteLifecycle(order,currentTime);
+             const feedEngineProfile = feedEngineProfilesByOrder[orderId];
+             const initialFeedLedger = (feeRecordsByOrder[orderId] as (HoldingFeeRecord[] & { ledger?: OrderFundingLedger }) | undefined)?.ledger;
+             const initialPriceProof = initialFeedLedger?.events.filter(event => event.source === 'core' && event.name === 'InitialFeedPriceReady'
+@@ -6598,10 +6607,10 @@ export function MyOrders() {
+                             <QuoteOrderTag tone="structure">{getContractStructureLabel(order.contractStructure)}</QuoteOrderTag>
+                             <QuoteOrderTag tone={directionTone}>{shortDirectionLabel}</QuoteOrderTag>
+                             <QuoteOrderTag tone="status">
+-                              {activeSellerQuoteExpired ? '已过期' : (Number(order.quoteStatus ?? 0) <= 1 ? '报价中' : sellerQuoteStatusLabel)}
++                              {Number(order.quoteStatus ?? 0)===1&&initialWindow.kind==='expired'?'确认已超时':activeSellerQuoteExpired ? '已过期' : (Number(order.quoteStatus ?? 0) <= 1 ? '报价中' : sellerQuoteStatusLabel)}
+                             </QuoteOrderTag>
+                             
+-                            <span className="text-rose-400">倒计时 {Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}</span></>}
++                            <span className="text-rose-400">{initialWindow.stage&&Number(order.quoteStatus ?? 0)===1?`${initialWindow.stage==='confirmation'?'卖方确认':'初始喂价'}倒计时 ${initialWindowCountdown(initialWindow,currentTime)}`:`倒计时 ${Number(order.quoteStatus ?? 0) === 0 ? getQuoteCountdownText(order, currentTime) : '--'}`}</span></>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+  actions={<><button
+                             type="button"
+@@ -6830,10 +6839,11 @@ export function MyOrders() {
+                         </>
+                       ) : null}
+                       {Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo collapsible
+-                        seller="买方已选择成交" currencyLabel="标的币种" priceSource={initialPriceSource} priceTimestamp={initialPriceProof ? formatFullDateTime(Number(initialPriceProof.args.timestamp)) : '--'} status="已接受并锁定" feedStatus={sellerQuoteLifecycle.sellerDecisionReady ? '待我方确认' : sellerQuoteLifecycle.feedStatus}
++                        seller="买方已选择成交" currencyLabel="标的币种" priceSource={initialPriceSource} priceTimestamp={initialPriceProof ? formatFullDateTime(Number(initialPriceProof.args.timestamp)) : '--'} status="已接受并锁定" feedStatus={initialWindow.kind==='expired'?'确认已超时，等待链上处理':initialWindow.kind==='loading'?'确认期限读取中':sellerQuoteLifecycle.sellerDecisionReady ? '待我方确认' : sellerQuoteLifecycle.feedStatus}
+                         price={sellerQuoteLifecycle.initialPriceReady ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
+                         currency={feedQuoteCurrency}
+                       >
++                      <InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds??null}/>
+                       {awaitingInitialFeed ? (
+                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-400/25 bg-cyan-400/5 px-3 py-2 text-xs">
+                           <span className="text-muted-foreground">初始喂价发起时买卖双方各扣 1.5 USDT；单独结算，不计入净盈亏。</span>
+@@ -6924,10 +6934,10 @@ export function MyOrders() {
+                           ) : null}
+                           {acceptedBuyerQuote ? <QuoteTradeInfo
+                             seller={`${getSellerNameText(order, acceptedBuyerQuote, displayQuotes).replace('开放', '')} · 报价${displayQuotes.indexOf(acceptedBuyerQuote) + 1}`}
+-                            status="已接受并锁定" feedStatus={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus}
++                            status="已接受并锁定" feedStatus={initialWindow.kind==='expired'?'确认已超时，等待链上处理':getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus}
+                             price={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus === '喂价已完成' && initialAnchorPrice > 0 ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
+                             currency={feedQuoteCurrency}
+-                          /> : null}
++                          ><InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds??null}/></QuoteTradeInfo> : null}
+                         </div>
+                       ) : null}
+                     </>
+diff --git a/shared/sellerQuoteLifecycle.mts b/shared/sellerQuoteLifecycle.mts
+index de324825..527040b6 100644
+--- a/shared/sellerQuoteLifecycle.mts
++++ b/shared/sellerQuoteLifecycle.mts
+@@ -1,4 +1,5 @@
+ import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
++import { getInitialTradeWindow } from './initialTradeWindow.mts';
+ 
+ export type SellerQuoteLifecycle = {
+   tradeStatus: '待买方处理' | '暂时锁定' | '买方已选择成交' | '买方已拒绝成交' | '报价已过期' | '报价已取消' | '合约已生效';
+@@ -26,7 +27,7 @@ function toNumeric(value: unknown) {
+   return Number.isFinite(numeric) ? numeric : 0;
+ }
+ 
+-export function getSellerQuoteLifecycle(order: Record<string, unknown>): SellerQuoteLifecycle {
++export function getSellerQuoteLifecycle(order: Record<string, unknown>, now=Math.floor(Date.now()/1000)): SellerQuoteLifecycle {
+   const quoteStatus = toNumeric(order.quoteStatus);
+   const orderStatus = toNumeric(order.status);
+   const initialPrice = toNumeric(order.lastFeedPrice || order.strikePrice);
+@@ -36,7 +37,7 @@ export function getSellerQuoteLifecycle(order: Record<string, unknown>): SellerQ
+     && orderStatus < ORDER_STATUS.CANCELLED
+     && initialPrice > 0
+   );
+-  const sellerDecisionReady = orderStatus === ORDER_STATUS.MATCHED && initialPriceReady;
++  const sellerDecisionReady = orderStatus === ORDER_STATUS.MATCHED && initialPriceReady&&getInitialTradeWindow(order,now).canDecide;
+   const tradeCompleted = quoteStatus === 1 && orderStatus >= ORDER_STATUS.LIVE && orderStatus < ORDER_STATUS.CANCELLED;
+ 
+   let tradeStatus: SellerQuoteLifecycle['tradeStatus'] = '待买方处理';
+diff --git a/shared/sellerOrderSync.mts b/shared/sellerOrderSync.mts
+index 522131c7..fd88731a 100644
+--- a/shared/sellerOrderSync.mts
++++ b/shared/sellerOrderSync.mts
+@@ -46,6 +46,9 @@ const LIFECYCLE_FIELDS = [
+   'matchedAt',
+   'settledAt',
+   'finalFeedRequestedAt',
++  'initialFeedExpiresAt',
++  'sellerConfirmationExpiresAt',
++  'initialWindowsRead',
+ ] as const;
+ 
+ function hasPositiveValue(value: unknown) {
+diff --git a/frontend/src/utils/orderProgress.ts b/frontend/src/utils/orderProgress.ts
+index d3d5cfd8..8015bad6 100644
+--- a/frontend/src/utils/orderProgress.ts
++++ b/frontend/src/utils/orderProgress.ts
+@@ -1,4 +1,5 @@
+ import { ORDER_STATUS } from '../constants/orderStatus.ts';
++import { getInitialTradeWindow } from '../../../shared/initialTradeWindow.mts';
+ 
+ export type OrderProgress = {
+   phase: number;
+@@ -10,7 +11,7 @@ export type OrderProgress = {
+   terminal: boolean;
+ };
+ 
+-export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'seller', initialFeedDeadlineSeconds: number | null): OrderProgress {
++export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'seller', initialFeedDeadlineSeconds: number | null,now=0): OrderProgress {
+   const status = Number(order.status);
+   const selectedSeller = !order.sellerQuotePending || Number(order.quoteStatus) === 1;
+   const priceReady = Number(order.strikePrice || 0) > 0;
+@@ -31,7 +32,10 @@ export function getOrderProgress(order: Record<string, any>, side: 'buyer' | 'se
+   if (status === ORDER_STATUS.WAITING_FINAL_FEED || status === ORDER_STATUS.PENDING_SETTLEMENT) return { ...base, phase: 4, title: status === ORDER_STATUS.WAITING_FINAL_FEED ? '等待终期喂价' : '等待结算确认', next: status === ORDER_STATUS.WAITING_FINAL_FEED ? '终期价格回传' : '双方确认结算', action: status === ORDER_STATUS.WAITING_FINAL_FEED ? '等待价格回传' : '核对并确认结算结果', detail: '请使用下方行权及结算入口，结算完成前仍保留订单。' };
+   if (status === ORDER_STATUS.LIVE) return { ...base, phase: 3, title: '合约已生效 / 持仓中', next: '持仓管理与行权 / 结算', action: side === 'seller' ? '关注风险，按需动态喂价或追加保证金' : '关注标的价格与行权条件', detail: '卖方已确认初始价格；保证金、喂价记录与资金明细见下方。' };
+   if (status === ORDER_STATUS.MATCHED && priceReady) {
+-    const confirmationDeadline = Number(order.sellerConfirmationExpiresAt || 0);
++    const window=getInitialTradeWindow(order,now,initialFeedDeadlineSeconds);
++    const confirmationDeadline = window.deadline||0;
++    if(window.kind==='expired')return{...base,phase:2,title:'卖方确认已超时，等待链上处理',next:'等待链上取消及退款',action:'无需再确认或拒绝，可刷新订单查看处理结果',detail:'确认期限已到，成交与拒绝入口已停用；取消交易确认前不视为已取消，也不延长确认期限。',deadline:window.deadline};
++    if(window.kind==='loading')return{...base,phase:2,title:'确认期限读取中',next:'核验本次订单链上期限',action:'请等待期限读取完成后再操作',detail:'未读到期限不等于没有期限；不重新起算十分钟。'};
+     return { ...base, phase: 2, title: '等待卖方确认初始价格', next: '卖方确认或拒绝初始价格', action: side === 'seller' && selectedSeller ? '核对价格，在下方确认成交或拒绝' : '等待已选卖方处理，当前无需提交交易',
+       detail: confirmationDeadline > 0
+         ? '初始 Feed 已回传，卖方确认从有效回传起独立计时十分钟；超时取消并退回锁定资金，不扣超时罚金。'
+diff --git a/frontend/src/components/OrderProgressPanel.tsx b/frontend/src/components/OrderProgressPanel.tsx
+index 58f1cf3e..2f2a6c30 100644
+--- a/frontend/src/components/OrderProgressPanel.tsx
++++ b/frontend/src/components/OrderProgressPanel.tsx
+@@ -1,19 +1,23 @@
+ import type { ReactNode } from 'react';
+ import { getOrderProgress } from '../utils/orderProgress';
+ import { formatCountdownToTimestamp } from '../utils/countdown';
++import { getInitialTradeWindow, initialWindowCountdown } from '../utils/initialTradeWindow';
+ 
+ const steps = ['询价发布', '收到报价', '初始喂价 / 卖方确认', '订单生效', '行权 / 结算'];
+ 
+ export function OrderProgressPanel({ order, side, now, initialFeedDeadlineSeconds }: {
+   order: Record<string, any>; side: 'buyer' | 'seller'; now: number; initialFeedDeadlineSeconds: number | null;
+ }) {
+-  const progress = getOrderProgress(order, side, initialFeedDeadlineSeconds);
+-  const confirming = progress.title === '等待卖方确认初始价格';
++  const progress = getOrderProgress(order, side, initialFeedDeadlineSeconds,now);
++  const confirming = progress.phase===2&&Number(order.status)===2&&Number(order.strikePrice||order.lastFeedPrice||0)>0;
++  const initialWindow=getInitialTradeWindow(order,now,initialFeedDeadlineSeconds);
++  const countdown=progress.phase===2&&initialWindow.stage?initialWindowCountdown(initialWindow,now)
++    :progress.deadline!==null?now>=progress.deadline?'已超时，等待链上处理':formatCountdownToTimestamp(progress.deadline,now):'以当前订单规则为准';
+   return <section aria-label="订单交易进度" className="space-y-4">
+     <div className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-4 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_0.9fr_1.2fr]">
+       <div><div className="text-[11px] text-muted-foreground">当前状态</div><div className="mt-1 text-sm font-semibold text-foreground">{progress.title}</div></div>
+       <div><div className="text-[11px] text-muted-foreground">下一步</div><div className="mt-1 text-xs font-semibold leading-5 text-foreground">{progress.next}</div></div>
+-      <div><div className="text-[11px] text-muted-foreground">{progress.deadline !== null ? confirming ? '卖方确认剩余时间' : '初始喂价剩余时间' : '阶段期限'}</div><div className="mt-1 text-sm font-semibold tabular-nums text-primary">{progress.deadline !== null ? (Number(order.initialFeedExpiresAt || order.sellerConfirmationExpiresAt || 0) > 0 ? now >= progress.deadline : now > progress.deadline) ? '已超时，等待链上处理' : formatCountdownToTimestamp(progress.deadline, now) : confirming ? '链上未记录独立确认期限' : progress.phase === 2 ? '正在读取链上期限' : '以当前订单规则为准'}</div></div>
++      <div><div className="text-[11px] text-muted-foreground">{progress.phase===2 ? confirming ? '卖方确认剩余时间' : '初始喂价剩余时间' : '阶段期限'}</div><div className="mt-1 text-sm font-semibold tabular-nums text-primary">{countdown}</div></div>
+       <div><div className="text-[11px] text-muted-foreground">{side === 'buyer' ? '买方需要做什么' : '卖方需要做什么'}</div><div className="mt-1 text-xs leading-5 text-foreground">{progress.action}</div></div>
+       <p className="text-[11px] leading-5 text-muted-foreground sm:col-span-2 lg:col-span-4">{progress.detail}</p>
+     </div>
+diff --git a/test/seller-quote-lifecycle.test.mjs b/test/seller-quote-lifecycle.test.mjs
+index 9dfe1abf..2fbada0d 100644
+--- a/test/seller-quote-lifecycle.test.mjs
++++ b/test/seller-quote-lifecycle.test.mjs
+@@ -29,6 +29,7 @@ describe('seller quote transaction and feed lifecycle', () => {
+         quoteStatus: 1,
+         status: ORDER_STATUS.MATCHED,
+         lastFeedPrice: 65123,
++        initialWindowsRead:true, initialFeedExpiresAt:0, sellerConfirmationExpiresAt:0,
+       }),
+       { tradeStatus: '买方已选择成交', feedStatus: '喂价已完成', initialPriceReady: true, sellerDecisionReady: true, tradeCompleted: false }
+     );
+diff --git a/test/order-progress.test.mjs b/test/order-progress.test.mjs
+index 987ed1b2..8fe59a97 100644
+--- a/test/order-progress.test.mjs
++++ b/test/order-progress.test.mjs
+@@ -13,7 +13,7 @@ describe('order progress and wallet-specific next action', () => {
+     assert.equal(getOrderProgress({ status: 3, matchedAt: 1000 }, 'buyer', null).deadline, null);
+   });
+   it('does not invent seller-confirmation deadlines for historical orders', () => {
+-    const order = { status: 2, matchedAt: 1000, strikePrice: 6.8 };
++    const order = { status: 2, matchedAt: 1000, strikePrice: 6.8,initialWindowsRead:true,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:0 };
+     const buyer = getOrderProgress(order, 'buyer', 600);
+     const seller = getOrderProgress(order, 'seller', 600);
+     assert.equal(buyer.deadline, null);
+diff --git a/shared/initialTradeWindow.mts b/shared/initialTradeWindow.mts
+new file mode 100644
+index 00000000..2915782f
+--- /dev/null
++++ b/shared/initialTradeWindow.mts
+@@ -0,0 +1,21 @@
++type WindowOrder=Record<string,unknown>;
++export function getInitialTradeWindow(order:WindowOrder,now:number,legacyFeedSeconds:number|null=null){
++  const status=Number(order.status),pending=status===2||status===3;
++  const price=Number(order.strikePrice||order.lastFeedPrice||0);
++  const stage=pending?(status===2&&price>0?'confirmation':'feed'):null;
++  const feed=Number(order.initialFeedExpiresAt||0),confirmation=Number(order.sellerConfirmationExpiresAt||0);
++  const verified=order.initialWindowsRead!==false&&['initialFeedExpiresAt','sellerConfirmationExpiresAt'].every(k=>Object.prototype.hasOwnProperty.call(order,k)&&order[k]!==undefined&&order[k]!==null&&Number.isSafeInteger(Number(order[k]))&&Number(order[k])>=0);
++  const legacy=verified&&feed===0&&confirmation===0;
++  const raw=stage==='confirmation'?confirmation:feed;
++  const fallback=legacy&&stage==='feed'&&Number(order.matchedAt)>0&&legacyFeedSeconds&&legacyFeedSeconds>0?Number(order.matchedAt)+legacyFeedSeconds:0;
++  const deadline=Number.isSafeInteger(raw)&&raw>0?raw:fallback||null;
++  const expired=!!stage&&deadline!==null&&(raw>0?now>=deadline:now>deadline);
++  const kind=!stage?'inactive':!Number.isFinite(now)||now<0?'loading':deadline!==null?expired?'expired':'active':legacy?'legacy':'loading';
++  return {stage,kind,deadline,canDecide:stage==='confirmation'&&(kind==='active'||kind==='legacy')};
++}
++export function assertInitialTradeDecision(order:WindowOrder,chainTimestamp:number){
++  const window=getInitialTradeWindow(order,chainTimestamp);
++  if(window.kind==='expired')throw Object.assign(Error('卖方确认期限已到，等待链上取消与退款；请刷新订单，不再提交成交或拒绝交易。'),{code:'INITIAL_CONFIRMATION_EXPIRED'});
++  if(Number(order.strikePrice||0)<=0||Number(order.lastFeedPrice||0)<=0)throw Object.assign(Error('初始价格尚未核验完成，请刷新订单。'),{code:'INITIAL_TRADE_NOT_READY'});
++  if(!window.canDecide)throw Object.assign(Error(window.kind==='loading'?'确认期限尚未核验，请重新读取订单后再操作。':'订单已变更状态或初始价格尚未就绪，请刷新订单。'),{code:window.kind==='loading'?'INITIAL_WINDOW_UNVERIFIED':'INITIAL_TRADE_NOT_READY'});
++}
+diff --git a/frontend/src/utils/initialTradeWindow.ts b/frontend/src/utils/initialTradeWindow.ts
+new file mode 100644
+index 00000000..faef6fb6
+--- /dev/null
++++ b/frontend/src/utils/initialTradeWindow.ts
+@@ -0,0 +1,9 @@
++import { getInitialTradeWindow } from '../../../shared/initialTradeWindow.mts';
++import { formatCountdownToTimestamp } from './countdown';
++export { getInitialTradeWindow };
++export function initialWindowCountdown(window:ReturnType<typeof getInitialTradeWindow>,now:number){
++  if(window.kind==='expired')return '00:00 · 已超时，等待链上处理';
++  if(window.deadline!==null)return formatCountdownToTimestamp(window.deadline,now);
++  if(window.kind==='legacy')return '链上未设置此阶段期限';
++  return '正在读取链上期限';
++}
+diff --git a/frontend/src/components/InitialTradeWindowNotice.tsx b/frontend/src/components/InitialTradeWindowNotice.tsx
+new file mode 100644
+index 00000000..386b0200
+--- /dev/null
++++ b/frontend/src/components/InitialTradeWindowNotice.tsx
+@@ -0,0 +1,11 @@
++import { getInitialTradeWindow, initialWindowCountdown } from '../utils/initialTradeWindow';
++import { formatBeijingDateTime } from '../utils/beijingTime';
++export function InitialTradeWindowNotice({order,now,legacyFeedSeconds=null}:{order:Record<string,unknown>;now:number;legacyFeedSeconds?:number|null}){
++  const window=getInitialTradeWindow(order,now,legacyFeedSeconds);
++  if(!window.stage)return null;
++  return <div role="status" className={`space-y-1 rounded-lg border px-3 py-2 text-xs ${window.kind==='expired'?'border-rose-400/50 bg-rose-400/10 text-rose-200':'border-primary/30 bg-primary/5 text-foreground'}`}>
++    <p className="font-semibold">{window.stage==='confirmation'?'卖方确认倒计时':'初始喂价倒计时'}：{initialWindowCountdown(window,now)}</p>
++    {window.deadline!==null&&<p>链上截止时间：{formatBeijingDateTime(window.deadline)}（北京时间 UTC+8）</p>}
++    <p>{window.kind==='expired'?'当前阶段期限已到，成交与拒绝入口已停用。订单尚待链上取消及退款，收到取消确认后进入历史订单。':window.kind==='loading'?'期限尚未核验，暂不开放成交操作；不会重新起算十分钟。':window.stage==='confirmation'?'从初始价格成功写入 NST 的链上时间独立计时，刷新页面不延长期限。':'等待初始价格回传；以本次订单的链上截止时间为准。'}</p>
++  </div>;
++}
+diff --git a/test/initial-confirmation-window.test.cjs b/test/initial-confirmation-window.test.cjs
+new file mode 100644
+index 00000000..68be01f2
+--- /dev/null
++++ b/test/initial-confirmation-window.test.cjs
+@@ -0,0 +1,39 @@
++const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),prefix=process.env.INITIAL_WINDOW_ROOT||'',absolute=f=>path.resolve(prefix+f),read=f=>fs.readFileSync(absolute(f),'utf8');
++const {getInitialTradeWindow,assertInitialTradeDecision}=require(absolute('shared/initialTradeWindow.mts')),{getSellerQuoteLifecycle}=require(absolute('shared/sellerQuoteLifecycle.mts')),{mergeOrderSnapshot}=require(absolute('shared/sellerOrderSync.mts'));
++const start=1794274541,deadline=start+600,order={orderId:246,status:2,quoteStatus:1,strikePrice:7280000000000000000n,lastFeedPrice:7280000000000000000n,initialFeedExpiresAt:1794274867,sellerConfirmationExpiresAt:deadline,initialWindowsRead:true};
++function ast(file){const source=read(file);return ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);}
++const transpile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
++function find(tree,match){let found;function walk(n){if(match(n))found=n;ts.forEachChild(n,walk);}walk(tree);assert.ok(found);return found;}
++function variable(file,name,vars){const tree=ast(file),node=find(tree,n=>ts.isVariableDeclaration(n)&&n.name.getText(tree)===name),init=ts.isCallExpression(node.initializer)&&node.initializer.expression.getText(tree)==='useCallback'?node.initializer.arguments[0]:node.initializer;return new Function(...Object.keys(vars),transpile('const value='+init.getText(tree))+';return value;')(...Object.values(vars));}
++function declaration(file,name,vars){const tree=ast(file),node=find(tree,n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);return new Function(...Object.keys(vars),transpile(node.getText(tree))+';return '+name+';')(...Object.values(vars));}
++test('#246 exact 10-minute deadline: active at -1, disabled at boundary and at +42 while chain status remains MATCHED',()=>{
++ for(const [now,expected]of[[start,'active'],[deadline-1,'active'],[deadline,'expired'],[deadline+42,'expired']]){const w=getInitialTradeWindow(order,now);assert.equal(w.kind,expected);assert.equal(w.deadline,deadline);assert.equal(w.canDecide,expected==='active');assert.equal(getSellerQuoteLifecycle(order,now).sellerDecisionReady,expected==='active');}
++ assert.equal(getInitialTradeWindow({...order,status:10},deadline+182).kind,'inactive');
++});
++test('missing/partial window is unverified, not a legacy order; explicit chain zero preserves legacy rules',()=>{
++ for(const o of[{status:2,strikePrice:1,lastFeedPrice:1},{...order,sellerConfirmationExpiresAt:undefined},{...order,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:undefined},{...order,sellerConfirmationExpiresAt:-1}]){assert.equal(getInitialTradeWindow(o,start).canDecide,false);assert.throws(()=>assertInitialTradeDecision(o,start),/期限尚未核验/);}
++ const legacy={...order,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:0};assert.equal(getInitialTradeWindow(legacy,deadline+999).kind,'legacy');assert.doesNotThrow(()=>assertInitialTradeDecision(legacy,deadline+999));assert.equal(getInitialTradeWindow(order,NaN).canDecide,false);
++});
++test('a reload or late observation never starts another 600 seconds or borrows the feed deadline',()=>{assert.equal(getInitialTradeWindow(order,start+42).deadline,deadline);assert.equal(getInitialTradeWindow({...order,matchedAt:start+500},start+501).deadline,deadline);assert.equal(getInitialTradeWindow(order,deadline+42).canDecide,false);assert.equal(getInitialTradeWindow({...order,status:3,strikePrice:0n,lastFeedPrice:0n},start).deadline,1794274867);});
++test('seller quote adapter retains authoritative deadlines and read verification, even for zero-deadline legacy orders',async()=>{
++ for(const raw of[order,{...order,initialFeedExpiresAt:0,sellerConfirmationExpiresAt:0}]){const vars={readOptionsCore:{},sellerAddress:'seller',readQuotesSafely:async()=>[{quoteId:147,seller:'seller',status:1}],selectLatestSellerQuote:q=>q[0],readQuoteMeta:async()=>({changedFieldsCount:1}),readOrderWithAssetCategory:async()=>raw,normalizeLegacyBuyerRfq:o=>o,readResultNumber:(o,k)=>Number(o[k]||0),readResultAddress:(o,k)=>String(o[k]||''),readResultText:(o,k)=>String(o[k]||''),readResultBigInt:(o,k)=>BigInt(o[k]||0),readResultField:(o,k)=>o[k]};const result=await variable('frontend/src/hooks/useContracts.ts','readQuotedOrder',vars)(246);assert.ok(result);assert.equal(result.initialFeedExpiresAt,raw.initialFeedExpiresAt);assert.equal(result.sellerConfirmationExpiresAt,raw.sellerConfirmationExpiresAt);assert.equal(result.initialWindowsRead,true);}
++});
++test('read helper pins window and order to same block and does not disguise RPC failure as legacy zero',async()=>{
++ const seen=[],core={getOrderWithAssetCategory:async(_id,overrides)=>{seen.push(overrides);return{order,assetCategory:'A股'};},getOrder:async()=>order,getInitialWindowDeadlines:async(_id,overrides)=>{seen.push(overrides);return[1794274867,deadline];}},fn=variable('frontend/src/hooks/useContracts.ts','readOrderWithAssetCategory',{withAssetCategory:o=>o,isTransientRpcReadError:()=>false,window:{setTimeout}});
++ const result=await fn(core,246,141830356);assert.equal(result.initialWindowsRead,true);assert.equal(result.sellerConfirmationExpiresAt,deadline);assert.ok(seen.every(v=>v.blockTag===141830356));core.getInitialWindowDeadlines=async()=>{throw Error('RPC_FAILED')};await assert.rejects(fn(core,246,141830356),/RPC_FAILED/);
++});
++test('quiet refresh notices deadline-only changes and never loses a known deadline to older/zero reads',()=>{
++ const version=declaration('frontend/src/pages/MyOrders.tsx','getSilentOrderRefreshVersion',{getStatusValue:o=>o.status});assert.notEqual(version({...order,sellerConfirmationExpiresAt:undefined}),version(order));
++ const merge=declaration('frontend/src/pages/MyOrders.tsx','mergeSilentlyRefreshedOrders',{getSilentOrderRefreshVersion:version,mergeOrderSnapshot});const current={...order,sellerConfirmationExpiresAt:undefined};assert.equal(merge([current],new Map([[246,order]]))[0].sellerConfirmationExpiresAt,deadline);
++ assert.equal(mergeOrderSnapshot(order,{...order,sellerConfirmationExpiresAt:0}).sellerConfirmationExpiresAt,deadline);assert.equal(mergeOrderSnapshot(order,{...order,status:3,sellerConfirmationExpiresAt:0}).sellerConfirmationExpiresAt,deadline);
++});
++for(const name of['confirmTradeAfterInitialFeed','rejectTradeAfterInitialFeed'])for(const scenario of['expired','unverified','valid','expired-during-wallet'])test(`${name}: ${scenario} rechecks before wallet and never broadcasts an expired decision`,async()=>{
++ let runtime=0,sent=0,staticCalls=0,blocks=0,readTags=[];const fresh=scenario==='unverified'?{...order,sellerConfirmationExpiresAt:undefined}:order,now=scenario==='expired'?deadline+42:start;
++ const action=async()=>{sent++;return{wait:async()=>({status:1})}};action.staticCall=async()=>{staticCalls++;if(scenario==='expired-during-wallet')throw Error('InitialWindowExpired')};
++ const fn=variable('frontend/src/hooks/useContracts.ts',name,{setLoading:()=>{},setError:()=>{},targetReadProvider:{getBlock:async()=>{blocks++;return{number:100,timestamp:now}}},targetReadOptionsCore:{},readOrderWithAssetCategory:async(_c,_id,tag)=>{readTags.push(tag);return fresh},assertInitialTradeDecision,getRuntimeContracts:async()=>{runtime++;return{optionsCore:{[name]:action}}},getReadableContractError:e=>e.message});
++ if(scenario==='valid'){assert.equal((await fn(246)).status,1);assert.equal(sent,1);}else{await assert.rejects(fn(246));assert.equal(sent,0);}assert.equal(blocks,1);assert.deepEqual(readTags,[100]);assert.equal(runtime,scenario==='expired'||scenario==='unverified'?0:1);assert.equal(staticCalls,runtime);
++});
++test('actual page headers, progress and entry controls all use the confirmation window rather than quote expiry',()=>{const page=read('frontend/src/pages/MyOrders.tsx');assert.ok(page.includes('getSellerQuoteLifecycle(order,currentTime)'));assert.ok(page.includes('initialWindowCountdown(initialWindow,currentTime)'));assert.ok(page.includes('确认已超时，等待链上处理'));assert.ok(page.includes('<InitialTradeWindowNotice order={order} now={currentTime}'));for(const name of['handleConfirmTradeAfterInitialFeed','handleRejectTradeAfterInitialFeed']){const tree=ast('frontend/src/pages/MyOrders.tsx'),node=find(tree,n=>ts.isVariableDeclaration(n)&&n.name.getText(tree)===name),text=node.getText(tree);assert.ok(text.indexOf('assertInitialTradeDecision(order,currentTime)')<text.indexOf('setWorkingOrderId'));}const progress=require(absolute('frontend/src/utils/orderProgress.ts')).getOrderProgress(order,'seller',600,deadline);assert.match(progress.title,/已超时/);assert.ok(!progress.terminal);assert.match(progress.next,/等待链上/);});
++test('the audited #246 history proves 600 seconds, contract expiry enforcement and a later cancellation separately',()=>{const p=path.resolve('.tmp-deploy/initial-window-246-20261112/chain-evidence.json'),e=JSON.parse(fs.readFileSync(p));assert.equal(e.verified,true);assert.equal(e.confirmationDurationSeconds,600);assert.equal(e.cancellation.secondsAfterDeadline,182);assert.equal(e.expiredBeforeCancel.errorName,'InitialWindowExpired');assert.equal(e.beforeDeadline.result,'success');assert.equal(e.broadcasts,0);});
++test('unselected seller quotes are not labelled with the selected seller confirmation timeout',()=>{const page=read('frontend/src/pages/MyOrders.tsx');assert.ok(page.includes("initialWindow.stage&&Number(order.quoteStatus ?? 0)===1"));assert.ok(page.includes("Number(order.quoteStatus ?? 0)===1&&initialWindow.kind==='expired'"));assert.equal(getSellerQuoteLifecycle({...order,quoteStatus:0},deadline+42).sellerDecisionReady,false);});

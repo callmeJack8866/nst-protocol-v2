@@ -1,0 +1,432 @@
+diff --git a/frontend/src/utils/publicationFunding.ts b/frontend/src/utils/publicationFunding.ts
+index 1aba758d..ae1e28c6 100644
+--- a/frontend/src/utils/publicationFunding.ts
++++ b/frontend/src/utils/publicationFunding.ts
+@@ -1,8 +1,9 @@
+ import { formatUnits, parseUnits } from 'ethers';
+ import { assertPublicationParams, PUBLICATION_UINT256_MAX } from './publicationValidation';
++import type { PublicationGasQuote } from './publicationGas';
+ 
+-export type PublicationFundingParams={kind:'buyer'|'seller';notionalUSDT:bigint;expiryTimestamp:number;maxPremiumRate?:number;buyerMarginRate?:number;marginAmount?:bigint};
+-export type PublicationFundingQuote={notionalUSDT:bigint;decimals:number;creationFee:bigint;premiumReserve:bigint;marginReserve:bigint;protocolReserve:bigint;protocolRateBp:bigint;publicationRequired:bigint;additionalReserve:bigint;requiredBalance:bigint;balance:bigint};
++export type PublicationFundingParams={kind:'buyer'|'seller';notionalUSDT:bigint;expiryTimestamp:number;maxPremiumRate?:number;buyerMarginRate?:number;marginAmount?:bigint;feedRule?:number};
++export type PublicationFundingQuote={notionalUSDT:bigint;decimals:number;creationFee:bigint;premiumReserve:bigint;marginReserve:bigint;protocolReserve:bigint;protocolRateBp:bigint;publicationRequired:bigint;additionalReserve:bigint;requiredBalance:bigint;balance:bigint;nativeGas?:PublicationGasQuote};
+ export function formatPublicationAmount(value:bigint,decimals:number){
+   const[whole,fraction='']=formatUnits(value,decimals).split('.');const tail=fraction.replace(/0+$/,'');
+   return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(tail?'.'+tail:'');
+@@ -20,17 +21,22 @@ export function calculatePublicationFunding(p:PublicationFundingParams,decimals:
+   const additionalReserve=p.kind==='seller'?parseUnits('1.5',decimals):0n;
+   return{notionalUSDT:p.notionalUSDT,decimals,creationFee,premiumReserve,marginReserve,protocolReserve,protocolRateBp,publicationRequired,additionalReserve,requiredBalance:checked(publicationRequired+additionalReserve)};
+ }
+-export async function readPublicationFunding(token:any,config:any,owner:string,p:PublicationFundingParams,blockTag?:number):Promise<PublicationFundingQuote>{
++export function publicationTokenShortfallMessage(quote:PublicationFundingQuote){
++  if(quote.balance>=quote.requiredBalance)return '';
++  const f=(n:bigint)=>formatPublicationAmount(n,quote.decimals);
++  return `USDT 余额不足。发布需扣除或锁定 ${f(quote.publicationRequired)} USDT${quote.additionalReserve?`，另需预留初始喂价费 ${f(quote.additionalReserve)} USDT（发布时不扣）`:''}；当前余额 ${f(quote.balance)} USDT，还差 ${f(quote.requiredBalance-quote.balance)} USDT。请补足后重试。`;
++}
++export async function readPublicationFunding(token:any,config:any,owner:string,p:PublicationFundingParams,blockTag?:number,enforceBalance=true):Promise<PublicationFundingQuote>{
+   assertPublicationParams(p);const overrides=blockTag===undefined?{}:{blockTag};
+   const[rawDecimals,fee,rate,balance]=await Promise.all([token.decimals(overrides),config.creationFee(overrides),config.tradingFeeRate(overrides),token.balanceOf(owner,overrides)]);
+   const decimals=Number(rawDecimals);if(!Number.isInteger(decimals)||decimals<0||decimals>36)throw Error('USDT 精度读取异常，请重试。');
+   const quote={...calculatePublicationFunding(p,decimals,BigInt(fee),BigInt(rate)),balance:BigInt(balance)};
+-  if(quote.balance<quote.requiredBalance){const f=(n:bigint)=>formatPublicationAmount(n,decimals);throw Error(`USDT 余额不足。发布需扣除或锁定 ${f(quote.publicationRequired)} USDT${quote.additionalReserve?`，另需预留初始喂价费 ${f(quote.additionalReserve)} USDT（发布时不扣）`:''}；当前余额 ${f(quote.balance)} USDT，还差 ${f(quote.requiredBalance-quote.balance)} USDT。请补足后重试。`);}
++  if(enforceBalance){const error=publicationTokenShortfallMessage(quote);if(error)throw Error(error);}
+   return quote;
+ }
+ export async function withPublicationFundingTimeout<T>(read:()=>Promise<T>,timeoutMs=15000):Promise<T>{
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   try{return await Promise.race([read(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('发布资金读取超时，请重试；尚未授权或提交交易。')),timeoutMs);})]);}
+-  catch(error){if(error instanceof Error&&/USDT 余额不足|超出链上|必须大于|已到期|精度读取|读取超时|链 ID|切换|未连接/.test(error.message))throw error;throw Error('发布余额或费用读取失败，请重试；尚未授权或提交交易。');}
++  catch(error){if((error as {code?:string})?.code==='PUBLICATION_BALANCE_SHORTFALL')throw error;if(error instanceof Error&&/USDT 余额不足|BNB 余额不足|Gas.*读取|余额读取|超出链上|必须大于|已到期|精度读取|读取超时|链 ID|切换|未连接/.test(error.message))throw error;throw Error('发布余额或费用读取失败，请重试；尚未授权或提交交易。');}
+   finally{if(timer!==undefined)clearTimeout(timer);}
+ }
+diff --git a/frontend/src/utils/tokenFunding.ts b/frontend/src/utils/tokenFunding.ts
+index 2799b70b..b7096603 100644
+--- a/frontend/src/utils/tokenFunding.ts
++++ b/frontend/src/utils/tokenFunding.ts
+@@ -47,6 +47,7 @@ export async function ensureReusableTokenAllowance(
+   owner: string,
+   spender: string,
+   requiredAmount: bigint,
++  beforeApprove?: (amount: bigint) => Promise<{ gasLimit: bigint; gasPrice: bigint }>,
+ ) {
+   if (requiredAmount <= 0n) return { approvalSent: false, approvalAmount: 0n };
+   if (!owner || !spender) throw new Error('钱包地址或授权合约地址不可用，请刷新后重试。');
+@@ -60,10 +61,16 @@ export async function ensureReusableTokenAllowance(
+   // the same spender normally require only the business transaction.
+   const currentBalance = BigInt((await token.balanceOf(owner)).toString());
+   if (currentBalance < requiredAmount) {
++    if (beforeApprove) {
++      const decimals = Number(await token.decimals());
++      const exact = (value: bigint) => formatUnits(value, decimals).replace(/\.0$/, '');
++      throw new Error(`USDT 余额不足。当前授权所需 ${exact(requiredAmount)} USDT，当前余额 ${exact(currentBalance)} USDT，还差 ${exact(requiredAmount - currentBalance)} USDT。尚未请求授权，请补足后重试。`);
++    }
+     throw new Error('USDT 余额不足，无法完成本次资金操作。');
+   }
+ 
+-  const approveTx = await token.approve(spender, currentBalance);
++  const overrides = await beforeApprove?.(currentBalance);
++  const approveTx = overrides ? await token.approve(spender, currentBalance, overrides) : await token.approve(spender, currentBalance);
+   await approveTx.wait();
+ 
+   const confirmedAllowance = BigInt((await token.allowance(owner, spender)).toString());
+diff --git a/frontend/src/utils/sellerOrderTransaction.ts b/frontend/src/utils/sellerOrderTransaction.ts
+index 6da1dd61..b818b46b 100644
+--- a/frontend/src/utils/sellerOrderTransaction.ts
++++ b/frontend/src/utils/sellerOrderTransaction.ts
+@@ -22,6 +22,7 @@ export async function submitSellerOrderTransaction(
+   args: readonly unknown[],
+   minimumGasLimit: bigint,
+   onProgress?: (message: string) => void,
++  beforeSend?: (gasLimit: bigint) => Promise<{ gasPrice: bigint; gasLimit: bigint }>,
+ ) {
+   let stage = 'estimate';
+   let gasLimit = minimumGasLimit;
+@@ -31,6 +32,7 @@ export async function submitSellerOrderTransaction(
+     if (typeof createSellerOrder.estimateGas !== 'function') throw new Error('钱包交易接口缺少 Gas 估算方法，请重新连接后重试');
+     const estimate = await createSellerOrder.estimateGas(...args, { gasLimit: SELLER_ORDER_MAX_GAS_LIMIT });
+     gasLimit = getSellerOrderGasLimit(BigInt(estimate), minimumGasLimit);
++    const networkOverrides = await beforeSend?.(gasLimit);
+     stage = 'preflight';
+     onProgress?.(`正在校验建单参数和 Gas 上限：估算 ${estimate}，上限 ${gasLimit}；网络 Gas 按实际消耗收取`);
+     // Preflight must use the same budget as the transaction. An unlimited call
+@@ -38,7 +40,7 @@ export async function submitSellerOrderTransaction(
+     await createSellerOrder.staticCall(...args, { gasLimit });
+     stage = 'wallet';
+     onProgress?.('等待钱包确认发布报价');
+-    const tx = await createSellerOrder(...args, { gasLimit });
++    const tx = await createSellerOrder(...args, { gasLimit, ...networkOverrides });
+     txHash = tx.hash;
+     stage = 'receipt';
+     onProgress?.('链上处理中，请勿重复提交');
+@@ -47,6 +49,7 @@ export async function submitSellerOrderTransaction(
+     onProgress?.('报价发布成功');
+     return receipt;
+   } catch (cause) {
++    if ((cause as {code?:string})?.code === 'PUBLICATION_BALANCE_SHORTFALL') throw cause;
+     const error = cause as { shortMessage?: string; message?: string; data?: string; info?: { error?: { data?: string } }; receipt?: { hash?: string; gasUsed?: bigint; status?: number } };
+     const hash = error.receipt?.hash || txHash;
+     const detail = error.shortMessage || error.message || '未返回具体原因';
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index d6f75c4d..8d2b1ce7 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -14,7 +14,8 @@ import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../sh
+ import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
+ import { assertPublicationParams, assertPublicationReferencePrice } from '../utils/publicationValidation';
+ import { submitBuyerExercise } from '../utils/exerciseRequest';
+-import { readPublicationFunding, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
++import { readPublicationFunding, publicationTokenShortfallMessage, withPublicationFundingTimeout, type PublicationFundingParams } from '../utils/publicationFunding';
++import { readPublicationGas, assertPublicationBalances, assertPublicationNativeTransaction, preparePublicationApproval } from '../utils/publicationGas';
+ import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
+ 
+ const readResultField = (value: any, key: string, index: number) => {
+@@ -43,14 +44,14 @@ const targetReadProvider = new JsonRpcProvider(
+ );
+ const targetOptionsCoreAddress = getContractAddresses(TARGET_CHAIN_ID).OptionsCore;
+ 
+-async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feedRule: number) {
++async function ensureInitialFeedFeeAllowance(usdt: Contract, owner: string, feedRule: number, beforeApprove?: (spender: string, amount: bigint) => Promise<{ gasLimit: bigint; gasPrice: bigint }>) {
+     const addresses = getContractAddresses(TARGET_CHAIN_ID);
+     const spender = feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol;
+     if (!spender) throw new Error('初始喂价合约地址未配置。');
+     const decimals = await usdt.decimals();
+     const perPartyFee = parseUnits('1.5', decimals);
+     await assertSufficientTokenBalance(usdt, owner, perPartyFee, '初始喂价授权', decimals);
+-    return ensureReusableTokenAllowance(usdt, owner, spender, perPartyFee);
++    return ensureReusableTokenAllowance(usdt, owner, spender, perPartyFee, beforeApprove ? amount => beforeApprove(spender, amount) : undefined);
+ }
+ const targetReadOptionsCore = targetOptionsCoreAddress
+     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
+@@ -476,7 +477,20 @@ export function useOptions() {
+             if (String(tokenAddress).toLowerCase() !== getContractAddresses(TARGET_CHAIN_ID).USDT.toLowerCase()) throw new Error('发布模块的 USDT 配置不一致，请刷新后重试。');
+             const config = new Contract(configAddress, ['function creationFee() view returns(uint256)', 'function tradingFeeRate() view returns(uint256)'], targetReadProvider);
+             const token = new Contract(tokenAddress, ERC20ABI, targetReadProvider);
+-            return readPublicationFunding(token, config, account, params, height);
++            const quote = await readPublicationFunding(token, config, account, params, height, false);
++            const addresses = getContractAddresses(TARGET_CHAIN_ID), symbol = getTargetChainConfig().nativeCurrency.symbol;
++            const requirements = [{ spender: addresses.VaultManager, amount: quote.publicationRequired }];
++            if (params.kind === 'seller') requirements.push({ spender: params.feedRule === 1 ? addresses.VolumeBasedFeed : addresses.FeedProtocol, amount: quote.additionalReserve });
++            try {
++                const nativeGas = await readPublicationGas({ provider: targetReadProvider, token, owner: account, symbol,
++                    creationGasLimit: params.kind === 'buyer' ? BUYER_RFQ_CREATE_GAS_LIMIT : SELLER_ORDER_CREATE_GAS_FLOOR,
++                    tokenBalance: quote.balance, requirements, blockTag: height, minimumBudget: params.kind === 'seller' });
++                return assertPublicationBalances(quote, nativeGas);
++            } catch (error) {
++                if ((error as {code?:string})?.code === 'PUBLICATION_BALANCE_SHORTFALL') throw error;
++                const knownShortfall = publicationTokenShortfallMessage(quote);
++                throw new Error([knownShortfall, `${symbol} 余额或 Gas 预算读取失败，所需金额及差额待核验，请重试；尚未授权或提交交易。`].filter(Boolean).join('\n'));
++            }
+         });
+     }, [account, chainId]);
+ 
+@@ -584,7 +598,8 @@ export function useOptions() {
+             const vaultAddr = getVaultManagerAddress();
+             assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+-            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
++            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired,
++                amount => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, vaultAddr, amount));
+ 
+             const rfqParams = {
+                 underlyingName: params.underlyingName,
+@@ -628,8 +643,10 @@ export function useOptions() {
+             await activeOptionsCore.createBuyerRFQWithAssetCategory.staticCall(rfqParams, params.assetCategory);
+             assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
++            const nativeOverrides = await assertPublicationNativeTransaction(targetReadProvider, account as string, getTargetChainConfig().nativeCurrency.symbol, BUYER_RFQ_CREATE_GAS_LIMIT);
+             const tx = await activeOptionsCore.createBuyerRFQWithAssetCategory(rfqParams, params.assetCategory, {
+                 gasLimit: BUYER_RFQ_CREATE_GAS_LIMIT,
++                gasPrice: nativeOverrides.gasPrice,
+             });
+ 
+             return await tx.wait();
+@@ -731,19 +748,22 @@ export function useOptions() {
+             onProgress?.('正在检查建单资金授权；若需授权，请在钱包确认');
+             assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+-            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired);
++            await ensureReusableTokenAllowance(activeUsdt, account as string, vaultAddr, totalRequired,
++                amount => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, vaultAddr, amount));
+ 
+             onProgress?.('正在检查初始喂价费授权；本次尚未扣取喂价费');
+             assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+-            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule);
++            await ensureInitialFeedFeeAllowance(activeUsdt, account as string, params.feedRule,
++                (spender, amount) => preparePublicationApproval(targetReadProvider, activeUsdt, account as string, getTargetChainConfig().nativeCurrency.symbol, spender, amount));
+ 
+             // Estimate with a bounded ceiling, add headroom, then use exactly
+             // the same selected budget for static preflight and the real send.
+             const args = buildCreateSellerOrderArgs(params, getContractAddresses(TARGET_CHAIN_ID).USDT);
+             assertPublicationReferencePrice(params.refPrice);
+             assertPublicationParams(params);
+-            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress);
++            return await submitSellerOrderTransaction(activeOptionsCore.getFunction('createSellerOrder'), args, SELLER_ORDER_CREATE_GAS_FLOOR, onProgress,
++                gasLimit => assertPublicationNativeTransaction(targetReadProvider, account as string, getTargetChainConfig().nativeCurrency.symbol, gasLimit));
+         } catch (err) {
+             const message = getReadableContractError(err);
+             setError(message);
+diff --git a/frontend/src/pages/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+index fdc5773c..054a1586 100644
+--- a/frontend/src/pages/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -21,6 +21,7 @@ import {
+ import { calculateBuyerRfqFundingDisplay } from '../utils/optionsCoreArgs';
+ import { getPublicationNotionalError, getPublicationExpiryError, getPublicationReferencePriceError, publicationExpiryTimestamp } from '../utils/publicationValidation';
+ import { PublicationReferenceSummary } from '../components/PublicationReferenceSummary';
++import { PublicationGasDetails } from '../components/PublicationGasDetails';
+ import type { UnderlyingPriceMeta } from '../utils/underlyingPrice';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
+ import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+@@ -903,7 +904,7 @@ export function CreateBuyerRFQ() {
+                 <span>我已确认标的信息、合约参数、履约责任、报价条款、费用与结算、风险与结算规则。</span>
+               </label>
+               {draftNotice ? <div className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">{draftNotice}</div> : null}
+-              {(submitError || error) ? <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError || error}</div> : null}
++              {(submitError || error) ? <div role="alert" className="whitespace-pre-line rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">{submitError || error}</div> : null}
+               <div className="grid gap-3 sm:grid-cols-2">
+                 <ActionButton className="w-full" variant="ghost" onClick={saveDraft}>保存草稿</ActionButton>
+                 <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || funding.checking || !termsConfirmed}>{funding.checking?'正在核验发布余额...':loading ? '提交中...' : '提交询价'}</ActionButton>
+@@ -1115,6 +1116,7 @@ function PublishConfirmModal({
+ 
+           <div className="text-center text-lg font-semibold text-foreground">确认发布询价订单</div>
+           <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
++          <PublicationGasDetails gas={fundingQuote?.nativeGas} />
+           <p className="mt-2 text-xs leading-5 text-muted-foreground">
+             请确认已核对本次询价信息，发布后将按以下流程推进：
+           </p>
+@@ -1208,6 +1210,7 @@ function PublishConfirmModal({
+         <div className="border-b border-border/70 pb-4">
+           <div className="text-lg font-semibold text-foreground">确认发布询价订单</div>
+           <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
++          <PublicationGasDetails gas={fundingQuote?.nativeGas} />
+           <p className="mt-2 text-sm leading-6 text-muted-foreground">
+             提交询价后将进入买方大厅，等待卖方报价；可在「我的订单－询价中」查看。请确认标的、金额、期限、费用和结算规则无误后再发布。
+           </p>
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+index 96948793..1bd4c9d8 100644
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -15,6 +15,7 @@ import { useOptions, useWallet } from '../hooks';
+ import { useAlertDraft } from '../hooks/useAlertDraft';
+ import { validatePublicationDraft, getPublicationReferencePriceError } from '../utils/publicationValidation';
+ import { PublicationReferenceSummary } from '../components/PublicationReferenceSummary';
++import { PublicationGasDetails } from '../components/PublicationGasDetails';
+ import type { UnderlyingPriceMeta } from '../utils/underlyingPrice';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
+ import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+@@ -421,6 +422,7 @@ function SellerPublishConfirmModal({
+ 
+         <div className="text-center text-xl font-semibold text-foreground">确认发布卖方订单</div>
+         <PublicationReferenceSummary referencePrice={referencePrice} underlyingMeta={underlyingMeta} />
++        <PublicationGasDetails gas={fundingQuote?.nativeGas} />
+         <p className="mt-4 text-xs leading-5 text-muted-foreground">请确认已核对本次发布信息，发布后将按以下流程推进：</p>
+ 
+         <div className="mt-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs leading-7 text-muted-foreground">
+@@ -1271,7 +1273,7 @@ export function CreateSellerOrder() {
+ 
+       {draftNotice ? <SectionCard><div className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">{draftNotice}</div></SectionCard> : null}
+       {loading && submitProgress ? <SectionCard><div className="text-sm text-primary" role="status" aria-live="polite">{submitProgress}</div></SectionCard> : null}
+-      {(submitError || error) ? <SectionCard><div className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{submitError || error}</div>{submitTxHash ? <div className="mt-3"><TransactionHashPanel txHash={submitTxHash} /></div> : null}</SectionCard> : null}
++      {(submitError || error) ? <SectionCard><div className="whitespace-pre-line rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{submitError || error}</div>{submitTxHash ? <div className="mt-3"><TransactionHashPanel txHash={submitTxHash} /></div> : null}</SectionCard> : null}
+       <div className="grid gap-3 sm:grid-cols-[1fr_1.25fr]">
+         <ActionButton className="w-full" variant="ghost" onClick={saveDraft}>保存草稿</ActionButton>
+         <ActionButton className="w-full" onClick={requestPublishConfirmation} disabled={loading || funding.checking || !confirmed}>{funding.checking?'正在核验发布余额...':loading ? '提交中...' : '发布报价'}</ActionButton>
+diff --git a/test/option-buyer-funding-copy.test.cjs b/test/option-buyer-funding-copy.test.cjs
+index 49cdc074..33789ee1 100644
+--- a/test/option-buyer-funding-copy.test.cjs
++++ b/test/option-buyer-funding-copy.test.cjs
+@@ -3,7 +3,7 @@ const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescrip
+ const root=process.env.BUYER_FUNDING_COPY_ROOT||'.',relative='frontend/src/pages/CreateBuyerRFQ.tsx',source=fs.readFileSync(path.join(root,relative),'utf8'),ast=ts.createSourceFile(relative,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function declaration(name,tree=ast){const n=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);return n.getText(tree).replace(/^export (?:default )?/,'');}
+ const names=['getBuyerFundingCopy','BuyerFundingNotice','PublishConfirmModal','ConfirmPaymentLine','RiskSettlementSummary','ModuleSixField','ModuleSixFeeRow','Row'];
+-function components(){const vars={React,useState:React.useState,useEffect:()=>{},PublicationReferenceSummary:()=>null,getPublicationReferencePriceError:()=>'',structureLabel:{option:'期权结构',spread:'差价结构',winwin:'共赢结构'},formatMoney:value=>`${value} USDT`,formatNumber:value=>String(value),getFeedRuleLabel:()=> '市价成交',ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children)};
++function components(){const vars={React,useState:React.useState,useEffect:()=>{},PublicationReferenceSummary:()=>null,PublicationGasDetails:()=>null,getPublicationReferencePriceError:()=>'',structureLabel:{option:'期权结构',spread:'差价结构',winwin:'共赢结构'},formatMoney:value=>`${value} USDT`,formatNumber:value=>String(value),getFeedRuleLabel:()=> '市价成交',ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children)};
+  const code=ts.transpileModule(names.map(n=>declaration(n)).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+  return new Function(...Object.keys(vars),code+';return {getBuyerFundingCopy,BuyerFundingNotice,PublishConfirmModal,RiskSettlementSummary};')(...Object.values(vars));}
+ let ui;try{ui=components();}catch(error){if(!process.env.BUYER_FUNDING_COPY_ROOT)throw error;}
+diff --git a/frontend/src/utils/publicationGas.ts b/frontend/src/utils/publicationGas.ts
+new file mode 100644
+index 00000000..13fb5638
+--- /dev/null
++++ b/frontend/src/utils/publicationGas.ts
+@@ -0,0 +1,81 @@
++import { formatUnits } from 'ethers';
++import { publicationTokenShortfallMessage, type PublicationFundingQuote } from './publicationFunding';
++
++export type PublicationGasQuote = {
++  symbol: string; balance: bigint; required: bigint; gasPrice: bigint;
++  creationGasLimit: bigint; approvalGasLimit: bigint; approvalCount: number;
++  minimumBudget: boolean;
++};
++export const formatNativeAmount = (amount: bigint) => formatUnits(amount, 18).replace(/\.0$/, '');
++export function assertPublicationBalances(quote: PublicationFundingQuote, nativeGas: PublicationGasQuote) {
++  const errors = [publicationTokenShortfallMessage(quote), nativeShortfallMessage(nativeGas)].filter(Boolean);
++  if (errors.length) throw Object.assign(new Error(errors.join('\n')), { code: 'PUBLICATION_BALANCE_SHORTFALL' });
++  return { ...quote, nativeGas };
++}
++function positive(value: unknown, label: string) {
++  if (typeof value !== 'bigint' || value <= 0n) throw Error(`${label}读取异常，请重试；尚未提交交易。`);
++  return value;
++}
++export async function readPublicationGasPrice(provider: any) {
++  const fee = await provider.getFeeData();
++  // BSC supports legacy gasPrice. Budget and send use this same live price.
++  return positive(fee.gasPrice ?? fee.maxFeePerGas, '网络 Gas 费率');
++}
++export async function estimatePublicationApproval(token: any, owner: string, spender: string, amount: bigint) {
++  if (typeof token.approve?.estimateGas !== 'function') throw Error('USDT 授权 Gas 预算读取失败，请重试；尚未提交交易。');
++  const estimate = positive(await token.approve.estimateGas(spender, amount, { from: owner }), 'USDT 授权 Gas');
++  return (estimate * 125n + 99n) / 100n;
++}
++export function nativeShortfallMessage(quote: Pick<PublicationGasQuote, 'symbol' | 'required' | 'balance'> & { minimumBudget?: boolean }) {
++  if (quote.balance >= quote.required) return '';
++  const atLeast = quote.minimumBudget ? '至少' : '';
++  return `${quote.symbol} 余额不足。按当前网络费率及本次 Gas 额度预算，预计${atLeast}需要 ${formatNativeAmount(quote.required)} ${quote.symbol}，当前余额 ${formatNativeAmount(quote.balance)} ${quote.symbol}，预计${atLeast}还差 ${formatNativeAmount(quote.required - quote.balance)} ${quote.symbol}。网络费按实际 Gas 消耗收取。`;
++}
++export async function readPublicationGas(input: {
++  provider: any; token: any; owner: string; symbol: string; creationGasLimit: bigint;
++  tokenBalance: bigint; requirements: Array<{ spender: string; amount: bigint }>;
++  blockTag?: number; minimumBudget?: boolean;
++}): Promise<PublicationGasQuote> {
++  const { provider, token, owner, symbol, creationGasLimit, blockTag } = input;
++  positive(creationGasLimit, '发布 Gas 额度');
++  const overrides = blockTag === undefined ? {} : { blockTag };
++  const [balance, gasPrice] = await Promise.all([provider.getBalance(owner, blockTag), readPublicationGasPrice(provider)]);
++  if (typeof balance !== 'bigint' || balance < 0n) throw Error(`${symbol} 余额读取异常，请重试。`);
++  const spenders = new Map<string, { spender: string; amount: bigint }>();
++  for (const row of input.requirements) {
++    if (!row.spender && row.amount > 0n) throw Error('发布授权合约地址缺失，请刷新后重试。');
++    const key = row.spender.toLowerCase(), previous = spenders.get(key);
++    if (!previous || row.amount > previous.amount) spenders.set(key, row);
++  }
++  let approvalGasLimit = 0n, approvalCount = 0, incompleteApprovalBudget = false;
++  for (const row of spenders.values()) {
++    if (row.amount <= 0n) continue;
++    const allowance = BigInt(await token.allowance(owner, row.spender, overrides));
++    if (allowance >= row.amount) continue;
++    const amount = input.tokenBalance > row.amount ? input.tokenBalance : row.amount;
++    try {
++      approvalGasLimit += await estimatePublicationApproval(token, owner, row.spender, amount);
++    } catch (error) {
++      // Some RPCs reject estimation for unfunded accounts. Still report the
++      // provable native deficit, but never pass a partial budget as sufficient.
++      if (balance >= creationGasLimit * gasPrice) throw error;
++      incompleteApprovalBudget = true;
++    }
++    approvalCount++;
++  }
++  return { symbol, balance, gasPrice, creationGasLimit, approvalGasLimit, approvalCount,
++    required: (creationGasLimit + approvalGasLimit) * gasPrice, minimumBudget: Boolean(input.minimumBudget || incompleteApprovalBudget) };
++}
++/** Re-read before each actual wallet request. This function never sends. */
++export async function assertPublicationNativeTransaction(provider: any, owner: string, symbol: string, gasLimit: bigint) {
++  positive(gasLimit, '交易 Gas 额度');
++  const [balance, gasPrice] = await Promise.all([provider.getBalance(owner), readPublicationGasPrice(provider)]);
++  if (typeof balance !== 'bigint' || balance < 0n) throw Error(`${symbol} 余额读取异常，请重试。`);
++  const message = nativeShortfallMessage({ symbol, balance, required: gasLimit * gasPrice });
++  if (message) throw Object.assign(new Error(message), { code: 'PUBLICATION_BALANCE_SHORTFALL' });
++  return { gasPrice, gasLimit };
++}
++export async function preparePublicationApproval(provider: any, token: any, owner: string, symbol: string, spender: string, amount: bigint) {
++  const gasLimit = await estimatePublicationApproval(token, owner, spender, amount);
++  return assertPublicationNativeTransaction(provider, owner, symbol, gasLimit);
++}
+diff --git a/frontend/src/components/PublicationGasDetails.tsx b/frontend/src/components/PublicationGasDetails.tsx
+new file mode 100644
+index 00000000..bd96a0d1
+--- /dev/null
++++ b/frontend/src/components/PublicationGasDetails.tsx
+@@ -0,0 +1,13 @@
++import { formatNativeAmount, type PublicationGasQuote } from '../utils/publicationGas';
++
++export function PublicationGasDetails({ gas }: { gas?: PublicationGasQuote }) {
++  if (!gas) return null;
++  return (
++    <section aria-label="发布网络费预算" className="mt-3 space-y-2 rounded-lg border border-border/80 bg-secondary/10 px-4 py-3 text-xs">
++      <div className="font-semibold text-foreground">网络费准备（{gas.symbol}）</div>
++      <div className="flex justify-between gap-3"><span className="text-muted-foreground">{gas.minimumBudget ? '当前最低 Gas 预算' : '当前 Gas 预算'}</span><span className="break-all text-right text-primary">{formatNativeAmount(gas.required)} {gas.symbol}</span></div>
++      <div className="flex justify-between gap-3"><span className="text-muted-foreground">当前网络币余额</span><span className="break-all text-right">{formatNativeAmount(gas.balance)} {gas.symbol}</span></div>
++      <p className="leading-5 text-muted-foreground">包含发布交易{gas.approvalCount ? `及 ${gas.approvalCount} 笔必要授权` : '；现有授权可复用'}。这是按当前费率与 Gas 额度计算的预算，不是实际扣费；{gas.minimumBudget ? '卖方建单将按最终预检额度再次核验。' : '提交前会再次核验。'}网络费另以 {gas.symbol} 支付，不计入 USDT 资金合计。</p>
++    </section>
++  );
++}
+diff --git a/test/publication-native-funding.test.cjs b/test/publication-native-funding.test.cjs
+new file mode 100644
+index 00000000..b75ea35e
+--- /dev/null
++++ b/test/publication-native-funding.test.cjs
+@@ -0,0 +1,32 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),{parseUnits}=req('ethers'),base=process.env.NATIVE_FUNDING_TEST_ROOT||'.',cache=new Map();
++function load(rel){const file=path.resolve(base,rel);if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;new Function('require','module','exports',js)(n=>n.startsWith('.')?load(path.relative(path.resolve(base),path.resolve(path.dirname(file),n))+'.ts'):req(n),m,m.exports);return m.exports;}
++const gas=load('frontend/src/utils/publicationGas.ts'),funding=load('frontend/src/utils/publicationFunding.ts'),validation=load('frontend/src/utils/publicationValidation.ts'),tokenFunding=load('frontend/src/utils/tokenFunding.ts'),seller=load('frontend/src/utils/sellerOrderTransaction.ts'),eth=v=>parseUnits(v,18),owner='owner',floor=5_000_000n,fee=1_000_000_000n;
++const params={kind:'buyer',notionalUSDT:eth('100'),maxPremiumRate:500,buyerMarginRate:0,expiryTimestamp:4102444800};
++function ports({balance=eth('1'),tokenBalance=eth('100'),price=fee,allowance=0n,estimate=60_001n}={}){const calls=[],provider={getBalance:async(...a)=>{calls.push(['native',...a]);return balance;},getFeeData:async()=>({gasPrice:price})},token={decimals:async()=>18,balanceOf:async()=>tokenBalance,allowance:async(...a)=>{calls.push(['allowance',...a]);return allowance;},approve:Object.assign(async()=>{throw Error('NO_WRITE_EXPECTED');},{estimateGas:async(...a)=>{calls.push(['estimate',...a]);return estimate;}})},config={creationFee:async()=>eth('1'),tradingFeeRate:async()=>10n};return{calls,provider,token,config};}
++async function quote(p,kind='buyer'){const input=kind==='seller'?{...params,kind,marginAmount:eth('10')}:params;const q=await funding.readPublicationFunding(p.token,p.config,owner,input,123,false);const g=await gas.readPublicationGas({provider:p.provider,token:p.token,owner,symbol:'tBNB',creationGasLimit:floor,tokenBalance:q.balance,requirements:[{spender:'vault',amount:q.publicationRequired},...(kind==='seller'?[{spender:'feed',amount:q.additionalReserve}]:[])],blockTag:123,minimumBudget:kind==='seller'});return gas.assertPublicationBalances(q,g);}
++for(const kind of['buyer','seller']){
++ test(kind+' only USDT deficit identifies exact amount and blocks',async()=>{const p=ports({tokenBalance:eth('1'),allowance:eth('100')});await assert.rejects(quote(p,kind),e=>{assert.match(e.message,/USDT 余额不足/);assert.match(e.message,new RegExp('还差 '+(kind==='buyer'?'5.1':'11.5')+' USDT'));assert.doesNotMatch(e.message,/tBNB 余额不足/);return true;});});
++ test(kind+' only native deficit is exact, not fixed recharge advice',async()=>{const p=ports({balance:eth('0.001'),allowance:eth('100')});await assert.rejects(quote(p,kind),e=>{assert.match(e.message,/tBNB 余额不足/);assert.match(e.message,/需要 0.005 tBNB/);assert.match(e.message,/余额 0.001 tBNB/);assert.match(e.message,/还差 0.004 tBNB/);assert.doesNotMatch(e.message,/USDT 余额不足/);return true;});});
++ test(kind+' simultaneous deficits produce two readable lines',async()=>{await assert.rejects(quote(ports({balance:eth('0.001'),tokenBalance:eth('1'),allowance:eth('100')}),kind),e=>{assert.equal(e.code,'PUBLICATION_BALANCE_SHORTFALL');assert.equal(e.message.split('\n').length,2);assert.match(e.message,/USDT 余额不足/);assert.match(e.message,/tBNB 余额不足/);return true;});});
++}
++test('native equality passes and a one-wei shortfall is not rounded away',async()=>{assert.equal((await quote(ports({balance:eth('0.005'),allowance:eth('100')}))).nativeGas.required,eth('0.005'));await assert.rejects(quote(ports({balance:eth('0.005')-1n,allowance:eth('100')})),/还差 0\.000000000000000001 tBNB/);});
++test('buyer counts one buffered approval; seller counts two; balances and allowances use pinned block',async()=>{for(const [kind,count]of[['buyer',1],['seller',2]]){const p=ports(),q=await quote(p,kind);assert.equal(q.nativeGas.approvalCount,count);assert.equal(q.nativeGas.approvalGasLimit,75_002n*BigInt(count));assert.equal(q.nativeGas.required,(floor+75_002n*BigInt(count))*fee);assert.deepEqual(p.calls.filter(c=>c[0]==='native'),[['native',owner,123]]);for(const c of p.calls.filter(c=>c[0]==='allowance'))assert.deepEqual(c.at(-1),{blockTag:123});for(const c of p.calls.filter(c=>c[0]==='estimate'))assert.equal(c[2],eth('100'));}});
++test('sufficient allowance costs no approval Gas and case-equivalent spenders are deduplicated',async()=>{const p=ports();const q=await gas.readPublicationGas({provider:p.provider,token:p.token,owner,symbol:'BNB',creationGasLimit:floor,tokenBalance:eth('100'),requirements:[{spender:'VaUlT',amount:1n},{spender:'vault',amount:2n},{spender:'unused',amount:0n}]});assert.equal(q.approvalCount,1);assert.equal(p.calls.filter(c=>c[0]==='estimate').length,1);assert.match(gas.nativeShortfallMessage({...q,balance:0n}),/^BNB 余额不足/);const enough=await quote(ports({allowance:eth('100')}));assert.equal(enough.nativeGas.approvalCount,0);});
++test('approval estimate uses prospective amount if USDT top-up is also required',async()=>{const p=ports({tokenBalance:1n});await assert.rejects(quote(p),/USDT 余额不足/);assert.equal(p.calls.find(c=>c[0]==='estimate')[2],eth('6.1'));});
++for(const fault of['native','fee','allowance','estimate'])test(fault+' RPC failure never passes or becomes zero balance',async()=>{const p=ports();if(fault==='native')p.provider.getBalance=async()=>{throw Error('RPC_DOWN');};if(fault==='fee')p.provider.getFeeData=async()=>({gasPrice:null,maxFeePerGas:null});if(fault==='allowance')p.token.allowance=async()=>{throw Error('RPC_DOWN');};if(fault==='estimate')p.token.approve.estimateGas=async()=>{throw Error('RPC_DOWN');};await assert.rejects(quote(p));});
++test('unfunded RPC estimation failure still exposes provable minimum native deficit and USDT deficit',async()=>{const p=ports({balance:0n,tokenBalance:0n});p.token.approve.estimateGas=async()=>{throw Error('insufficient funds');};await assert.rejects(quote(p),e=>{assert.match(e.message,/USDT 余额不足/);assert.match(e.message,/预计至少需要 0.005 tBNB/);assert.match(e.message,/预计至少还差 0.005 tBNB/);return true;});});
++test('live fee changes alter required amount, no native budget is hardcoded',async()=>{const p=ports({allowance:eth('100')});const first=await quote(p);p.provider.getFeeData=async()=>({gasPrice:fee*3n});const second=await quote(p);assert.equal(second.nativeGas.required,first.nativeGas.required*3n);});
++test('EIP1559 fee fallback and malformed fee/native balances fail closed',async()=>{assert.equal(await gas.readPublicationGasPrice({getFeeData:async()=>({gasPrice:null,maxFeePerGas:2n})}),2n);for(const value of[0n,-1n,null,undefined])await assert.rejects(gas.readPublicationGasPrice({getFeeData:async()=>({gasPrice:value})}));for(const value of[-1n,undefined,0])await assert.rejects(gas.assertPublicationNativeTransaction({getBalance:async()=>value,getFeeData:async()=>({gasPrice:fee})},owner,'tBNB',floor));});
++test('approval guard prevents any wallet send on native deficit and passes actual fee overrides when sufficient',async()=>{const p=ports({balance:0n});let writes=0,allow=0n,sent;const t={allowance:async()=>allow,balanceOf:async()=>eth('100'),approve:Object.assign(async(...a)=>{writes++;sent=a;allow=eth('100');return{wait:async()=>{}};},{estimateGas:async()=>60_000n})};const guard=amount=>gas.preparePublicationApproval(p.provider,t,owner,'tBNB','vault',amount);await assert.rejects(tokenFunding.ensureReusableTokenAllowance(t,owner,'vault',1n,guard),/预计还差 0.000075 tBNB/);assert.equal(writes,0);p.provider.getBalance=async()=>eth('1');await tokenFunding.ensureReusableTokenAllowance(t,owner,'vault',1n,guard);assert.equal(writes,1);assert.deepEqual(sent,['vault',eth('100'),{gasLimit:75_000n,gasPrice:fee}]);await tokenFunding.ensureReusableTokenAllowance(t,owner,'vault',1n,()=>{throw Error('REUSED_ALLOWANCE_MUST_NOT_CHECK_APPROVAL');});assert.equal(writes,1);});
++test('seller checks final higher Gas limit, not just 5m floor, and never sends on deficit',async()=>{const p=ports({balance:eth('0.006')});let writes=0,overrides;const method=Object.assign(async(...a)=>{writes++;overrides=a.at(-1);return{wait:async()=>({status:1})};},{estimateGas:async()=>6_000_000n,staticCall:async()=>{}}),guard=limit=>gas.assertPublicationNativeTransaction(p.provider,owner,'tBNB',limit);await assert.rejects(seller.submitSellerOrderTransaction(method,[],floor,undefined,guard),e=>{assert.equal(e.code,'PUBLICATION_BALANCE_SHORTFALL');assert.match(e.message,/需要 0.0075 tBNB/);assert.match(e.message,/还差 0.0015 tBNB/);return true;});assert.equal(writes,0);p.provider.getBalance=async()=>eth('0.0075');await seller.submitSellerOrderTransaction(method,[],floor,undefined,guard);assert.equal(writes,1);assert.deepEqual(overrides,{gasLimit:7_500_000n,gasPrice:fee});});
++test('balance consumed or fee increased after confirmation is rechecked before send',async()=>{const p=ports({balance:eth('0.006'),allowance:eth('100')});await quote(p);p.provider.getBalance=async()=>eth('0.004');await assert.rejects(gas.assertPublicationNativeTransaction(p.provider,owner,'tBNB',floor),/还差 0.001 tBNB/);p.provider.getBalance=async()=>eth('0.006');p.provider.getFeeData=async()=>({gasPrice:fee*2n});await assert.rejects(gas.assertPublicationNativeTransaction(p.provider,owner,'tBNB',floor),/还差 0.004 tBNB/);});
++test('USDT spent after initial check still has an exact one-wei deficit before approval',async()=>{let writes=0;const t={allowance:async()=>0n,balanceOf:async()=>eth('1')-1n,decimals:async()=>18,approve:async()=>{writes++;}};await assert.rejects(tokenFunding.ensureReusableTokenAllowance(t,owner,'vault',eth('1'),async()=>{throw Error('MUST_NOT_RUN');}),/还差 0.000000000000000001 USDT/);assert.equal(writes,0);});
++test('combined error survives timeout and common money-action mapping',async()=>{const e=await quote(ports({balance:0n,tokenBalance:0n})).catch(e=>e);await assert.rejects(funding.withPublicationFundingTimeout(async()=>{throw e;}),x=>x===e);assert.equal(tokenFunding.getMoneyActionErrorMessage(e,'fallback'),e.message);});
++function extract(name){const rel='frontend/src/hooks/useContracts.ts',source=fs.readFileSync(path.join(base,rel),'utf8'),ast=ts.createSourceFile(rel,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);let fn;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)fn=n.initializer.arguments[0].getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.ok(fn);return vars=>new Function(...Object.keys(vars),ts.transpileModule('const result='+fn+';',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+';return result;')(...Object.values(vars));}
++for(const kind of['buyer','seller'])test('actual '+kind+' shared funding callback combines balances and validates target chain without signer',async()=>{const p=ports({balance:0n,tokenBalance:0n,allowance:eth('100')}),addresses={USDT:'token',VaultManager:'vault',FeedProtocol:'feed',VolumeBasedFeed:'volume'};const make=(chainId=97)=>extract('checkPublicationFunding')({...funding,...gas,...validation,account:owner,chainId,TARGET_CHAIN_ID:97,targetReadProvider:{...p.provider,getBlockNumber:async()=>123,send:async()=> '0x61'},targetReadOptionsCore:{},targetOptionsCoreAddress:'core',ERC20ABI:[],getTargetChainConfig:()=>({nativeCurrency:{symbol:'tBNB'}}),getContractAddresses:()=>addresses,BUYER_RFQ_CREATE_GAS_LIMIT:floor,SELLER_ORDER_CREATE_GAS_FLOOR:floor,Contract:function(address){return address==='core'?{buyerRFQModule:async()=> 'module',sellerOrderModule:async()=> 'module'}:address==='module'?{config:async()=> 'config',usdt:async()=> 'token'}:address==='config'?p.config:p.token;}});
++ await assert.rejects(make()({...params,kind,marginAmount:eth('10'),feedRule:1}),e=>{assert.match(e.message,/USDT 余额不足/);assert.match(e.message,/tBNB 余额不足/);return true;});await assert.rejects(make(56)(params),/目标链 ID 97/);
++ p.provider.getBalance=async()=>{throw Error('RPC_DOWN');};await assert.rejects(make()({...params,kind,marginAmount:eth('10')}),e=>{assert.match(e.message,/USDT 余额不足/);assert.match(e.message,/tBNB 余额或 Gas 预算读取失败/);assert.match(e.message,/差额待核验/);return true;});
++});
++test('actual publication hooks have allowance guards and final native checks before sender',()=>{const s=fs.readFileSync(path.join(base,'frontend/src/hooks/useContracts.ts'),'utf8');const buyer=s.slice(s.indexOf('const createBuyerRFQ ='),s.indexOf('const createSellerOrder =')),sell=s.slice(s.indexOf('const createSellerOrder ='),s.indexOf('const createSellerOrder =')+12500);assert.match(buyer,/preparePublicationApproval/);assert.match(buyer,/await assertPublicationNativeTransaction/);assert.match(buyer,/gasPrice: nativeOverrides.gasPrice/);assert.match(sell,/ensureInitialFeedFeeAllowance[\s\S]*preparePublicationApproval/);assert.match(sell,/submitSellerOrderTransaction[\s\S]*gasLimit => assertPublicationNativeTransaction/);});
++test('real Gas summary labels native estimate separately from USDT and renders tiny exact amounts',()=>{const React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),{PublicationGasDetails}=load('frontend/src/components/PublicationGasDetails.tsx');const html=renderToStaticMarkup(React.createElement(PublicationGasDetails,{gas:{symbol:'tBNB',required:1n,balance:2n,approvalCount:2,minimumBudget:true}}));assert.match(html,/0.000000000000000001/);assert.match(html,/tBNB/);assert.match(html,/不是实际扣费/);assert.match(html,/2 笔必要授权/);assert.match(html,/最终预检额度再次核验/);assert.match(html,/不计入 USDT/);});

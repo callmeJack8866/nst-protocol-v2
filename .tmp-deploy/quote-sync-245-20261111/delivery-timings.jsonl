@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-11T14:36:20.629550+00:00", "label": "quote-sync-245-20261111-build", "seconds": 12.289, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-sync-245-20261111\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

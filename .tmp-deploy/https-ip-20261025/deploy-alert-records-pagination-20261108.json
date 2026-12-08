@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "assets": [
+    "frontend-alert-records-pagination-20261108.tgz",
+    "alert-records-pagination-20261108.sha256",
+    "alert-records-pagination-20261108-before.sha256",
+    "deploy-alert-records-pagination-20261108.sh",
+    "rollback-alert-records-pagination-20261108.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-alert-records-pagination-20261108 && tar -xf - -C /tmp/nst-stream-alert-records-pagination-20261108 && test \"$(sha256sum /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-frontend-alert-records-pagination-20261108.tgz | cut -d ' ' -f1)\" = 134178cbe2f7da44c6f5ad503f40ca534582c15f03c16e8b3b745628959275d2 && test \"$(sha256sum /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-alert-records-pagination-20261108.sha256 | cut -d ' ' -f1)\" = 777724a038064036fc550947d9ca56d546806aeb4bf1d992b5dbea700081f741 && test \"$(sha256sum /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-alert-records-pagination-20261108-before.sha256 | cut -d ' ' -f1)\" = a601cf5366362a521d3b1524b1f057fb460a5398e76452fc6cab736dc628a957 && test \"$(sha256sum /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-deploy-alert-records-pagination-20261108.sh | cut -d ' ' -f1)\" = 583cd28e63e861c7f9945c7501db457bd1ff1fdb8d17339f3b91a135a3224b3c && test \"$(sha256sum /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-rollback-alert-records-pagination-20261108.sh | cut -d ' ' -f1)\" = aebb9289eba4e5c61ee1bb59b08c46408f1481ef9bef6dd222042a7f446b621e && mv -f /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-frontend-alert-records-pagination-20261108.tgz /tmp/nst-https-ip-20261025-frontend-alert-records-pagination-20261108.tgz && mv -f /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-alert-records-pagination-20261108.sha256 /tmp/nst-https-ip-20261025-alert-records-pagination-20261108.sha256 && mv -f /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-alert-records-pagination-20261108-before.sha256 /tmp/nst-https-ip-20261025-alert-records-pagination-20261108-before.sha256 && mv -f /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-deploy-alert-records-pagination-20261108.sh /tmp/nst-https-ip-20261025-deploy-alert-records-pagination-20261108.sh && mv -f /tmp/nst-stream-alert-records-pagination-20261108/nst-https-ip-20261025-rollback-alert-records-pagination-20261108.sh /tmp/nst-https-ip-20261025-rollback-alert-records-pagination-20261108.sh && rmdir /tmp/nst-stream-alert-records-pagination-20261108",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-alert-records-pagination-20261108.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BHINg0en.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nALERT_RECORDS_PAGINATION_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-alert-records-pagination-20261108.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BHINg0en.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nALERT_RECORDS_PAGINATION_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CxCmYGEm.js: OK\nassets/index-yUNkf1KQ.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BHINg0en.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nALERT_RECORDS_PAGINATION_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

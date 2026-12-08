@@ -1,0 +1,459 @@
+{
+  "scope": "BSC Testnet 97 FeedProtocol dynamic deadline enforcement; existing proxy, no initializer, no order transactions",
+  "commands": [
+    {
+      "label": "verify baseline and upgraded receipts, two RPCs, protected state and deadline behavior",
+      "cmd": "E:\\nodejs\\node.exe",
+      "args": [
+        "F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\internal\\cli\\bootstrap.js",
+        "run",
+        "--no-compile",
+        "--network",
+        "bscTestnet",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\upgrade.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "NST_FEED_UPGRADE_STEP": "verify"
+      },
+      "stdout": "",
+      "stderr": "{\"message\":\"could not coalesce error\",\"code\":\"UNKNOWN_ERROR\",\"method\":\"eth_getStorageAt\",\"rpcCode\":-32000,\"rpcMessage\":\"missing trie node\"}\n",
+      "elapsedMs": 11014,
+      "exitStatus": 1
+    },
+    {
+      "label": "reopen receipt-block snapshot and independently verify receipts, current slot and deadline behavior",
+      "cmd": "E:\\nodejs\\node.exe",
+      "args": [
+        "F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\internal\\cli\\bootstrap.js",
+        "run",
+        "--no-compile",
+        "--network",
+        "bscTestnet",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\upgrade.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "NST_FEED_UPGRADE_STEP": "recheck"
+      },
+      "stdout": "",
+      "stderr": "{\"message\":\"Array buffer allocation failed\"}\n",
+      "elapsedMs": 35986,
+      "exitStatus": 1
+    },
+    {
+      "label": "reopen receipt-block snapshot and independently verify receipts, current slot and deadline behavior",
+      "cmd": "E:\\nodejs\\node.exe",
+      "args": [
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\read-latest.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "RECHECK_OK {\"results\":[{\"url\":\"https://bsc-testnet-rpc.publicnode.com\",\"chainId\":97,\"block\":144203691,\"upgrade\":\"0x068c4a01abcd20b20026c298e4956d114e8f75d706f97e33f420764eb4c455a0\",\"implementation\":\"0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3\"},{\"url\":\"https://data-seed-prebsc-1-s1.bnbchain.org:8545/\",\"chainId\":97,\"block\":144203691,\"upgrade\":\"0x068c4a01abcd20b20026c298e4956d114e8f75d706f97e33f420764eb4c455a0\",\"implementation\":\"0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3\"}],\"latestBlock\":144204165,\"lateError\":\"RequestExpired\",\"receiptBlockStateCapturedAtDeployment\":true}\n",
+      "stderr": "",
+      "elapsedMs": 9646,
+      "exitStatus": 0
+    },
+    {
+      "label": "check rollback without broadcasting",
+      "cmd": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        ".tmp-deploy\\dynamic-feed-upgrade-20261122\\rollback.bat"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "ROLLBACK_CHECK_OK {\"passed\":true,\"readOnly\":true,\"chainId\":97,\"target\":\"0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498\",\"current\":\"0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3\",\"restore\":\"0x641EB59DAa9699B868a61141b1d4F7a94A8311B4\",\"estimatedGas\":\"40252\"}\n",
+      "stderr": "",
+      "elapsedMs": 10418,
+      "exitStatus": 0
+    },
+    {
+      "label": "register verified deployment in local OpenZeppelin manifest",
+      "cmd": "E:\\nodejs\\node.exe",
+      "args": [
+        "F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\internal\\cli\\bootstrap.js",
+        "run",
+        "--no-compile",
+        "--network",
+        "bscTestnet",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\upgrade.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "NST_FEED_UPGRADE_STEP": "import-manifest"
+      },
+      "stdout": "LOCAL_MANIFEST_IMPORTED 0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3\n",
+      "stderr": "",
+      "elapsedMs": 12472,
+      "exitStatus": 0
+    },
+    {
+      "label": "strict local chain 97 EIP-170, fees, duplicate and expiry regression",
+      "cmd": "E:\\nodejs\\node.exe",
+      "args": [
+        "F:\\Unstandardized_Products\\NST\\node_modules\\hardhat\\internal\\cli\\bootstrap.js",
+        "test",
+        "--config",
+        "hardhat.sizecheck.config.ts",
+        "--network",
+        "hardhat",
+        "--no-compile",
+        "test/FeedTestTier.test.ts",
+        "test/FeedProtocol.test.ts"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "\n\n  BSC Testnet dynamic 1/1 tier\n    √ keeps old enum values and all three tier configurations unchanged (1827ms)\n    √ requires admin, exactly 1/1 and 1 USDT, and BSC Testnet (253ms)\n    √ one real submission finalizes, updates price, pays exactly 1 USDT; duplicate request/callback blocked (278ms)\n    √ rejects unconfigured 1/1 and non-dynamic uses (232ms)\n    √ applies one active request to both parties; expiry unlocks new work and closes late dynamic writeback (303ms)\n    √ does not introduce a timeout on the existing non-dynamic relay path (320ms)\n\n  FeedProtocol\n    部署\n      √ protocol-only initial creation starts the same deadline and rejects duplicate fees (1275ms)\nDYNAMIC_FEE_CONTRACT_OK payer=buyer fee=3.0 receiptTransfers=1 duplicateFee=0\nDYNAMIC_FEE_CONTRACT_OK payer=seller fee=3.0 receiptTransfers=1 duplicateFee=0\n      √ dynamic service fee is charged to the initiator only, receipt matches fee and duplicate request cannot charge twice (244ms)\n      √ charges buyer and seller 1.5 USDT each exactly once when initial feed is requested (47ms)\n      √ does not charge either party when the seller has not authorized the initial feed fee (53ms)\n      √ Config 地址正确\n      √ nextRequestId 初始为 1\n    喂价员注册\n      √ 满足最低质押可注册\n      √ 低于最低质押 revert\n      √ 重复注册 revert\n      √ 追加质押\n    档位配置\n      √ Tier 5-3 正确\n      √ Tier 7-5 正确\n      √ Tier 10-7 正确\n    喂价提交→聚合→Finalize→回调\n      √ 5 个喂价员提交后自动 finalize，中位数正确 (70ms)\n      √ 历史订单保留偶数个提交取平均中位数及原截止规则 (993ms)\n      √ emit FeedSubmitted 和 FeedFinalized 事件 (108ms)\n      √ 重复提交 revert (64ms)\n      √ price=0 revert (58ms)\n    喂价拒绝\n      √ 活跃喂价员可以拒绝，计入 rejectedFeeds (41ms)\n      √ 3 提交 + 2 拒绝 → 所有人响应后自动 finalize（满足 effectiveFeeds=3） (52ms)\n      √ 2 提交 + 3 拒绝 → 有效报价不足 → emit FeedFinalizeSkipped，请求保持 un-finalized (53ms)\n      √ reject 也计入 submittedCount (44ms)\n    finalizeFeed 安全加固\n      √ deadline 前外部调用 finalizeFeed 被拒绝 (43ms)\n      √ 有效报价数不足 effectiveFeeds 时 finalize 被拒绝 (50ms)\n      √ 新初始请求即使满足门槛也禁止截止后回传 (59ms)\n    Finalize → OptionsCore 回调\n      √ rejects expired initial external consensus even from the official operator (79ms)\n      √ finalizes active feeder consensus and updates the order (90ms)\n      √ 初始喂价完成后 OptionsCore 订单状态变为 LIVE (74ms)\n    Seller final feed margin grace\n      √ records a charged failed final feed when seller margin is insufficient (114ms)\n      √ blocks buyer final feed during seller top-up grace and allows it after timeout (88ms)\n      √ blocks final feed requests while a margin-call countdown is active (78ms)\n    Feed failure rollback\n      √ marks a final feed as failed and rolls the order back to LIVE (89ms)\n      √ marks a new initial feed failed and cancels instead of relocking the RFQ (55ms)\n\n\n  39 passing (7s)\n\n",
+      "stderr": "",
+      "elapsedMs": 8735,
+      "exitStatus": 0
+    },
+    {
+      "label": "reopen and apply contract patch",
+      "cmd": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--whitespace=nowarn",
+        "--directory=.tmp-deploy/dynamic-feed-upgrade-20261122/replay",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "elapsedMs": 129,
+      "exitStatus": 0
+    },
+    {
+      "label": "reverse patch on isolated copy",
+      "cmd": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--whitespace=nowarn",
+        "--directory=.tmp-deploy/dynamic-feed-upgrade-20261122/replay",
+        "--reverse",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "elapsedMs": 97,
+      "exitStatus": 0
+    },
+    {
+      "label": "read public frontend entry",
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/nst/vite.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>frontend</title>\n    <script type=\"module\" crossorigin src=\"/nst/assets/index-D0wjqnZ5.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/nst/assets/index-DR2D8H31.css\">\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n",
+      "stderr": "",
+      "elapsedMs": 252,
+      "exitStatus": 0
+    },
+    {
+      "label": "verify current JS recognizes this implementation",
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--max-time",
+        "15",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\dynamic-feed-upgrade-20261122\\public-frontend.js",
+        "https://165.154.40.91/nst/assets/index-D0wjqnZ5.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "elapsedMs": 1422,
+      "exitStatus": 0
+    }
+  ],
+  "frontendBundle": "assets/index-D0wjqnZ5.js",
+  "chainResult": {
+    "verified": true,
+    "chainId": 97,
+    "proxy": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+    "oldImpl": "0x641EB59DAa9699B868a61141b1d4F7a94A8311B4",
+    "newImpl": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+    "oldCodeHash": "0x015d009095bee99817faff4d7ba4c269cdb93afb4cdeccc34bc38ec938dfbda5",
+    "newCodeHash": "0xd3a8b7a360fe196d922f65edc8475742635f40a0f4b1da95d0bb8f3d747571ff",
+    "migrationCall": false,
+    "before": {
+      "config": "0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D",
+      "token": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+      "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "paused": false,
+      "nextRequestId": "1872",
+      "admin": true,
+      "operator": true,
+      "coreFeedRole": true,
+      "tiers": [
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "3000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "5000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "8000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "100000000000000000",
+          "900000000000000000",
+          "1000000000000000000"
+        ]
+      ],
+      "requests": [
+        "1861",
+        "1862",
+        "1863",
+        "1864",
+        "1865",
+        "1866"
+      ],
+      "sample": {
+        "requestId": "1866",
+        "orderId": "254",
+        "feedType": "1",
+        "tier": "3",
+        "deadline": "1795114883",
+        "createdAt": "1795114283",
+        "totalFeeders": "1",
+        "submittedCount": "0",
+        "finalPrice": "0",
+        "finalized": false,
+        "requester": "0x556330070784C7c963d0c8B1889e072f7980B036"
+      },
+      "usdtBalance": "5684300000000000000000",
+      "order": {
+        "orderId": "254",
+        "status": "5",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "notionalUSDT": "100000000000000000000",
+        "initialMargin": "40000000000000000000",
+        "currentMargin": "66129032258064516129",
+        "buyerCurrentMargin": "0",
+        "buyerInitialMargin": "0",
+        "strikePrice": "31000000000000000000",
+        "lastFeedPrice": "36000000000000000000",
+        "expiryTimestamp": "1800057600",
+        "marginCallDeadline": "0",
+        "buyerMarginCallDeadline": "0",
+        "sellerMarginCallDeadline": "3600",
+        "marginCallSide": "0"
+      }
+    },
+    "after": {
+      "config": "0x680F9a83e9BD7DD395c64BB486aBAF4521DcCf7D",
+      "token": "0x6ae0833E637D1d99F3FCB6204860386f6a6713C0",
+      "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+      "paused": false,
+      "nextRequestId": "1872",
+      "admin": true,
+      "operator": true,
+      "coreFeedRole": true,
+      "tiers": [
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "3000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "5000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "300000000000000000",
+          "2700000000000000000",
+          "8000000000000000000"
+        ],
+        [
+          "1",
+          "1",
+          "100000000000000000",
+          "900000000000000000",
+          "1000000000000000000"
+        ]
+      ],
+      "requests": [
+        "1861",
+        "1862",
+        "1863",
+        "1864",
+        "1865",
+        "1866"
+      ],
+      "sample": {
+        "requestId": "1866",
+        "orderId": "254",
+        "feedType": "1",
+        "tier": "3",
+        "deadline": "1795114883",
+        "createdAt": "1795114283",
+        "totalFeeders": "1",
+        "submittedCount": "0",
+        "finalPrice": "0",
+        "finalized": false,
+        "requester": "0x556330070784C7c963d0c8B1889e072f7980B036"
+      },
+      "usdtBalance": "5684300000000000000000",
+      "order": {
+        "orderId": "254",
+        "status": "5",
+        "buyer": "0x556330070784C7c963d0c8B1889e072f7980B036",
+        "seller": "0x32EbcC7e4404e4a277AE983F29ECA94BbFFF10F4",
+        "notionalUSDT": "100000000000000000000",
+        "initialMargin": "40000000000000000000",
+        "currentMargin": "66129032258064516129",
+        "buyerCurrentMargin": "0",
+        "buyerInitialMargin": "0",
+        "strikePrice": "31000000000000000000",
+        "lastFeedPrice": "36000000000000000000",
+        "expiryTimestamp": "1800057600",
+        "marginCallDeadline": "0",
+        "buyerMarginCallDeadline": "0",
+        "sellerMarginCallDeadline": "3600",
+        "marginCallSide": "0"
+      }
+    },
+    "preflightLateCall": {
+      "reverted": true,
+      "error": "InvalidStatus",
+      "selector": "0xf525e320",
+      "requestId": 1866,
+      "blockNumber": 144203552
+    },
+    "lateCall": {
+      "reverted": true,
+      "error": "RequestExpired",
+      "selector": "0xfef01cd2",
+      "requestId": 1866,
+      "blockNumber": 144203691
+    },
+    "frontend": {
+      "state": "ready"
+    },
+    "unchanged": true,
+    "secondaryRpcVerified": true,
+    "deploy": {
+      "_type": "TransactionReceipt",
+      "blockHash": "0x87a01d1bc7f598262c9458a1fd30aa3e884c81a72cf681a69073a2a3873a6f36",
+      "blockNumber": 144203681,
+      "contractAddress": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+      "cumulativeGasUsed": "5510665",
+      "from": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+      "gasPrice": "437972988",
+      "blobGasUsed": null,
+      "blobGasPrice": null,
+      "gasUsed": "5385165",
+      "hash": "0x41200fb2e39f1e33f227fc6d68c840d3534c4afe7b5791ff8e17d8b61f2fb65f",
+      "index": 1,
+      "logs": [
+        {
+          "_type": "log",
+          "address": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+          "blockHash": "0x87a01d1bc7f598262c9458a1fd30aa3e884c81a72cf681a69073a2a3873a6f36",
+          "blockNumber": 144203681,
+          "data": "0x00000000000000000000000000000000000000000000000000000000000000ff",
+          "index": 4,
+          "topics": [
+            "0x7f26b83ff96e1f2b6a682f133852f6798a09c465da95921460cefb3847402498"
+          ],
+          "transactionHash": "0x41200fb2e39f1e33f227fc6d68c840d3534c4afe7b5791ff8e17d8b61f2fb65f",
+          "transactionIndex": 1
+        }
+      ],
+      "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000080000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "status": 1,
+      "to": null
+    },
+    "upgrade": {
+      "_type": "TransactionReceipt",
+      "blockHash": "0x71fb89b6879dfb5f036fa48fb7a8fc6e36dbd92133b058c58a8e9a0e360788a7",
+      "blockNumber": 144203691,
+      "contractAddress": null,
+      "cumulativeGasUsed": "39882",
+      "from": "0xeaDD55Cf2eCaA09f2667d5a53DD1e825F05777a0",
+      "gasPrice": "437972988",
+      "blobGasUsed": null,
+      "blobGasPrice": null,
+      "gasUsed": "39882",
+      "hash": "0x068c4a01abcd20b20026c298e4956d114e8f75d706f97e33f420764eb4c455a0",
+      "index": 0,
+      "logs": [
+        {
+          "_type": "log",
+          "address": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+          "blockHash": "0x71fb89b6879dfb5f036fa48fb7a8fc6e36dbd92133b058c58a8e9a0e360788a7",
+          "blockNumber": 144203691,
+          "data": "0x",
+          "index": 0,
+          "topics": [
+            "0xbc7cd75a20ee27fd9adebab32041f755214dbc6bffa90cc0225b39da2e5c2d3b",
+            "0x000000000000000000000000d53f9d9c1138e9e712aedfeda9a1497bc6e6a1f3"
+          ],
+          "transactionHash": "0x068c4a01abcd20b20026c298e4956d114e8f75d706f97e33f420764eb4c455a0",
+          "transactionIndex": 0
+        }
+      ],
+      "logsBloom": "0x00000000000000000000000000000000400000400000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000002000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "status": 1,
+      "to": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498"
+    },
+    "deployGas": "5385165",
+    "upgradeGas": "39882",
+    "totalGasFee": "2376024044630436",
+    "orderTransactions": 0
+  },
+  "rollback": {
+    "passed": true,
+    "readOnly": true,
+    "chainId": 97,
+    "target": "0xB6aF3ED86D1eC09A1724CfffB464bF1CBFb5E498",
+    "current": "0xD53f9d9C1138E9E712AedfEdA9A1497BC6E6a1f3",
+    "restore": "0x641EB59DAa9699B868a61141b1d4F7a94A8311B4",
+    "estimatedGas": "40252"
+  },
+  "verified": true
+}

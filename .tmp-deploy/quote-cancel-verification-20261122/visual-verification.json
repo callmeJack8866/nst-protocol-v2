@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "actualResultCard": true,
+  "desktop": true,
+  "mobile": true,
+  "checked": [
+    "refund survived",
+    "no RPC details",
+    "original terms and transaction link",
+    "retry loading and read only",
+    "verified original fee and transaction link"
+  ],
+  "pageErrors": [],
+  "chainWrites": 0
+}

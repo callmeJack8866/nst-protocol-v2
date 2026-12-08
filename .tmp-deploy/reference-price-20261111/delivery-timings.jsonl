@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-11T14:49:45.288878+00:00", "label": "reference-price-20261111-build", "seconds": 9.872, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\reference-price-20261111\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 1.016,
+  "assets": [
+    "frontend-cancellation-245-20261111.tgz",
+    "cancellation-245-20261111.sha256",
+    "cancellation-245-20261111-before.sha256",
+    "deploy-cancellation-245-20261111.sh",
+    "rollback-cancellation-245-20261111.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-cancellation-245-20261111 && tar -xf - -C /tmp/nst-stream-cancellation-245-20261111 && test \"$(sha256sum /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-frontend-cancellation-245-20261111.tgz | cut -d ' ' -f1)\" = 50393efec5a2b318421e2d1e1f27845159e7afc689dd167ce6b932bf80e42c1c && test \"$(sha256sum /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-cancellation-245-20261111.sha256 | cut -d ' ' -f1)\" = fb7caec64fa7190d01a2b64f3b68cec111f424ee5957ace2d11c99db800407e2 && test \"$(sha256sum /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-cancellation-245-20261111-before.sha256 | cut -d ' ' -f1)\" = 6cfade00d625410bd3fb0356e39b8b6826eaf8ef67922489becc88206122c101 && test \"$(sha256sum /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-deploy-cancellation-245-20261111.sh | cut -d ' ' -f1)\" = 60f33e2682d0abd45cc88780de179fc1f68720309adbf8e7625a17c14e6fd850 && test \"$(sha256sum /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-rollback-cancellation-245-20261111.sh | cut -d ' ' -f1)\" = d056de2c6fecb783547402fc8618944059228fe25b1364ddaac2d42407edc683 && mv -f /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-frontend-cancellation-245-20261111.tgz /tmp/nst-https-ip-20261025-frontend-cancellation-245-20261111.tgz && mv -f /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-cancellation-245-20261111.sha256 /tmp/nst-https-ip-20261025-cancellation-245-20261111.sha256 && mv -f /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-cancellation-245-20261111-before.sha256 /tmp/nst-https-ip-20261025-cancellation-245-20261111-before.sha256 && mv -f /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-deploy-cancellation-245-20261111.sh /tmp/nst-https-ip-20261025-deploy-cancellation-245-20261111.sh && mv -f /tmp/nst-stream-cancellation-245-20261111/nst-https-ip-20261025-rollback-cancellation-245-20261111.sh /tmp/nst-https-ip-20261025-rollback-cancellation-245-20261111.sh && rmdir /tmp/nst-stream-cancellation-245-20261111",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-cancellation-245-20261111.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-YZX9cwnC.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DvBmhiJb.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nCANCELLATION_245_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-cancellation-245-20261111.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-YZX9cwnC.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DvBmhiJb.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nCANCELLATION_245_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-YZX9cwnC.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DvBmhiJb.js: OK\nassets/index-ZA6gc1w-.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nCANCELLATION_245_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

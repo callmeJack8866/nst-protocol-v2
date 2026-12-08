@@ -17,22 +17,7 @@ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
 import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
 import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
-
-function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
-  if (value === null || value === undefined || value === '') return '--';
-
-  const raw = String(value).trim();
-  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
-  if (!Number.isFinite(parsed)) return raw || '--';
-
-  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
-  const formatted = parsed.toLocaleString('en-US', {
-    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
-    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
-  });
-
-  return `${prefix}${formatted}`;
-}
+import { formatReferencePrice } from '../utils/underlyingPrice';
 
 interface RFQOrder {
   orderId: number;
@@ -41,6 +26,7 @@ interface RFQOrder {
   underlyingName: string;
   underlyingCode: string;
   assetCategory?: string;
+  quoteCurrency?: string;
   market: string;
   country: string;
   refPrice: string;
@@ -938,7 +924,7 @@ export function BuyerHall() {
                   { label: '卖方最低保证金率', value: formatRateFromBp(rfq.minMarginRate, '0.00%'), highlight: true },
                   { label: '结算币种', value: getSettlementCurrency(rfq) },
                   { label: '合约期限', value: getContractDays(rfq) },
-                  { label: '当前参考价格', value: formatReferencePrice(rfq.refPrice) },
+                  { label: '标的当前参考价', value: formatReferencePrice(rfq.refPrice, rfq) },
                   { label: '合约到期日', value: formatDateOnly(rfq.expiryTimestamp) },
                 ]}
                 requirement={getSellerRequirementLabel(rfq.sellerType)}
@@ -1109,7 +1095,7 @@ export function BuyerHall() {
           structure={structureName(selectedRFQ.contractStructure)}
           underlyingName={selectedRFQ.underlyingName}
           underlyingCode={selectedRFQ.underlyingCode}
-          direction={directionName(selectedRFQ.direction)}
+          direction={selectedRFQ.direction}
           notionalAmount={usdtToNumber(selectedRFQ.notionalUSDT)}
           settlementCurrency={getSettlementCurrency(selectedRFQ)}
           premiumRate={Number(quoteForm.premiumRate || 0)}

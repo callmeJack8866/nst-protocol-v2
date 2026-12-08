@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.86,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-orders-wallet-reads-20261122 && tar -xf - -C /tmp/nst-stream-orders-wallet-reads-20261122 && test \"$(sha256sum /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-frontend-orders-wallet-reads-20261122.tgz | cut -d ' ' -f1)\" = 80f65e7cfd679f6a59526ba7b1c7854acc49f865c6df9ede14c29d2a93aa09c4 && test \"$(sha256sum /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-orders-wallet-reads-20261122.sha256 | cut -d ' ' -f1)\" = a96072edbf2cecbe774571c29b96654c1a74a6caa69cb6efd0bab3968d2d4f32 && test \"$(sha256sum /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-orders-wallet-reads-20261122-before.sha256 | cut -d ' ' -f1)\" = 5c446e5ec303e6390f8be2282216713a3b13a6a7220e74f43cfbf58b9f1dafb0 && test \"$(sha256sum /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-deploy-orders-wallet-reads-20261122.sh | cut -d ' ' -f1)\" = 79b5e6c19345515c8ebbe24d97822c1c52cc65c06d2cd9d1c035c14583864c4a && test \"$(sha256sum /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-rollback-orders-wallet-reads-20261122.sh | cut -d ' ' -f1)\" = a98ffb1101159826a5391102767012d039515a25bb35d04e04c140f39f72d7f2 && mv -f /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-frontend-orders-wallet-reads-20261122.tgz /tmp/nst-https-ip-20261025-frontend-orders-wallet-reads-20261122.tgz && mv -f /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-orders-wallet-reads-20261122.sha256 /tmp/nst-https-ip-20261025-orders-wallet-reads-20261122.sha256 && mv -f /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-orders-wallet-reads-20261122-before.sha256 /tmp/nst-https-ip-20261025-orders-wallet-reads-20261122-before.sha256 && mv -f /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-deploy-orders-wallet-reads-20261122.sh /tmp/nst-https-ip-20261025-deploy-orders-wallet-reads-20261122.sh && mv -f /tmp/nst-stream-orders-wallet-reads-20261122/nst-https-ip-20261025-rollback-orders-wallet-reads-20261122.sh /tmp/nst-https-ip-20261025-rollback-orders-wallet-reads-20261122.sh && rmdir /tmp/nst-stream-orders-wallet-reads-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.687
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-orders-wallet-reads-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-Y30uNG8v.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-RWgIMAZo.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nORDERS_WALLET_READS_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.078
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-Y30uNG8v.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-RWgIMAZo.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nORDERS_WALLET_READS_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

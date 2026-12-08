@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "actualNoticeAndHeading": true,
+  "strictMode": true,
+  "checks": [
+    "initial syncing without 0/5",
+    "delayed quote appears without reload",
+    "background update retains previous quote and count",
+    "read failure not empty result",
+    "verified empty snapshot only",
+    "mobile no horizontal overflow"
+  ],
+  "pageErrors": [],
+  "transactions": 0,
+  "walletSignatures": 0
+}

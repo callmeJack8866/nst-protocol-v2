@@ -1,0 +1,79 @@
+diff --git a/frontend/src/components/QuoteSubmissionConfirmModal.tsx b/frontend/src/components/QuoteSubmissionConfirmModal.tsx
+index 09a9c07a..bca303ad 100644
+--- a/frontend/src/components/QuoteSubmissionConfirmModal.tsx
++++ b/frontend/src/components/QuoteSubmissionConfirmModal.tsx
+@@ -15,7 +15,7 @@ type QuoteSubmissionConfirmModalProps = {
+   structure: string;
+   underlyingName: string;
+   underlyingCode: string;
+-  direction: string;
++  direction: string | number;
+   notionalAmount: number;
+   settlementCurrency?: string;
+   premiumRate: number;
+@@ -28,6 +28,13 @@ type QuoteSubmissionConfirmModalProps = {
+ const formatAmount = (value: number, currency: string) =>
+   `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`;
+ 
++export function sellerQuoteDirectionLabel(direction: string | number) {
++  const normalized = String(direction).trim().toUpperCase();
++  if (normalized === '0' || normalized === 'CALL') return '卖出看涨 Call';
++  if (normalized === '1' || normalized === 'PUT') return '卖出看跌 Put';
++  return '--';
++}
++
+ export default function QuoteSubmissionConfirmModal({
+   open,
+   submitting = false,
+@@ -83,7 +90,7 @@ export default function QuoteSubmissionConfirmModal({
+ 
+           <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-border/70 text-xs">
+             <SummaryItem label="合约结构" value={structure} accent />
+-            <SummaryItem label="卖出方向" value={direction} />
++            <SummaryItem label="卖出方向" value={sellerQuoteDirectionLabel(direction)} />
+             <SummaryItem label="标的名称" value={underlyingName || '--'} />
+             <SummaryItem label="标的代码" value={underlyingCode || '--'} />
+             <SummaryItem label="名义本金" value={formatAmount(notionalAmount, settlementCurrency)} />
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index 8e04d1f8..d67601f7 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -1095,7 +1095,7 @@ export function BuyerHall() {
+           structure={structureName(selectedRFQ.contractStructure)}
+           underlyingName={selectedRFQ.underlyingName}
+           underlyingCode={selectedRFQ.underlyingCode}
+-          direction={directionName(selectedRFQ.direction)}
++          direction={selectedRFQ.direction}
+           notionalAmount={usdtToNumber(selectedRFQ.notionalUSDT)}
+           settlementCurrency={getSettlementCurrency(selectedRFQ)}
+           premiumRate={Number(quoteForm.premiumRate || 0)}
+diff --git a/frontend/src/pages/SubmitQuotePage.tsx b/frontend/src/pages/SubmitQuotePage.tsx
+index d16faae6..bd490376 100644
+--- a/frontend/src/pages/SubmitQuotePage.tsx
++++ b/frontend/src/pages/SubmitQuotePage.tsx
+@@ -848,7 +848,7 @@ export function SubmitQuotePage() {
+         structure={structureName(order.contractStructure)}
+         underlyingName={order.underlyingName}
+         underlyingCode={order.underlyingCode}
+-        direction={directionName(order.direction)}
++        direction={order.direction}
+         notionalAmount={usdtToNumber(order.notionalUSDT)}
+         premiumRate={Number(form.premiumRate || 0)}
+         marginRate={Number(form.marginRate || 0)}
+diff --git a/test/quote-seller-direction.test.cjs b/test/quote-seller-direction.test.cjs
+new file mode 100644
+index 00000000..f75f8f47
+--- /dev/null
++++ b/test/quote-seller-direction.test.cjs
+@@ -0,0 +1,11 @@
++const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),React=req('react'),{renderToStaticMarkup}=req('react-dom/server'),root=process.env.QUOTE_DIRECTION_TEST_ROOT||'.',relative='frontend/src/components/QuoteSubmissionConfirmModal.tsx';
++function load(file){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>n==='./UI'?{ActionButton:({children,disabled,onClick})=>React.createElement('button',{disabled,onClick},children)}:req(n),m,m.exports);return m.exports;}
++const ui=load(path.join(root,relative)),props={open:true,confirmed:true,onConfirmedChange:()=>{},onClose:()=>{},onConfirm:()=>{},structure:'期权结构',underlyingName:'农业银行',underlyingCode:'601288',notionalAmount:100,premiumRate:4,marginRate:10};
++const render=(direction,extra={})=>renderToStaticMarkup(React.createElement(ui.default,{...props,direction,...extra})).replace(/<!--.*?-->/g,'');
++for(const [label,inputs]of[['卖出看涨 Call',[0,'0','Call','CALL','call',' Call ']],['卖出看跌 Put',[1,'1','Put','PUT','put',' Put ']]])for(const input of inputs)test('raw '+JSON.stringify(input)+' renders '+label,()=>{assert.equal(ui.sellerQuoteDirectionLabel(input),label);const html=render(input);assert.match(html,/卖出方向/);assert.ok(html.includes(label));assert.doesNotMatch(html,/买入看涨|买入看跌/);assert.match(html,/履约保证金/);assert.match(html,/1 USDT/);});
++for(const value of['',2,'unknown','买入看涨','看跌 Put',undefined,null])test('unknown direction '+JSON.stringify(value)+' is not guessed as Call',()=>{assert.equal(ui.sellerQuoteDirectionLabel(value),'--');assert.doesNotMatch(render(value),/卖出看涨 Call|卖出看跌 Put|买入看涨|买入看跌/);});
++for(const variant of[{replaceExistingQuote:true},{error:'RPC test failure'},{submitting:true}])test('requote/error/pending still uses seller direction '+JSON.stringify(variant),()=>{assert.match(render('Put',variant),/卖出看跌 Put/);assert.doesNotMatch(render('Call',variant),/买入看涨/);});
++test('closed confirmation remains empty, no transaction callbacks are invoked while rendering',()=>{let writes=0;assert.equal(render('Call',{open:false,onConfirm:()=>writes++}),'');render('Put',{onConfirm:()=>writes++});assert.equal(writes,0);});
++for(const [file,expression]of[['BuyerHall','selectedRFQ.direction'],['SubmitQuotePage','order.direction']])test(file+' passes raw direction and preserves all payloads and other UI exactly',()=>{const rel='frontend/src/pages/'+file+'.tsx',current=fs.readFileSync(path.join(root,rel),'utf8'),old=fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/'+rel,'utf8');assert.equal(current,old.replace('direction={directionName('+expression+')}','direction={'+expression+'}'));const ast=ts.createSourceFile(rel,current,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let found;function walk(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(ast)==='QuoteSubmissionConfirmModal')found=n.attributes.properties.find(p=>p.name?.getText(ast)==='direction').initializer.expression.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.equal(found,expression);});
++test('buyer hall continues showing buyer-facing Call/Put labels outside seller confirmation',()=>{const source=fs.readFileSync(path.join(root,'frontend/src/pages/BuyerHall.tsx'),'utf8');assert.match(source,/if \(normalized === '1' \|\| normalized === 'PUT'\) return '买入看跌'/);assert.match(source,/return '买入看涨'/);});

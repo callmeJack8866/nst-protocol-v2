@@ -1,0 +1,190 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index b2ef61c9..d1c9e793 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -6731,7 +6731,9 @@ export function MyOrders() {
+             const sellerQuoteArchiveEnabled = order.sellerQuotePending ? canArchiveSellerQuote(order, currentTime) : false;
+             const buyerInquiryStatusLabel = buyerQuoteRead.state==='ready'
+               ? getBuyerInquiryCollapsedStatus(order, quoteCapacity, currentTime) : buyerQuoteRead.title;
+-            const phaseLabel = getMyOrderPhaseLabel(order, isSellerOrder, currentTime);
++            const phaseLabel = isBuyerInquiryOrder && initialWindow.kind === 'expired'
++              ? initialWindowTimeoutLabel(initialWindow)
++              : getMyOrderPhaseLabel(order, isSellerOrder, currentTime);
+             const sellerReasonOptions = getSellerExerciseReasons(order);
+             const selectedBuyerReason = findExerciseReason(
+               buyerExerciseReasons,
+@@ -6816,8 +6818,10 @@ export function MyOrders() {
+                             <QuoteOrderTag tone="status" title={buyerInquiryOpen ? buyerInquiryStatusLabel : phaseLabel}>
+                               {buyerInquiryOpen ? openOrderExpired ? '已过期' : '询价中' : phaseLabel}
+                             </QuoteOrderTag>
+-                            <span className="text-muted-foreground">报价容量 {buyerQuoteRead.capacity}</span>
+-                            {buyerInquiryOpen && <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span>}</>}
++                            {buyerInquiryOpen && <>
++                              <span className="text-muted-foreground">报价容量 {buyerQuoteRead.capacity}</span>
++                              <span className="text-rose-400">倒计时 {openOrderExpired ? '已过期' : getRfqDeadlineText(order, currentTime).replace('剩余 ', '').replace('分', ':').replace('秒', '')}</span>
++                            </>}</>}
+  created={<>创建时间 {formatFullDateTime(order.createdAt)}（北京时间 UTC+8）</>} market={<>{order.underlyingCode} · {order.market} · {order.country} · #{orderId}</>}
+  actions={<><button
+                             type="button"
+@@ -7039,15 +7043,16 @@ export function MyOrders() {
+ 
+                   ) : isBuyerInquiryOrder ? (
+                     <>
++                      {!buyerInquiryOpen && <InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds ?? null} />}
+                       <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+                         onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
+-                        <span>{buyerQuoteRead.title}</span>
+-                        <small>{buyerInquiryExpanded ? '查看已失效报价记录' : '查看已失效报价记录'}<QuoteIcon name="caret" /></small>
++                        <span>{buyerInquiryOpen ? buyerQuoteRead.title : '报价记录与成交条件'}</span>
++                        <small>{buyerInquiryOpen ? '查看已失效报价记录' : buyerInquiryExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+                       </button>
+ 
+                       {buyerInquiryExpanded ? (
+                         <div className="space-y-3">
+-                          <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0} />
++                          {buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0} />}
+                           {displayQuotes.length > 0 ? (
+                             [{ title: '报价记录', selected: false, collapsed: false, quotes: displayQuotes }].map((group) => <QuoteRecordsGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
+                               const index = displayQuotes.indexOf(quote);
+@@ -7105,7 +7110,7 @@ export function MyOrders() {
+                             status="已接受并锁定" feedStatus={initialWindow.kind==='expired'?`${initialWindowTimeoutLabel(initialWindow)}，等待链上处理`:getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus}
+                             price={getBuyerQuoteLifecycle(order, acceptedBuyerQuote, currentTime).feedStatus === '喂价已完成' && initialAnchorPrice > 0 ? formatFeedPriceWithCurrency(initialAnchorPrice, feedQuoteCurrency) : ''}
+                             currency={feedQuoteCurrency}
+-                          ><InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds??null}/></QuoteTradeInfo> : !buyerInquiryOpen ? <InitialTradeWindowNotice order={order} now={currentTime} legacyFeedSeconds={initialFeedRules?.deadlineSeconds??null}/> : null}
++                          /> : null}
+                         </div>
+                       ) : null}
+                     </>
+diff --git a/test/buyer-quote-sync.test.cjs b/test/buyer-quote-sync.test.cjs
+index fc0cd1a5..2ec3af9a 100644
+--- a/test/buyer-quote-sync.test.cjs
++++ b/test/buyer-quote-sync.test.cjs
+@@ -22,4 +22,4 @@ test('background refresh preserves previous quotes and their nonzero count',asyn
+ test('first #245 quote resolves without a page reload and transitions syncing to ready',async()=>{const h=harness({initial:true});h.run();await flush();assert.equal(h.states()[245],'loading');assert.equal(h.orders()[0].quotes,undefined);h.calls.get(245).resolve([{quoteId:24501,status:0}]);await flush();assert.equal(h.states()[245],'ready');assert.equal(h.orders()[0].quotes[0].quoteId,24501);});
+ test('failed reads preserve previous data but never become ready/empty; independent orders resolve separately',async()=>{const quote={quoteId:24501,status:0},h=harness({ids:[245,246],cached:[{orderId:245,quotes:[quote]}]});h.run();await flush();h.calls.get(245).reject(Error('RPC_TIMEOUT'));h.calls.get(246).resolve([]);await flush();assert.equal(h.states()[245],'error');assert.deepEqual(h.orders().find(o=>o.orderId===245).quotes,[quote]);assert.equal(h.states()[246],'ready');assert.deepEqual(h.orders().find(o=>o.orderId===246).quotes,[]);});
+ test('cleanup prevents stale success or failure from changing the next wallet/order generation',async()=>{for(const success of[true,false]){const h=harness();const cleanup=h.run();await flush();cleanup();const before=JSON.stringify(h.states());success?h.calls.get(245).resolve([{quoteId:999}]):h.calls.get(245).reject(Error('late'));await flush();assert.equal(JSON.stringify(h.states()),before);assert.equal(h.orders()[0].quotes,undefined);}});
+-test('visible heading and expanded state use the same per-order result and keep cached quote rows mounted',()=>{const page=read('frontend/src/pages/MyOrders.tsx');assert.ok(page.includes('报价容量 {buyerQuoteRead.capacity}'));assert.ok(page.includes('<span>{buyerQuoteRead.title}</span>'));assert.ok(page.includes('<BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0}'));assert.ok(page.includes('{displayQuotes.length > 0 ? ('));assert.ok(!page.includes('Boolean(quotesLoadingByOrder[orderId])'));assert.ok(!page.includes('if (baseOrdersReadyAccountRef.current !== accountKey)'));});
++test('open inquiry heading and notice use the same per-order result and keep cached quote rows mounted',()=>{const page=read('frontend/src/pages/MyOrders.tsx');assert.ok(page.includes('报价容量 {buyerQuoteRead.capacity}'));assert.ok(page.includes('<span>{buyerInquiryOpen ? buyerQuoteRead.title'));assert.ok(page.includes('{buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0}'));assert.ok(page.includes('{displayQuotes.length > 0 ? ('));assert.ok(!page.includes('Boolean(quotesLoadingByOrder[orderId])'));assert.ok(!page.includes('if (baseOrdersReadyAccountRef.current !== accountKey)'));});
+diff --git a/test/initial-feed-timeout-copy.test.cjs b/test/initial-feed-timeout-copy.test.cjs
+index 42875b89..ae958177 100644
+--- a/test/initial-feed-timeout-copy.test.cjs
++++ b/test/initial-feed-timeout-copy.test.cjs
+@@ -4,7 +4,7 @@ function load(rel){const file=path.resolve(base,rel);if(cache.has(file))return c
+ const windowUi=load('frontend/src/utils/initialTradeWindow.ts'),{getInitialTradeWindow}=windowUi,{getOrderProgress}=load('frontend/src/utils/orderProgress.ts'),{getSellerQuoteLifecycle}=load('shared/sellerQuoteLifecycle.mts'),{InitialTradeWindowNotice}=load('frontend/src/components/InitialTradeWindowNotice.tsx'),{OrderProgressPanel}=load('frontend/src/components/OrderProgressPanel.tsx'),{QuoteTradeInfo}=load('frontend/src/components/QuoteConditionRow.tsx');
+ const deadline=1794350000,feed={orderId:247,status:3,quoteStatus:1,sellerQuotePending:true,strikePrice:0n,lastFeedPrice:0n,matchedAt:deadline-600,initialFeedExpiresAt:deadline,sellerConfirmationExpiresAt:0,initialWindowsRead:true},confirm={...feed,status:2,strikePrice:7280000000000000000n,lastFeedPrice:7280000000000000000n,sellerConfirmationExpiresAt:deadline+600};
+ const source=fs.readFileSync(path.join(base,'frontend/src/pages/MyOrders.tsx'),'utf8'),ast=ts.createSourceFile('MyOrders.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),expressions=[];
+-function walk(n){if(ts.isJsxOpeningElement(n)&&n.tagName.getText(ast)==='QuoteTradeInfo'){const attr=n.attributes.properties.find(p=>p.name?.getText(ast)==='feedStatus');if(attr?.initializer?.expression)expressions.push(attr.initializer.expression.getText(ast));}ts.forEachChild(n,walk);}walk(ast);
++function walk(n){if((ts.isJsxOpeningElement(n)||ts.isJsxSelfClosingElement(n))&&n.tagName.getText(ast)==='QuoteTradeInfo'){const attr=n.attributes.properties.find(p=>p.name?.getText(ast)==='feedStatus');if(attr?.initializer?.expression)expressions.push(attr.initializer.expression.getText(ast));}ts.forEachChild(n,walk);}walk(ast);
+ function feedStatus(expression,order,now){const initialWindow=getInitialTradeWindow(order,now,600);const vars={initialWindow,canSellerDecideInitial:initialWindow.canDecide,initialWindowTimeoutLabel:windowUi.initialWindowTimeoutLabel,sellerQuoteLifecycle:getSellerQuoteLifecycle(order,now),getBuyerQuoteLifecycle:()=>({feedStatus:'等待卖方确认'}),order,acceptedBuyerQuote:{},currentTime:now};return new Function(...Object.keys(vars),ts.transpileModule('const label='+expression,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+';return label;')(...Object.values(vars));}
+ for(const status of[2,3])for(const offset of[0,42,150,900])for(const side of['buyer','seller'])test('no initial price: status '+status+', +'+offset+'s, '+side+' never calls it confirmation timeout',()=>{const o={...feed,status},now=deadline+offset,w=getInitialTradeWindow(o,now);assert.equal(w.stage,'feed');assert.equal(w.kind,'expired');assert.equal(w.canDecide,false);assert.equal(windowUi.initialWindowTimeoutLabel(w),'初始喂价已超时');assert.equal(getSellerQuoteLifecycle(o,now).sellerDecisionReady,false);const progress=getOrderProgress(o,side,600,now);assert.equal(progress.title,'初始喂价已超时，等待链上处理');assert.equal(progress.terminal,false);assert.equal(progress.deadline,deadline);assert.doesNotMatch(progress.title+progress.detail,/卖方确认已超时|订单已取消/);for(const e of expressions)assert.equal(feedStatus(e,o,now),'初始喂价已超时，等待链上处理');});
+ for(const side of['buyer','seller'])test('valid initial price has its own confirmation window for '+side,()=>{const now=deadline+42,w=getInitialTradeWindow(confirm,now);assert.equal(w.stage,'confirmation');assert.equal(w.kind,'active');assert.equal(w.canDecide,true);assert.match(getOrderProgress(confirm,side,600,now).title,/等待卖方确认/);const expiredAt=deadline+600;assert.equal(windowUi.initialWindowTimeoutLabel(getInitialTradeWindow(confirm,expiredAt)),'卖方确认已超时');assert.equal(getOrderProgress(confirm,side,600,expiredAt).title,'卖方确认已超时，等待链上处理');for(const e of expressions)assert.equal(feedStatus(e,confirm,expiredAt),'卖方确认已超时，等待链上处理');});
+diff --git a/test/buyer-initial-quote-display.test.cjs b/test/buyer-initial-quote-display.test.cjs
+new file mode 100644
+index 00000000..5581a8d7
+--- /dev/null
++++ b/test/buyer-initial-quote-display.test.cjs
+@@ -0,0 +1,104 @@
++const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
++const { test } = require('node:test'), { createRequire } = require('node:module');
++const requireFrontend = createRequire(path.resolve('frontend/package.json'));
++const ts = requireFrontend('typescript'), React = requireFrontend('react');
++const { renderToStaticMarkup } = requireFrontend('react-dom/server');
++const page = fs.readFileSync(path.join(process.env.BUYER_INITIAL_UI_ROOT || '.', 'frontend/src/pages/MyOrders.tsx'), 'utf8');
++const tree = ts.createSourceFile('MyOrders.tsx', page, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++const compile = source => ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
++function find(predicate) {
++  let found;
++  function visit(node) { if (predicate(node)) found = node; if (!found) ts.forEachChild(node, visit); }
++  visit(tree);
++  assert.ok(found);
++  return found;
++}
++const tagNode = find(n => ts.isJsxAttribute(n) && n.name.getText(tree) === 'tags' && n.getText(tree).includes('tone="buyer"'));
++const bodyNode = find(n => ts.isConditionalExpression(n) && n.condition.getText(tree) === 'isBuyerInquiryOrder' && n.whenTrue.getText(tree).includes('<BuyerQuoteSyncNotice'));
++const phaseExpr = find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === 'phaseLabel').initializer.getText(tree);
++const cache = new Map();
++function load(file) {
++  file = path.resolve(file);
++  if (cache.has(file)) return cache.get(file).exports;
++  const m = { exports: {} };
++  cache.set(file, m);
++  new Function('require', 'module', 'exports', compile(fs.readFileSync(file, 'utf8')))(name => {
++    if (!name.startsWith('.')) return requireFrontend(name);
++    const base = path.resolve(path.dirname(file), name);
++    return load([base, base + '.ts', base + '.tsx', base + '.mts'].find(f => fs.existsSync(f) && fs.statSync(f).isFile()));
++  }, m, m.exports);
++  return m.exports;
++}
++function evalExpr(source, scope) {
++  return new Function('require', 'exports', ...Object.keys(scope), compile('return (' + source + ');'))(requireFrontend, {}, ...Object.values(scope));
++}
++const { ORDER_STATUS } = load('frontend/src/constants/orderStatus.ts');
++const { isOpenBuyerQuotePhase } = load('frontend/src/utils/buyerQuoteAcceptance.ts');
++const { getBuyerQuoteRead } = load('frontend/src/utils/buyerQuoteRead.ts');
++const { BuyerQuoteSyncNotice } = load('frontend/src/components/BuyerQuoteSyncNotice.tsx');
++const { InitialTradeWindowNotice } = load('frontend/src/components/InitialTradeWindowNotice.tsx');
++const { getInitialTradeWindow, initialWindowTimeoutLabel } = load('frontend/src/utils/initialTradeWindow.ts');
++const deadline = 1795983107;
++const fixture = { orderId: 259, status: ORDER_STATUS.WAITING_INITIAL_FEED, strikePrice: 0n, lastFeedPrice: 0n, initialFeedExpiresAt: deadline, sellerConfirmationExpiresAt: 0, initialWindowsRead: true };
++function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0 }) {
++  const buyerInquiryOpen = isOpenBuyerQuotePhase(order.status);
++  const initialWindow = getInitialTradeWindow(order, now);
++  const buyerQuoteRead = getBuyerQuoteRead(phase, hasSnapshot, count);
++  const labelScope = { isBuyerInquiryOrder: true, order, isSellerOrder: false, currentTime: now, initialWindow, initialWindowTimeoutLabel,
++    getMyOrderPhaseLabel: evalExpr(find(n => ts.isFunctionDeclaration(n) && n.name?.getText(tree) === 'getMyOrderPhaseLabel').getText(tree), {
++      getStatusValue: o => o.status, ORDER_STATUS, isOpenOrderExpired: () => false, toNumber: Number,
++    }) };
++  const scope = { ...labelScope, buyerInquiryOpen, buyerInquiryExpanded: expanded, buyerQuoteRead, BuyerQuoteSyncNotice, InitialTradeWindowNotice,
++    phaseLabel: evalExpr(phaseExpr, labelScope), buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired: false, getRfqDeadlineText: () => '剩余 10分0秒',
++    getMyOrderTypeLabel: () => '买单', getContractStructureLabel: () => '期权结构', shortDirectionLabel: '看涨', directionTone: 'call',
++    QuoteOrderTag: ({ children }) => React.createElement('span', null, children), QuoteIcon: () => null, acceptedBuyerQuote: undefined,
++    initialFeedRules: null, displayQuotes: [], orderId: order.orderId, setExpandedBuyerInquiryIds() {} };
++  return renderToStaticMarkup(React.createElement(React.Fragment, null,
++    evalExpr(tagNode.initializer.expression.getText(tree), scope), evalExpr(bodyNode.whenTrue.getText(tree), scope)));
++}
++
++if (process.argv.includes('--baseline')) {
++  const html = render({ phase: 'error' });
++  assert.match(html, /报价已接受，待初始喂价/);
++  assert.match(html, /报价容量 --\/5 · 报价读取失败/);
++  assert.match(html, /当前报价数量待核验/);
++  console.log('BASELINE_CONFIRMED: accepted #259 showed feed phase and quote-read failure simultaneously');
++} else {
++  test('waiting for the initial feed ignores pending, failed and empty quote snapshots', () => {
++    for (const phase of [undefined, 'loading', 'error', 'ready']) {
++      const html = render({ phase, hasSnapshot: phase === 'ready' });
++      assert.match(html, /报价已接受，待初始喂价/);
++      assert.match(html, /初始喂价倒计时：02分00秒/);
++      assert.match(html, /报价记录与成交条件/);
++      assert.doesNotMatch(html, /报价读取失败|报价同步中|暂无有效报价|报价容量/);
++    }
++  });
++  test('initial feed deadline remains visible even when quote details are collapsed', () => {
++    const html = render({ phase: 'error', expanded: false });
++    assert.match(html, /aria-expanded="false"/);
++    assert.match(html, /链上截止时间/);
++    assert.doesNotMatch(html, /报价读取失败/);
++  });
++  test('before quote acceptance, real quote-reading and empty states are still distinct', () => {
++    for (const status of [ORDER_STATUS.RFQ_CREATED, ORDER_STATUS.QUOTING]) {
++      const order = { ...fixture, status };
++      assert.match(render({ phase: 'error', order }), /报价读取失败/);
++      assert.match(render({ phase: 'loading', order }), /报价同步中/);
++      assert.match(render({ phase: 'ready', order, hasSnapshot: true }), /报价容量 0\/5.*暂无有效报价/);
++      assert.doesNotMatch(render({ phase: 'error', order }), /初始喂价倒计时/);
++    }
++  });
++  test('at expiry, render initial feed timeout rather than quote failure or cancellation', () => {
++    const html = render({ phase: 'error', now: deadline });
++    assert.match(html, /初始喂价已超时/);
++    assert.match(html, /等待链上处理/);
++    assert.doesNotMatch(html, /报价读取失败|询价中|订单已取消|卖方确认已超时/);
++  });
++  test('after the price returns, the actual seller confirmation window replaces the feed window', () => {
++    const order = { ...fixture, status: ORDER_STATUS.MATCHED, strikePrice: 35n, lastFeedPrice: 35n, sellerConfirmationExpiresAt: deadline + 600 };
++    const html = render({ phase: 'error', order, now: deadline + 1 });
++    assert.match(html, /待卖方确认标的价格/);
++    assert.match(html, /卖方确认倒计时：09分59秒/);
++    assert.doesNotMatch(html, /报价读取失败|初始喂价倒计时/);
++  });
++}

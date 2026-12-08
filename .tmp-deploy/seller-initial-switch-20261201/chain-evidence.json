@@ -1,0 +1,16 @@
+{
+  "chainId": 97,
+  "orderId": 259,
+  "readBlock": 145910861,
+  "statusNow": 10,
+  "quoteId": 162,
+  "quoteStatus": 2,
+  "sellerInSellerIndex": true,
+  "sellerIndexCount": 47,
+  "initialFeedId": 1877,
+  "feedFinalized": true,
+  "feedPriceRaw": "35000000000000000000",
+  "initialFeedDeadline": 1795983107,
+  "sellerConfirmationDeadline": 1795983484,
+  "chainWrites": 0
+}

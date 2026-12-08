@@ -298,6 +298,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.FeedTierCoreMock__factory>;
     getContractFactory(
+      name: "RiskReaderCoreMock",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.RiskReaderCoreMock__factory>;
+    getContractFactory(
+      name: "RiskReaderFeedMock",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.RiskReaderFeedMock__factory>;
+    getContractFactory(
       name: "IPointsManager",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IPointsManager__factory>;
@@ -666,6 +674,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.FeedTierCoreMock>;
     getContractAt(
+      name: "RiskReaderCoreMock",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.RiskReaderCoreMock>;
+    getContractAt(
+      name: "RiskReaderFeedMock",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.RiskReaderFeedMock>;
+    getContractAt(
       name: "IPointsManager",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -966,6 +984,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.FeedTierCoreMock>;
     deployContract(
+      name: "RiskReaderCoreMock",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.RiskReaderCoreMock>;
+    deployContract(
+      name: "RiskReaderFeedMock",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.RiskReaderFeedMock>;
+    deployContract(
       name: "IPointsManager",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IPointsManager>;
@@ -1333,6 +1359,16 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.FeedTierCoreMock>;
+    deployContract(
+      name: "RiskReaderCoreMock",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.RiskReaderCoreMock>;
+    deployContract(
+      name: "RiskReaderFeedMock",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.RiskReaderFeedMock>;
     deployContract(
       name: "IPointsManager",
       args: any[],

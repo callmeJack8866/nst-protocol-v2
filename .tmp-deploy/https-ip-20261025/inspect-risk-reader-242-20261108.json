@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.828,
+  "script": "inspect-risk-reader-242-20261108.sh",
+  "scriptSha256": "53b5205ed9820d2c37eccbb5f60b16117fbfbf7070682449b7294a5133272b94",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-inspect-risk-reader-242-20261108.sh",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "  UNIT                      LOAD   ACTIVE   SUB     DESCRIPTION\n  nst-alerts-api.service    loaded active   running NST trade alerts API\n  nst-alerts-worker.service loaded active   running NST trade alerts confirmed-chain worker\n  nst-ip-cert-renew.service loaded inactive dead    Renew NST public IP TLS certificate only\n\nLegend: LOAD   → Reflects whether the unit definition was properly loaded.\n        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.\n        SUB    → The low-level unit activation state, values depend on unit type.\n\n3 loaded units listed.\nTo show all installed unit files use 'systemctl list-unit-files'.\n{\"user\": \"ubuntu\", \"name\": \"nst-initial-feed-keeper\", \"pid\": 269430, \"cwd\": \"/home/ubuntu/nst-initial-feed-keeper\", \"script\": \"/home/ubuntu/nst-initial-feed-keeper/runInitialFeedKeeper.js\", \"status\": \"online\", \"reader\": null}\n{\"user\": \"ubuntu\", \"name\": \"nst-margin-keeper\", \"pid\": 918, \"cwd\": \"/home/ubuntu/nst-margin-keeper\", \"script\": \"/home/ubuntu/nst-margin-keeper/margin-service.cjs\", \"status\": \"online\", \"reader\": null}\nDIRECTORY /opt/nst/app\nDIRECTORY /opt/nst\n",
+  "stderr": ""
+}

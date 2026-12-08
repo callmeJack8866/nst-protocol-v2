@@ -1,4 +1,5 @@
 import { ORDER_STATUS } from '../frontend/src/constants/orderStatus.ts';
+import { getInitialTradeWindow } from './initialTradeWindow.mts';
 
 export type SellerQuoteLifecycle = {
   tradeStatus: '待买方处理' | '暂时锁定' | '买方已选择成交' | '买方已拒绝成交' | '报价已过期' | '报价已取消' | '合约已生效';
@@ -26,7 +27,7 @@ function toNumeric(value: unknown) {
   return Number.isFinite(numeric) ? numeric : 0;
 }
 
-export function getSellerQuoteLifecycle(order: Record<string, unknown>): SellerQuoteLifecycle {
+export function getSellerQuoteLifecycle(order: Record<string, unknown>, now=Math.floor(Date.now()/1000)): SellerQuoteLifecycle {
   const quoteStatus = toNumeric(order.quoteStatus);
   const orderStatus = toNumeric(order.status);
   const initialPrice = toNumeric(order.lastFeedPrice || order.strikePrice);
@@ -36,7 +37,7 @@ export function getSellerQuoteLifecycle(order: Record<string, unknown>): SellerQ
     && orderStatus < ORDER_STATUS.CANCELLED
     && initialPrice > 0
   );
-  const sellerDecisionReady = orderStatus === ORDER_STATUS.MATCHED && initialPriceReady;
+  const sellerDecisionReady = orderStatus === ORDER_STATUS.MATCHED && initialPriceReady&&getInitialTradeWindow(order,now).canDecide;
   const tradeCompleted = quoteStatus === 1 && orderStatus >= ORDER_STATUS.LIVE && orderStatus < ORDER_STATUS.CANCELLED;
 
   let tradeStatus: SellerQuoteLifecycle['tradeStatus'] = '待买方处理';

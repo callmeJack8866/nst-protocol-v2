@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.453,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-dynamic-feed-counterparty-20261122 && tar -xf - -C /tmp/nst-stream-dynamic-feed-counterparty-20261122 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-frontend-dynamic-feed-counterparty-20261122.tgz | cut -d ' ' -f1)\" = 3003c3a84ad62c075d0792e6ba446e1be26a1998d8a8377c19e0dd4964c5dd9c && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-dynamic-feed-counterparty-20261122.sha256 | cut -d ' ' -f1)\" = fd9edd783537f80af78c6bd8b75af3b6fa96ce73de491e4a2644083b19996e93 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-dynamic-feed-counterparty-20261122-before.sha256 | cut -d ' ' -f1)\" = a56564cc4b3e34d8823b4ff046f0c96fdfea3df2c9931c05dbd021df208f2244 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-deploy-dynamic-feed-counterparty-20261122.sh | cut -d ' ' -f1)\" = d0c5d7a88c223ddf54b79e7af206fa7ed21011a0d42a115be1e9c6005e1b0cd5 && test \"$(sha256sum /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-rollback-dynamic-feed-counterparty-20261122.sh | cut -d ' ' -f1)\" = 6eeaf1a16044a8e46e91200a3f183315bca22ad469a29ec6d62082b48d714984 && mv -f /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-frontend-dynamic-feed-counterparty-20261122.tgz /tmp/nst-https-ip-20261025-frontend-dynamic-feed-counterparty-20261122.tgz && mv -f /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-dynamic-feed-counterparty-20261122.sha256 /tmp/nst-https-ip-20261025-dynamic-feed-counterparty-20261122.sha256 && mv -f /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-dynamic-feed-counterparty-20261122-before.sha256 /tmp/nst-https-ip-20261025-dynamic-feed-counterparty-20261122-before.sha256 && mv -f /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-deploy-dynamic-feed-counterparty-20261122.sh /tmp/nst-https-ip-20261025-deploy-dynamic-feed-counterparty-20261122.sh && mv -f /tmp/nst-stream-dynamic-feed-counterparty-20261122/nst-https-ip-20261025-rollback-dynamic-feed-counterparty-20261122.sh /tmp/nst-https-ip-20261025-rollback-dynamic-feed-counterparty-20261122.sh && rmdir /tmp/nst-stream-dynamic-feed-counterparty-20261122",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.672
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-dynamic-feed-counterparty-20261122.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-5V78rorr.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-zi41cuk0.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nDYNAMIC_FEED_COUNTERPARTY_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.953
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-5V78rorr.js: OK\nassets/index-DRyTQthy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DRyTQthy.css: OK\nassets/index-zi41cuk0.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nDYNAMIC_FEED_COUNTERPARTY_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

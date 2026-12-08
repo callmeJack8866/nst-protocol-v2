@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.484,
+  "script": "rollback-buyer-initial-trade-summary-20261201.sh",
+  "scriptSha256": "a7ec2cc3ba8d698a8caaeb6990246cd05c3e288f874c8ef93d4eeef47f3035de",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-buyer-initial-trade-summary-20261201.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DR2D8H31.css: OK\nassets/index-imF_e6M2.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DR2D8H31.css: OK\nassets/index-P0qdfoeF.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nBUYER_INITIAL_TRADE_SUMMARY_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

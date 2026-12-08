@@ -1,0 +1,325 @@
+diff --git a/frontend/src/utils/underlyingPrice.ts b/frontend/src/utils/underlyingPrice.ts
+index 0d5467f0..d415624a 100644
+--- a/frontend/src/utils/underlyingPrice.ts
++++ b/frontend/src/utils/underlyingPrice.ts
+@@ -1,11 +1,58 @@
+-export function getUnderlyingCurrency(order: { quoteCurrency?: string; market?: string; assetCategory?: string }, feedCurrency?: string) {
+-  const explicit = String(feedCurrency || order.quoteCurrency || '').trim().toUpperCase();
+-  if (explicit && explicit !== '--') return explicit;
+-  // Only infer from explicit A-share metadata, never from the settlement token.
++export type UnderlyingPriceMeta = { quoteCurrency?: string; market?: string; assetCategory?: string; country?: string };
++const equityCurrencies:Record<string,string>={
++  '美股':'USD','美股ETF':'USD','港股':'HKD','港股ETF':'HKD','日股':'JPY','韩股':'KRW',
++  '新加坡股票':'SGD','德国股票':'EUR','法国股票':'EUR','印度股票':'INR',
++  '澳洲股票':'AUD','加拿大股票':'CAD','巴西股票':'BRL','台湾股票':'TWD',
++};
++// Market/country inference is a display fallback, never an FX conversion or a
++// substitute for an explicitly supplied quote/Feed currency. Multi-market and
++// non-monetary assets remain unverified when their actual quote unit is absent.
++const marketCurrencies:Array<[RegExp,string]>=[
++  [/上交所|深交所|北交所|上海证券|深圳证券|北京证券|\bSSE\b|\bSZSE\b/i,'CNY'],
++  [/港交所|香港交易所|香港联合交易所|\bHKEX\b/i,'HKD'],
++  [/\bNASDAQ\b|\bNYSE\b|纽约证券|纳斯达克/i,'USD'],
++  [/Tokyo Stock|Japan Exchange|东京证券|東京証券|\bJPX\b/i,'JPY'],
++  [/Korea Exchange|韩国交易所|\bKRX\b/i,'KRW'],
++  [/新加坡交易所|\bSGX\b/i,'SGD'],
++  // LSE instruments can quote in GBP or minor units such as GBX. Never relabel
++  // the unchanged number as pounds without the instrument's actual quote unit.
++  [/London Stock|伦敦证券|\bLSE\b/i,'--'],
++  [/Frankfurt|Xetra|Deutsche B[oö]rse|法兰克福|Euronext (Paris|Amsterdam|Brussels|Lisbon|Milan|Dublin)/i,'EUR'],
++  [/\bNSE\b|Bombay Stock|印度证券|孟买证券/i,'INR'],
++  [/\bASX\b|澳交所|澳大利亚证券/i,'AUD'],
++  [/\bTSX\b|Toronto Stock|多伦多交易所/i,'CAD'],
++  [/\bB3\b|巴西证券/i,'BRL'],
++  [/\bTWSE\b|台湾证券|臺灣證券/i,'TWD'],
++];
++const countryCurrencies:Record<string,string>={'中国大陆':'CNY','中国':'CNY','中国香港':'HKD','香港':'HKD','美国':'USD','日本':'JPY','韩国':'KRW','新加坡':'SGD','德国':'EUR','法国':'EUR','荷兰':'EUR','意大利':'EUR','西班牙':'EUR','印度':'INR','澳大利亚':'AUD','加拿大':'CAD','巴西':'BRL','中国台湾':'TWD','台湾':'TWD'};
++export function getUnderlyingCurrency(order: UnderlyingPriceMeta, feedCurrency?: string) {
++  const provided=String(feedCurrency || order.quoteCurrency || '').trim();
++  const explicit = provided==='GBp'?'GBX':provided.toUpperCase();
++  if (explicit && explicit !== '--') return explicit==='RMB'?'CNY':explicit;
+   if (/上交所|深交所|北交所/.test(order.market || '') || order.assetCategory === 'A股') return 'CNY';
++  if (/指数|股指|收益率|利率|外汇|离岸人民币/.test(order.assetCategory||'')) return '--';
++  const markets=new Set(marketCurrencies.filter(([pattern])=>pattern.test(order.market||'')).map(([,currency])=>currency));
++  if(markets.size>1)return '--';
++  if(markets.size===1)return [...markets][0];
++  const category=(order.assetCategory||'').trim();
++  if(equityCurrencies[category])return equityCurrencies[category];
++  if(/股|股票|ETF|REIT|stock/i.test(category))return countryCurrencies[(order.country||'').trim()]||'--';
+   return '--';
+ }
+ 
++export function formatReferencePrice(value:string|number|bigint|null|undefined,order:UnderlyingPriceMeta){
++  const currency=getUnderlyingCurrency(order);
++  const unit=currency==='--'?'（币种待核验）':` ${currency}`;
++  const raw=String(value??'').trim();
++  if(!raw||raw==='--')return `--${unit}`;
++  const numeric=raw.replace(/^(?:US|HK|S|A|C|NT|R)?\$/i,'').replace(/[¥￥€£,]/g,'')
++    .replace(/\b(?:CNY|RMB|USD|USDT|HKD|JPY|KRW|SGD|GBP|GBX|EUR|INR|AUD|CAD|BRL|TWD)\b/gi,'').trim();
++  const parsed=numeric?Number(numeric):NaN;
++  if(!Number.isFinite(parsed))return `--${unit}`;
++  const small=Math.abs(parsed)>0&&Math.abs(parsed)<1;
++  return `${parsed.toLocaleString('en-US',{minimumFractionDigits:small?0:2,maximumFractionDigits:small?8:2})}${unit}`;
++}
++
+ export function formatUnderlyingPrice(amount: number, currency: string) {
+   if (!Number.isFinite(amount) || amount <= 0) return '';
+   return `${amount.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${currency || '--'}`;
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index a446130a..8e04d1f8 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -17,22 +17,7 @@ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+ import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
+ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
+ import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+-
+-function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+-  if (value === null || value === undefined || value === '') return '--';
+-
+-  const raw = String(value).trim();
+-  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+-  if (!Number.isFinite(parsed)) return raw || '--';
+-
+-  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
+-  const formatted = parsed.toLocaleString('en-US', {
+-    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
+-    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
+-  });
+-
+-  return `${prefix}${formatted}`;
+-}
++import { formatReferencePrice } from '../utils/underlyingPrice';
+ 
+ interface RFQOrder {
+   orderId: number;
+@@ -41,6 +26,7 @@ interface RFQOrder {
+   underlyingName: string;
+   underlyingCode: string;
+   assetCategory?: string;
++  quoteCurrency?: string;
+   market: string;
+   country: string;
+   refPrice: string;
+@@ -938,7 +924,7 @@ export function BuyerHall() {
+                   { label: '卖方最低保证金率', value: formatRateFromBp(rfq.minMarginRate, '0.00%'), highlight: true },
+                   { label: '结算币种', value: getSettlementCurrency(rfq) },
+                   { label: '合约期限', value: getContractDays(rfq) },
+-                  { label: '当前参考价格', value: formatReferencePrice(rfq.refPrice) },
++                  { label: '标的当前参考价', value: formatReferencePrice(rfq.refPrice, rfq) },
+                   { label: '合约到期日', value: formatDateOnly(rfq.expiryTimestamp) },
+                 ]}
+                 requirement={getSellerRequirementLabel(rfq.sellerType)}
+diff --git a/frontend/src/pages/SellerHall.tsx b/frontend/src/pages/SellerHall.tsx
+index 087769af..87779e5c 100644
+--- a/frontend/src/pages/SellerHall.tsx
++++ b/frontend/src/pages/SellerHall.tsx
+@@ -9,28 +9,15 @@ import OrderDetailModal from '../components/OrderDetailModal';
+ import HallOrderCard from '../components/HallOrderCard';
+ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+ import { getMarketListingExpiresAt, isMarketListingExpired } from '../utils/marketLifecycle';
+-
+-function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+-  if (value === null || value === undefined || value === '') return '--';
+-
+-  const raw = String(value).trim();
+-  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+-  if (!Number.isFinite(parsed)) return raw || '--';
+-
+-  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
+-  const formatted = parsed.toLocaleString('en-US', {
+-    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
+-    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
+-  });
+-
+-  return `${prefix}${formatted}`;
+-}
++import { formatReferencePrice } from '../utils/underlyingPrice';
+ 
+ interface SellerOrder {
+   orderId: number;
+   seller: string;
+   underlyingName: string;
+   underlyingCode: string;
++  assetCategory?: string;
++  quoteCurrency?: string;
+   market: string;
+   country: string;
+   refPrice: string;
+@@ -389,7 +376,7 @@ export function SellerHall() {
+                     { label: '卖方初始保证金率', value: getInitialMarginRate(order), highlight: true },
+                     { label: '结算币种', value: getSettlementCurrency(order) },
+                     { label: '合约期限', value: getContractDays(order) },
+-                    { label: '当前参考价格', value: formatReferencePrice(order.refPrice) },
++                    { label: '标的当前参考价', value: formatReferencePrice(order.refPrice, order) },
+                     { label: '合约到期日', value: formatDateOnly(order.expiryTimestamp) },
+                   ]}
+                   requirement={getSellerRequirementLabel(order.sellerType)}
+diff --git a/frontend/src/components/OrderDetailModal.tsx b/frontend/src/components/OrderDetailModal.tsx
+index 7c298782..da474c01 100644
+--- a/frontend/src/components/OrderDetailModal.tsx
++++ b/frontend/src/components/OrderDetailModal.tsx
+@@ -4,27 +4,11 @@ import { formatUnits } from 'ethers';
+ import { resolveOrderAssetCategory } from '../constants/assetPresets';
+ import { TransactionHashPanel } from './TransactionHashPanel';
+ import { formatBeijingDateTime } from '../utils/beijingTime';
+-import { getUnderlyingCurrency } from '../utils/underlyingPrice';
++import { formatReferencePrice } from '../utils/underlyingPrice';
+ import { getContractAddresses, TARGET_CHAIN_ID } from '../contracts/config';
+ import { isTradeSuccessfulStatus, readOrderTradeTransaction } from '../utils/orderTransaction';
+ import { hasAcceptedQuoteTerms } from '../../../shared/quoteSelectionLifecycle.mts';
+ 
+-function formatReferencePrice(value: string | number | bigint | null | undefined, prefix = '$') {
+-  if (value === null || value === undefined || value === '') return '--';
+-
+-  const raw = String(value).trim();
+-  const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+-  if (!Number.isFinite(parsed)) return raw || '--';
+-
+-  const isSmallNonZeroPrice = Math.abs(parsed) > 0 && Math.abs(parsed) < 1;
+-  const formatted = parsed.toLocaleString('en-US', {
+-    minimumFractionDigits: isSmallNonZeroPrice ? 0 : 2,
+-    maximumFractionDigits: isSmallNonZeroPrice ? 8 : 2,
+-  });
+-
+-  return `${prefix}${formatted}`;
+-}
+-
+ type FieldValue = string | number | bigint | boolean | null | undefined;
+ 
+ export interface OrderDetailLike {
+@@ -254,9 +238,7 @@ export function OrderDetailModal({ open, order, title, origin = 'buyer', actions
+   if (!open || !order) return null;
+ 
+   const currency = currencyLabel(order.settlementCurrency || order.settlementToken, 'USDT');
+-  const underlyingCurrency = getUnderlyingCurrency({
+-    quoteCurrency: text(order.quoteCurrency, ''), market: text(order.market, ''), assetCategory: assetCategoryLabel(order),
+-  });
++  const underlyingMeta = {quoteCurrency:text(order.quoteCurrency,''),market:text(order.market,''),assetCategory:assetCategoryLabel(order),country:text(order.country,'')};
+   const structure = structureLabel(order.contractStructure);
+   const isSellerOrder = origin === 'seller';
+   const structureCode = Number(order.contractStructure || 0);
+@@ -324,7 +306,7 @@ export function OrderDetailModal({ open, order, title, origin = 'buyer', actions
+               <Field label="交易市场" value={text(order.market)} />
+               <Field label="资产类别" value={assetCategoryLabel(order)} />
+               <Field label="所属区域" value={text(order.country)} />
+-              <Field label="当前参考价格" value={`${formatReferencePrice(text(order.refPrice, ''), '')} ${underlyingCurrency}`} />
++              <Field label="标的当前参考价" value={formatReferencePrice(text(order.refPrice, ''), underlyingMeta)} />
+             </Module>
+ 
+             <Module index={2} title="合约参数">
+diff --git a/frontend/src/pages/SubmitQuotePage.tsx b/frontend/src/pages/SubmitQuotePage.tsx
+index 21791f0f..d16faae6 100644
+--- a/frontend/src/pages/SubmitQuotePage.tsx
++++ b/frontend/src/pages/SubmitQuotePage.tsx
+@@ -8,6 +8,7 @@ import { useAlertDraft } from '../hooks/useAlertDraft';
+ import { usdtToNumber } from '../utils/transformers';
+ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quoteRouting';
+ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
++import { formatReferencePrice } from '../utils/underlyingPrice';
+ 
+ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+ const MAX_QUOTES_PER_RFQ = MAX_QUOTES_PER_BUYER_RFQ;
+@@ -714,7 +715,7 @@ export function SubmitQuotePage() {
+           <StaticRow label="标的代码" value={order.underlyingCode || '--'} />
+           <StaticRow label="交易市场" value={order.market || '--'} />
+           <StaticRow label="所属区域" value={order.country || '--'} />
+-          <StaticRow label="当前参考价格" value={order.refPrice || '--'} />
++          <StaticRow label="标的当前参考价" value={formatReferencePrice(order.refPrice, order)} />
+           <StaticRow label="结算币种" value="USDT" />
+         </div>
+       </ModuleCard>
+diff --git a/frontend/src/pages/CreateBuyerRFQ.tsx b/frontend/src/pages/CreateBuyerRFQ.tsx
+index 88a7d904..8b63b2d8 100644
+--- a/frontend/src/pages/CreateBuyerRFQ.tsx
++++ b/frontend/src/pages/CreateBuyerRFQ.tsx
+@@ -21,6 +21,7 @@ import {
+ import { calculateBuyerRfqFundingDisplay } from '../utils/optionsCoreArgs';
+ import { getPublicationNotionalError, getPublicationExpiryError, publicationExpiryTimestamp } from '../utils/publicationValidation';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
++import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+ import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+ import {
+   parseOrderCreationTransaction,
+@@ -633,8 +634,8 @@ export function CreateBuyerRFQ() {
+                       onChange={(value) => setField('country', value)}
+                     />
+                   </FormField>
+-                  <FormField label="当前参考价格">
+-                    <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入当前参考价格" />
++                  <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`}>
++                    <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入标的当前参考价" />
+                   </FormField>
+                 </div>
+               </div>
+diff --git a/frontend/src/pages/CreateSellerOrder.tsx b/frontend/src/pages/CreateSellerOrder.tsx
+index 0f1d4430..57059a22 100644
+--- a/frontend/src/pages/CreateSellerOrder.tsx
++++ b/frontend/src/pages/CreateSellerOrder.tsx
+@@ -15,6 +15,7 @@ import { useOptions, useWallet } from '../hooks';
+ import { useAlertDraft } from '../hooks/useAlertDraft';
+ import { validatePublicationDraft } from '../utils/publicationValidation';
+ import { usePublicationFunding } from '../hooks/usePublicationFunding';
++import { getUnderlyingCurrency } from '../utils/underlyingPrice';
+ import { formatPublicationAmount, type PublicationFundingQuote } from '../utils/publicationFunding';
+ import {
+   buildSellerOrderCreateParams,
+@@ -1074,8 +1075,8 @@ export function CreateSellerOrder() {
+                   onChange={(value) => setField('country', value)}
+                 />
+               </FormField>
+-              <FormField label="当前参考价格">
+-                <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入当前参考价格" />
++              <FormField label={`标的当前参考价（${getUnderlyingCurrency(form)==='--'?'币种待核验':getUnderlyingCurrency(form)}）`}>
++                <input className="nst-input" inputMode="decimal" value={form.refPrice} onChange={(e) => setField('refPrice', e.target.value)} placeholder="输入标的当前参考价" />
+               </FormField>
+             </div>
+           </div>
+diff --git a/test/order-detail-currency.test.cjs b/test/order-detail-currency.test.cjs
+index 09cc301b..2982bb59 100644
+--- a/test/order-detail-currency.test.cjs
++++ b/test/order-detail-currency.test.cjs
+@@ -15,10 +15,10 @@ const component=load(prefix+'frontend/src/components/OrderDetailModal.tsx',overr
+ const order={orderId:216,underlyingName:'农业银行',underlyingCode:'601288',market:'上交所',country:'中国大陆',assetCategory:'A股',refPrice:'6.80',notionalUSDT:parseEther('100'),settlementCurrency:'USDT',premiumRate:480,contractStructure:0,createdAt:1791900000,expiryTimestamp:1792504800};
+ const render=(data=order,props={})=>renderToStaticMarkup(React.createElement(component,{open:true,order:data,origin:'seller',onClose:()=>{},...props}));
+ const field=(html,label)=>{const match=html.match(new RegExp(label+'<\\/div><div[^>]*>(.*?)<\\/div>','s'));assert.ok(match,'missing field '+label);return match[1];};
+-for(const origin of ['buyer','seller'])for(const originalTermsOnly of [false,true])test(`${origin}, readonly=${originalTermsOnly}: reference 6.80 CNY, notional/settlement remain USDT`,()=>{const html=render(order,{origin,originalTermsOnly});assert.equal(field(html,'当前参考价格'),'6.80 CNY');assert.match(field(html,'名义本金'),/^100(?:\.00)? USDT$/);assert.equal(field(html,'结算币种'),'USDT');assert.ok(!html.includes('6.80 USDT'));});
+-for(const market of ['上交所','深交所','北交所'])test(`${market} infers CNY even without stored asset category`,()=>{assert.equal(field(render({...order,market,assetCategory:undefined}),'当前参考价格'),'6.80 CNY');});
+-test('explicit quote currency is distinct from USDT settlement for other markets',()=>{const html=render({...order,market:'港交所',assetCategory:'港股',quoteCurrency:'hkd'});assert.equal(field(html,'当前参考价格'),'6.80 HKD');assert.equal(field(html,'结算币种'),'USDT');});
+-test('unknown underlying currency does not fall back to settlement currency',()=>{const html=render({...order,market:'未知市场',assetCategory:'其他',underlyingCode:'UNKNOWN',quoteCurrency:undefined});assert.equal(field(html,'当前参考价格'),'6.80 --');assert.equal(field(html,'结算币种'),'USDT');});
+-test('settlement token address mapping is preserved while reference uses CNY',()=>{const html=render({...order,settlementCurrency:undefined,settlementToken:'0x'+'1'.repeat(40)});assert.equal(field(html,'当前参考价格'),'6.80 CNY');assert.equal(field(html,'结算币种'),'USDT');});
+-test('price precision is unchanged and absent prices are not invented',()=>{assert.equal(field(render({...order,refPrice:'0.0001'}),'当前参考价格'),'0.0001 CNY');assert.equal(field(render({...order,refPrice:undefined}),'当前参考价格'),'-- CNY');});
++for(const origin of ['buyer','seller'])for(const originalTermsOnly of [false,true])test(`${origin}, readonly=${originalTermsOnly}: reference 6.80 CNY, notional/settlement remain USDT`,()=>{const html=render(order,{origin,originalTermsOnly});assert.equal(field(html,'标的当前参考价'),'6.80 CNY');assert.match(field(html,'名义本金'),/^100(?:\.00)? USDT$/);assert.equal(field(html,'结算币种'),'USDT');assert.ok(!html.includes('6.80 USDT'));});
++for(const market of ['上交所','深交所','北交所'])test(`${market} infers CNY even without stored asset category`,()=>{assert.equal(field(render({...order,market,assetCategory:undefined}),'标的当前参考价'),'6.80 CNY');});
++test('explicit quote currency is distinct from USDT settlement for other markets',()=>{const html=render({...order,market:'港交所',assetCategory:'港股',quoteCurrency:'hkd'});assert.equal(field(html,'标的当前参考价'),'6.80 HKD');assert.equal(field(html,'结算币种'),'USDT');});
++test('unknown underlying currency does not fall back to settlement currency',()=>{const html=render({...order,market:'未知市场',assetCategory:'其他',underlyingCode:'UNKNOWN',quoteCurrency:undefined});assert.equal(field(html,'标的当前参考价'),'6.80（币种待核验）');assert.equal(field(html,'结算币种'),'USDT');});
++test('settlement token address mapping is preserved while reference uses CNY',()=>{const html=render({...order,settlementCurrency:undefined,settlementToken:'0x'+'1'.repeat(40)});assert.equal(field(html,'标的当前参考价'),'6.80 CNY');assert.equal(field(html,'结算币种'),'USDT');});
++test('price precision is unchanged and absent prices are not invented',()=>{assert.equal(field(render({...order,refPrice:'0.0001'}),'标的当前参考价'),'0.0001 CNY');assert.equal(field(render({...order,refPrice:undefined}),'标的当前参考价'),'-- CNY');});
+ test('baseline reproduces the incorrect settlement unit in the actual detail component',()=>{const old=load('.tmp-deploy/reference-currency-20261018/original/frontend/src/components/OrderDetailModal.tsx',overrides).OrderDetailModal;const html=renderToStaticMarkup(React.createElement(old,{open:true,order,origin:'seller',onClose:()=>{}}));assert.equal(field(html,'当前参考价格'),'6.80 USDT');console.log('BASELINE reference=6.80 USDT; MODIFIED reference=6.80 CNY; settlement=USDT');});
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index e5aff2d8..952d6c2a 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -49,6 +49,7 @@ function renderHall(account,quotes,error=''){
+   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
+   if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
+   if(id.endsWith('/buyerHallQuotes'))return helper;
++  if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
+   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
+   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
+   if(id.endsWith('/useAlertDraft'))return {useAlertDraft:()=>()=>{}};
+diff --git a/test/reference-price-markets.test.cjs b/test/reference-price-markets.test.cjs
+new file mode 100644
+index 00000000..cc12b570
+--- /dev/null
++++ b/test/reference-price-markets.test.cjs
+@@ -0,0 +1,9 @@
++const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
++const req=createRequire(path.resolve('frontend/package.json')),ts=req('typescript'),prefix=process.env.REFERENCE_PRICE_ROOT||'',read=f=>fs.readFileSync(prefix+f,'utf8');
++const m={exports:{}};new Function('module','exports',ts.transpileModule(read('frontend/src/utils/underlyingPrice.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);const {getUnderlyingCurrency,formatReferencePrice}=m.exports;
++for(const [market,currency] of [['上交所','CNY'],['深交所','CNY'],['北交所','CNY'],['HKEX 香港交易所','HKD'],['NASDAQ / NYSE','USD'],['Tokyo Stock Exchange','JPY'],['Korea Exchange','KRW'],['SGX 新加坡交易所','SGD'],['Frankfurt Stock Exchange / Xetra','EUR'],['Euronext Paris','EUR'],['NSE / BSE','INR'],['ASX 澳交所','AUD'],['TSX 多伦多交易所','CAD'],['B3 Exchange','BRL'],['TWSE 台湾证券交易所','TWD']])test(`reference price ${market} is 7.28 ${currency}, independently of settlement USDT`,()=>{const order={market,settlementCurrency:'USDT'};assert.equal(getUnderlyingCurrency(order),currency);assert.equal(formatReferencePrice('7.28',order),'7.28 '+currency);});
++test('LSE requires the actual GBP/GBX instrument unit and never changes its scale',()=>{assert.equal(getUnderlyingCurrency({market:'London Stock Exchange',assetCategory:'英国股票',country:'英国'}),'--');for(const quoteCurrency of['GBX','GBp'])assert.equal(formatReferencePrice('728',{market:'LSE',quoteCurrency}),'728.00 GBX');assert.equal(formatReferencePrice('7.28',{market:'LSE',quoteCurrency:'GBP'}),'7.28 GBP');});
++test('explicit quote/Feed unit wins; ambiguous markets and nonmonetary assets do not default to USD/USDT',()=>{assert.equal(getUnderlyingCurrency({market:'HKEX',quoteCurrency:'usd'}),'USD');assert.equal(getUnderlyingCurrency({market:'上交所'},'HKD'),'HKD');assert.equal(getUnderlyingCurrency({quoteCurrency:'RMB'}),'CNY');for(const o of[{market:'NASDAQ / HKEX',country:'全球'},{market:'UNKNOWN',country:'全球'},{market:'NASDAQ',assetCategory:'股指'},{market:'NYSE',assetCategory:'美国国债收益率'}]){assert.equal(getUnderlyingCurrency(o),'--');assert.match(formatReferencePrice('7.28',o),/币种待核验/);}});
++test('equity category and exact regional fallback are available, never the settlement token',()=>{assert.equal(getUnderlyingCurrency({assetCategory:'港股'}),'HKD');assert.equal(getUnderlyingCurrency({assetCategory:'其他股票',country:'加拿大'}),'CAD');assert.equal(getUnderlyingCurrency({settlementCurrency:'USDT'}),'--');});
++test('price formatting preserves established precision and does not convert or fabricate values',()=>{const meta={market:'上交所'};for(const raw of['7.28','$7.28','7.28 CNY'])assert.equal(formatReferencePrice(raw,meta),'7.28 CNY');assert.equal(formatReferencePrice('0.0001',meta),'0.0001 CNY');assert.equal(formatReferencePrice('1e-8',meta),'0.00000001 CNY');assert.equal(formatReferencePrice('1,234.56',meta),'1,234.56 CNY');for(const raw of[null,undefined,'','--','garbage','12abc34'])assert.equal(formatReferencePrice(raw,meta),'-- CNY');});
++test('both halls and reference detail/quote flows use the same price formatter and label',()=>{for(const [f,expression] of[['pages/BuyerHall.tsx','formatReferencePrice(rfq.refPrice, rfq)'],['pages/SellerHall.tsx','formatReferencePrice(order.refPrice, order)'],['pages/SubmitQuotePage.tsx','formatReferencePrice(order.refPrice, order)'],['components/OrderDetailModal.tsx',"formatReferencePrice(text(order.refPrice, ''), underlyingMeta)"]]){const s=read('frontend/src/'+f);assert.ok(s.includes('标的当前参考价'),f);assert.ok(s.includes(expression),f);assert.ok(!s.includes("prefix = '$'"));assert.ok(!s.includes('当前参考价格'));}for(const f of['CreateBuyerRFQ','CreateSellerOrder']){const s=read('frontend/src/pages/'+f+'.tsx');assert.ok(s.includes('标的当前参考价（${getUnderlyingCurrency(form)'));assert.ok(s.includes('value={form.refPrice}'));}});

@@ -1,0 +1,1 @@
+{"timestamp": "2026-11-08T09:19:03.482105+00:00", "label": "alert-records-pagination-20261108-frontend-build", "seconds": 15.144, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\alert-records-pagination-20261108\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

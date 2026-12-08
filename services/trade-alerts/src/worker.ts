@@ -10,7 +10,7 @@ import type { Transports } from './transports';
 
 export function workerError(stage:string,error:any){
   const clean=(value:unknown)=>typeof value==='string'&&/^[A-Z0-9_-]{1,64}$/.test(value)?value:undefined;
-  return {service:'nst-alerts-worker',stage,code:clean(error?.code)||clean(error?.message)||'STAGE_FAILED',rpcCode:Number(error?.info?.error?.code||error?.error?.code)||undefined,method:/^eth_[a-zA-Z0-9]+$/.test(error?.payload?.method||'')?error.payload.method:undefined};
+  return {service:'nst-alerts-worker',stage,code:clean(error?.code)||clean(error?.message)||'STAGE_FAILED',rpcCode:Number(error?.info?.error?.code||error?.error?.code)||undefined,method:/^eth_[a-zA-Z0-9]+$/.test(error?.payload?.method||'')?error.payload.method:undefined,orderId:Number.isSafeInteger(error?.orderId)&&error.orderId>0?error.orderId:undefined,blockNumber:Number.isSafeInteger(error?.blockNumber)&&error.blockNumber>=0?error.blockNumber:undefined};
 }
 
 export function createWorkerSteps(client:PrismaClient,config:Config,indexer:Indexer|null,jobs:Jobs,bindings:Bindings,transport:Transports){

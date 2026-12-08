@@ -1,0 +1,36 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.859,
+  "assets": [
+    "frontend-exercise-entry-242-20261108.tgz",
+    "exercise-entry-242-20261108.sha256",
+    "exercise-entry-242-20261108-before.sha256",
+    "deploy-exercise-entry-242-20261108.sh",
+    "rollback-exercise-entry-242-20261108.sh"
+  ],
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-exercise-entry-242-20261108 && tar -xf - -C /tmp/nst-stream-exercise-entry-242-20261108 && test \"$(sha256sum /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-frontend-exercise-entry-242-20261108.tgz | cut -d ' ' -f1)\" = 0f89e2a4e2636f1f5a964adab43d900d236ea3f99577785d74b1f95923e6e487 && test \"$(sha256sum /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-exercise-entry-242-20261108.sha256 | cut -d ' ' -f1)\" = b710c51f2f97d74bc7e2e2ba7de3a502bae6bbfca151537a80a38d1bb143c1ef && test \"$(sha256sum /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-exercise-entry-242-20261108-before.sha256 | cut -d ' ' -f1)\" = 706bf3ccde1a01edaa0fad4e1de8768afb615c18cd48406e3d774b96b8c0dedb && test \"$(sha256sum /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-deploy-exercise-entry-242-20261108.sh | cut -d ' ' -f1)\" = 0ac87dd7a340b5e77bd8cc19eef30484a4d9c8068ecb08ce7ab31e6b7d05a62f && test \"$(sha256sum /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-rollback-exercise-entry-242-20261108.sh | cut -d ' ' -f1)\" = 728f608d7eb9e1e999ce013a357b3f84dedd59e58a8efc5b09a21d786c8c6927 && mv -f /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-frontend-exercise-entry-242-20261108.tgz /tmp/nst-https-ip-20261025-frontend-exercise-entry-242-20261108.tgz && mv -f /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-exercise-entry-242-20261108.sha256 /tmp/nst-https-ip-20261025-exercise-entry-242-20261108.sha256 && mv -f /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-exercise-entry-242-20261108-before.sha256 /tmp/nst-https-ip-20261025-exercise-entry-242-20261108-before.sha256 && mv -f /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-deploy-exercise-entry-242-20261108.sh /tmp/nst-https-ip-20261025-deploy-exercise-entry-242-20261108.sh && mv -f /tmp/nst-stream-exercise-entry-242-20261108/nst-https-ip-20261025-rollback-exercise-entry-242-20261108.sh /tmp/nst-https-ip-20261025-rollback-exercise-entry-242-20261108.sh && rmdir /tmp/nst-stream-exercise-entry-242-20261108",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-exercise-entry-242-20261108.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CA8cKcjw.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BbjOVgaL.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\nEXERCISE_ENTRY_242_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-rollback-exercise-entry-242-20261108.sh --check",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CA8cKcjw.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BbjOVgaL.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nEXERCISE_ENTRY_242_ROLLBACK_READY no mutation\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CA8cKcjw.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BbjOVgaL.js: OK\nassets/index-DY375zGy.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\nEXERCISE_ENTRY_242_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+  "rollbackPreflightExitStatus": 0
+}

@@ -1,0 +1,50 @@
+{
+  "files": [
+    {
+      "path": "src/chain.ts",
+      "before": "d2b428ce0044e668369eb0587a350b07c5bddc1e9378839faf80145017cef916",
+      "after": "a131bff86263ca7220ad66e4803d50c3a909bf626e2e776451f6697bfd63da7b"
+    },
+    {
+      "path": "dist/chain.js",
+      "before": "2a0f05627f7129368dc73961136f48d1947ce5d3d202ae3d347ec998c997f574",
+      "after": "7a31d7ec34165bb0a5659bd94f1a7106aca3e32864fca4ba940cbd0bc0d67220"
+    },
+    {
+      "path": "src/domain.ts",
+      "before": "5d1597130d8b55a8e2b9714530cd682fac18ff7f9dafc0705d4b1a6c7925b102",
+      "after": "b58aee92f1eba02f3c1e00c197ff1f4f1516f73400d05a7925e9f4e74955e095"
+    },
+    {
+      "path": "dist/domain.js",
+      "before": "50ea9585a5ec60718a0ba09277c2577f8e319192b94003466201812efea78a07",
+      "after": "298861bd7d1b6543fa1362f450e86359ed303a8b5603d40850c452d067c3ca64"
+    },
+    {
+      "path": "src/jobs.ts",
+      "before": "898095dfa27d20b4bee9d1d2979badf9242a917bf07373af2bcccb76ab683d0d",
+      "after": "440625aa78332c9a30dbe88799e1251f4e9908b887bfa21a506683c4bf87d6ba"
+    },
+    {
+      "path": "dist/jobs.js",
+      "before": "9f286439c0a90b79e27cc6b9854b81d1325870f3a4839efaee912bb6d2513dac",
+      "after": "2df1e004ee274538a3b36750cb17db0761c68c403584c5ece4b26cddea6f5d6a"
+    },
+    {
+      "path": "src/worker.ts",
+      "before": "918199dab4bac853b4b736c3131e5504341c90b7ce84bdaa7f27203bf7743b2e",
+      "after": "5c8a3a0b1ad21a5149662453672d257ea542b07b0be8c79c18eed7306cf04039"
+    },
+    {
+      "path": "dist/worker.js",
+      "before": "ac04fee4b9b000aee84723fc5fee834c55c96c8d25034b31eecc028f7622ade0",
+      "after": "11df792287bfa0905fd04a550d0eedefae87c6a2a94a25d5e5e42abff6d3950f"
+    }
+  ],
+  "reader": {
+    "before": "0xf4f5F843a475e28071c78DCb4b592a4Ff48e8E36",
+    "after": "0x983C506D7b09959D32748d8b15bbF6Aeded5Da6f"
+  },
+  "oldRelease": "/opt/nst-alerts/releases/20261104-initial-margin-target-v1",
+  "release": "/opt/nst-alerts/releases/20261108-alerts243-v1"
+}
