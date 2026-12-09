@@ -2,6 +2,7 @@
 import { Contract, JsonRpcProvider, formatUnits, parseUnits, type ContractRunner } from 'ethers';
 import { createRpcOrderListRunner } from '../services/orderListRpc';
 import { prepareQuoteStep } from '../utils/quoteTransaction';
+import { requestWalletSignature, WalletSignatureCancelledError } from '../utils/walletSignature';
 import type { QuoteProgress } from '../utils/quoteTransaction';
 import { useWalletContext } from '../context/WalletContext';
 import { requireTradingChannel } from '../services/tradeAlerts';
@@ -11,7 +12,7 @@ import { isBuyerRfqOpenForMarket, isBuyerRfqVisibleInMarket, isSellerOrderOpenFo
 import { buildCreateSellerOrderArgs } from '../utils/optionsCoreArgs';
 import { submitSellerOrderTransaction } from '../utils/sellerOrderTransaction';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
-import { selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
+import { getEarlierSellerQuotes, selectLatestSellerQuote, selectSellerQuotedOrderIds } from '../../../shared/sellerQuoteHistory.mts';
 import { getSellerMarginTarget } from '../utils/sellerMarginTarget';
 import { assertPublicationParams, assertPublicationReferencePrice } from '../utils/publicationValidation';
 import { submitBuyerExercise } from '../utils/exerciseRequest';
@@ -58,8 +59,13 @@ const targetReadOptionsCore = targetOptionsCoreAddress
     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
     : null;
 const listReadChain = getTargetChainConfig();
-const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls]);
+const readRpcUrls = [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls];
+const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, readRpcUrls);
 const orderListCore = targetOptionsCoreAddress ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, orderListRunner) : null;
+// A timeout during a base order scan must not open the quote display circuit.
+const buyerQuoteReadCore = targetOptionsCoreAddress
+    ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, createRpcOrderListRunner(TARGET_CHAIN_ID, readRpcUrls))
+    : null;
 const ORDER_READ_BATCH_SIZE = 12;
 const QUOTE_INDEX_READ_BATCH_SIZE = 8;
 const OrderBookQuoteIndexABI = [
@@ -685,7 +691,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const tx = await optionsCore.cancelRFQ(orderId);
+            const tx = await requestWalletSignature(() => optionsCore.cancelRFQ(orderId));
             return await tx.wait();
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Cancel RFQ failed';
@@ -704,7 +710,7 @@ export function useOptions() {
         setLoading(true);
         setError(null);
         try {
-            const tx = await optionsCore.cancelSellerOrder(orderId);
+            const tx = await requestWalletSignature(() => optionsCore.cancelSellerOrder(orderId));
             return await tx.wait();
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Cancel seller order failed';
@@ -1157,9 +1163,9 @@ export function useOptions() {
     }, [account, getRuntimeContracts, getVaultManagerAddress]);
 
     // Get all quotes for a specific order
-    const getQuotesForOrder = useCallback(async (orderId: number, listRead = false) => {
-        const readOptionsCore = listRead ? orderListCore : readCore;
-        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
+    const getQuotesForOrder = useCallback(async (orderId: number, buyerDisplay = false) => {
+        const readOptionsCore = buyerDisplay ? buyerQuoteReadCore : readCore;
+        if (buyerDisplay && !readOptionsCore) throw Error('BUYER_QUOTE_READ_UNCONFIGURED');
         if (!readOptionsCore) return [];
         try {
             const quotes = await readQuotesSafely(readOptionsCore, orderId);
@@ -1315,6 +1321,7 @@ export function useOptions() {
 	                        quoteVersion: ownQuoteMeta.version,
 	                        quoteCreatedAt: readResultNumber(ownQuote, 'createdAt', 18),
 	                        quoteExpiresAt: readResultNumber(ownQuote, 'expiresAt', 19),
+	                        sellerQuoteHistory: getEarlierSellerQuotes(quotes, sellerAddress, orderId, ownQuoteId),
 	                        sellerQuotePending: true,
 	                    };
                 } catch {
@@ -1512,9 +1519,13 @@ export function useOptions() {
                 throw new Error('订单状态已经变化，请刷新后查看最新结果。');
             }
 
-            const tx = await activeOptionsSettlement.cancelOrderDueToFeedTimeout(orderId);
+            const tx = await requestWalletSignature(() => activeOptionsSettlement.cancelOrderDueToFeedTimeout(orderId));
             return await tx.wait();
         } catch (err) {
+            if (err instanceof WalletSignatureCancelledError) {
+                setError(err.message);
+                throw err;
+            }
             const rawMessage = errorText(err);
             let message = getReadableContractError(err);
             if (/InitialFeedDeadlineNotReached/i.test(rawMessage)) {
@@ -1560,7 +1571,7 @@ export function useOptions() {
         setError(null);
         try {
             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
-            const tx = await activeOptionsCore.cancelQuote(quoteId);
+            const tx = await requestWalletSignature(() => activeOptionsCore.cancelQuote(quoteId));
             const receipt = await tx.wait();
             return receipt;
         } catch (err) {

@@ -5,6 +5,7 @@ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../
 import { ERC20ABI, FeedProtocolABI, OptionsCoreABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
 import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
 import { decodeFeedRequest } from '../utils/feedRequest';
+import { SellerExerciseFeedError } from '../utils/exerciseSellerFeed';
 
 const targetChain = getTargetChainConfig();
 const targetReadProvider = new JsonRpcProvider(
@@ -187,7 +188,7 @@ export function useFeedProtocol() {
     }, [getReadContract, account]);
 
     // Request feed (public function for MVP) - with USDT approval
-    const requestFeed = useCallback(async (orderId: number, feedType: number, tier: number) => {
+    const requestFeed = useCallback(async (orderId: number, feedType: number, tier: number, guard?: { payer: string; beforeSubmit: () => Promise<void> }) => {
         if (!provider || !chainId) throw new Error('Provider not initialized');
 
         const addresses = getContractAddresses(chainId);
@@ -201,7 +202,7 @@ export function useFeedProtocol() {
         setError(null);
 
         try {
-            const signer = await provider.getSigner();
+            const signer = await provider.getSigner(guard?.payer);
 
             // Get feed fee for the tier using getFeedFee
             const feedProtocol = new Contract(feedProtocolAddress, FeedProtocolABI, signer);
@@ -236,8 +237,12 @@ export function useFeedProtocol() {
             }
 
             // Step 2: Request feed
+            await guard?.beforeSubmit();
             const tx = await feedProtocol.requestFeedPublic(orderId, feedType, tier);
             const receipt = await tx.wait();
+            // Exercise checks the exact creation event; a second RPC read must
+            // not turn an already confirmed, fee-bearing transaction into a retry.
+            if (guard) return receipt;
             const requestIds = await feedProtocol.getOrderFeedRequests(orderId);
             if (!requestIds || requestIds.length === 0) {
                 throw new Error(`Feed request transaction completed, but no FeedProtocol requestId was created for order #${orderId}.`);
@@ -246,6 +251,7 @@ export function useFeedProtocol() {
         } catch (err) {
             const errorMsg = getMoneyActionErrorMessage(err, '发起喂价失败，请稍后重试。');
             setError(errorMsg);
+            if (err instanceof SellerExerciseFeedError) throw err;
             throw new Error(errorMsg);
         } finally {
             setIsLoading(false);
@@ -603,13 +609,13 @@ export function useVolumeBasedFeed() {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const getContract = useCallback(async () => {
+    const getContract = useCallback(async (payer?: string) => {
         if (!provider || !chainId) return null;
 
         const addresses = getContractAddresses(chainId);
         if (!addresses.VolumeBasedFeed) return null;
 
-        const signer = await provider.getSigner();
+        const signer = await provider.getSigner(payer);
         return new Contract(addresses.VolumeBasedFeed, VolumeBasedFeedABI, signer);
     }, [provider, chainId]);
 
@@ -667,9 +673,10 @@ export function useVolumeBasedFeed() {
         suggestedPrice: string,
         priceEvidence: string,
         feedType: number,
-        isInitialFeed: boolean
+        isInitialFeed: boolean,
+        payer?: string
     ) => {
-        const contract = await getContract();
+        const contract = await getContract(payer);
         if (!contract) throw new Error('VolumeBasedFeed contract not initialized');
 
         setIsLoading(true);

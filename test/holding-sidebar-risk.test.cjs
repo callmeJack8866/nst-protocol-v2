@@ -4,7 +4,9 @@ function load(f){const m={exports:{}};new Function('require','module','exports',
 const utils=load('frontend/src/utils/holdingRiskSnapshot.ts'),{getHoldingRiskSummary}=load('frontend/src/utils/holdingPortfolioRisk.ts'),{HoldingRiskBadge}=load('frontend/src/components/HoldingRiskBadge.tsx');
 const source=fs.readFileSync(path.join(root,'frontend/src/pages/MyOrders.tsx'),'utf8'),ast=ts.createSourceFile('MyOrders.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function evaluate(name,vars){const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);const js=ts.transpileModule('exports.result='+n.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,m={};new Function('exports',...Object.keys(vars),js)(m,...Object.values(vars));return m.result;}
-const getHoldingState=evaluate('getHoldingState',{getHoldingRiskSummary}),getHoldingRiskStatus=evaluate('getHoldingRiskStatus',{...utils}),proof=JSON.parse(fs.readFileSync(path.join(root,'test/fixtures/holding-risk-216.json'),'utf8'),(_k,v)=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):v),order=proof.order,read=proof.read;
+const getHoldingState=evaluate('getHoldingState',{getHoldingRiskSummary}),getHoldingRiskStatus=evaluate('getHoldingRiskStatus',{...utils}),proof=JSON.parse(fs.readFileSync(path.join(root,'test/fixtures/holding-risk-216.json'),'utf8'),(_k,v)=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):v),order=proof.order;
+assert.equal(proof.read.orderKey,utils.getHoldingRiskReadKey({...order,sellerAdditionalMarginRate:undefined}));
+const read={...proof.read,orderKey:utils.getHoldingRiskReadKey(order)};
 const withRisk=(status='normal',rate=1000n)=>({...read,seller:{...read.seller,riskStatus:status,currentMarginRateBp:rate}});
 const render=(o,r)=>renderToStaticMarkup(React.createElement(HoldingRiskBadge,{state:getHoldingState(o,r)}));
 

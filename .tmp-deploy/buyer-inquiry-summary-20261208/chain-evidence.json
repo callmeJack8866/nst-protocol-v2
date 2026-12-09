@@ -1,0 +1,11 @@
+{
+  "chainId": 97,
+  "block": 147230320,
+  "orderId": 268,
+  "status": 10,
+  "direction": 0,
+  "notional": "100.0",
+  "createdAt": 1796418614,
+  "expiryTimestamp": 1801612800,
+  "chainWrites": 0
+}

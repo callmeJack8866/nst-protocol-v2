@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-09T08:49:31.821494+00:00", "label": "buyer-quote-cancel-history-272-20261209-build", "seconds": 13.328, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-quote-cancel-history-272-20261209\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

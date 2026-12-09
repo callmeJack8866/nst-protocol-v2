@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.484,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-buyer-quote-manual-refresh-20261208 && tar -xf - -C /tmp/nst-stream-buyer-quote-manual-refresh-20261208 && test \"$(sha256sum /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-frontend-buyer-quote-manual-refresh-20261208.tgz | cut -d ' ' -f1)\" = d2768761bc73c7644ccb3f2bbc9833b7b02209a946b226d4ef50474279904189 && test \"$(sha256sum /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208.sha256 | cut -d ' ' -f1)\" = 2e24865807e2b6382c66e36f8a824d0d32dc2a115712b32f137287c0083dfdf0 && test \"$(sha256sum /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208-before.sha256 | cut -d ' ' -f1)\" = 5a892855bdd70e851c8c53d73208df48a3b89960c6f73100d36e9dfac3401609 && test \"$(sha256sum /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-deploy-buyer-quote-manual-refresh-20261208.sh | cut -d ' ' -f1)\" = b2c40c5b5815851c66ba45d425f72ad31b211dd9de80bd6c02fbd1f9c0d9da0b && test \"$(sha256sum /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-rollback-buyer-quote-manual-refresh-20261208.sh | cut -d ' ' -f1)\" = f5f24e6596e80d8953f0239ee9dfdfe26b031d5d5454f0abc7e30cfabaa9c76e && mv -f /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-frontend-buyer-quote-manual-refresh-20261208.tgz /tmp/nst-https-ip-20261025-frontend-buyer-quote-manual-refresh-20261208.tgz && mv -f /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208.sha256 /tmp/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208.sha256 && mv -f /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208-before.sha256 /tmp/nst-https-ip-20261025-buyer-quote-manual-refresh-20261208-before.sha256 && mv -f /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-deploy-buyer-quote-manual-refresh-20261208.sh /tmp/nst-https-ip-20261025-deploy-buyer-quote-manual-refresh-20261208.sh && mv -f /tmp/nst-stream-buyer-quote-manual-refresh-20261208/nst-https-ip-20261025-rollback-buyer-quote-manual-refresh-20261208.sh /tmp/nst-https-ip-20261025-rollback-buyer-quote-manual-refresh-20261208.sh && rmdir /tmp/nst-stream-buyer-quote-manual-refresh-20261208",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.766
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-buyer-quote-manual-refresh-20261208.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cv3EFO-e.js: OK\nassets/index-DQx7mbDf.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cc-WMUpI.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nBUYER_QUOTE_MANUAL_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.359
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cv3EFO-e.js: OK\nassets/index-DQx7mbDf.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cc-WMUpI.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nBUYER_QUOTE_MANUAL_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

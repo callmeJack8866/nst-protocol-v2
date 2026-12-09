@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.5,
+  "script": "rollback-wallet-cancel-signature-20261208.sh",
+  "scriptSha256": "5aaf870b05cb1ba3d1def83b8ee9e59f50968af4229a3cd7c58c32e90b353332",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-wallet-cancel-signature-20261208.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cc-WMUpI.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DzlKCOGq.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nWALLET_CANCEL_SIGNATURE_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

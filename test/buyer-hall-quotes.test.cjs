@@ -6,6 +6,7 @@ const read=file=>fs.readFileSync(path.join(prefix,file),'utf8');
 function load(source,requireModule=req){const out={};new Function('exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(out,requireModule);return out;}
 const helper=load(read('frontend/src/utils/buyerHallQuotes.ts'));
 const {activeHallQuotes,visibleHallQuotes,mergeHallQuoteSnapshot}=helper;
+const quoteComponents=load(read('frontend/src/components/QuoteConditionRow.tsx'),name=>name.endsWith('.css')?{}:req(name));
 const now=1700000100,buyer='0xBuyer',seller='0xSeller',other='0xOther';
 const quote={quoteId:127,seller,status:0,expiresAt:now+100,premiumRate:599,marginRate:1000,premiumAmount:59900000000000000000n,marginAmount:100000000000000000000n,createdAt:now-10};
 test('baseline reproduces missing owner-wallet explanation and independent count/detail state',()=>{
@@ -47,8 +48,13 @@ function renderHall(account,quotes,error=''){
  const pass=({children})=>React.createElement('div',null,children);
  const mockedRequire=id=>{
   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
-  if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
+  if(id==='react-router-dom')return {useNavigate:()=>()=>{},useLocation:()=>({pathname:'/buyer-hall',search:'',state:null})};
   if(id.endsWith('/buyerHallQuotes'))return helper;
+  if(id.endsWith('/QuoteConditionRow'))return quoteComponents;
+  if(id.endsWith('/walletSignature'))return load(read('frontend/src/utils/walletSignature.ts'));
+  if(id.endsWith('/contracts/config'))return {TARGET_CHAIN_ID:97,getContractAddresses:()=>({OptionsCore:'target'}),getTargetChainConfig:()=>({rpcUrl:'test',rpcFallbackUrls:[]})};
+  if(id.endsWith('/sellerRequoteRead'))return {createRpcSellerRequoteReader:()=>async()=>assert.fail('render must not read chain')};
+  if(id.endsWith('/sellerRequote'))return {};
   if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
@@ -82,6 +88,27 @@ test('actual page JSX: wrong wallet has role explanation and switch entry, no ot
 test('actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept',()=>{
  assert.match(renderHall(seller,[quote]),/我的有效报价/);
  const html=renderHall(buyer,[quote],'RPC read failed');assert.match(html,/报价容量 --（读取失败）/);assert.match(html,/报价读取失败，请重试/);assert.match(html,/<button disabled="">接受报价<\/button>/);
+});
+test('buyer Hall shows seller cancellation even with history closed; only active quotes can be accepted',()=>{
+ const cancelled={...quote,quoteId:174,status:4,cancelledAt:now-1};
+ const replacement={...quote,quoteId:175,status:0};
+ const html=renderHall(buyer,[cancelled,replacement]);
+ const [active,history]=html.split('<details');
+ assert.match(active,/卖方已取消报价.*报价 #174/);
+ assert.match(active,/报价容量 1\/5/);
+ assert.equal((active.match(/>接受报价<\/button>/g)||[]).length,1);
+ assert.match(history,/查看已失效报价记录.*报价 #174.*卖方已取消报价/);
+ assert.match(history,/取消时间：.*北京时间/);
+ assert.doesNotMatch(history,/接受报价<\/button>|报价 #175/);
+ assert.doesNotMatch(renderHall(other,[cancelled,replacement]),/卖方已取消报价|查看已失效报价记录/);
+ assert.doesNotMatch(renderHall(seller,[cancelled,replacement]),/卖方已取消报价|查看已失效报价记录/);
+ assert.match(renderHall(buyer,[cancelled,replacement],'RPC 429'),/上次链上记录/);
+});
+test('history grouping never interprets accepted terms or unknown status as seller cancellation',()=>{
+ const q1={...quote,quoteId:1,status:1,expiresAt:now-1};
+ const q2={...quote,quoteId:2,status:2}, q3={...quote,quoteId:3,status:0,expiresAt:now};
+ const q4={...quote,quoteId:4,status:4}, unknown={...quote,quoteId:5,status:undefined};
+ assert.deepEqual(helper.splitBuyerQuoteRecords([q1,q2,q3,q4,unknown],now),{current:[q1,unknown],history:[q2,q3,q4],cancelled:[q4]});
 });
 test('page guards session changes and uses shared snapshot, not local optimistic count',()=>{
  assert.match(page,/sessionRef\.current !== sessionKey/);assert.match(page,/hallLoadRevision\.current === loadRevision/);

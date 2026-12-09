@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.703,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-seller-requote-rpc-272-20261209 && tar -xf - -C /tmp/nst-stream-seller-requote-rpc-272-20261209 && test \"$(sha256sum /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-frontend-seller-requote-rpc-272-20261209.tgz | cut -d ' ' -f1)\" = 94a13d218daf768a902865792e839ec4a36a89d4557b7efba16d87aaf66aaf72 && test \"$(sha256sum /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-seller-requote-rpc-272-20261209.sha256 | cut -d ' ' -f1)\" = 51eb950ee4a1fe3c3141e9e3ca789378cccfd52d7b1424ece1e604c510d53972 && test \"$(sha256sum /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-seller-requote-rpc-272-20261209-before.sha256 | cut -d ' ' -f1)\" = a895f297cb65987b62d940c091fd229f6307fcca8259b0767258c0d073eeaf76 && test \"$(sha256sum /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-deploy-seller-requote-rpc-272-20261209.sh | cut -d ' ' -f1)\" = 7d8409cdc51584d9bc83c70858ee21e395bb28be93f5d1578ade47dceecba459 && test \"$(sha256sum /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-rollback-seller-requote-rpc-272-20261209.sh | cut -d ' ' -f1)\" = 03e0694d8f566b13129ea1744cb79108e56d9a6ecedaf2c6f82f3e3c3a1f8636 && mv -f /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-frontend-seller-requote-rpc-272-20261209.tgz /tmp/nst-https-ip-20261025-frontend-seller-requote-rpc-272-20261209.tgz && mv -f /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-seller-requote-rpc-272-20261209.sha256 /tmp/nst-https-ip-20261025-seller-requote-rpc-272-20261209.sha256 && mv -f /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-seller-requote-rpc-272-20261209-before.sha256 /tmp/nst-https-ip-20261025-seller-requote-rpc-272-20261209-before.sha256 && mv -f /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-deploy-seller-requote-rpc-272-20261209.sh /tmp/nst-https-ip-20261025-deploy-seller-requote-rpc-272-20261209.sh && mv -f /tmp/nst-stream-seller-requote-rpc-272-20261209/nst-https-ip-20261025-rollback-seller-requote-rpc-272-20261209.sh /tmp/nst-https-ip-20261025-rollback-seller-requote-rpc-272-20261209.sh && rmdir /tmp/nst-stream-seller-requote-rpc-272-20261209",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.172
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-seller-requote-rpc-272-20261209.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CV9LsyJH.js: OK\nassets/index-x_F_t25o.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Dz6L0lzN.js: OK\nassets/index-R-s8lt4E.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSELLER_REQUOTE_RPC_272_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.016
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CV9LsyJH.js: OK\nassets/index-x_F_t25o.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Dz6L0lzN.js: OK\nassets/index-R-s8lt4E.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSELLER_REQUOTE_RPC_272_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

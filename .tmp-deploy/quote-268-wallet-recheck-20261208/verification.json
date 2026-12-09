@@ -1,0 +1,273 @@
+{
+  "scope": "Buyer Hall RFQ #268 / quote #168 seller cancels signature, no chain writes",
+  "command": [
+    "E:\\nodejs\\node.exe",
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-268-wallet-recheck-20261208\\verify.cjs"
+  ],
+  "commands": [
+    {
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsSL",
+        "--compressed",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "20",
+        "-D",
+        "-",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-268-wallet-recheck-20261208\\hall-from-http.html",
+        "http://165.154.40.91/nst/buyer-hall"
+      ],
+      "stdout": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/buyer-hall\r\n\r\nHTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsSL",
+        "--compressed",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "20",
+        "-D",
+        "-",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-268-wallet-recheck-20261208\\hall.html",
+        "https://165.154.40.91/nst/buyer-hall"
+      ],
+      "stdout": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsSL",
+        "--compressed",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "20",
+        "-D",
+        "-",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-268-wallet-recheck-20261208\\orders.html",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "stdout": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:01 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n",
+      "stderr": "",
+      "exitStatus": 0
+    },
+    {
+      "cmd": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsSL",
+        "--compressed",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "20",
+        "-D",
+        "-",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\quote-268-wallet-recheck-20261208\\index-DzlKCOGq.js",
+        "https://165.154.40.91/nst/assets/index-DzlKCOGq.js"
+      ],
+      "stdout": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:01 GMT\r\nContent-Type: application/javascript\r\nContent-Length: 1343311\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nConnection: keep-alive\r\nETag: \"6b17b531-147f4f\"\r\nAccept-Ranges: bytes\r\n\r\n",
+      "stderr": "",
+      "exitStatus": 0
+    }
+  ],
+  "actualWalletCalls": 0,
+  "broadcasts": 0,
+  "routes": [
+    {
+      "url": "http://165.154.40.91/nst/buyer-hall",
+      "bundle": "assets/index-DzlKCOGq.js",
+      "headers": "HTTP/1.1 308 Permanent Redirect\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nContent-Length: 180\r\nConnection: keep-alive\r\nLocation: https://165.154.40.91/nst/buyer-hall\r\n\r\nHTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n"
+    },
+    {
+      "url": "https://165.154.40.91/nst/buyer-hall",
+      "bundle": "assets/index-DzlKCOGq.js",
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:00 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n"
+    },
+    {
+      "url": "https://165.154.40.91/nst/orders",
+      "bundle": "assets/index-DzlKCOGq.js",
+      "headers": "HTTP/1.1 200 OK\r\nServer: nginx/1.24.0 (Ubuntu)\r\nDate: Tue, 08 Dec 2026 07:49:01 GMT\r\nContent-Type: text/html\r\nLast-Modified: Tue, 08 Dec 2026 07:43:45 GMT\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\nETag: W/\"6b17b531-1d3\"\r\nCache-Control: no-cache, no-store, must-revalidate\r\nContent-Security-Policy: upgrade-insecure-requests\r\nContent-Encoding: gzip\r\n\r\n"
+    }
+  ],
+  "publicBundle": {
+    "file": "assets/index-DzlKCOGq.js",
+    "sha256": "2e2ddfc044e9692c7349ecf94b611d34b6d0d5d625d82ce529f26e830a13b4e5"
+  },
+  "priorBundle": {
+    "file": "assets/index-Cc-WMUpI.js",
+    "sha256": "2cf1c6d4ccc1d6466f1c4ad5932c1de07a9d68cb8edaa2046efc84a90cc07dae"
+  },
+  "previousBundleReplay": {
+    "toasts": [
+      {
+        "type": "error",
+        "message": "user rejected action (action=\"sendTransaction\", reason=\"rejected\", info={ \"error\": { \"code\": 4001, \"data\": { \"cause\": null, \"location\": \"confirmation\" }, \"message\": \"ethers-user-denied: MetaMask Tx Signature: User denied transaction signature.\" }, \"payload\": { \"id\": 1, \"jsonrpc\": \"2.0\", \"method\": \"eth_sendTransaction\", \"params\": [  ] } }, code=ACTION_REJECTED, version=6.16.0)"
+      }
+    ],
+    "formErrors": [
+      "",
+      "user rejected action (action=\"sendTransaction\", reason=\"rejected\", info={ \"error\": { \"code\": 4001, \"data\": { \"cause\": null, \"location\": \"confirmation\" }, \"message\": \"ethers-user-denied: MetaMask Tx Signature: User denied transaction signature.\" }, \"payload\": { \"id\": 1, \"jsonrpc\": \"2.0\", \"method\": \"eth_sendTransaction\", \"params\": [  ] } }, code=ACTION_REJECTED, version=6.16.0)"
+    ],
+    "hookErrors": [
+      null,
+      "user rejected action (action=\"sendTransaction\", reason=\"rejected\", info={ \"error\": { \"code\": 4001, \"data\": { \"cause\": null, \"location\": \"confirmation\" }, \"message\": \"ethers-user-denied: MetaMask Tx Signature: User denied transaction signature.\" }, \"payload\": { \"id\": 1, \"jsonrpc\": \"2.0\", \"method\": \"eth_sendTransaction\", \"params\": [  ] } }, code=ACTION_REJECTED, version=6.16.0)"
+    ],
+    "calls": [
+      [
+        "quotes",
+        268
+      ],
+      [
+        "cancelling",
+        168
+      ],
+      [
+        "loading",
+        true
+      ],
+      [
+        "fakeWalletReject",
+        168
+      ],
+      [
+        "loading",
+        false
+      ],
+      [
+        "cancelling",
+        null
+      ]
+    ],
+    "submitted": false
+  },
+  "liveBundleReplay": {
+    "toasts": [
+      {
+        "type": "info",
+        "message": "你已取消签名，本次操作未提交"
+      }
+    ],
+    "formErrors": [
+      ""
+    ],
+    "hookErrors": [
+      null,
+      "你已取消签名，本次操作未提交"
+    ],
+    "calls": [
+      [
+        "quotes",
+        268
+      ],
+      [
+        "cancelling",
+        168
+      ],
+      [
+        "loading",
+        true
+      ],
+      [
+        "fakeWalletReject",
+        168
+      ],
+      [
+        "loading",
+        false
+      ],
+      [
+        "cancelling",
+        null
+      ]
+    ],
+    "submitted": false
+  },
+  "liveBundleRaw4001Replay": {
+    "toasts": [
+      {
+        "type": "info",
+        "message": "你已取消签名，本次操作未提交"
+      }
+    ],
+    "formErrors": [
+      ""
+    ],
+    "hookErrors": [
+      null,
+      "你已取消签名，本次操作未提交"
+    ],
+    "calls": [
+      [
+        "quotes",
+        268
+      ],
+      [
+        "cancelling",
+        168
+      ],
+      [
+        "loading",
+        true
+      ],
+      [
+        "fakeWalletReject",
+        168
+      ],
+      [
+        "loading",
+        false
+      ],
+      [
+        "cancelling",
+        null
+      ]
+    ],
+    "submitted": false
+  },
+  "chainState": {
+    "url": "https://bsc-testnet-rpc.publicnode.com",
+    "chainId": 97,
+    "block": 147240789,
+    "timestamp": 1796716144,
+    "core": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "orderId": 268,
+    "orderStatus": 10,
+    "quotes": [
+      {
+        "quoteId": 168,
+        "status": 4,
+        "premiumRateBp": 490,
+        "createdAt": 1796418839,
+        "expiresAt": 1796422214
+      },
+      {
+        "quoteId": 169,
+        "status": 2,
+        "premiumRateBp": 495,
+        "createdAt": 1796421123,
+        "expiresAt": 1796422214
+      }
+    ]
+  },
+  "exitStatus": 0
+}

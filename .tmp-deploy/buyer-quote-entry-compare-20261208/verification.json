@@ -1,0 +1,454 @@
+{
+  "scope": "Same RFQ in Buyer Hall detail vs My Orders with controlled RPC failure, historical state and local transaction spies.",
+  "command": [
+    "E:\\nodejs\\node.exe",
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-quote-entry-compare-20261208\\diagnose.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "chainId": 97,
+  "orderId": 268,
+  "quoteId": 169,
+  "writeMethods": [],
+  "actualWalletRequests": 0,
+  "actualTransactions": 0,
+  "calls": [
+    {
+      "endpoint": "https://data-seed-prebsc-1-s1.bnbchain.org:8545/",
+      "method": "eth_chainId",
+      "input": [],
+      "output": "0x61",
+      "ok": true,
+      "elapsedMs": 1939
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_chainId",
+      "input": [],
+      "output": "0x61",
+      "ok": true,
+      "elapsedMs": 799
+    },
+    {
+      "endpoint": "https://data-seed-prebsc-1-s1.bnbchain.org:8545/",
+      "method": "eth_getTransactionReceipt",
+      "input": [
+        "0xf3162754df2e58e34b480b4b2ff93a64f1bcf9fe81c4f3a2e69802602230d09a"
+      ],
+      "output": {
+        "hash": "0xf3162754df2e58e34b480b4b2ff93a64f1bcf9fe81c4f3a2e69802602230d09a",
+        "block": 146586529,
+        "receiptStatus": 1,
+        "timestamp": 1796421123,
+        "premiumRateBp": 495
+      },
+      "ok": true,
+      "elapsedMs": 606
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_call: getOrder",
+      "input": [
+        268,
+        147230320
+      ],
+      "output": {
+        "orderId": 268,
+        "status": 10
+      },
+      "ok": true,
+      "elapsedMs": 1217
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_call: getQuotes",
+      "input": [
+        268,
+        147230320
+      ],
+      "output": [
+        {
+          "quoteId": 168,
+          "status": 4,
+          "premiumRateBp": 490,
+          "marginRateBp": 1000,
+          "createdAt": 1796418839,
+          "expiresAt": 1796422214
+        },
+        {
+          "quoteId": 169,
+          "status": 2,
+          "premiumRateBp": 495,
+          "marginRateBp": 1000,
+          "createdAt": 1796421123,
+          "expiresAt": 1796422214
+        }
+      ],
+      "ok": true,
+      "elapsedMs": 768
+    },
+    {
+      "endpoint": "https://data-seed-prebsc-1-s1.bnbchain.org:8545/",
+      "method": "eth_call: getQuotes",
+      "input": [
+        268,
+        "latest"
+      ],
+      "output": [
+        {
+          "quoteId": 168,
+          "status": 4,
+          "premiumRateBp": 490,
+          "marginRateBp": 1000,
+          "createdAt": 1796418839,
+          "expiresAt": 1796422214
+        },
+        {
+          "quoteId": 169,
+          "status": 2,
+          "premiumRateBp": 495,
+          "marginRateBp": 1000,
+          "createdAt": 1796421123,
+          "expiresAt": 1796422214
+        }
+      ],
+      "ok": true,
+      "elapsedMs": 344
+    }
+  ],
+  "commands": [
+    {
+      "label": "GET buyer-hall",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst/buyer-hall"
+      ],
+      "status": 0,
+      "stdout": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/nst/vite.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>frontend</title>\n    <script type=\"module\" crossorigin src=\"/nst/assets/index-Cv3EFO-e.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/nst/assets/index-DQx7mbDf.css\">\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n",
+      "stderr": ""
+    },
+    {
+      "label": "GET orders",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "status": 0,
+      "stdout": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/nst/vite.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>frontend</title>\n    <script type=\"module\" crossorigin src=\"/nst/assets/index-Cv3EFO-e.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/nst/assets/index-DQx7mbDf.css\">\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n",
+      "stderr": ""
+    },
+    {
+      "label": "GET deployed JS",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "30",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-quote-entry-compare-20261208\\index-Cv3EFO-e.js",
+        "https://165.154.40.91/nst/assets/index-Cv3EFO-e.js"
+      ],
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "Existing entry regressions",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/buyer-hall-quotes.test.cjs",
+        "test/buyer-quote-sync.test.cjs",
+        "test/buyer-accepted-phase.test.cjs",
+        "test/order-list-rpc.test.cjs"
+      ],
+      "status": 0,
+      "stdout": "✔ actual buyer card badge uses the confirmed phase even when quotes fail; open RFQs retain their badge (23.9626ms)\n✔ only the successful core receipt for the matching order, buyer and selected seller promotes RFQ (4.8395ms)\n✔ late RFQ snapshots cannot regress a receipt; newer confirmed final status or real reopen still apply (0.7815ms)\n✔ the actual buyer handler applies receipt on the selected wallet before refresh, without waiting for quotes to reload (32.131ms)\nBASELINE_CONFIRMED independent counter/detail reads; nonowner hides quote records without identifying owner wallet\nREAD_ONLY_LIVE_SAMPLE block=134787098 quoteId=127 capacity=0/5 expired=true broadcast=false\n✔ baseline reproduces missing owner-wallet explanation and independent count/detail state (3.0991ms)\n✔ unsigned: no chain quote => zero capacity (0.1865ms)\n✔ approval-pending: no chain quote => zero capacity (0.0856ms)\n✔ wallet-rejected: no chain quote => zero capacity (0.1227ms)\n✔ unmined: no chain quote => zero capacity (0.1524ms)\n✔ reverted: no chain quote => zero capacity (0.0831ms)\n✔ confirmed active quote counts and appears to buyer before buyer signature (0.8024ms)\n✔ expiry boundary, cancellation, rejection, acceptance and invalid drafts do not count (0.2364ms)\n✔ seller sees own quote only; other/unconnected wallets see no private quotes (0.1815ms)\n✔ new detail snapshot wins over delayed hall refresh (0.2203ms)\n✔ read failure retains verified records with explicit error, then successful retry replaces both (0.1501ms)\n✔ actual page JSX: buyer sees 1/5 and full confirmed quote before accepting (256.5874ms)\n✔ actual page JSX: unsigned quote does not produce ghost 1/5 (106.6702ms)\n✔ actual page JSX: wrong wallet has role explanation and switch entry, no other quote values (93.5473ms)\n✔ actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept (128.9173ms)\n✔ page guards session changes and uses shared snapshot, not local optimistic count (0.9764ms)\n✔ live order #219 sample is a mined quote, currently expired; no transaction broadcast (0.5241ms)\n✔ starts #268 quotes before historical orders finish, even within the same batch and after base timeout (163.3703ms)\n✔ coalesces manual refreshes, preserves 1/5 on failure, and recovers on the bounded retry (105.1511ms)\n✔ only confirmed empty is 0/5; failed revalidation of that snapshot is marked stale (1.3935ms)\n✔ two newest independent reads, then the waiting inquiry; no historical, holding, expired, or foreign reads (64.7357ms)\n✔ chain/wallet cleanup and newer transaction data are protected from late quote responses (61.5604ms)\n✔ a confirmed local change invalidates a running read without sending two concurrent reads for that order (6.6594ms)\n✔ headings and rows share the per-order result; accepting still preflights against fresh RPC data (7.8945ms)\n✔ stalled primary times out, same read reaches fallback, and cooldown prevents another stalled primary (18.0804ms)\n✔ wrong-chain node never receives a call; correct node handles reads (0.732ms)\n✔ healthy primary validates once for concurrent reads; explicit revert is not retried on backup (1.2442ms)\n✔ rate-limited sources fail explicitly, never returning encoded empty (0.6865ms)\n✔ failure UI takes precedence over genuine empty and successful selector does not depend on wallet signer (6.167ms)\nℹ tests 33\nℹ suites 0\nℹ pass 33\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1124.8873\n",
+      "stderr": ""
+    }
+  ],
+  "publicRelease": {
+    "routes": [
+      "buyer-hall",
+      "orders"
+    ],
+    "file": "assets/index-Cv3EFO-e.js",
+    "sha256": "f79a8931d09abcf61b939a151bef7461366577fe6d39452cd759db47ff07116f"
+  },
+  "history": {
+    "event": {
+      "hash": "0xf3162754df2e58e34b480b4b2ff93a64f1bcf9fe81c4f3a2e69802602230d09a",
+      "block": 146586529,
+      "receiptStatus": 1,
+      "timestamp": 1796421123,
+      "premiumRateBp": 495
+    },
+    "laterBlock": 147230320,
+    "endOrder": {
+      "orderId": 268,
+      "status": 10
+    },
+    "endQuotes": [
+      {
+        "quoteId": 168,
+        "status": 4,
+        "premiumRateBp": 490,
+        "marginRateBp": 1000,
+        "createdAt": 1796418839,
+        "expiresAt": 1796422214
+      },
+      {
+        "quoteId": 169,
+        "status": 2,
+        "premiumRateBp": 495,
+        "marginRateBp": 1000,
+        "createdAt": 1796421123,
+        "expiresAt": 1796422214
+      }
+    ],
+    "coreAddress": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+    "latestMatched": true,
+    "historicalStateNote": "Historical receipt verified; the active quote in the replay is a controlled fixture reconstructed from the mined quote fields, not an archive state read."
+  },
+  "controlledRead": {
+    "injectedCondition": "Two order-list RPC sources returned controlled 429 on a different base order read; direct provider healthy.",
+    "sharedPoolCalls": [
+      [
+        "primary",
+        "0x01"
+      ],
+      [
+        "fallback",
+        "0x01"
+      ]
+    ],
+    "mineFreshSnapshot": {
+      "state": "error",
+      "capacity": "--/5 · 报价读取失败",
+      "title": "报价读取失败"
+    },
+    "mineCachedSnapshot": {
+      "state": "stale",
+      "capacity": "1/5 · 暂未更新",
+      "title": "卖方报价（1/5）"
+    },
+    "hallCapacity": "1/5",
+    "hallQuote": {
+      "quoteId": 169,
+      "status": 0,
+      "premiumRateBp": 495,
+      "marginRateBp": 1000,
+      "createdAt": 1796421123,
+      "expiresAt": 1796422214
+    },
+    "hallDirectReads": 1,
+    "buyerListFreshIntervalMs": 20000
+  },
+  "acceptancePreflight": [
+    {
+      "entry": "买方大厅",
+      "scenario": "active",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": [
+        [
+          "mockAcceptQuote",
+          169
+        ]
+      ]
+    },
+    {
+      "entry": "买方大厅",
+      "scenario": "cancelledQuote",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "买方大厅",
+      "scenario": "quoteMissing",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "买方大厅",
+      "scenario": "quoteExpired",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "买方大厅",
+      "scenario": "orderCancelled",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "买方大厅",
+      "scenario": "readFailure",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "active",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": [
+        [
+          "mockAcceptQuote",
+          169
+        ]
+      ]
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "cancelledQuote",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "quoteMissing",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "quoteExpired",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "orderCancelled",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    },
+    {
+      "entry": "我的订单",
+      "scenario": "readFailure",
+      "rpc": [
+        [
+          "getOrder",
+          268
+        ],
+        [
+          "getQuotesForOrder",
+          268
+        ]
+      ],
+      "spyCalls": []
+    }
+  ],
+  "exitStatus": 0
+}

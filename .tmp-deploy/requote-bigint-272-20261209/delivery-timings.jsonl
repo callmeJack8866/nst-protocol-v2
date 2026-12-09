@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-09T09:20:44.139848+00:00", "label": "requote-bigint-272-20261209-build", "seconds": 13.113, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\requote-bigint-272-20261209\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

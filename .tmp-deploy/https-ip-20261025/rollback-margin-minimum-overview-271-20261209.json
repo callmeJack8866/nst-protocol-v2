@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.781,
+  "script": "rollback-margin-minimum-overview-271-20261209.sh",
+  "scriptSha256": "2d3839d8de7fc821dc9332502655e8fb77811c5caef00d83cdf40ca600d58a65",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-margin-minimum-overview-271-20261209.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-ChsFsXue.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CV9LsyJH.js: OK\nassets/index-x_F_t25o.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nMARGIN_MINIMUM_OVERVIEW_271_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

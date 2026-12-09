@@ -1,0 +1,1307 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 82388f90..b82e8ad7 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -13,7 +13,7 @@ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyin
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
+ import { WalletSignatureCancelledError } from '../utils/walletSignature';
+ import { Link, useLocation, useNavigate } from 'react-router-dom';
+-import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
++import { Contract, JsonRpcProvider, formatUnits, parseUnits, type TransactionReceipt } from 'ethers';
+ import { readInitialFeedFinancialRules, calculateInitialPriceRejection, type InitialFeedFinancialRules } from '../utils/initialFeedFinancialRules';
+ 
+ import { useFeedProtocol, useOptions, useVolumeBasedFeed } from '../hooks';
+@@ -64,6 +64,7 @@ import { getFeedEngineOrderProfiles, getFeedEngineOrderResult, selectInitialFeed
+ import { getFeedHistoryNodeStats, selectSettledSingleNodeFeeds, type SettledSingleNodeFeeds } from '../utils/feedHistoryNodes';
+ import { countSettledFeedNodes, knownFeedNodes, matchSettlementFeedProfile, settlementFeedReceiptCandidate, verifySettlementFeedHash } from '../utils/settlementFeedEvidence';
+ import { mergeAuthoritativeOrderSnapshot, mergeOrderSnapshot, mergeSellerOrderSnapshots, promoteConfirmedOrderToHolding } from '../../../shared/sellerOrderSync.mts';
++import { currentExerciseFeed, exerciseFeedDeadline, exerciseFeedFromReceipt, readExerciseFeedOpportunity, SellerExerciseFeedError, type ExerciseFeedTarget } from '../utils/exerciseSellerFeed';
+ 
+ type StatusFilter = 'all' | 'inquiry' | 'quote' | 'live' | 'settlement' | 'arbitration' | 'settled' | 'history';
+ type HoldingFilter = 'all' | 'exercise' | 'attention' | 'normal';
+@@ -1260,7 +1261,7 @@ type HoldingSnapshot = {
+   buttonStatusText: string;
+   dynamicFeedHighlighted: boolean;
+   exerciseInitiator: 'buyer' | 'seller' | null;
+-  finalFeedSubmittedAt: number;
++  currentFinalFeed?: HoldingFeedRecord;
+   contractRows: { label: string; value: ReactNode; highlight?: boolean }[];
+   exerciseRows: { label: string; value: ReactNode; highlight?: boolean; tone?: 'default' | 'warning' | 'danger' }[];
+   feedRows: { label: string; value: ReactNode; tone?: 'default' | 'warning' | 'danger' }[];
+@@ -2140,9 +2141,11 @@ function buildHoldingSnapshot(
+   const finalGraceActive = sellerFinalFeedGraceDeadline > 0 && currentTime <= sellerFinalFeedGraceDeadline && status === ORDER_STATUS.LIVE;
+   const finalGraceExpired = sellerFinalFeedGraceDeadline > 0 && currentTime > sellerFinalFeedGraceDeadline && status === ORDER_STATUS.LIVE;
+   const finalFeedRequestedAt = Number(order.finalFeedRequestedAt || 0);
+-  const finalFeedDeadline = finalFeedRequestedAt > 0 ? finalFeedRequestedAt + Number(closingFeedDeadlineSeconds || DEFAULT_CLOSING_FEED_DEADLINE_SECONDS) : 0;
+-  const finalFeedTimeoutActive = status === ORDER_STATUS.WAITING_FINAL_FEED && finalFeedDeadline > 0 && currentTime <= finalFeedDeadline;
+-  const finalFeedTimeoutExpired = status === ORDER_STATUS.WAITING_FINAL_FEED && finalFeedDeadline > 0 && currentTime > finalFeedDeadline;
++  const finalFeedDeadline = exerciseFeedDeadline(finalFeedRequestedAt, closingFeedDeadlineSeconds);
++  const currentFinalFeed = currentExerciseFeed(feedRecords, finalFeedRequestedAt);
++  const mayAwaitSeller = status === ORDER_STATUS.WAITING_FINAL_FEED && finalFeedDeadline > 0 && !currentFinalFeed;
++  const finalFeedTimeoutActive = mayAwaitSeller && currentTime < finalFeedDeadline;
++  const finalFeedTimeoutExpired = mayAwaitSeller && currentTime >= finalFeedDeadline;
+   const autoPendingSettlementAt = finalFeedRequestedAt > 0 ? finalFeedRequestedAt + AUTO_PENDING_SETTLEMENT_SECONDS : 0;
+   const autoPendingSettlementDue = status === ORDER_STATUS.WAITING_FINAL_FEED && autoPendingSettlementAt > 0 && currentTime > autoPendingSettlementAt;
+   const latestSellerMarginFailure = feedRecords
+@@ -2175,9 +2178,8 @@ function buildHoldingSnapshot(
+   const counterSideSnapshot = buildHoldingSideSnapshot(order, counterSide, '对方', counterRisk, counterRiskSnapshot, marginRecords);
+   const latestFeed = getLatestFeedRecord(feedRecords);
+   const latestSuccessfulFeed = getLatestSuccessfulFeedRecord(feedRecords);
+-  const latestSuccessfulFinalFeed = getLatestSuccessfulFeedRecord(feedRecords.filter((record) => record.feedType === FEED_TYPE.FINAL));
+   const exerciseInitiator = finalFeedRequestedAt > 0
+-    ? (Number(order.marginCallSide || 0) === 2 ? 'seller' : 'buyer')
++    ? (Number(order.contractStructure) !== 0 && Number(order.marginCallSide || 0) === 2 ? 'seller' : 'buyer')
+     : null;
+   const latestFeedTime = viewerRiskSnapshot?.lastFeedTime || latestSuccessfulFeed?.createdAt || latestFeed?.createdAt || order.lastFeedTime || 0;
+   const latestFeedStatus = viewerRiskSnapshot?.lastFeedStatus
+@@ -2207,7 +2209,7 @@ function buildHoldingSnapshot(
+     buttonStatusText,
+     dynamicFeedHighlighted: myRisk === 'pending_feed_confirm',
+     exerciseInitiator,
+-    finalFeedSubmittedAt: Number(latestSuccessfulFinalFeed?.createdAt || 0),
++    currentFinalFeed,
+     contractRows: [
+       { label: '名义本金', value: formatMoney(order.notionalUSDT) },
+       { label: '合约方向', value: getDirectionLabel(order) },
+@@ -3399,7 +3401,8 @@ function ExercisePerspectiveCard({
+   requested,
+   requestTimestamp,
+   quoteDeadline,
+-  quoteSubmittedAt,
++  feedTask,
++  settlementPending,
+   busy,
+   canRequest,
+   canSubmitQuote,
+@@ -3423,7 +3426,8 @@ function ExercisePerspectiveCard({
+   requested: boolean;
+   requestTimestamp: number;
+   quoteDeadline: number;
+-  quoteSubmittedAt: number;
++  feedTask?: HoldingFeedRecord;
++  settlementPending: boolean;
+   busy: boolean;
+   canRequest: boolean;
+   canSubmitQuote: boolean;
+@@ -3441,7 +3445,8 @@ function ExercisePerspectiveCard({
+   const isActiveInitiator = viewerSide === initiator && perspectiveSide === initiator;
+   const isActiveFeeder = viewerSide === 'seller' && perspectiveSide === 'seller';
+   const isActiveTimeoutFeeder = viewerSide === 'buyer' && perspectiveSide === 'buyer';
+-  const waitingForQuote = requested && !quoteSubmittedAt;
++  const waitingForQuote = requested && !settlementPending && !feedTask && quoteDeadline > currentTime;
++  const expired = requested && !settlementPending && !feedTask && quoteDeadline > 0 && currentTime >= quoteDeadline;
+   const tone = perspectiveSide === 'buyer'
+     ? 'border-primary/30 bg-primary/5'
+     : 'border-orange-400/35 bg-orange-400/5';
+@@ -3450,27 +3455,33 @@ function ExercisePerspectiveCard({
+     ? 'border-primary/60 bg-primary/15 text-primary hover:bg-primary/25'
+     : 'border-orange-400/60 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20';
+   const deadlineText = quoteDeadline
+-    ? formatCountdownToTimestamp(quoteDeadline, currentTime)
++    ? formatCountdownToTimestamp(quoteDeadline, currentTime, '已超时')
+     : '--';
+-  const requestStatusText = requested
+-    ? perspectiveSide === 'seller'
+-      ? initiator === 'seller'
+-        ? '您已提交行权申请，待我方提交行权喂价。'
+-        : '已收到买方行权申请，待我方提交行权喂价。'
+-      : initiator === 'buyer'
+-        ? '您已提交行权申请，等待卖方提交行权喂价。'
+-        : '已收到卖方行权申请，等待卖方提交行权喂价。'
++  const failedFeed = feedTask && (feedTask.failureReason || feedTask.finalized && Number(feedTask.finalPrice) <= 0);
++  const feedExpired = feedTask && !feedTask.finalized && (feedTask.status === 4 || feedTask.deadline > 0 && currentTime >= feedTask.deadline);
++  const requestStatusText = settlementPending ? '行权喂价阶段已结束，订单已进入待结算。'
++    : feedTask ? failedFeed ? `行权喂价 #${feedTask.requestId} 未完成：${feedTask.failureReason || '未回传有效价格'}。`
++      : feedTask.finalized ? `行权喂价 #${feedTask.requestId} 已回传，等待订单状态同步。`
++      : feedExpired
++        ? `行权喂价 #${feedTask.requestId} 已到期，等待链上处理；请勿重复发起。`
++        : `行权喂价 #${feedTask.requestId} 已创建，等待第三方喂价。`
++    : expired ? canTimeoutQuote ? '卖方发起行权喂价的期限已过，买方可接管。' : '卖方发起行权喂价的期限已过，等待链上超时处理。'
++    : requested && !quoteDeadline ? '行权申请已记录，卖方喂价截止时间待核验。'
++    : requested && initiator === 'buyer' && perspectiveSide === 'seller' ? '买方已申请行权，待你发起行权喂价。'
++    : requested ? `${initiatorLabel}已申请行权，请卖方在倒计时内发起行权喂价。`
+     : `${initiatorLabel}满足条件后可发起行权申请。`;
++  const stageLabel = settlementPending ? '待结算' : feedTask ? (failedFeed ? '喂价未完成' : feedTask.finalized ? '已回传' : feedExpired ? '喂价任务已到期' : '等待第三方喂价')
++    : expired ? '卖方喂价超时' : requested ? (perspectiveSide === 'seller' ? '待我方喂价' : '待卖方喂价') : '待申请';
+ 
+   return (
+     <section className={`rounded-xl border p-4 ${tone} ${className}`}>
+       <div className="flex flex-wrap items-center justify-between gap-2">
+         <div className={`text-lg font-bold ${perspectiveSide === 'buyer' ? 'text-primary' : 'text-orange-300'}`}>{perspectiveLabel}视角</div>
+         <div className={`rounded-md border px-4 py-1 text-sm font-semibold ${requested ? actionTone : 'border-border bg-background/40 text-muted-foreground'}`}>
+-          {requested ? (isInitiatorPerspective ? '已申请' : perspectiveSide === 'seller' ? '待我方喂价' : '待卖方喂价') : '待申请'}
++          {stageLabel}
+         </div>
+         <div className={`text-sm font-medium ${waitingForQuote ? headingTone : 'text-muted-foreground'}`}>
+-          {perspectiveSide === 'seller' ? '我方' : '卖方'}喂价倒计时&nbsp; {waitingForQuote ? deadlineText : '--'}
++          {perspectiveSide === 'seller' ? '我方' : '卖方'}喂价倒计时&nbsp; {waitingForQuote || expired ? deadlineText : '--'}
+         </div>
+       </div>
+ 
+@@ -3479,7 +3490,7 @@ function ExercisePerspectiveCard({
+         <strong className="font-semibold text-foreground">{agreedExerciseDelayLabel ?? '待核验'}</strong>
+       </div>
+ 
+-      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
++      {!requested ? <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+         <div className="grid gap-2 sm:grid-cols-[auto_minmax(220px,1fr)] sm:items-center">
+           <span className="text-sm text-muted-foreground">行权条件</span>
+           <NstSelect
+@@ -3491,7 +3502,7 @@ function ExercisePerspectiveCard({
+         <div className="text-sm text-muted-foreground">
+           条件状态 <span className={conditionMet ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>{conditionMet ? '● 满足' : '● 未满足'}</span>
+         </div>
+-      </div>
++      </div> : null}
+ 
+       <div className="mt-3 rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 text-sm text-primary">
+         当前状态：{unavailableReason || requestStatusText}
+@@ -3501,35 +3512,38 @@ function ExercisePerspectiveCard({
+         <div className="rounded-lg border border-border/70 bg-background/35 p-3 text-sm">
+           <div className="mb-2 font-semibold text-foreground">◷ 时间记录</div>
+           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-muted-foreground">
+-            <span>{initiatorLabel}申请行权时间</span><span>{requested ? formatFullDateTime(requestTimestamp) : '--'}</span>
+-            <span>卖方发起行权喂价截止时间</span><span className={waitingForQuote ? 'text-amber-300' : ''}>{quoteDeadline ? formatFullDateTime(quoteDeadline) : '--'}</span>
+-            <span>卖方提交喂价时间</span><span>{quoteSubmittedAt ? formatFullDateTime(quoteSubmittedAt) : '--'}</span>
++            {feedTask || settlementPending ? <>
++              <span>行权喂价任务创建时间</span><span>{feedTask ? formatFullDateTime(feedTask.createdAt) : '--'}</span>
++              <span>Feed 任务截止时间</span><span>{feedTask?.deadline ? formatFullDateTime(feedTask.deadline) : '--'}</span>
++            </> : <>
++              <span>{initiatorLabel}申请行权时间</span><span>{requested && requestTimestamp ? formatFullDateTime(requestTimestamp) : '--'}</span>
++              <span>卖方发起行权喂价截止时间</span><span className={waitingForQuote ? 'text-amber-300' : ''}>{quoteDeadline ? formatFullDateTime(quoteDeadline) : '--'}</span>
++            </>}
+           </div>
+         </div>
+         <div className="rounded-lg border border-border/70 bg-background/35 p-3 text-sm leading-6 text-muted-foreground">
+           <div className="mb-2 font-semibold text-foreground">说明</div>
+-          {waitingForQuote
++          {feedTask || settlementPending ? '发起行权申请与 Feed 回传是两个步骤，以链上订单状态为准。' : waitingForQuote
+             ? '卖方超时未喂价后，买方将获得超时补喂价权限。'
+             : `${initiatorLabel}申请行权后，由卖方在倒计时内提交行权喂价。`}
+         </div>
+       </div>
+ 
+       <div className="mt-3 grid gap-2 sm:grid-cols-3">
+-        <ActionButton size="sm" variant="ghost" onClick={onRequest} disabled={busy || Boolean(unavailableReason) || !isActiveInitiator || requested || !canRequest}>
+-          申请行权{isInitiatorPerspective && requested ? '（已申请）' : ''}
+-        </ActionButton>
+-        <ActionButton
++        {!requested ? <ActionButton size="sm" variant="ghost" onClick={onRequest} disabled={busy || Boolean(unavailableReason) || !isActiveInitiator || !canRequest}>
++          申请行权
++        </ActionButton> : null}
++        {isActiveFeeder && requested && !settlementPending && !feedTask ? <ActionButton
+           size="sm"
+-          variant={perspectiveSide === 'seller' ? 'ghost' : 'primary'}
+-          className={perspectiveSide === 'seller' ? 'border-orange-400/60 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20' : ''}
++          variant="primary"
+           onClick={onSubmitQuote}
+-          disabled={busy || !isActiveFeeder || !waitingForQuote || !canSubmitQuote}
++          disabled={busy || !waitingForQuote || !canSubmitQuote}
+         >
+-          提交行权喂价
+-        </ActionButton>
+-        <ActionButton size="sm" variant="ghost" onClick={onTimeoutQuote} disabled={busy || !isActiveTimeoutFeeder || !canTimeoutQuote}>
++          {busy ? '处理中…' : '发起行权喂价'}
++        </ActionButton> : null}
++        {isActiveTimeoutFeeder && !settlementPending && !feedTask ? <ActionButton size="sm" variant="ghost" onClick={onTimeoutQuote} disabled={busy || !canTimeoutQuote}>
+           超时补喂价
+-        </ActionButton>
++        </ActionButton> : null}
+       </div>
+       {requested && isInitiatorPerspective ? <div className={`mt-3 text-sm font-medium ${headingTone}`}>! 行权申请已提交，不可撤回。</div> : null}
+       {!conditionMet && !requested ? <div className="mt-2 text-xs text-muted-foreground">当前条件：{conditionLabel}</div> : null}
+@@ -3573,23 +3587,28 @@ function ExerciseStatusPerspectives({
+   currentTime: number;
+ }) {
+   const status = getStatusValue(order);
+-  const requested = status === ORDER_STATUS.WAITING_FINAL_FEED || status === ORDER_STATUS.PENDING_SETTLEMENT;
+-  const buyerRequested = requested && snapshot.exerciseInitiator !== 'seller';
+-  const sellerRequested = requested && snapshot.exerciseInitiator === 'seller';
++  const settlementPending = status === ORDER_STATUS.PENDING_SETTLEMENT;
++  const requested = status === ORDER_STATUS.WAITING_FINAL_FEED || settlementPending;
++  const initiator = requested ? (snapshot.exerciseInitiator ?? 'buyer') : viewerSide;
+   const requestTimestamp = Number(order.finalFeedRequestedAt || 0);
+   const quoteDeadline = Number(snapshot.finalFeedDeadline || 0);
+-  const quoteSubmittedAt = Number(snapshot.finalFeedSubmittedAt || 0);
+-  const sellerInitiatorReady = Number(order.marginCallSide || 0) === 2 &&
++  const feedTask = requested ? snapshot.currentFinalFeed : undefined;
++  const optionBuyerIsExempt = Number(order.contractStructure) === 0;
++  const sellerInitiatorReady = !optionBuyerIsExempt && Number(order.marginCallSide || 0) === 2 &&
+     Number(order.marginCallDeadline || 0) > 0 &&
+     currentTime > Number(order.marginCallDeadline || 0);
+-  const exerciseUnavailableReason = exerciseLockedByMargin
++  const activeChainMarginCall = status === ORDER_STATUS.WAITING_FINAL_FEED && isMarginCallActive(order, currentTime);
++  const exerciseUnavailableReason = activeChainMarginCall ? '链上仍记录有效的追保期限，暂不可发起行权喂价。'
++    : !requested && exerciseLockedByMargin
+     ? snapshot.mySide.riskStatus === 'unknown' || snapshot.counterSide.riskStatus === 'unknown'
+       ? '风险状态待核验，系统正在自动同步；读取成功前暂停申请行权，时间条件需另行核验。'
+       : snapshot.mySide.riskStatus === 'pending_feed_confirm' || snapshot.counterSide.riskStatus === 'pending_feed_confirm'
+         ? '风险状态待动态喂价确认，当前暂停申请行权；请先完成动态喂价确认。'
+         : '当前处于追保处理阶段，请先处理追保；行权时间已满足也不代表当前可提交。'
+     : undefined;
+-  const canSubmitQuote = status === ORDER_STATUS.WAITING_FINAL_FEED;
++  const canSubmitQuote = status === ORDER_STATUS.WAITING_FINAL_FEED && !activeChainMarginCall;
++  const canTimeoutQuote = !settlementPending && !feedTask && !activeChainMarginCall
++    && (snapshot.sellerFinalFeedGraceExpired || Number(order.feedRule || 0) === 0 && snapshot.finalFeedTimeoutExpired);
+   const rawDelay: unknown = order.exerciseDelay;
+   const delay = typeof rawDelay === 'number' || typeof rawDelay === 'bigint'
+     || (typeof rawDelay === 'string' && /^\d+$/.test(rawDelay.trim())) ? Number(rawDelay) : NaN;
+@@ -3607,71 +3626,50 @@ function ExerciseStatusPerspectives({
+     reasonType: '正常',
+   }];
+   const sellerCondition = findExerciseReason(sellerConditionOptions, selectedSellerReason.value);
+-  // The connected wallet determines which exercise scenario is relevant:
+-  // buyers operate scenario A, while sellers operate scenario B.
+-  const activeScenario = viewerSide;
++  const buyerScenario = initiator === 'buyer';
++  const condition = buyerScenario ? buyerCondition : sellerCondition;
++  const conditionMet = buyerScenario ? buyerExerciseReady : sellerInitiatorReady;
+ 
+   return (
+     <div className="space-y-4">
+       <div className="text-sm font-semibold text-foreground">行权状态</div>
+-      <div className={activeScenario === 'buyer' ? '' : 'hidden'}>
+-        <div className="mb-3 text-base font-semibold text-foreground">场景 A：买方发起行权 <span className="text-sm font-normal text-muted-foreground">（买方满足条件，主动申请行权）</span></div>
+-        <div>
+-          <ExercisePerspectiveCard
+-            initiator="buyer"
+-            perspectiveSide="buyer"
+-            viewerSide={viewerSide}
+-            agreedExerciseDelayLabel={agreedExerciseDelayLabel}
+-            conditionLabel={buyerCondition.label}
+-            conditionMet={buyerExerciseReady}
+-            conditionOptions={buyerConditionOptions}
+-            selectedCondition={buyerCondition}
+-            onConditionChange={onBuyerReasonChange}
+-            requested={buyerRequested}
+-            requestTimestamp={requestTimestamp}
+-            quoteDeadline={quoteDeadline}
+-            quoteSubmittedAt={quoteSubmittedAt}
+-            busy={busy}
+-            canRequest={buyerExerciseReady && !exerciseLockedByMargin && status === ORDER_STATUS.LIVE}
+-            canSubmitQuote={canSubmitQuote && !exerciseLockedByMargin}
+-            canTimeoutQuote={snapshot.finalFeedTimeoutExpired || snapshot.sellerFinalFeedGraceExpired}
+-            onRequest={() => onExercise(counterpartyDefaultExercise)}
+-            onSubmitQuote={onSellerExerciseFeed}
+-            onTimeoutQuote={onTimeoutFinalFeed}
+-            currentTime={currentTime}
+-            unavailableReason={exerciseUnavailableReason}
+-          />
++      {!requested && viewerSide === 'seller' && optionBuyerIsExempt ? (
++        <div className="rounded-xl border border-border/70 bg-background/35 p-4 text-sm text-muted-foreground">
++          成交约定（买方提前行权） <strong className="text-foreground">{agreedExerciseDelayLabel ?? '待核验'}</strong>
++          <div className="mt-2">期权买方无需缴纳保证金。买方申请行权后，卖方可在本处发起行权喂价。</div>
+         </div>
+-      </div>
+-      <div className={activeScenario === 'seller' ? '' : 'hidden'}>
+-        <div className="mb-3 text-base font-semibold text-foreground">场景 B：卖方发起行权 <span className="text-sm font-normal text-muted-foreground">（卖方满足条件，主动发起行权）</span></div>
+-        <div>
+-          <ExercisePerspectiveCard
+-            initiator="seller"
+-            perspectiveSide="seller"
+-            viewerSide={viewerSide}
+-            agreedExerciseDelayLabel={agreedExerciseDelayLabel}
+-            conditionLabel={sellerCondition.label}
+-            conditionMet={sellerInitiatorReady}
+-            conditionOptions={sellerConditionOptions}
+-            selectedCondition={sellerCondition}
+-            onConditionChange={onSellerReasonChange}
+-            requested={sellerRequested}
+-            requestTimestamp={requestTimestamp}
+-            quoteDeadline={quoteDeadline}
+-            quoteSubmittedAt={quoteSubmittedAt}
+-            busy={busy}
+-            canRequest={sellerInitiatorReady && !exerciseLockedByMargin && status === ORDER_STATUS.LIVE}
+-            canSubmitQuote={canSubmitQuote && !exerciseLockedByMargin}
+-            canTimeoutQuote={snapshot.finalFeedTimeoutExpired || snapshot.sellerFinalFeedGraceExpired}
+-            onRequest={onSellerExerciseRequest}
+-            onSubmitQuote={onSellerExerciseFeed}
+-            onTimeoutQuote={onTimeoutFinalFeed}
+-            currentTime={currentTime}
+-            unavailableReason={exerciseUnavailableReason}
+-          />
++      ) : <div>
++        <div className="mb-3 text-base font-semibold text-foreground">
++          {settlementPending ? '行权喂价与结算' : feedTask ? '已发起行权喂价'
++            : requested ? `${buyerScenario ? '买方' : '卖方'}已申请行权`
++            : buyerScenario ? '场景 A：买方发起行权' : '场景 B：卖方发起行权'}
+         </div>
+-      </div>
++        <ExercisePerspectiveCard
++          initiator={initiator}
++          perspectiveSide={viewerSide}
++          viewerSide={viewerSide}
++          agreedExerciseDelayLabel={agreedExerciseDelayLabel}
++          conditionLabel={condition.label}
++          conditionMet={conditionMet}
++          conditionOptions={buyerScenario ? buyerConditionOptions : sellerConditionOptions}
++          selectedCondition={condition}
++          onConditionChange={buyerScenario ? onBuyerReasonChange : onSellerReasonChange}
++          requested={requested}
++          requestTimestamp={requestTimestamp}
++          quoteDeadline={quoteDeadline}
++          feedTask={feedTask}
++          settlementPending={settlementPending}
++          busy={busy}
++          canRequest={conditionMet && !exerciseLockedByMargin && status === ORDER_STATUS.LIVE}
++          canSubmitQuote={canSubmitQuote}
++          canTimeoutQuote={canTimeoutQuote}
++          onRequest={buyerScenario ? () => onExercise(counterpartyDefaultExercise) : onSellerExerciseRequest}
++          onSubmitQuote={onSellerExerciseFeed}
++          onTimeoutQuote={onTimeoutFinalFeed}
++          currentTime={currentTime}
++          unavailableReason={exerciseUnavailableReason}
++        />
++      </div>}
+     </div>
+   );
+ }
+@@ -3793,6 +3791,9 @@ function HoldingPortfolioSummary({
+   account,
+   feeRecordsByOrder,
+   riskSnapshotsByOrder={},
++  feedRecordsByOrder,
++  closingFeedDeadlineSeconds,
++  currentTime,
+   selectedOrderId,
+   holdingFilter,
+   compact,
+@@ -3804,6 +3805,9 @@ function HoldingPortfolioSummary({
+   account?: string | null;
+   feeRecordsByOrder: Record<number, HoldingFeeRecord[]>;
+   riskSnapshotsByOrder?:Record<number,HoldingRiskRead>;
++  feedRecordsByOrder: Record<number, HoldingFeedRecord[]>;
++  closingFeedDeadlineSeconds: number;
++  currentTime: number;
+   selectedOrderId: number | null;
+   holdingFilter: HoldingFilter;
+   compact: boolean;
+@@ -3838,6 +3842,11 @@ function HoldingPortfolioSummary({
+           const side = getOrderSide(order, account);
+           const pnl = calculatePnL(order, side, feeRecordsByOrder[Number(order.orderId)] || []);
+           const state = getHoldingState(order,riskSnapshotsByOrder[Number(order.orderId)]);
++          const requestedAt = Number(order.finalFeedRequestedAt || 0);
++          const pendingSellerFeed = currentTime > 0 && side === 'seller' && isSameAddress(account, order.seller)
++            && getStatusValue(order) === ORDER_STATUS.WAITING_FINAL_FEED
++            && requestedAt > 0 && currentTime < exerciseFeedDeadline(requestedAt, closingFeedDeadlineSeconds)
++            && !currentExerciseFeed(feedRecordsByOrder[Number(order.orderId)] || [], requestedAt);
+           return (
+             <button
+               type="button"
+@@ -3854,6 +3863,7 @@ function HoldingPortfolioSummary({
+               {!compact && <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">浮动盈亏</span><span className={pnl.floating >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{pnl.floating >= 0 ? '+' : '-'}{Math.abs(pnl.floating).toFixed(2)} {getSettlementCurrencyLabel(order)}</span></div>}
+               <div className="flex justify-between gap-2 text-xs"><span className="text-muted-foreground">净盈亏</span><span className={pnl.verified ? pnl.net >= 0 ? 'text-emerald-300' : 'text-rose-300' : 'text-amber-300'}>{pnl.verified ? `${pnl.net >= 0 ? '+' : '-'}${Math.abs(pnl.net).toFixed(2)} ${getSettlementCurrencyLabel(order)}` : '待资金流水核验'}</span></div>
+               <HoldingRiskBadge state={state}/>
++              {pendingSellerFeed && <span className="text-xs font-medium text-amber-300">待我方发起行权喂价</span>}
+             </button>
+           );
+         })}
+@@ -4379,7 +4389,19 @@ export function MyOrders() {
+   const [expiredSellerQuoteRefreshKeys, setExpiredSellerQuoteRefreshKeys] = useState<Set<string>>(() => new Set());
+   const [buyerExerciseReasonByOrder, setBuyerExerciseReasonByOrder] = useState<Record<number, string>>({});
+   const [sellerExerciseReasonByOrder, setSellerExerciseReasonByOrder] = useState<Record<number, string>>({});
+-  const [feedRecordsByOrder, setFeedRecordsByOrder] = useState<Record<number, HoldingFeedRecord[]>>({});
++  const [chainFeedRecordsByOrder, setFeedRecordsByOrder] = useState<Record<number, HoldingFeedRecord[]>>({});
++  const [confirmedExerciseFeeds, setConfirmedExerciseFeeds] = useState<Record<number, HoldingFeedRecord>>({});
++  useEffect(() => { setConfirmedExerciseFeeds({}); }, [account, chainId, provider]);
++  const feedRecordsByOrder = useMemo(() => {
++    const result = { ...chainFeedRecordsByOrder };
++    for (const [id, confirmed] of Object.entries(confirmedExerciseFeeds)) {
++      const records = result[Number(id)] || [];
++      if (!records.some(record => record.source === confirmed.source && record.requestId === confirmed.requestId)) {
++        result[Number(id)] = [...records, confirmed];
++      }
++    }
++    return result;
++  }, [chainFeedRecordsByOrder, confirmedExerciseFeeds]);
+   const [feedEngineProfilesByOrder, setFeedEngineProfilesByOrder] = useState<Record<number, FeedEngineOrderProfile>>({});
+   const [settledSingleNodeFeeds, setSettledSingleNodeFeeds] = useState<SettledSingleNodeFeeds>({});
+   const [closingFeedDeadlineSeconds, setClosingFeedDeadlineSeconds] = useState(DEFAULT_CLOSING_FEED_DEADLINE_SECONDS);
+@@ -4468,6 +4490,9 @@ export function MyOrders() {
+   const [vbfFeedType, setVbfFeedType] = useState<number>(FEED_TYPE.INITIAL);
+   const [vbfSuggestedPrice, setVbfSuggestedPrice] = useState('');
+   const [vbfEvidence, setVbfEvidence] = useState('');
++  const [vbfExerciseTarget, setVbfExerciseTarget] = useState<ExerciseFeedTarget | null>(null);
++  const exerciseFeedInFlight = useRef(false);
++  useEffect(() => { setVbfModalOpen(false); setVbfExerciseTarget(null); }, [account, chainId, provider]);
+   const [dynamicPaymentOpen, setDynamicPaymentOpen] = useState(false);
+   const [dynamicPaymentQuote, setDynamicPaymentQuote] = useState<DynamicFeedQuote | null>(null);
+   const [dynamicPaymentChoices, setDynamicPaymentChoices] = useState<DynamicFeedChoice[]>([]);
+@@ -4926,6 +4951,9 @@ export function MyOrders() {
+       .sort((a, b) => a - b)
+       .join(',');
+   }, [sourceOrders]);
++  const exerciseFeedRoundsKey = useMemo(() => sourceOrders
++    .filter(order => getStatusValue(order) === ORDER_STATUS.WAITING_FINAL_FEED)
++    .map(order => `${Number(order.orderId)}:${Number(order.finalFeedRequestedAt || 0)}`).sort().join(','), [sourceOrders]);
+   const holdingRiskDataKey = useMemo(() => sourceOrders
+     .filter(order => needsActiveHoldingReads(getStatusValue(order)))
+     .map(order => getHoldingRiskReadKey(order)).sort().join('~'), [sourceOrders]);
+@@ -5248,7 +5276,7 @@ export function MyOrders() {
+     return () => {
+       cancelled = true;
+     };
+-  }, [activeHoldingOrderIdsKey, chainId, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, readProvider, refreshKey]);
++  }, [activeHoldingOrderIdsKey, chainId, exerciseFeedRoundsKey, getFeedRequest, getOrderFeedRequests, getOrderVolumeRequests, getVolumeRequest, isConnected, readProvider, refreshKey]);
+ 
+   const retryOrderRisk = useCallback(async (orderId: number, options: { automatic?: boolean; expectedPrice?: bigint; minimumBlock?: number } = {}) => {
+     const session = activeOrdersAccountRef.current, key = `${session}:${orderId}`;
+@@ -5690,23 +5718,28 @@ export function MyOrders() {
+     }
+   };
+ 
+-  const handleStandardFeed = async (orderId: number, feedType: number, successText: string) => {
++  const handleStandardFeed = async (orderId: number, feedType: number, successText: string, guard?: {
++    payer: string; beforeSubmit: () => Promise<void>; onReceipt: (receipt: TransactionReceipt | null) => void;
++  }) => {
+     try {
+       setWorkingOrderId(orderId);
+-      await requestFeed(orderId, feedType, FEED_TIER.TIER_5_3);
++      const receipt = await requestFeed(orderId, feedType, FEED_TIER.TIER_5_3, guard);
+       if (feedType === FEED_TYPE.DYNAMIC) {
+         setPendingDynamicFeeds((current) => ({ ...current, [orderId]: { startedAt: Date.now(), volumeBased: false } }));
+       }
+-      showToast('success', successText);
++      if (guard) guard.onReceipt(receipt);
++      else showToast('success', successText);
+       refreshOrders();
+     } catch (err: any) {
+-      showToast('error', err?.reason || err?.message || '喂价请求失败');
++      showToast(err instanceof SellerExerciseFeedError ? 'warning' : 'error', err?.reason || err?.message || '喂价请求失败');
++      if (err instanceof SellerExerciseFeedError) refreshOrders();
+     } finally {
+       setWorkingOrderId(null);
+     }
+   };
+ 
+-  const openVbfModal = (orderId: number, feedType: number) => {
++  const openVbfModal = (orderId: number, feedType: number, exerciseTarget: ExerciseFeedTarget | null = null) => {
++    setVbfExerciseTarget(exerciseTarget);
+     setVbfOrderId(orderId);
+     setVbfFeedType(feedType);
+     setVbfSuggestedPrice('');
+@@ -5912,8 +5945,69 @@ export function MyOrders() {
+     }
+   };
+ 
++  const verifyExerciseFeed = async (target: ExerciseFeedTarget) => {
++    const verifyWallet = async () => {
++      if (!provider || chainId !== targetChain.chainId || !isSameAddress(account, target.payer)) {
++        throw new SellerExerciseFeedError(`请在目标网络使用该订单的${target.side === 'seller' ? '卖方' : '买方'}钱包。`);
++      }
++      const [walletChain, accounts] = await Promise.all([provider.send('eth_chainId', []), provider.send('eth_accounts', [])]);
++      if (BigInt(walletChain) !== BigInt(targetChain.chainId) || !isSameAddress(accounts?.[0], target.payer)) {
++        throw new SellerExerciseFeedError('钱包或网络已切换，请重新打开订单。');
++      }
++    };
++    try {
++      await withFeedReadTimeout((async () => {
++        await verifyWallet();
++        await readExerciseFeedOpportunity(readProvider, getContractAddresses(targetChain.chainId), target);
++        await verifyWallet();
++      })(), 10_000);
++    } catch (err) {
++      throw err instanceof SellerExerciseFeedError ? err : new SellerExerciseFeedError('暂未核实行权喂价状态，请稍后重试；未提交新的喂价请求。');
++    }
++  };
++
++  const applyExerciseFeedReceipt = (target: ExerciseFeedTarget, transaction: TransactionReceipt | null) => {
++    const addresses = getContractAddresses(targetChain.chainId);
++    const task = exerciseFeedFromReceipt(transaction, target, target.volume ? addresses.VolumeBasedFeed : addresses.FeedProtocol);
++    const session = dynamicWalletSession.current;
++    if (session.chainId !== targetChain.chainId || session.provider !== provider || !isSameAddress(session.account, target.payer)) return;
++    setConfirmedExerciseFeeds(previous => ({ ...previous, [target.orderId]: {
++      ...task, source: target.volume ? 'volume' : 'normal', feedType: FEED_TYPE.FINAL,
++      tier: FEED_TIER.TIER_5_3, deadline: 0, totalFeeders: 0, submittedCount: 0,
++      finalized: Boolean(task.failureReason), finalPrice: 0, requester: target.payer,
++    } }));
++    if (task.failureReason) showToast('warning', `行权喂价 #${task.requestId} 未进入第三方喂价，请查看订单状态。`);
++    else showToast('success', `行权喂价 #${task.requestId} 已创建，等待第三方喂价。`);
++  };
++
++  const startExerciseFeed = async (order: any, side: ExerciseFeedTarget['side']) => {
++    if (exerciseFeedInFlight.current) return;
++    const target = { orderId: Number(order.orderId), side, payer: String(order[side] || ''),
++      requestedAt: Number(order.finalFeedRequestedAt || 0), volume: Number(order.feedRule || 0) === 1 };
++    exerciseFeedInFlight.current = true;
++    try {
++      setWorkingOrderId(target.orderId);
++      const beforeSubmit = () => verifyExerciseFeed(target);
++      await beforeSubmit();
++      if (target.volume) openVbfModal(target.orderId, FEED_TYPE.FINAL, target);
++      else await handleStandardFeed(target.orderId, FEED_TYPE.FINAL, '', {
++        payer: target.payer, beforeSubmit, onReceipt: receipt => applyExerciseFeedReceipt(target, receipt),
++      });
++    } catch (err) {
++      showToast('warning', err instanceof SellerExerciseFeedError ? err.message : '暂未核实行权喂价状态，请稍后重试。');
++      refreshOrders();
++    } finally {
++      exerciseFeedInFlight.current = false;
++      setWorkingOrderId(null);
++    }
++  };
++
+   const handleSellerExerciseFeed = async (order: any) => {
+     const orderId = Number(order.orderId);
++    if (getStatusValue(order) === ORDER_STATUS.WAITING_FINAL_FEED) {
++      await startExerciseFeed(order, 'seller');
++      return;
++    }
+     const reasons = getSellerExerciseReasons(order);
+     const reason = findExerciseReason(reasons, sellerExerciseReasonByOrder[orderId] || reasons[0]?.value || '');
+     if (!reason) {
+@@ -5946,6 +6040,10 @@ export function MyOrders() {
+   };
+ 
+   const handleSellerExerciseRequest = async (order: any) => {
++    if (Number(order.contractStructure) === 0) {
++      showToast('info', '期权买方无需缴纳保证金；请等待买方申请行权。');
++      return;
++    }
+     const orderId = Number(order.orderId);
+     try {
+       setWorkingOrderId(orderId);
+@@ -5960,6 +6058,10 @@ export function MyOrders() {
+   };
+ 
+   const handleTimeoutFinalFeed = async (order: any) => {
++    if (getStatusValue(order) === ORDER_STATUS.WAITING_FINAL_FEED) {
++      await startExerciseFeed(order, 'buyer');
++      return;
++    }
+     const orderId = Number(order.orderId);
+     if (Number(order.feedRule || 0) === 1) {
+       openVbfModal(orderId, FEED_TYPE.FINAL);
+@@ -6511,19 +6613,25 @@ export function MyOrders() {
+   };
+ 
+   const handleVbfSubmit = async () => {
+-    if (!vbfOrderId || !vbfSuggestedPrice || !vbfEvidence.trim()) return;
++    if (!vbfOrderId || !vbfSuggestedPrice || !vbfEvidence.trim() || exerciseFeedInFlight.current) return;
++    const target = vbfExerciseTarget;
++    if (target) exerciseFeedInFlight.current = true;
+     try {
+       setWorkingOrderId(vbfOrderId);
+-      await submitSuggestedPrice(vbfOrderId, vbfSuggestedPrice, vbfEvidence, vbfFeedType, vbfFeedType === FEED_TYPE.INITIAL);
++      if (target) await verifyExerciseFeed(target);
++      const receipt = await submitSuggestedPrice(vbfOrderId, vbfSuggestedPrice, vbfEvidence, vbfFeedType, vbfFeedType === FEED_TYPE.INITIAL, target?.payer);
+       if (vbfFeedType === FEED_TYPE.DYNAMIC) {
+         setPendingDynamicFeeds((current) => ({ ...current, [vbfOrderId]: { startedAt: Date.now(), volumeBased: true } }));
+       }
+-      showToast('success', '建议价格已提交至跟量成交喂价流程');
++      if (target) applyExerciseFeedReceipt(target, receipt);
++      else showToast('success', '建议价格已提交至跟量成交喂价流程');
+       setVbfModalOpen(false);
+       refreshOrders();
+     } catch (err: any) {
+       showToast('error', err?.reason || err?.message || '提交建议价格失败');
++      if (err instanceof SellerExerciseFeedError) refreshOrders();
+     } finally {
++      if (target) exerciseFeedInFlight.current = false;
+       setWorkingOrderId(null);
+     }
+   };
+@@ -6829,6 +6937,9 @@ export function MyOrders() {
+               account={account}
+               feeRecordsByOrder={feeRecordsByOrder}
+               riskSnapshotsByOrder={riskSnapshotsByOrder}
++              feedRecordsByOrder={feedRecordsByOrder}
++              closingFeedDeadlineSeconds={closingFeedDeadlineSeconds}
++              currentTime={currentTime}
+               selectedOrderId={effectiveSelectedHoldingOrderId}
+               holdingFilter={holdingFilter}
+               compact={holdingListCompact}
+@@ -7958,7 +8069,7 @@ export function MyOrders() {
+           <a className="text-primary underline" href={`${getTargetChainConfig().blockExplorer}/tx/${record.txHash}`} target="_blank" rel="noreferrer">查看扣费交易 · 喂价请求 #{record.requestId}</a>
+         </div>)}</div>
+       </SectionCard>}
+-      <Modal open={vbfModalOpen} title="提交跟量成交价格" onClose={() => setVbfModalOpen(false)}>
++      <Modal open={vbfModalOpen} title={vbfExerciseTarget ? '发起行权喂价（跟量成交）' : '提交跟量成交价格'} onClose={() => setVbfModalOpen(false)}>
+         <div className="space-y-4">
+           <div className="text-sm text-muted-foreground">请输入建议成交价，并补充成交依据或参考说明。</div>
+           <input className="nst-input" value={vbfSuggestedPrice} onChange={(e) => setVbfSuggestedPrice(e.target.value)} placeholder="建议成交价" />
+@@ -7972,7 +8083,7 @@ export function MyOrders() {
+             <ActionButton variant="ghost" onClick={() => setVbfModalOpen(false)}>
+               取消
+             </ActionButton>
+-            <ActionButton onClick={handleVbfSubmit} disabled={!vbfSuggestedPrice || !vbfEvidence.trim()}>
++            <ActionButton onClick={handleVbfSubmit} disabled={!vbfSuggestedPrice || !vbfEvidence.trim() || workingOrderId === vbfOrderId}>
+               提交建议价格
+             </ActionButton>
+           </div>
+diff --git a/frontend/src/hooks/useFeedAndPoints.ts b/frontend/src/hooks/useFeedAndPoints.ts
+index 44fadad6..132309f5 100644
+--- a/frontend/src/hooks/useFeedAndPoints.ts
++++ b/frontend/src/hooks/useFeedAndPoints.ts
+@@ -5,6 +5,7 @@ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../
+ import { ERC20ABI, FeedProtocolABI, OptionsCoreABI, PointsManagerABI, VolumeBasedFeedABI } from '../contracts/abis';
+ import { assertSufficientTokenBalance, ensureReusableTokenAllowance, getMoneyActionErrorMessage } from '../utils/tokenFunding';
+ import { decodeFeedRequest } from '../utils/feedRequest';
++import { SellerExerciseFeedError } from '../utils/exerciseSellerFeed';
+ 
+ const targetChain = getTargetChainConfig();
+ const targetReadProvider = new JsonRpcProvider(
+@@ -187,7 +188,7 @@ export function useFeedProtocol() {
+     }, [getReadContract, account]);
+ 
+     // Request feed (public function for MVP) - with USDT approval
+-    const requestFeed = useCallback(async (orderId: number, feedType: number, tier: number) => {
++    const requestFeed = useCallback(async (orderId: number, feedType: number, tier: number, guard?: { payer: string; beforeSubmit: () => Promise<void> }) => {
+         if (!provider || !chainId) throw new Error('Provider not initialized');
+ 
+         const addresses = getContractAddresses(chainId);
+@@ -201,7 +202,7 @@ export function useFeedProtocol() {
+         setError(null);
+ 
+         try {
+-            const signer = await provider.getSigner();
++            const signer = await provider.getSigner(guard?.payer);
+ 
+             // Get feed fee for the tier using getFeedFee
+             const feedProtocol = new Contract(feedProtocolAddress, FeedProtocolABI, signer);
+@@ -236,8 +237,12 @@ export function useFeedProtocol() {
+             }
+ 
+             // Step 2: Request feed
++            await guard?.beforeSubmit();
+             const tx = await feedProtocol.requestFeedPublic(orderId, feedType, tier);
+             const receipt = await tx.wait();
++            // Exercise checks the exact creation event; a second RPC read must
++            // not turn an already confirmed, fee-bearing transaction into a retry.
++            if (guard) return receipt;
+             const requestIds = await feedProtocol.getOrderFeedRequests(orderId);
+             if (!requestIds || requestIds.length === 0) {
+                 throw new Error(`Feed request transaction completed, but no FeedProtocol requestId was created for order #${orderId}.`);
+@@ -246,6 +251,7 @@ export function useFeedProtocol() {
+         } catch (err) {
+             const errorMsg = getMoneyActionErrorMessage(err, '发起喂价失败，请稍后重试。');
+             setError(errorMsg);
++            if (err instanceof SellerExerciseFeedError) throw err;
+             throw new Error(errorMsg);
+         } finally {
+             setIsLoading(false);
+@@ -603,13 +609,13 @@ export function useVolumeBasedFeed() {
+     const [isLoading, setIsLoading] = useState(false);
+     const [error, setError] = useState<string | null>(null);
+ 
+-    const getContract = useCallback(async () => {
++    const getContract = useCallback(async (payer?: string) => {
+         if (!provider || !chainId) return null;
+ 
+         const addresses = getContractAddresses(chainId);
+         if (!addresses.VolumeBasedFeed) return null;
+ 
+-        const signer = await provider.getSigner();
++        const signer = await provider.getSigner(payer);
+         return new Contract(addresses.VolumeBasedFeed, VolumeBasedFeedABI, signer);
+     }, [provider, chainId]);
+ 
+@@ -667,9 +673,10 @@ export function useVolumeBasedFeed() {
+         suggestedPrice: string,
+         priceEvidence: string,
+         feedType: number,
+-        isInitialFeed: boolean
++        isInitialFeed: boolean,
++        payer?: string
+     ) => {
+-        const contract = await getContract();
++        const contract = await getContract(payer);
+         if (!contract) throw new Error('VolumeBasedFeed contract not initialized');
+ 
+         setIsLoading(true);
+diff --git a/test/FinalFeedTimeBasis.test.ts b/test/FinalFeedTimeBasis.test.ts
+index e381194f..6e8566db 100644
+--- a/test/FinalFeedTimeBasis.test.ts
++++ b/test/FinalFeedTimeBasis.test.ts
+@@ -10,10 +10,82 @@ import { expect } from "chai";
+ import { getQuoteModuleFactory } from './quoteModuleFactory';
+ import { ethers, upgrades } from "hardhat";
+ import { loadFixture, time } from "@nomicfoundation/hardhat-toolbox/network-helpers";
++import { readFileSync } from 'node:fs';
++import { resolve } from 'node:path';
++import { createRequire } from 'node:module';
++import ts from 'typescript';
+ 
+ const UNITS = (n: number | string) => ethers.parseUnits(String(n), 18);
+ let currentUsdtAddress = ethers.ZeroAddress;
+ 
++const frontendRequire = createRequire(resolve('frontend/package.json'));
++const loadFrontend = (file: string) => {
++    const mod = { exports: {} };
++    const code = frontendRequire('esbuild').buildSync({ entryPoints: [file], bundle: true, write: false,
++        platform: 'node', format: 'cjs', external: ['ethers'] }).outputFiles[0].text;
++    new Function('require', 'module', 'exports', code)(require, mod, mod.exports);
++    return mod.exports as any;
++};
++
++function frontendAction(file: string, name: string, deps: Record<string, unknown>) {
++    const tree = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ES2022, true);
++    let declaration: ts.VariableDeclaration | undefined;
++    const visit = (node: ts.Node) => {
++        if (ts.isVariableDeclaration(node) && node.name.getText(tree) === name) declaration = node;
++        else if (!declaration) ts.forEachChild(node, visit);
++    };
++    visit(tree);
++    const initializer = declaration?.initializer;
++    if (!initializer) throw Error(`Missing frontend action ${name}`);
++    const expression = ts.isCallExpression(initializer) && initializer.expression.getText(tree) === 'useCallback'
++        ? initializer.arguments[0] : initializer;
++    const js = ts.transpileModule(`return (${expression.getText(tree)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
++    return new Function(...Object.keys(deps), js)(...Object.values(deps));
++}
++
++async function bindMyOrdersExercise(fixture: any, signer: any) {
++    const page = 'frontend/src/pages/MyOrders.tsx';
++    const utilities = loadFrontend('frontend/src/utils/exerciseSellerFeed.ts');
++    const funding = loadFrontend('frontend/src/utils/tokenFunding.ts');
++    const { FeedProtocolABI, ERC20ABI } = loadFrontend('frontend/src/contracts/abis.ts');
++    const { ORDER_STATUS, FEED_TYPE, FEED_TIER } = loadFrontend('frontend/src/constants/orderStatus.ts');
++    const chainId = Number((await ethers.provider.getNetwork()).chainId);
++    expect(chainId).to.equal(31337); // A triggered acceptance must never use a remote wallet.
++    const provider = { getSigner: (payer: string) => {
++        expect(payer.toLowerCase()).to.equal(signer.address.toLowerCase());
++        return signer;
++    }, send: (method: string, args: any[]) => method === 'eth_accounts' ? [signer.address] : ethers.provider.send(method, args) };
++    const account = signer.address;
++    const getContractAddresses = () => fixture.addresses;
++    const noop = () => {};
++    const messages: string[] = [];
++    let confirmed: Record<number, any> = {};
++    let sends = 0;
++    const requestFeed = frontendAction('frontend/src/hooks/useFeedAndPoints.ts', 'requestFeed', {
++        provider, chainId, getContractAddresses, FeedProtocolABI, ERC20ABI,
++        Contract: ethers.Contract, parseUnits: ethers.parseUnits, ...funding, ...utilities,
++        setIsLoading: noop, setError: noop,
++    });
++    const deps = { ...utilities, FEED_TIER, FEED_TYPE, ORDER_STATUS, provider, chainId, account, getContractAddresses,
++        isSameAddress: (a: string, b: string) => a.toLowerCase() === b.toLowerCase(),
++        targetChain: { chainId }, readProvider: ethers.provider, withFeedReadTimeout: (work: Promise<unknown>) => work,
++        dynamicWalletSession: { current: { provider, chainId, account } },
++        setConfirmedExerciseFeeds: (next: (value: Record<number, any>) => Record<number, any>) => { confirmed = next(confirmed); },
++        setWorkingOrderId: noop, refreshOrders: noop, showToast: (_: string, message: string) => messages.push(message),
++        exerciseFeedInFlight: { current: false }, getStatusValue: (o: any) => Number(o.status),
++        openVbfModal: () => { throw Error('Normal-feed acceptance must not use the VBF route'); },
++        requestFeed: (...args: any[]) => { sends++; return requestFeed(...args); },
++    };
++    const startExerciseFeed = frontendAction(page, 'startExerciseFeed', { ...deps,
++        verifyExerciseFeed: frontendAction(page, 'verifyExerciseFeed', deps),
++        handleStandardFeed: frontendAction(page, 'handleStandardFeed', deps),
++        applyExerciseFeedReceipt: frontendAction(page, 'applyExerciseFeedReceipt', deps),
++    });
++    return { chainId, messages, result: (orderId: number) => confirmed[orderId], sends: () => sends,
++        sellerClick: frontendAction(page, 'handleSellerExerciseFeed', { ...deps, startExerciseFeed }),
++        buyerClick: frontendAction(page, 'handleTimeoutFinalFeed', { ...deps, startExerciseFeed }) };
++}
++
+ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
+ 
+     async function deployFixture() {
+@@ -145,8 +217,8 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
+         };
+     }
+ 
+-    /** 创建已匹配订单（exerciseDelay=0 方便测试提前行权不需等待） */
+-    async function createMatchedOrder(oc: any, buyer: any, seller: any) {
++    /** 创建已匹配订单；可按 #270 的条件指定 T+0。 */
++    async function createMatchedOrder(oc: any, buyer: any, seller: any, exerciseDelay = 1) {
+         const exp = (await time.latest()) + 86400 * 30;
+         await oc.connect(buyer).createBuyerRFQ(
+             "Gold", "XAU", "SH", "CN", "600.00",
+@@ -159,7 +231,7 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
+             currentUsdtAddress,
+             0, 0, ethers.ZeroAddress,
+             86400, 7200,
+-            false, 1, 0, 0, 0, // exerciseDelay=0 (通过 consecutiveDays=0)
++            false, exerciseDelay, 0, 0, 0,
+             0
+         );
+         const orderId = Number(await oc.nextOrderId()) - 1;
+@@ -176,6 +248,94 @@ describe("FinalFeedTimeBasis — 终轮喂价时间基准", function () {
+         await oc.connect(await ethers.getSigner(order.seller)).confirmTradeAfterInitialFeed(orderId);
+     }
+ 
++    async function deployExerciseAcceptanceFixture() {
++        const data = await deployFixture();
++        const { config, usdt, feedProtocol, optionsCore, feeder1 } = data;
++        const addresses = { Config: await config.getAddress(), USDT: await usdt.getAddress(),
++            FeedProtocol: await feedProtocol.getAddress(), OptionsCore: await optionsCore.getAddress() };
++        // Match the current testnet standard tier, configured as 1/1 for 3 USDT.
++        await feedProtocol.setTierConfig(0, 1, 1, UNITS(1), UNITS(2), UNITS(3));
++        const stake = await config.minFeederStake();
++        await usdt.connect(feeder1).approve(addresses.FeedProtocol, stake);
++        await feedProtocol.connect(feeder1).registerFeeder(stake);
++        return { ...data, addresses };
++    }
++
++    describe('#270 seller My Orders acceptance — actual local EVM receipt', function () {
++        it('the T+0 seller click creates one final Feed within ten minutes, pays once, and removes buyer takeover', async function () {
++            const data = await loadFixture(deployExerciseAcceptanceFixture);
++            const { optionsCore, optionsSettlement, config, usdt, feedProtocol, admin, buyer, seller } = data;
++            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 0);
++            await makeOrderLive(optionsCore, admin, orderId);
++            expect((await optionsCore.getOrder(orderId)).exerciseDelay).to.equal(0);
++            await optionsSettlement.connect(buyer).earlyExercise(orderId);
++            const round = await optionsCore.getOrder(orderId);
++            expect(round.status).to.equal(5);
++            expect(round.marginCallDeadline).to.equal(0);
++            const deadline = Number(round.finalFeedRequestedAt + await config.closingFeedDeadline());
++            const buyerUi = await bindMyOrdersExercise(data, buyer);
++            const sellerUi = await bindMyOrdersExercise(data, seller);
++            await buyerUi.buyerClick(round);
++            expect(buyerUi.sends()).to.equal(0);
++            expect(buyerUi.messages.at(-1)).to.contain('仍在卖方发起行权喂价的期限内');
++
++            await time.increase(120);
++            const before = await usdt.balanceOf(seller.address);
++            await sellerUi.sellerClick(round);
++            const created = sellerUi.result(orderId);
++            expect(created, sellerUi.messages.join(' | ')).to.exist;
++            expect(created.createdAt).to.be.lessThan(deadline);
++            const onchain = await feedProtocol.getFeedRequest(created.requestId);
++            expect(onchain.orderId).to.equal(orderId);
++            expect(onchain.feedType).to.equal(2);
++            expect(onchain.requester).to.equal(seller.address);
++            expect(onchain.finalized).to.equal(false);
++            const receipt = await ethers.provider.getTransactionReceipt(created.txHash);
++            expect(receipt?.status).to.equal(1);
++            const fee = before - await usdt.balanceOf(seller.address);
++            expect(fee).to.equal(UNITS(3));
++            expect(sellerUi.messages.at(-1)).to.contain('等待第三方喂价');
++
++            const newRound = await optionsCore.getOrder(orderId);
++            await sellerUi.sellerClick(newRound);
++            expect(sellerUi.sends()).to.equal(1);
++            expect(sellerUi.messages.at(-1)).to.contain('已有行权喂价');
++            expect(before - await usdt.balanceOf(seller.address)).to.equal(fee);
++            await time.increaseTo(Number(onchain.deadline) + 1);
++            await buyerUi.buyerClick(await optionsCore.getOrder(orderId));
++            expect(buyerUi.sends()).to.equal(0);
++            expect(buyerUi.messages.at(-1)).to.contain('已有行权喂价');
++            expect(await feedProtocol.getOrderFeedRequests(orderId)).to.deep.equal([BigInt(created.requestId)]);
++            console.log('SELLER_WINDOW_EVIDENCE ' + JSON.stringify({ chainId: sellerUi.chainId, orderId, requestId: created.requestId,
++                receiptStatus: receipt?.status, txHash: created.txHash, payer: 'seller', createdAt: created.createdAt, deadline,
++                feeUSDT: ethers.formatEther(fee), sellerRequestCount: sellerUi.sends(), buyerRequestCount: buyerUi.sends() }));
++        });
++
++        it('an untouched round can only be started by the buyer after the seller window', async function () {
++            const data = await loadFixture(deployExerciseAcceptanceFixture);
++            const { optionsCore, optionsSettlement, config, feedProtocol, admin, buyer, seller } = data;
++            const orderId = await createMatchedOrder(optionsCore, buyer, seller, 0);
++            await makeOrderLive(optionsCore, admin, orderId);
++            await optionsSettlement.connect(buyer).earlyExercise(orderId);
++            const round = await optionsCore.getOrder(orderId);
++            const deadline = Number(round.finalFeedRequestedAt + await config.closingFeedDeadline());
++            await time.increaseTo(deadline);
++            const sellerUi = await bindMyOrdersExercise(data, seller);
++            const buyerUi = await bindMyOrdersExercise(data, buyer);
++            await sellerUi.sellerClick(round);
++            expect(sellerUi.sends()).to.equal(0);
++            expect(sellerUi.messages.at(-1)).to.contain('期限已过');
++            await buyerUi.buyerClick(round);
++            const created = buyerUi.result(orderId);
++            expect(created, buyerUi.messages.join(' | ')).to.exist;
++            expect(created.createdAt).to.be.greaterThanOrEqual(deadline);
++            expect((await feedProtocol.getFeedRequest(created.requestId)).requester).to.equal(buyer.address);
++            expect(await feedProtocol.getOrderFeedRequests(orderId)).to.deep.equal([BigInt(created.requestId)]);
++            console.log('BUYER_TAKEOVER_EVIDENCE ' + JSON.stringify({ chainId: buyerUi.chainId, orderId, requestId: created.requestId,
++                txHash: created.txHash, payer: 'buyer', createdAt: created.createdAt, deadline, buyerRequestCount: buyerUi.sends() }));
++        });
++    });
++
+     // ==================== 测试 ====================
+ 
+     describe("earlyExercise 写入 finalFeedRequestedAt", function () {
+diff --git a/test/dynamic-risk-ui.test.cjs b/test/dynamic-risk-ui.test.cjs
+index b5769711..26463118 100644
+--- a/test/dynamic-risk-ui.test.cjs
++++ b/test/dynamic-risk-ui.test.cjs
+@@ -17,6 +17,7 @@ const actions = load(`${prefix}frontend/src/utils/marginActions.ts`);
+ const metrics = load(`${prefix}frontend/src/utils/marginRisk.ts`);
+ const pnl = load(`${prefix}shared/positionPnl.mts`);
+ const countdown = load(`${prefix}frontend/src/utils/marginCountdown.ts`);
++const exerciseFeed = load('frontend/src/utils/exerciseSellerFeed.ts');
+ const { ORDER_STATUS } = load(`${prefix}frontend/src/constants/orderStatus.ts`);
+ const { MarginRiskReaderABI } = load(`${prefix}frontend/src/contracts/abis.ts`);
+ const interfaceGood = new Interface(MarginRiskReaderABI);
+@@ -38,7 +39,7 @@ const code = names.map(name => {
+   const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
+   assert.ok(node, `Actual source function ${name}`); return node.getText(ast);
+ }).join('\n');
+-const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ORDER_STATUS,
++const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ...exerciseFeed, ORDER_STATUS,
+   ZERO_ADDRESS: '0x0000000000000000000000000000000000000000', DEFAULT_CLOSING_FEED_DEADLINE_SECONDS: 600, AUTO_PENDING_SETTLEMENT_SECONDS: 86400, FEED_TYPE: { FINAL: 2 },
+   formatPercentFromBp: bp => `${(Number(bp || 0) / 100).toFixed(2)}%`,
+   formatBooleanStatus: enabled => enabled ? '可用' : '不可用',
+diff --git a/frontend/src/utils/exerciseSellerFeed.ts b/frontend/src/utils/exerciseSellerFeed.ts
+new file mode 100644
+index 00000000..9e06f03c
+--- /dev/null
++++ b/frontend/src/utils/exerciseSellerFeed.ts
+@@ -0,0 +1,117 @@
++import { Contract, Interface, type JsonRpcProvider, type TransactionReceipt } from 'ethers';
++import { ConfigABI, FeedProtocolABI, OptionsCoreABI, VolumeBasedFeedABI } from '../contracts/abis';
++import { FEED_TYPE, ORDER_STATUS } from '../constants/orderStatus';
++
++export type ExerciseFeedTarget = {
++  orderId: number;
++  payer: string;
++  side: 'seller' | 'buyer';
++  requestedAt: number;
++  volume: boolean;
++};
++
++type FeedAddresses = { OptionsCore: string; Config: string; FeedProtocol: string; VolumeBasedFeed: string };
++
++export class SellerExerciseFeedError extends Error {}
++
++export function exerciseFeedDeadline(requestedAt: number, duration: number) {
++  return Number.isSafeInteger(requestedAt) && requestedAt > 0 && Number.isSafeInteger(duration) && duration > 0 ? requestedAt + duration : 0;
++}
++
++export function currentExerciseFeed<T extends { feedType: number; createdAt: number; requestId: number }>(rows: readonly T[], requestedAt: number) {
++  if (!requestedAt) return undefined;
++  return rows.reduce<T | undefined>((latest, row) => row.feedType === FEED_TYPE.FINAL && row.requestId > 0 && row.createdAt >= requestedAt
++    && (!latest || row.createdAt > latest.createdAt || row.createdAt === latest.createdAt && row.requestId > latest.requestId) ? row : latest, undefined);
++}
++
++/** Check one order at one block. No wallet transaction or fee is sent here. */
++export async function readExerciseFeedOpportunity(
++  provider: JsonRpcProvider, addresses: FeedAddresses, target: ExerciseFeedTarget
++) {
++  const head = await provider.getBlock('latest');
++  if (!head?.number || !head.timestamp) throw new SellerExerciseFeedError('暂未读到链上时间，请稍后重试。');
++  const at = { blockTag: head.number };
++  const core = new Contract(addresses.OptionsCore, OptionsCoreABI, provider);
++  const config = new Contract(addresses.Config, ConfigABI, provider);
++  const [order, term] = await Promise.all([core.getOrder(target.orderId, at), config.closingFeedDeadline(at)]);
++  const actor = target.side === 'seller' ? '卖方' : '买方';
++  if (Number(order.orderId) !== target.orderId || String(order[target.side]).toLowerCase() !== target.payer.toLowerCase()) {
++    throw new SellerExerciseFeedError(`请使用该订单的${actor}钱包。`);
++  }
++  if (Number(order.status) !== ORDER_STATUS.WAITING_FINAL_FEED) {
++    throw new SellerExerciseFeedError('订单已不在待行权喂价阶段，请查看最新状态。');
++  }
++  const requestedAt = Number(order.finalFeedRequestedAt), duration = Number(term);
++  const deadline = exerciseFeedDeadline(requestedAt, duration);
++  if (!deadline || requestedAt > head.timestamp) {
++    throw new SellerExerciseFeedError('本次行权申请的截止时间待核验，请稍后重试。');
++  }
++  // A standard Feed request also rewrites finalFeedRequestedAt. A stale card
++  // must not treat that timestamp as a new opportunity or switch to a new round.
++  if (requestedAt !== target.requestedAt || Number(order.feedRule) !== (target.volume ? 1 : 0)) {
++    throw new SellerExerciseFeedError('本次行权喂价状态已变化，请查看最新订单，勿重复发起。');
++  }
++  if (target.side === 'seller' && head.timestamp >= deadline) {
++    throw new SellerExerciseFeedError('卖方发起行权喂价的期限已过，请查看最新订单。');
++  }
++  if (target.side === 'buyer' && head.timestamp < deadline) {
++    throw new SellerExerciseFeedError('仍在卖方发起行权喂价的期限内，请等待卖方处理。');
++  }
++  if (target.side === 'buyer' && target.volume) {
++    throw new SellerExerciseFeedError('跟量成交按协议的超时接管条件处理，请查看订单状态。');
++  }
++  const marginDeadline = Number(order.marginCallDeadline || 0);
++  if (marginDeadline > 0 && head.timestamp <= marginDeadline) {
++    throw new SellerExerciseFeedError('链上仍记录有效的追保期限，请处理追保后再查看行权喂价。');
++  }
++
++  const feed = target.volume
++    ? new Contract(addresses.VolumeBasedFeed, VolumeBasedFeedABI, provider)
++    : new Contract(addresses.FeedProtocol, FeedProtocolABI, provider);
++  const ids: readonly bigint[] = target.volume
++    ? await feed.getOrderVolumeRequests(target.orderId, at) : await feed.getOrderFeedRequests(target.orderId, at);
++  // Request IDs are appended in creation order. Stop before this application;
++  // unrelated dynamic/initial requests never block the exercise action.
++  for (let i = ids.length - 1, reads = 0; i >= 0; i--) {
++    if (++reads > 12) throw new SellerExerciseFeedError('本次行权喂价记录待核验，请稍后重试。');
++    const row = target.volume ? await feed.getRequest(ids[i], at) : await feed.getFeedRequest(ids[i], at);
++    const createdAt = Number(target.volume ? row.submittedAt : row.createdAt);
++    if (Number(row.orderId) !== target.orderId || BigInt(row.requestId) !== ids[i] || !Number.isSafeInteger(createdAt) || createdAt <= 0) {
++      throw new SellerExerciseFeedError('本次行权喂价记录待核验，请稍后重试。');
++    }
++    if (createdAt < requestedAt) break;
++    if (Number(row.feedType) !== FEED_TYPE.FINAL) continue;
++    // An expired/failed third-party task is not an exercise that the seller never started.
++    throw new SellerExerciseFeedError(`已有行权喂价 #${row.requestId}，请查看其结果，勿重复发起。`);
++  }
++}
++
++const standardFeedEvents = new Interface(FeedProtocolABI);
++const volumeFeedEvents = new Interface(VolumeBasedFeedABI);
++
++/** Trust only the correct order, wallet, contract, and final request in this receipt. */
++export function exerciseFeedFromReceipt(
++  receipt: Pick<TransactionReceipt, 'status' | 'from' | 'hash' | 'logs'> | null,
++  target: ExerciseFeedTarget,
++  feedAddress: string,
++) {
++  if (receipt?.status !== 1 || receipt.from.toLowerCase() !== target.payer.toLowerCase()) {
++    throw new SellerExerciseFeedError('未确认本次行权喂价结果，请先核对交易记录，勿重复提交。');
++  }
++  const iface = target.volume ? volumeFeedEvents : standardFeedEvents;
++  const events = receipt.logs.filter(log => log.address.toLowerCase() === feedAddress.toLowerCase()).flatMap(log => {
++    try { const parsed = iface.parseLog(log); return parsed ? [parsed] : []; } catch { return []; }
++  });
++  const requests = events.filter(event => (target.volume ? ['SuggestedPriceSubmitted', 'VolumeBasedFeedRequestFailed'].includes(event.name) : event.name === 'FeedRequested')
++    && Number(event.args.orderId) === target.orderId && Number(event.args.feedType) === FEED_TYPE.FINAL
++    && (event.name !== 'SuggestedPriceSubmitted' || String(event.args.seller).toLowerCase() === target.payer.toLowerCase()));
++  const [result] = requests;
++  const requestId = Number(result?.args.requestId), createdAt = Number(result?.args.timestamp);
++  if (requests.length !== 1 || !Number.isSafeInteger(requestId) || requestId <= 0 || !Number.isSafeInteger(createdAt) || createdAt < target.requestedAt) {
++    throw new SellerExerciseFeedError('交易已确认，行权喂价任务编号仍待核验，请勿重复提交。');
++  }
++  const failure = events.find(event => (target.volume ? ['VolumeBasedFeedRequestFailed', 'PriceRejected'] : ['SellerFinalFeedRequestFailed', 'FeedRequestFailed']).includes(event.name)
++    && Number(event.args.requestId) === requestId);
++  return { requestId, createdAt, txHash: receipt.hash,
++    failureReason: failure ? String(target.volume ? failure.args.description : failure.args.reason) || '喂价请求未通过' : '' };
++}
+diff --git a/test/exercise-seller-feed.test.cjs b/test/exercise-seller-feed.test.cjs
+new file mode 100644
+index 00000000..6fcdd065
+--- /dev/null
++++ b/test/exercise-seller-feed.test.cjs
+@@ -0,0 +1,244 @@
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { createRequire } = require('node:module');
++const { test } = require('node:test');
++
++const root = process.cwd();
++const repo = path.resolve(process.env.EXERCISE_SELLER_FEED_ROOT || root);
++const req = createRequire(path.join(root, 'frontend/package.json'));
++const ts = req('typescript'), React = req('react'), { renderToStaticMarkup } = req('react-dom/server');
++const { Interface } = req('ethers');
++const options = { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS };
++const read = file => fs.readFileSync(fs.existsSync(path.join(repo, file)) ? path.join(repo, file) : path.join(root, file), 'utf8');
++const loaded = new Map();
++function load(file) {
++  if (loaded.has(file)) return loaded.get(file);
++  const m = { exports: {} };
++  const js = ts.transpileModule(read(file), { compilerOptions: options }).outputText;
++  new Function('require', 'module', 'exports', js)(name => name.startsWith('.') ? load(path.join(path.dirname(file), name + '.ts')) : req(name), m, m.exports);
++  loaded.set(file, m.exports);
++  return m.exports;
++}
++const tree = ts.createSourceFile('MyOrders.tsx', read('frontend/src/pages/MyOrders.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++const declaration = name => tree.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name).getText(tree);
++function initializer(name) {
++  let node;
++  function visit(n) {
++    if (ts.isVariableDeclaration(n) && n.name.getText(tree) === name) node = n;
++    if (!node) ts.forEachChild(n, visit);
++  }
++  visit(tree);
++  assert.ok(node?.initializer, name);
++  return node.initializer.getText(tree);
++}
++function evaluate(src, vars) {
++  const js = ts.transpileModule(`return (${src});`, { compilerOptions: options }).outputText;
++  return new Function(...Object.keys(vars), js)(...Object.values(vars));
++}
++const { ORDER_STATUS, FEED_TYPE } = load('frontend/src/constants/orderStatus.ts');
++const { formatCountdownToTimestamp } = load('frontend/src/utils/countdown.ts');
++const { formatBeijingDateTime } = load('frontend/src/utils/beijingTime.ts');
++const button = ({ children, disabled, onClick }) => React.createElement('button', { disabled, onClick }, children);
++const noop = () => {};
++const ExercisePerspectiveCard = evaluate(declaration('ExercisePerspectiveCard'), {
++  React, formatFullDateTime: formatBeijingDateTime, formatCountdownToTimestamp, ActionButton: button,
++  NstSelect: ({ value }) => React.createElement('span', null, value),
++});
++const reasons = evaluate(initializer('buyerExerciseReasons'), {});
++const ExerciseStatusPerspectives = evaluate(declaration('ExerciseStatusPerspectives'), {
++  React, ExercisePerspectiveCard, ORDER_STATUS, buyerExerciseReasons: reasons,
++  getStatusValue: evaluate(declaration('getStatusValue'), {}), isMarginCallActive: evaluate(declaration('isMarginCallActive'), {}),
++  findExerciseReason: (list, key) => list.find(item => item.value === key) ?? list[0],
++});
++const requestedAt = Date.parse('2026-12-04T05:23:07+08:00') / 1000;
++const deadline = requestedAt + 600;
++const currentTime = requestedAt + 180;
++const seller = '0x000000000000000000000000000000000000b036';
++const buyer = '0x00000000000000000000000000000000000010f4';
++const order = { orderId: 267, buyer, seller, status: 5, contractStructure: 0, finalFeedRequestedAt: requestedAt,
++  marginCallSide: 0, marginCallDeadline: 0, buyerCurrentMargin: 0n, feedRule: 0, exerciseDelay: 0 };
++function fixture({ data = {}, holding = {}, ...props } = {}) {
++  const el = ExerciseStatusPerspectives({ order: { ...order, ...data }, snapshot: { exerciseInitiator: 'buyer',
++    finalFeedDeadline: deadline, mySide: { riskStatus: 'unknown' }, counterSide: { riskStatus: 'locked' }, ...holding },
++  viewerSide: 'seller', selectedBuyerReason: reasons[0], selectedSellerReason: { value: 'buyer_margin_timeout' },
++  busy: false, exerciseLockedByMargin: true, buyerExerciseReady: false, counterpartyDefaultExercise: false,
++  onBuyerReasonChange: noop, onSellerReasonChange: noop, onExercise: noop, onSellerExerciseRequest: noop,
++  onSellerExerciseFeed: noop, onTimeoutFinalFeed: noop, currentTime, ...props });
++  const visible = React.Children.toArray(el.props.children).slice(1).find(child => child.props.className !== 'hidden');
++  return { visible, html: renderToStaticMarkup(visible) };
++}
++
++if (process.argv.includes('--baseline')) {
++  const { html } = fixture();
++  assert.match(html, /场景 B：卖方发起行权/);
++  assert.match(html, /待申请/);
++  assert.match(html, /<button disabled="">提交行权喂价<\/button>/);
++  assert.doesNotMatch(html, /买方已申请行权，请卖方/);
++  console.log('BASELINE #267 seller sees scenario B, pending application, and disabled feed');
++} else {
++  test('buyer application: the seller sees the real clock and its enabled action, independent of the proactive exercise reason', () => {
++    let clicks = 0;
++    const { html, visible } = fixture({ onSellerExerciseFeed: () => clicks++ });
++    assert.match(html, /买方已申请行权，待你发起行权喂价/);
++    assert.match(html, /07分00秒/);
++    assert.match(html, /2026[/-]12[/-]04 05:33:07/);
++    assert.match(html, /<button>发起行权喂价<\/button>/);
++    assert.doesNotMatch(html, /对方追保超时|场景 B|待申请|风险状态待核验/);
++    const card = React.Children.toArray(visible.props.children).find(e => e.type === ExercisePerspectiveCard);
++    card.props.onSubmitQuote();
++    assert.equal(clicks, 1);
++    const buyerView = fixture({ viewerSide: 'buyer' }).html;
++    assert.doesNotMatch(buyerView, /<button[^>]*>发起行权喂价/);
++    assert.match(buyerView, /<button disabled="">超时补喂价/);
++  });
++  test('option seller before a buyer application sees no buyer margin-timeout action', () => {
++    const { html } = fixture({ data: { status: 4, finalFeedRequestedAt: 0 } });
++    assert.match(html, /期权买方无需缴纳保证金/);
++    assert.doesNotMatch(html, /对方追保超时|<button/);
++  });
++  test('unknown deadline, active on-chain margin call, deadline, existing Feed and settlement cannot open a seller request', () => {
++    for (const args of [
++      { holding: { finalFeedDeadline: 0 } }, { currentTime: deadline },
++      { data: { marginCallDeadline: deadline } },
++      { holding: { currentFinalFeed: { source: 'normal', requestId: 1889, createdAt: currentTime, deadline, finalized: false } } },
++      { busy: true },
++    ]) assert.doesNotMatch(fixture(args).html, /<button>发起行权喂价/);
++    assert.match(fixture({ currentTime: deadline }).html, /卖方发起行权喂价的期限已过/);
++    const pending = fixture({ holding: { currentFinalFeed: { source: 'normal', requestId: 1889, createdAt: currentTime, deadline, finalized: false } } }).html;
++    assert.match(pending, /#1889 已创建，等待第三方喂价/);
++    assert.doesNotMatch(pending, /卖方发起行权喂价截止时间/);
++    assert.doesNotMatch(pending, /<button[^>]*>发起行权喂价/);
++    const pastTask = { source: 'normal', requestId: 1889, createdAt: currentTime, deadline, finalized: false };
++    assert.doesNotMatch(fixture({ viewerSide: 'buyer', currentTime: deadline + 1,
++      holding: { finalFeedTimeoutExpired: true, currentFinalFeed: pastTask } }).html, /<button[^>]*>超时补喂价/);
++    const completed = fixture({ data: { status: 6 } }).html;
++    assert.match(completed, /订单已进入待结算/);
++    assert.doesNotMatch(completed, /<button/);
++    assert.match(fixture({ viewerSide: 'buyer', currentTime: deadline + 1, holding: { finalFeedTimeoutExpired: true } }).html, /<button>超时补喂价/);
++  });
++
++  test('the actual seller click uses FINAL standard Feed or opens FINAL volume, without a new exercise application', async () => {
++    const events = [];
++    let valid = true;
++    class SellerExerciseFeedError extends Error {}
++    const verifyExerciseFeed = target => {
++      events.push(['verify', target]);
++      if (!valid) throw new SellerExerciseFeedError('deadline changed');
++    };
++    const startExerciseFeed = evaluate(initializer('startExerciseFeed'), {
++      FEED_TYPE, exerciseFeedInFlight: { current: false },
++      setWorkingOrderId: noop, verifyExerciseFeed, SellerExerciseFeedError,
++      openVbfModal: (...args) => events.push(['volume', ...args]),
++      applyExerciseFeedReceipt: (target, receipt) => events.push(['receipt', target, receipt]),
++      handleStandardFeed: async (id, type, _, guard) => {
++        assert.equal(guard.payer, seller);
++        events.push(['standard', id, type]);
++        await guard.beforeSubmit();
++        guard.onReceipt({ status: 1 });
++      },
++      getSellerExerciseReasons: () => assert.fail('the active round is not a new exercise action'),
++      showToast: (...args) => events.push(['toast', ...args]), refreshOrders: () => events.push(['refresh']),
++    });
++    const click = evaluate(initializer('handleSellerExerciseFeed'), {
++      ORDER_STATUS, getStatusValue: o => o.status, startExerciseFeed,
++      getSellerExerciseReasons: () => assert.fail('the active round is not a new exercise action'),
++    });
++    await click(order);
++    assert.deepEqual(events.map(e => e[0]), ['verify', 'standard', 'verify', 'receipt']);
++    assert.deepEqual(events[1], ['standard', 267, 2]);
++    assert.equal(events[3][1].side, 'seller');
++    events.length = 0;
++    await click({ ...order, feedRule: 1 });
++    assert.deepEqual(events.map(e => e[0]), ['verify', 'volume']);
++    assert.deepEqual(events[1].slice(0, 3), ['volume', 267, 2]);
++    assert.equal(events[1][3].requestedAt, requestedAt);
++    valid = false;
++    events.length = 0;
++    await click(order);
++    assert.deepEqual(events.map(e => e[0]), ['verify', 'toast', 'refresh']);
++  });
++
++  const { currentExerciseFeed, exerciseFeedDeadline, readExerciseFeedOpportunity, exerciseFeedFromReceipt } = load('frontend/src/utils/exerciseSellerFeed.ts');
++  const abis = load('frontend/src/contracts/abis.ts');
++  const addresses = Object.fromEntries(['OptionsCore', 'Config', 'FeedProtocol', 'VolumeBasedFeed'].map((n, i) => [n, '0x' + String(i + 1).padStart(40, '0')]));
++  const tuples = (frag, values) => [frag.outputs[0].components.map(c => values[c.name] ?? (c.type === 'address' ? buyer : c.type === 'string' ? '' : c.type === 'bool' ? false : 0))];
++  function simulate({ data = {}, rows = [], timestamp = currentTime, duration = 600, volume = false, payer = seller, side = 'seller' } = {}) {
++    const calls = [];
++    const provider = { getBlock: async tag => { assert.equal(tag, 'latest'); return { timestamp, number: 12345 }; },
++      call: async tx => {
++        assert.equal(tx.blockTag, 12345);
++        const contract = Object.keys(addresses).find(k => addresses[k] === tx.to);
++        const iface = new Interface(abis[`${contract}ABI`]);
++        const parsed = iface.parseTransaction({ data: tx.data }), f = parsed.fragment;
++        calls.push(f.name);
++        const result = f.name === 'getOrder' ? tuples(f, { ...order, feedRule: volume ? 1 : 0, ...data })
++          : f.name === 'closingFeedDeadline' ? [duration]
++            : ['getOrderFeedRequests', 'getOrderVolumeRequests'].includes(f.name) ? [rows.map(x => x.requestId)]
++              : tuples(f, rows.find(row => BigInt(row.requestId) === parsed.args[0]));
++        return iface.encodeFunctionResult(f, result);
++      } };
++    return { calls, check: () => readExerciseFeedOpportunity(provider, addresses, { orderId: 267, payer, side, requestedAt, volume }) };
++  }
++  test('read-only preflight is pinned, checks the correct seller and reads the configured ten-minute window', async () => {
++    const sim = simulate({ rows: [{ requestId: 1888, orderId: 267, createdAt: requestedAt - 30, feedType: 1, finalized: true }] });
++    await sim.check();
++    assert.deepEqual(sim.calls.slice(0, 2).sort(), ['closingFeedDeadline', 'getOrder']);
++    assert.deepEqual(sim.calls.slice(2), ['getOrderFeedRequests', 'getFeedRequest']);
++    for (const [args, error] of [
++      [{ payer: buyer }, /卖方钱包/], [{ data: { status: 6 } }, /不在待行权喂价/],
++      [{ timestamp: deadline }, /期限已过/], [{ duration: 0 }, /待核验/],
++      [{ data: { finalFeedRequestedAt: requestedAt + 2 } }, /状态已变化/],
++      [{ data: { marginCallDeadline: deadline } }, /有效的追保期限/],
++    ]) await assert.rejects(simulate(args).check(), error);
++  });
++  test('a current normal or volume final task blocks a second request; different types do not', async () => {
++    const existing = { requestId: 1889, orderId: 267, createdAt: requestedAt, submittedAt: requestedAt, feedType: 2, deadline, finalized: false };
++    await assert.rejects(simulate({ rows: [existing] }).check(), /已有行权喂价 #1889/);
++    await assert.rejects(simulate({ volume: true, rows: [{ ...existing, status: 0 }] }).check(), /已有行权喂价 #1889/);
++    await assert.rejects(simulate({ volume: true, rows: [{ ...existing, status: 4 }] }).check(), /已有行权喂价 #1889/);
++    await simulate({ rows: [{ ...existing, feedType: 1 }] }).check();
++    await assert.rejects(simulate({ rows: [{ ...existing, orderId: 268 }] }).check(), /记录待核验/);
++  });
++  test('buyer takeover is only available after the seller deadline and with no current final task', async () => {
++    const takeover = { side: 'buyer', payer: buyer, timestamp: deadline };
++    await assert.rejects(simulate({ ...takeover, timestamp: deadline - 1 }).check(), /仍在卖方.*期限内/);
++    await simulate(takeover).check();
++    for (const finalized of [false, true]) await assert.rejects(simulate({ ...takeover, rows: [
++      { requestId: 1889, orderId: 267, createdAt: requestedAt + 1, feedType: 2, deadline: deadline - 1, finalized },
++    ] }).check(), /已有行权喂价 #1889/);
++  });
++  test('seller sidebar keeps 行权中 and adds the task only in the seller window before creation', () => {
++    const Sidebar = evaluate(declaration('HoldingPortfolioSummary'), {
++      React, ORDER_STATUS, currentExerciseFeed, exerciseFeedDeadline, getStatusValue: o => o.status,
++      isSameAddress: (a, b) => a === b, getOrderSide: (o, a) => o.seller === a ? 'seller' : 'buyer',
++      calculatePnL: () => ({ floating: 0, net: 0, verified: false }), getHoldingState: () => ({ label: '行权中' }),
++      getDirectionLabel: () => '看涨 Call', getContractStructureLabel: () => '期权结构', getSettlementCurrencyLabel: () => 'USDT',
++      ActionButton: button, SectionCard: ({ children }) => React.createElement('section', null, children),
++      NstSelect: () => null, HoldingRiskBadge: ({ state }) => React.createElement('span', null, state.label),
++      Link: ({ children, to }) => React.createElement('a', { href: to }, children),
++    });
++    const props = { orders: [order], account: seller, selectedOrderId: 267, feeRecordsByOrder: {}, feedRecordsByOrder: {},
++      compact: false, holdingFilter: 'all', currentTime, closingFeedDeadlineSeconds: 600,
++      onSelectOrder: noop, onFilterChange: noop, onToggleCompact: noop };
++    const render = overrides => renderToStaticMarkup(Sidebar({ ...props, ...overrides }));
++    assert.match(render(), /行权中.*待我方发起行权喂价/);
++    for (const overrides of [{ account: buyer }, { currentTime: deadline }, { feedRecordsByOrder: {
++      267: [{ requestId: 1889, feedType: 2, createdAt: requestedAt + 30 }],
++    } }]) assert.doesNotMatch(render(overrides), /待我方发起行权喂价/);
++  });
++  test('current-round receipt accepts the exact contract, payer, order and final task only', () => {
++    const iface = new Interface(abis.FeedProtocolABI);
++    const target = { orderId: 267, payer: seller, side: 'seller', requestedAt, volume: false };
++    const event = (...values) => ({ address: addresses.FeedProtocol, ...iface.encodeEventLog('FeedRequested', [1889, ...values]) });
++    const receipt = { status: 1, from: seller, hash: '0xabcdef', logs: [event(267, '茅台', '600519', 'SH', 'CN', 2, 0, 0, 0, currentTime)] };
++    assert.deepEqual(exerciseFeedFromReceipt(receipt, target, addresses.FeedProtocol),
++      { requestId: 1889, createdAt: currentTime, txHash: '0xabcdef', failureReason: '' });
++    for (const wrong of [{ status: 0 }, { from: buyer }, { logs: [{ ...receipt.logs[0], address: addresses.OptionsCore }] },
++      { logs: [event(268, '茅台', '600519', 'SH', 'CN', 2, 0, 0, 0, currentTime)] },
++      { logs: [event(267, '茅台', '600519', 'SH', 'CN', 1, 0, 0, 0, currentTime)] },
++    ]) assert.throws(() => exerciseFeedFromReceipt({ ...receipt, ...wrong }, target, addresses.FeedProtocol), /核验|核对/);
++    const failed = { address: addresses.FeedProtocol, ...iface.encodeEventLog('SellerFinalFeedRequestFailed', [1889, 267, seller, 0, 5, deadline, 'seller_margin_insufficient', currentTime]) };
++    assert.equal(exerciseFeedFromReceipt({ ...receipt, logs: [...receipt.logs, failed] }, target, addresses.FeedProtocol).failureReason, 'seller_margin_insufficient');
++  });
++}

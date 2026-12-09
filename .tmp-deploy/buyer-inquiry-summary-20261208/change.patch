@@ -1,0 +1,146 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 7bc11a97..09964293 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -380,6 +380,16 @@ function formatFullDateTime(value: any) {
+   return formatBeijingDateTime(value);
+ }
+ 
++function getBuyerInquiryContractPeriod(order: { createdAt?: unknown; expiryTimestamp?: unknown }) {
++  const start = Number(order.createdAt || 0);
++  const end = Number(order.expiryTimestamp || 0);
++  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= 0 || end <= start) return '--';
++  // Use the Beijing calendar dates, as in the published start/end date fields.
++  const day = (timestamp: number) => Math.floor((timestamp + 8 * 3600) / 86400);
++  const days = day(end) - day(start);
++  return days > 0 ? `${days} 天` : '不足 1 天';
++}
++
+ function getRfqDeadline(order: any) {
+   const status = getStatusValue(order);
+   const createdAt = Number(order.createdAt || 0);
+@@ -7129,13 +7139,13 @@ export function MyOrders() {
+                         order={order} side="buyer" now={currentTime}
+                         initialFeedDeadlineSeconds={initialFeedRules?.deadlineSeconds ?? null} showInitialDeadline
+                       />}
+-                      {!buyerInquiryOpen && initialWindow.stage && (
+-                        <QuoteCardDetails expanded items={[
++                      <QuoteCardDetails expanded={Boolean(!buyerInquiryOpen && initialWindow.stage)} items={[
+                           { label: '方向', value: `买入${getDirectionLabel(order)}` },
+                           { label: '名义本金', value: `${toNumber(order.notionalUSDT).toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT` },
+-                          { label: '接受报价时间', value: formatFullDateTime(order.matchedAt) },
++                          { label: '合约周期', value: <span title="按询价发布日和到期日（北京时间）计算">{getBuyerInquiryContractPeriod(order)}</span> },
+                           { label: '到期时间', value: formatFullDateTime(order.expiryTimestamp) },
+-                        ]}>
++                      ]}>
++                        {!buyerInquiryOpen && initialWindow.stage && (
+                           <QuoteTradeInfo
+                             seller={matchedBuyerQuote
+                               ? `${getSellerNameText(order, matchedBuyerQuote, displayQuotes).replace('开放', '')} · 报价${displayQuotes.indexOf(matchedBuyerQuote) + 1}`
+@@ -7148,6 +7158,7 @@ export function MyOrders() {
+                             priceSource={initialPriceSource}
+                             priceTimestamp={initialPriceProof ? formatFullDateTime(Number(initialPriceProof.args.timestamp)) : undefined}
+                           >
++                            {Number(order.matchedAt) > 0 && <p className="mt-2 text-xs text-muted-foreground">接受报价时间：{formatFullDateTime(order.matchedAt)}</p>}
+                             <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                               {initialWindow.kind === 'expired'
+                                 ? '当前阶段已超时，合约尚未生效；链上取消确认后可查看退款记录。'
+@@ -7170,8 +7181,8 @@ export function MyOrders() {
+                               </div>
+                             )}
+                           </QuoteTradeInfo>
+-                        </QuoteCardDetails>
+-                      )}
++                        )}
++                      </QuoteCardDetails>
+                       <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+                         onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
+                         <span>{buyerInquiryOpen ? buyerQuoteRead.title : '报价记录与成交条件'}</span>
+diff --git a/test/buyer-initial-quote-display.test.cjs b/test/buyer-initial-quote-display.test.cjs
+index 75d00e81..2c0ae073 100644
+--- a/test/buyer-initial-quote-display.test.cjs
++++ b/test/buyer-initial-quote-display.test.cjs
+@@ -45,12 +45,19 @@ const { OrderProgressPanel } = load('frontend/src/components/OrderProgressPanel.
+ const { getPreTradeOrderTab } = load('shared/myOrderTabs.mts');
+ const { InitialTradeWindowNotice } = load('frontend/src/components/InitialTradeWindowNotice.tsx');
+ const { getInitialTradeWindow, initialWindowTimeoutLabel } = load('frontend/src/utils/initialTradeWindow.ts');
++const { formatBeijingDateTime } = load('frontend/src/utils/beijingTime.ts');
++const inquiryPeriodNode = tree.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'getBuyerInquiryContractPeriod');
++const getBuyerInquiryContractPeriod = inquiryPeriodNode && evalExpr(inquiryPeriodNode.getText(tree), {});
++const getDirectionLabel = evalExpr(find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'getDirectionLabel').getText(tree), {});
+ const deadline = 1795983107;
+ const buyer = '0x00000000000000000000000000000000000010f4';
+ const fixture = { orderId: 259, buyer, status: ORDER_STATUS.WAITING_INITIAL_FEED, strikePrice: 0n, lastFeedPrice: 0n, initialFeedExpiresAt: deadline, sellerConfirmationExpiresAt: 0, initialWindowsRead: true };
+ const seller = '0x123456789abcdef000000000000000000000b036', zero = '0x0000000000000000000000000000000000000000';
+ const order260 = { ...fixture, orderId: 260, initialFeedExpiresAt: 1795984378, seller, notionalUSDT: 100, matchedAt: 1795983778, expiryTimestamp: 1796582400 };
+ const returned260 = { ...order260, status: ORDER_STATUS.MATCHED, strikePrice: 36n, lastFeedPrice: 36n, sellerConfirmationExpiresAt: 1795984828 };
++// Replay #268's confirmed basics in the pre-trade state shown in the report.
++const inquiry268 = { ...fixture, orderId: 268, status: ORDER_STATUS.QUOTING, direction: 0, notionalUSDT: 100,
++  createdAt: 1796418614, expiryTimestamp: 1801612800 };
+ function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0, eligibleForTimeout = false, cachedSelected }) {
+   const buyerInquiryOpen = isOpenBuyerQuotePhase(order.status);
+   const isBuyerInquiryOrder = getPreTradeOrderTab(order, buyer) === 'inquiry';
+@@ -69,8 +76,8 @@ function render({ phase, order = fixture, now = deadline - 120, expanded = true,
+     QuoteOrderTag: ({ children }) => React.createElement('span', null, children), QuoteIcon: () => null, acceptedBuyerQuote: cachedSelected,
+     initialFeedRules: null, displayQuotes: cachedSelected ? [cachedSelected] : [], orderId: order.orderId, setExpandedBuyerInquiryIds() {},
+     matchedBuyerQuote, isSameAddress, ZERO_ADDRESS: zero, formatShortAddress: a => `${a.slice(0, 6)}...${a.slice(-4)}`,
+-    getSellerNameText: (_order, quote) => quote.sellerName, getDirectionLabel: () => '看涨 Call', toNumber: o => Number(o || 0),
+-    formatFullDateTime: value => value ? new Date(value * 1000).toISOString() : '--',
++    getSellerNameText: (_order, quote) => quote.sellerName, getDirectionLabel, toNumber: o => Number(o || 0),
++    formatFullDateTime: formatBeijingDateTime, getBuyerInquiryContractPeriod,
+     formatFeedPriceWithCurrency: (price, currency) => `${price} ${currency}`, feedQuoteCurrency: 'CNY',
+     initialAnchorPrice: Number(order.lastFeedPrice || order.strikePrice), initialPriceSource: '待核验', initialPriceProof: undefined,
+     awaitingInitialFeed: order.status === ORDER_STATUS.WAITING_INITIAL_FEED, initialFeedExpired: eligibleForTimeout, busy: false,
+@@ -84,7 +91,12 @@ const timeline = html => [...html.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map(
+   current: attrs.includes('aria-current="step"'), labels: [...contents.matchAll(/>([^<>]+)<\/div>/g)].map(m => m[1]),
+ }));
+ 
+-if (process.argv.includes('--baseline-progress')) {
++if (process.argv.includes('--baseline-inquiry-summary')) {
++  const html = render({ order: inquiry268, phase: 'error', expanded: true });
++  assert.match(html, /报价读取失败/);
++  assert.doesNotMatch(html, /quote-card-summary|名义本金|合约周期|到期时间/);
++  console.log('BASELINE_CONFIRMED: #268 open buyer card omits the order summary when quotes fail');
++} else if (process.argv.includes('--baseline-progress')) {
+   for (const order of [order260, returned260]) {
+     const html = render({ order, phase: 'error', expanded: false, now: 1795984078 });
+     assert.match(html, /aria-label="成交信息"/);
+@@ -145,7 +157,7 @@ if (process.argv.includes('--baseline-progress')) {
+     const html = render({ phase: 'error', order: order260, now: 1795984078, expanded: false });
+     assert.match(html, /买入看涨 Call/);
+     assert.match(html, /名义本金.*100 USDT/);
+-    assert.match(html, /接受报价时间.*到期时间/);
++    assert.match(html, /到期时间.*接受报价时间/);
+     assert.match(html, /已选卖方 0x1234\.\.\.b036/);
+     assert.match(html, /报价状态.*已接受并锁定.*喂价状态.*等待初始喂价/);
+     assert.match(html, /初始成交价格.*--.*标的币种.*CNY/);
+@@ -200,4 +212,29 @@ if (process.argv.includes('--baseline-progress')) {
+     assert.doesNotMatch(unverified, /链上截止时间：|历史订单/);
+     assert.deepEqual(timeline(unverified)[3].labels, ['订单生效', '待进行']);
+   });
++  test('#268 shows its order summary before any quote data and even with quote details collapsed', () => {
++    for (const [phase, expanded] of [['loading', true], ['error', true], ['error', false], ['ready', false]]) {
++      const html = render({ order: inquiry268, phase, expanded, hasSnapshot: phase === 'ready' });
++      assert.equal((html.match(/class="quote-card-summary"/g) || []).length, 1);
++      assert.match(html, /方向<\/span><strong>买入看涨 Call<\/strong>/);
++      assert.match(html, /名义本金<\/span><strong>100 USDT<\/strong>/);
++      assert.match(html, /合约周期<\/span><strong><span[^>]*>60 天<\/span>/);
++      assert.match(html, /到期时间<\/span><strong>2027\/02\/03 08:00:00<\/strong>/);
++      assert.ok(html.indexOf('quote-card-summary') < html.indexOf('quote-module-bar'));
++      assert.doesNotMatch(html, /接受报价时间|aria-label="成交信息"/);
++    }
++  });
++  test('the period uses Beijing dates, shows an unavailable range as unknown and survives acceptance', () => {
++    assert.equal(getBuyerInquiryContractPeriod(inquiry268), '60 天');
++    assert.equal(getBuyerInquiryContractPeriod({ ...inquiry268, expiryTimestamp: inquiry268.createdAt + 30 }), '不足 1 天');
++    assert.equal(getBuyerInquiryContractPeriod({ expiryTimestamp: inquiry268.expiryTimestamp }), '--');
++    assert.equal(getBuyerInquiryContractPeriod({ createdAt: inquiry268.expiryTimestamp, expiryTimestamp: inquiry268.createdAt }), '--');
++    const put = render({ order: { ...inquiry268, direction: 1, notionalUSDT: 250 }, phase: 'loading', expanded: false });
++    assert.match(put, /买入看跌 Put/);
++    assert.match(put, /250 USDT/);
++    const html = render({ order: { ...inquiry268, status: ORDER_STATUS.WAITING_INITIAL_FEED, matchedAt: inquiry268.createdAt + 30 }, phase: 'error' });
++    assert.match(html, /合约周期<\/span><strong><span[^>]*>60 天<\/span>/);
++    assert.match(html, /接受报价时间/);
++    assert.equal((html.match(/class="quote-card-summary"/g) || []).length, 1);
++  });
+ }

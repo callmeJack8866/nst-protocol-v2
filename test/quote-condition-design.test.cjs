@@ -11,10 +11,15 @@ const js = ts.transpileModule(raw, { compilerOptions: { jsx: ts.JsxEmit.React, t
 const moduleExports = {};
 new Function('exports', 'React', 'createElement', 'useEffect', 'useState', js)(moduleExports, React, React.createElement, () => {}, React.useState);
 const render = (name, props) => renderToStaticMarkup(React.createElement(moduleExports[name], props));
-for (const status of [0, 3, 4, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
+for (const status of [0, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
   const html = render('QuoteDecisionStatus', { status });
   assert.match(html, /aria-label="报价处理结果"/);
   assert.ok(!html.includes('已接受') && !html.includes('已拒绝') && !html.includes('ph-'));
+});
+test('seller cancellation and expiration get distinct terminal labels, not a decision attributed to the buyer', () => {
+  assert.match(render('QuoteDecisionStatus', { status: 4 }), /quote-cancelled.*卖方已取消报价/);
+  assert.match(render('QuoteDecisionStatus', { status: 3 }), /quote-expired.*报价已过期/);
+  assert.doesNotMatch(render('QuoteDecisionStatus', { status: 2 }), /卖方已取消报价/);
 });
 for (const [status, label, icon] of [[1, '已接受 · 已锁定', 'check-circle'], [2, '已拒绝 · 已失效', 'x-circle']]) test(`confirmed status ${status}: exact result and library icon`, () => {
   const html = render('QuoteDecisionStatus', { status });
@@ -36,7 +41,7 @@ test('selected quote border and single four-column trade panel', () => {
 test('page integration preserves gating, details, and conditional trade information', () => {
   const page = fs.readFileSync(path.join(prefix, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
   assert.equal((page.match(/<QuoteConditionRow/g) || []).length, 2);
-  assert.ok(page.includes('status={Number(quote.status ?? 0)}') && page.includes('<QuoteSellerTerms'));
+  assert.ok(page.includes('status={historyStatus ?? Number(quote.status ?? 0)}') && page.includes('<QuoteSellerTerms'));
   assert.match(page, /!buyerInquiryOpen && initialWindow\.stage && \([\s\S]*?<QuoteTradeInfo/);
   assert.ok(page.includes('Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
   assert.ok(page.includes('busy || openOrderExpired || !quoteLifecycle.canBuyerAct'));

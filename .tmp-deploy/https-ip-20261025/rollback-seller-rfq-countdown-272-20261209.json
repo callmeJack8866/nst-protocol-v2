@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.938,
+  "script": "rollback-seller-rfq-countdown-272-20261209.sh",
+  "scriptSha256": "8778652a9570fc9848895c39c0043c1d711a37e58b0a854ef2b3d4c09bd047df",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-seller-rfq-countdown-272-20261209.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CEyE6WFF.js: OK\nassets/index-Cokh7sND.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cokh7sND.css: OK\nassets/index-D8KjklWg.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nSELLER_RFQ_COUNTDOWN_272_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

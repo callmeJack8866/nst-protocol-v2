@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "rollback-seller-requote-rpc-272-20261209.sh",
+  "scriptSha256": "03e0694d8f566b13129ea1744cb79108e56d9a6ecedaf2c6f82f3e3c3a1f8636",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-seller-requote-rpc-272-20261209.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CV9LsyJH.js: OK\nassets/index-x_F_t25o.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Dz6L0lzN.js: OK\nassets/index-R-s8lt4E.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nSELLER_REQUOTE_RPC_272_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

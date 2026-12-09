@@ -1,0 +1,20 @@
+[
+  {
+    "label": "Read #272 deadline at the previous quote evidence block",
+    "cmd": "node",
+    "args": [".tmp-deploy/seller-rfq-countdown-272-20261209/read-deadline.cjs"],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "stdout": "",
+    "stderr": "missing revert data\n",
+    "exitStatus": 1
+  },
+  {
+    "label": "Read #272 immutable order dates and RFQ validity at a fresh pinned block, reuse #175 evidence",
+    "cmd": "node",
+    "args": [".tmp-deploy/seller-rfq-countdown-272-20261209/read-deadline.cjs", "--latest"],
+    "cwd": "F:\\Unstandardized_Products\\NST",
+    "stdout": "{\"chainId\":97,\"block\":147441206,\"blockTime\":1796806530,\"quoteEvidenceBlock\":147440393,\"orderId\":272,\"orderStatus\":0,\"createdAt\":1796771992,\"contractExpiry\":1804550400,\"validity\":3600,\"inquiryDeadline\":1796775592,\"quoteId\":175,\"quoteStatus\":2,\"quoteExpiry\":1796775592,\"buyerRejectedAt\":1796773883}\n",
+    "stderr": "",
+    "exitStatus": 0
+  }
+]

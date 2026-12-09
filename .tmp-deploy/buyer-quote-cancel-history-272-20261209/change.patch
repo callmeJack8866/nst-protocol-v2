@@ -1,0 +1,447 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 6e57b629..8b7c214b 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -52,7 +52,8 @@ import { OrderProgressPanel } from '../components/OrderProgressPanel';
+ import { InitialTradeWindowNotice } from '../components/InitialTradeWindowNotice';
+ import { getInitialTradeWindow, initialWindowCountdown, initialWindowTimeoutLabel } from '../utils/initialTradeWindow';
+ import { assertInitialTradeDecision } from '../../../shared/initialTradeWindow.mts';
+-import { QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
++import { QuoteCancellationNotice, QuoteConditionRow, QuoteTradeInfo, QuoteRecordsGroup, QuoteIcon, QuoteCardDetails, QuoteCardToggle, QuoteSellerTerms } from '../components/QuoteConditionRow';
++import { inactiveBuyerQuoteStatus, splitBuyerQuoteRecords } from '../utils/buyerHallQuotes';
+ import { getOrderFunding, invalidateOrderFunding, type OrderFundingLedger } from '../services/orderFunding';
+ import { OrderCancellationDetails } from '../components/OrderCancellationDetails';
+ import { createRpcCancellationReader } from '../services/cancellationReader';
+@@ -7006,6 +7007,7 @@ export function MyOrders() {
+                     : getChineseOrderStatusLabel(status);
+             const activeQuotes = !isSellerOrder ? getActiveQuotes(order) : [];
+             const displayQuotes = !isSellerOrder ? getDisplayQuotes(order) : [];
++            const buyerQuoteRecords = splitBuyerQuoteRecords(displayQuotes, currentTime);
+             const isBuyerInquiryOrder = !isSellerOrder && getPreTradeOrderTab(order, account) === 'inquiry';
+             const buyerInquiryOpen = isOpenBuyerQuotePhase(status);
+             const buyerInquiryExpanded = isBuyerInquiryOrder ? expandedBuyerInquiryIds[orderId] !== false : false;
+@@ -7453,11 +7455,11 @@ export function MyOrders() {
+                       </QuoteCardDetails>
+                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                         <div className="min-w-0 flex-1">
+-                          <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
++                          {buyerInquiryOpen ? <div className="quote-module-bar quote-module-heading"><span>{buyerQuoteRead.title}</span></div> : <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+                             onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
+-                            <span>{buyerInquiryOpen ? buyerQuoteRead.title : '报价记录与成交条件'}</span>
+-                            <small>{buyerInquiryOpen ? '查看已失效报价记录' : buyerInquiryExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+-                          </button>
++                            <span>报价记录与成交条件</span>
++                            <small>{buyerInquiryExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
++                          </button>}
+                         </div>
+                         {buyerInquiryOpen && !openOrderExpired && buyerQuoteSession && (
+                           <ActionButton size="sm" variant="ghost" className="shrink-0 self-start sm:self-auto"
+@@ -7468,29 +7470,34 @@ export function MyOrders() {
+                         )}
+                       </div>
+ 
+-                      {buyerInquiryExpanded ? (
++                      <QuoteCancellationNotice quotes={buyerQuoteRecords.cancelled} stale={buyerQuoteRead.state === 'stale'} />
++                      {buyerInquiryOpen || buyerInquiryExpanded ? (
+                         <div className="space-y-3">
+-                          {buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0} />}
++                          {buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={buyerQuoteRecords.current.length > 0} />}
+                           {displayQuotes.length > 0 ? (
+-                            [{ title: '报价记录', selected: false, collapsed: false, quotes: displayQuotes }].map((group) => <QuoteRecordsGroup key={group.title} title={group.title} count={group.quotes.length} selected={group.selected} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
++                            [{ title: '当前报价', collapsed: false, quotes: buyerQuoteRecords.current }, { title: '历史报价', collapsed: true, quotes: buyerQuoteRecords.history }].map((group) => <QuoteRecordsGroup key={group.title} title={group.title} count={group.quotes.length} collapsed={group.collapsed}>{group.quotes.map((quote: any) => {
+                               const index = displayQuotes.indexOf(quote);
+                               const quoteKey = getQuoteKey(orderId, quote, index);
+                               const quoteChangeOpen = Boolean(expandedQuoteChangeIds[quoteKey]);
+                               const quoteChangeRows = getQuoteChangeRows(order, quote);
+                               const quoteAllChangeRows = getQuoteChangeRows(order, quote, true);
+                               const quoteLifecycle = getBuyerQuoteLifecycle(order, quote, currentTime);
++                              const historyStatus = inactiveBuyerQuoteStatus(quote, currentTime);
+                               return (
+                                 <QuoteConditionRow key={quoteKey}
+-                                  title={`${getSellerNameText(order, quote, displayQuotes).replace('开放', '')} · 报价${index + 1}`}
++                                  title={`${getSellerNameText(order, quote, displayQuotes).replace('开放', '')} · 报价${group.collapsed ? ` #${quote.quoteId}` : index + 1}`}
+                                   timestamp={formatFullDateTime(quote.createdAt || quote.timestamp || order.createdAt)}
+-                                  status={Number(quote.status ?? 0)}
++                                  status={historyStatus ?? Number(quote.status ?? 0)}
+                                   items={getQuoteSummaryItems(order, quote)}
+                                   actions={<>
+                                     <button type="button" onClick={() => setExpandedQuoteChangeIds((prev) => ({ ...prev, [quoteKey]: !prev[quoteKey] }))}>查看更改参数</button>
+-                                    <button type="button" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>拒绝报价条件</button>
+-                                    <button type="button" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>接受报价条件</button>
++                                    {!group.collapsed && <>
++                                      <button type="button" onClick={() => handleRejectQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>拒绝报价条件</button>
++                                      <button type="button" onClick={() => handleAcceptQuote(order, quote)} disabled={busy || openOrderExpired || !quoteLifecycle.canBuyerAct}>接受报价条件</button>
++                                    </>}
+                                   </>}
+                                 >
++                                  {historyStatus === 4 && Number(quote.cancelledAt || 0) > 0 && <p className="mt-1 text-xs text-rose-300">取消时间：{formatFullDateTime(quote.cancelledAt)}（北京时间）</p>}
+                                   {quoteChangeOpen ? (
+                                     <div className="mt-4 rounded-xl border border-border/80 bg-background/40">
+                                       <div className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-foreground">报价参数详情</div>
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index 9d656d16..a3cb2c75 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -16,7 +16,8 @@ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quot
+ import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
+ import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
+ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
+-import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
++import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, inactiveBuyerQuoteStatus, splitBuyerQuoteRecords, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
++import { QuoteCancellationNotice, QuoteConditionRow, QuoteRecordsGroup } from '../components/QuoteConditionRow';
+ import { formatReferencePrice } from '../utils/underlyingPrice';
+ import { WalletSignatureCancelledError } from '../utils/walletSignature';
+ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+@@ -93,6 +94,7 @@ interface RFQQuote {
+   sellerWithdrawableMarginRate?: number;
+   createdAt?: number;
+   expiresAt?: number;
++  cancelledAt?: number;
+   status?: number;
+ }
+ 
+@@ -433,6 +435,7 @@ export function BuyerHall() {
+   const detailMyActiveQuote = detailRFQ ? myActiveQuotes[Number(detailRFQ.orderId)] : undefined;
+   const detailSnapshot = detailRFQ ? quoteSnapshots[Number(detailRFQ.orderId)] : undefined;
+   const detailQuotes = detailRFQ ? visibleHallQuotes(detailSnapshot?.quotes || [], detailRFQ.buyer, account, nowTimestamp) : [];
++  const detailQuoteRecords = splitBuyerQuoteRecords(detailIsOwnedByAccount ? detailSnapshot?.quotes || [] : [], nowTimestamp);
+   const detailQuoteCount = detailSnapshot && !detailSnapshot.error
+     ? activeHallQuotes(detailSnapshot.quotes, nowTimestamp).length : null;
+ 
+@@ -1082,6 +1085,7 @@ export function BuyerHall() {
+                 }
+               >
+                 {myActiveQuote && <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} compact />}
++                {isSameAddress(rfq.buyer, account) && <QuoteCancellationNotice quotes={splitBuyerQuoteRecords(snapshot?.quotes || [], nowTimestamp).cancelled} stale={Boolean(snapshot?.error)} />}
+               </HallOrderCard>
+             );
+           })}
+@@ -1281,6 +1285,7 @@ export function BuyerHall() {
+                 </span>
+               </div>
+ 
++              <QuoteCancellationNotice quotes={detailQuoteRecords.cancelled} stale={Boolean(detailQuotesLoading || detailSnapshot?.error)} />
+               {detailQuotesLoading ? (
+                 <div className="mt-3 rounded-md border border-border/70 bg-background/30 px-3 py-4 text-center text-xs text-muted-foreground">报价同步中...</div>
+               ) : detailQuotes.length > 0 ? (
+@@ -1316,7 +1321,18 @@ export function BuyerHall() {
+                   })}
+                 </div>
+               ) : null}
+-
++              <QuoteRecordsGroup title="历史报价" count={detailQuoteRecords.history.length} collapsed>
++                {detailQuoteRecords.history.map(quote => {
++                  const status = inactiveBuyerQuoteStatus(quote, nowTimestamp);
++                  return <QuoteConditionRow key={quote.quoteId} title={`报价 #${quote.quoteId} · ${formatShortAddress(quote.seller)}`}
++                    timestamp={formatFullDateTime(quote.createdAt)} status={status ?? 0} items={[
++                      { label: '开仓费率', value: formatRateFromBp(quote.premiumRate, '0.00%') },
++                      { label: '保证金率', value: formatRateFromBp(quote.marginRate, '0.00%') },
++                    ]} actions={null}>
++                    {status === 4 && Number(quote.cancelledAt || 0) > 0 && <p className="mt-1 text-xs text-rose-300">取消时间：{formatFullDateTime(quote.cancelledAt)}（北京时间）</p>}
++                  </QuoteConditionRow>;
++                })}
++              </QuoteRecordsGroup>
+             </section>
+           ) : (
+             <section className="rounded-lg border border-border/70 bg-secondary/15 p-3">
+diff --git a/frontend/src/utils/buyerHallQuotes.ts b/frontend/src/utils/buyerHallQuotes.ts
+index 6e072cbb..be3cdef3 100644
+--- a/frontend/src/utils/buyerHallQuotes.ts
++++ b/frontend/src/utils/buyerHallQuotes.ts
+@@ -12,6 +12,26 @@ export interface HallQuoteSnapshot<T extends HallQuote> {
+   error: string;
+ }
+ 
++type QuoteStatusFields = { quoteId?: unknown; status?: unknown; expiresAt?: unknown };
++
++export function inactiveBuyerQuoteStatus(quote: QuoteStatusFields, now: number): 2 | 3 | 4 | null {
++  const id = Number(quote.quoteId), status = Number(quote.status), expiresAt = Number(quote.expiresAt || 0);
++  if (!Number.isSafeInteger(id) || id <= 0 || quote.status == null) return null;
++  if (status === 4 || status === 3 || status === 2) return status;
++  return status === 0 && expiresAt > 0 && now >= expiresAt ? 3 : null;
++}
++
++/** Keep accepted/locked terms separate from terminal and explicitly expired records. */
++export function splitBuyerQuoteRecords<T extends QuoteStatusFields>(quotes: readonly T[], now: number) {
++  const current: T[] = [], history: T[] = [], cancelled: T[] = [];
++  for (const quote of quotes) {
++    const status = inactiveBuyerQuoteStatus(quote, now);
++    (status === null ? current : history).push(quote);
++    if (status === 4) cancelled.push(quote);
++  }
++  return { current, history, cancelled };
++}
++
+ // Wallet drafts and pending approvals never reserve a quote slot.
+ export function activeHallQuotes<T extends HallQuote>(quotes: readonly T[], now: number): T[] {
+   return quotes.filter(quote => Number(quote.quoteId) > 0 && Number(quote.status) === 0
+diff --git a/frontend/src/components/QuoteConditionRow.tsx b/frontend/src/components/QuoteConditionRow.tsx
+index 71cf32b5..3d5dafed 100644
+--- a/frontend/src/components/QuoteConditionRow.tsx
++++ b/frontend/src/components/QuoteConditionRow.tsx
+@@ -13,14 +13,24 @@ export function QuoteIcon({ name }: { name: 'check' | 'reject' | 'caret' | 'dot'
+   return createElement(`ph-${name === 'check' ? 'check-circle' : name === 'reject' ? 'x-circle' : name === 'dot' ? 'circle' : 'caret-down'}`, { size: name === 'dot' ? 8 : name === 'caret' ? 16 : 22, weight: name === 'caret' ? 'bold' : 'fill', 'aria-hidden': true });
+ }
+ 
+-// Only the quote's confirmed on-chain status determines the decision badge.
+-// Pending, expired, cancelled and sibling-lock states are not accept/reject decisions.
+ export function QuoteDecisionStatus({ status }: { status: number }) {
+   return <div className="quote-decision" aria-label="报价处理结果" aria-live="polite">
+     {status === 1 || status === 2 ? <span className={status === 1 ? 'quote-accepted' : 'quote-rejected'}>
+       <QuoteIcon name={status === 1 ? 'check' : 'reject'} />
+       {status === 1 ? '已接受 · 已锁定' : '已拒绝 · 已失效'}
+     </span> : null}
++    {status === 4 ? <span className="quote-cancelled"><QuoteIcon name="reject" />卖方已取消报价</span> : null}
++    {status === 3 ? <span className="quote-expired">报价已过期</span> : null}
++  </div>;
++}
++
++export function QuoteCancellationNotice({ quotes, stale = false }: {
++  quotes: readonly { quoteId?: unknown; cancelledAt?: unknown }[]; stale?: boolean;
++}) {
++  if (!quotes.length) return null;
++  const latest = [...quotes].sort((a, b) => Number(b.cancelledAt || 0) - Number(a.cancelledAt || 0) || Number(b.quoteId) - Number(a.quoteId))[0];
++  return <div role="status" className="quote-cancellation-notice">
++    <strong>卖方已取消报价</strong><span>{quotes.length} 笔 · 报价 #{Number(latest.quoteId)}{quotes.length > 1 ? ' 等' : ''}不计入有效报价{stale ? '（上次链上记录）' : ''}</span>
+   </div>;
+ }
+ 
+@@ -95,6 +105,8 @@ export function QuoteRecordsGroup({ title, count, collapsed, children }: {
+   title: string; count: number; selected?: boolean; collapsed?: boolean; children: ReactNode;
+ }) {
+   if (!count) return null;
+-  if (collapsed) return <details className="quote-history"><summary>{title === '历史报价' ? '查看已失效报价记录' : title}（{count}）</summary><div>{children}</div></details>;
++  if (collapsed) return <details className="quote-history"><summary>
++    {title === '历史报价' ? <><span className="quote-history-expand">查看已失效报价记录</span><span className="quote-history-collapse">收起已失效报价记录</span></> : title}（{count}）
++  </summary><div>{children}</div></details>;
+   return <section className="space-y-2" aria-label={title}>{children}</section>;
+ }
+diff --git a/frontend/src/components/quoteConditions.css b/frontend/src/components/quoteConditions.css
+index 9b1d040a..44873090 100644
+--- a/frontend/src/components/quoteConditions.css
++++ b/frontend/src/components/quoteConditions.css
+@@ -25,6 +25,11 @@
+ .quote-decision > span { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; font-weight: 600; }
+ .quote-accepted { color: #6af5ce; }
+ .quote-rejected { color: #fa676a; }
++.quote-cancelled { color: #fda4af; }
++.quote-expired { color: #c9c4b1; }
++.quote-cancellation-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; border: 1px solid #9f475a; border-radius: 7px; padding: 7px 10px; background: #381c28; color: #fecdd3; font-size: 12px; }
++.quote-cancellation-notice strong { color: #fda4af; }
++.quote-module-heading { cursor: default; }
+ .quote-trade-info { overflow: hidden; border: 1px solid #2d444e; border-radius: 7px; background: #0c1b21; }
+ .quote-trade-info header { display: flex; align-items: center; gap: 12px; background: #122923; padding: 8px 12px; }
+ .quote-trade-info h4 { margin: 0; font-size: 14px; font-weight: 600; }
+@@ -34,6 +39,7 @@
+ .quote-history { border: 1px solid #2d444e; border-radius: 7px; padding: 8px; }
+ .quote-history summary { cursor: pointer; padding: 4px; color: #b4c0c2; font-size: 12px; }
+ .quote-history > div { display: grid; gap: 8px; padding-top: 8px; }
++.quote-history:not([open]) > div, .quote-history:not([open]) .quote-history-collapse, .quote-history[open] .quote-history-expand { display: none; }
+ .quote-card-details { display: grid; gap: 8px; }
+ .quote-card-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #32464c; border-radius: 7px; padding: 9px 12px; background: #0c1b21; }
+ .quote-card-summary > div { min-width: 0; padding: 0 14px; border-right: 1px solid #32464c; }
+diff --git a/test/buyer-initial-quote-display.test.cjs b/test/buyer-initial-quote-display.test.cjs
+index 7d015454..9d436445 100644
+--- a/test/buyer-initial-quote-display.test.cjs
++++ b/test/buyer-initial-quote-display.test.cjs
+@@ -40,7 +40,9 @@ const { ORDER_STATUS } = load('frontend/src/constants/orderStatus.ts');
+ const { isOpenBuyerQuotePhase } = load('frontend/src/utils/buyerQuoteAcceptance.ts');
+ const { getBuyerQuoteRead } = load('frontend/src/utils/buyerQuoteRead.ts');
+ const { BuyerQuoteSyncNotice } = load('frontend/src/components/BuyerQuoteSyncNotice.tsx');
+-const { QuoteTradeInfo, QuoteCardDetails } = load('frontend/src/components/QuoteConditionRow.tsx');
++const { QuoteTradeInfo, QuoteCardDetails, QuoteConditionRow, QuoteCancellationNotice, QuoteRecordsGroup } = load('frontend/src/components/QuoteConditionRow.tsx');
++const { inactiveBuyerQuoteStatus, splitBuyerQuoteRecords } = load('frontend/src/utils/buyerHallQuotes.ts');
++const { getBuyerQuoteLifecycle } = load('shared/quoteSelectionLifecycle.mts');
+ const { OrderProgressPanel } = load('frontend/src/components/OrderProgressPanel.tsx');
+ const { getPreTradeOrderTab } = load('shared/myOrderTabs.mts');
+ const { InitialTradeWindowNotice } = load('frontend/src/components/InitialTradeWindowNotice.tsx');
+@@ -59,7 +61,7 @@ const returned260 = { ...order260, status: ORDER_STATUS.MATCHED, strikePrice: 36
+ const inquiry268 = { ...fixture, orderId: 268, status: ORDER_STATUS.QUOTING, direction: 0, notionalUSDT: 100,
+   createdAt: 1796418614, expiryTimestamp: 1801612800 };
+ function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0, eligibleForTimeout = false, cachedSelected,
+-  openOrderExpired = false, buyerQuoteSession = '97:' + buyer, manualRefreshing = false }) {
++  openOrderExpired = false, buyerQuoteSession = '97:' + buyer, manualRefreshing = false, quotes }) {
+   const buyerInquiryOpen = isOpenBuyerQuotePhase(order.status);
+   const isBuyerInquiryOrder = getPreTradeOrderTab(order, buyer) === 'inquiry';
+   const initialWindow = getInitialTradeWindow(order, now);
+@@ -71,12 +73,17 @@ function render({ phase, order = fixture, now = deadline - 120, expanded = true,
+   const isSameAddress = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+   const matchedDecl = page.includes('const matchedBuyerQuote =') ? find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === 'matchedBuyerQuote').initializer.getText(tree) : 'undefined';
+   const matchedBuyerQuote = evalExpr(matchedDecl, { acceptedBuyerQuote: cachedSelected, order, isSameAddress });
++  const displayQuotes = quotes || (cachedSelected ? [cachedSelected] : []);
+   const scope = { ...labelScope, buyerInquiryOpen, buyerInquiryExpanded: expanded, buyerQuoteRead, BuyerQuoteSyncNotice, InitialTradeWindowNotice, QuoteTradeInfo, QuoteCardDetails, OrderProgressPanel, quotingCard: false,
+     phaseLabel: isBuyerInquiryOrder ? evalExpr(phaseExpr, labelScope) : '', buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired, getRfqDeadlineText: () => '剩余 10分0秒',
+     buyerQuoteSession, buyerQuoteManualPending: manualRefreshing ? { [order.orderId]: true } : {},
+     getMyOrderTypeLabel: () => '买单', getContractStructureLabel: () => '期权结构', shortDirectionLabel: '看涨', directionTone: 'call',
+     QuoteOrderTag: ({ children }) => React.createElement('span', null, children), QuoteIcon: () => null, acceptedBuyerQuote: cachedSelected,
+-    initialFeedRules: null, displayQuotes: cachedSelected ? [cachedSelected] : [], orderId: order.orderId, setExpandedBuyerInquiryIds() {},
++    initialFeedRules: null, displayQuotes, orderId: order.orderId, setExpandedBuyerInquiryIds() {},
++    buyerQuoteRecords: splitBuyerQuoteRecords ? splitBuyerQuoteRecords(displayQuotes, now) : null,
++    QuoteCancellationNotice, QuoteRecordsGroup, QuoteConditionRow, inactiveBuyerQuoteStatus, getBuyerQuoteLifecycle,
++    expandedQuoteChangeIds: {}, getQuoteKey: (_id, quote) => quote.quoteId, getQuoteChangeRows: () => [],
++    getQuoteSummaryItems: (_order, quote) => [{ label: '报价编号', value: `#${quote.quoteId}` }],
+     matchedBuyerQuote, isSameAddress, ZERO_ADDRESS: zero, formatShortAddress: a => `${a.slice(0, 6)}...${a.slice(-4)}`,
+     getSellerNameText: (_order, quote) => quote.sellerName, getDirectionLabel, toNumber: o => Number(o || 0),
+     formatFullDateTime: formatBeijingDateTime, getBuyerInquiryContractPeriod,
+@@ -89,11 +96,41 @@ function render({ phase, order = fixture, now = deadline - 120, expanded = true,
+   return renderToStaticMarkup(React.createElement(React.Fragment, null,
+     evalExpr(tagNode.initializer.expression.getText(tree), scope), evalExpr(bodyNode.whenTrue.getText(tree), scope)));
+ }
++const mixed272 = { phase: 'ready', hasSnapshot: true, count: 1, now: 1796773400,
++  order: { ...inquiry268, orderId: 272, createdAt: 1796771992, expiryTimestamp: 1804550400 },
++  quotes: [
++    { quoteId: 174, sellerName: '卖方A', status: 4, createdAt: 1796772512, expiresAt: 1796775592, cancelledAt: 1796772712 },
++    { quoteId: 175, sellerName: '卖方A', status: 0, createdAt: 1796773398, expiresAt: 1796775592 },
++  ] };
+ const timeline = html => [...html.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, contents]) => ({
+   current: attrs.includes('aria-current="step"'), labels: [...contents.matchAll(/>([^<>]+)<\/div>/g)].map(m => m[1]),
+ }));
+ 
+-if (process.argv.includes('--baseline-inquiry-summary')) {
++if (process.argv.includes('--cancel-history-baseline')) {
++  const html = render(mixed272);
++  assert.match(html, /<button[^>]*aria-expanded="true"[^>]*>.*查看已失效报价记录/);
++  assert.doesNotMatch(html, /卖方已取消报价|<details/);
++  assert.match(html, /#174.*#175/);
++  assert.doesNotMatch(render({ ...mixed272, expanded: false }), /#174|#175/);
++  console.log('BASELINE #272: the history-labelled button hides both active #175 and seller-cancelled #174.');
++} else if (process.argv.includes('--cancel-history-preview')) {
++  const index = process.argv.indexOf('--cancel-history-preview');
++  const out = process.argv[index + 1];
++  const css = fs.readFileSync(process.argv[index + 2] || path.join(inputRoot, 'frontend/src/components/quoteConditions.css'), 'utf8');
++  fs.writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>${css}</style><main>${render(mixed272)}</main><output id="result"></output><script>
++    const history = document.querySelector('details.quote-history');
++    const active = [...document.querySelectorAll('.quote-condition-row')].find(row => row.textContent.includes('#175'));
++    const cancelled = history.querySelector('.quote-condition-row');
++    const label = document.querySelector('.quote-cancellation-notice');
++    const visible = element => Boolean(element && element.getClientRects().length);
++    const initial = !history.open && visible(active) && visible(label) && !visible(cancelled);
++    history.querySelector('summary').click();
++    const opened = history.open && visible(active) && visible(cancelled);
++    history.querySelector('summary').click();
++    const closed = !history.open && visible(active) && !visible(cancelled) && visible(label);
++    document.getElementById('result').textContent = initial && opened && closed ? 'CANCEL_HISTORY_BROWSER_OK' : 'CANCEL_HISTORY_BROWSER_FAILED';
++  </script>`, 'utf8');
++} else if (process.argv.includes('--baseline-inquiry-summary')) {
+   const html = render({ order: inquiry268, phase: 'error', expanded: true });
+   assert.match(html, /报价读取失败/);
+   assert.doesNotMatch(html, /quote-card-summary|名义本金|合约周期|到期时间/);
+@@ -118,6 +155,21 @@ if (process.argv.includes('--baseline-inquiry-summary')) {
+   assert.match(html, /当前报价数量待核验/);
+   console.log('BASELINE_CONFIRMED: accepted #259 showed feed phase and quote-read failure simultaneously');
+ } else {
++  test('#272: seller-cancelled #174 is visible as a notice; history toggle never contains active #175', () => {
++    const html = render({ ...mixed272, expanded: false });
++    const [outside, history] = html.split('<details');
++    assert.match(outside, /卖方已取消报价.*报价 #174/);
++    assert.match(outside, /报价容量 1\/5.*#175/);
++    assert.match(outside, /接受报价条件/);
++    assert.match(history, /查看已失效报价记录.*#174.*卖方已取消报价/);
++    assert.match(history, /取消时间：.*北京时间/);
++    assert.doesNotMatch(history, /#175|接受报价条件|拒绝报价条件/);
++    const onlyHistory = render({ ...mixed272, count: 0, quotes: [mixed272.quotes[0]] });
++    assert.match(onlyHistory, /暂无有效报价/);
++    assert.match(onlyHistory, /卖方已取消报价/);
++    const stale = render({ ...mixed272, phase: 'error' });
++    assert.match(stale, /上次链上记录/);
++  });
+   test('waiting for the initial feed ignores pending, failed and empty quote snapshots', () => {
+     for (const phase of [undefined, 'loading', 'error', 'ready']) {
+       const html = render({ phase, hasSnapshot: phase === 'ready' });
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index f1db5b1d..4ff163f1 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -6,6 +6,7 @@ const read=file=>fs.readFileSync(path.join(prefix,file),'utf8');
+ function load(source,requireModule=req){const out={};new Function('exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(out,requireModule);return out;}
+ const helper=load(read('frontend/src/utils/buyerHallQuotes.ts'));
+ const {activeHallQuotes,visibleHallQuotes,mergeHallQuoteSnapshot}=helper;
++const quoteComponents=load(read('frontend/src/components/QuoteConditionRow.tsx'),name=>name.endsWith('.css')?{}:req(name));
+ const now=1700000100,buyer='0xBuyer',seller='0xSeller',other='0xOther';
+ const quote={quoteId:127,seller,status:0,expiresAt:now+100,premiumRate:599,marginRate:1000,premiumAmount:59900000000000000000n,marginAmount:100000000000000000000n,createdAt:now-10};
+ test('baseline reproduces missing owner-wallet explanation and independent count/detail state',()=>{
+@@ -49,6 +50,7 @@ function renderHall(account,quotes,error=''){
+   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
+   if(id==='react-router-dom')return {useNavigate:()=>()=>{},useLocation:()=>({pathname:'/buyer-hall',search:'',state:null})};
+   if(id.endsWith('/buyerHallQuotes'))return helper;
++  if(id.endsWith('/QuoteConditionRow'))return quoteComponents;
+   if(id.endsWith('/walletSignature'))return load(read('frontend/src/utils/walletSignature.ts'));
+   if(id.endsWith('/contracts/config'))return {TARGET_CHAIN_ID:97,getContractAddresses:()=>({OptionsCore:'target'}),getTargetChainConfig:()=>({rpcUrl:'test',rpcFallbackUrls:[]})};
+   if(id.endsWith('/sellerRequoteRead'))return {createRpcSellerRequoteReader:()=>async()=>assert.fail('render must not read chain')};
+@@ -87,6 +89,27 @@ test('actual page JSX: own seller quote visible; failed read displays unknown ca
+  assert.match(renderHall(seller,[quote]),/我的有效报价/);
+  const html=renderHall(buyer,[quote],'RPC read failed');assert.match(html,/报价容量 --（读取失败）/);assert.match(html,/报价读取失败，请重试/);assert.match(html,/<button disabled="">接受报价<\/button>/);
+ });
++test('buyer Hall shows seller cancellation even with history closed; only active quotes can be accepted',()=>{
++ const cancelled={...quote,quoteId:174,status:4,cancelledAt:now-1};
++ const replacement={...quote,quoteId:175,status:0};
++ const html=renderHall(buyer,[cancelled,replacement]);
++ const [active,history]=html.split('<details');
++ assert.match(active,/卖方已取消报价.*报价 #174/);
++ assert.match(active,/报价容量 1\/5/);
++ assert.equal((active.match(/>接受报价<\/button>/g)||[]).length,1);
++ assert.match(history,/查看已失效报价记录.*报价 #174.*卖方已取消报价/);
++ assert.match(history,/取消时间：.*北京时间/);
++ assert.doesNotMatch(history,/接受报价<\/button>|报价 #175/);
++ assert.doesNotMatch(renderHall(other,[cancelled,replacement]),/卖方已取消报价|查看已失效报价记录/);
++ assert.doesNotMatch(renderHall(seller,[cancelled,replacement]),/卖方已取消报价|查看已失效报价记录/);
++ assert.match(renderHall(buyer,[cancelled,replacement],'RPC 429'),/上次链上记录/);
++});
++test('history grouping never interprets accepted terms or unknown status as seller cancellation',()=>{
++ const q1={...quote,quoteId:1,status:1,expiresAt:now-1};
++ const q2={...quote,quoteId:2,status:2}, q3={...quote,quoteId:3,status:0,expiresAt:now};
++ const q4={...quote,quoteId:4,status:4}, unknown={...quote,quoteId:5,status:undefined};
++ assert.deepEqual(helper.splitBuyerQuoteRecords([q1,q2,q3,q4,unknown],now),{current:[q1,unknown],history:[q2,q3,q4],cancelled:[q4]});
++});
+ test('page guards session changes and uses shared snapshot, not local optimistic count',()=>{
+  assert.match(page,/sessionRef\.current !== sessionKey/);assert.match(page,/hallLoadRevision\.current === loadRevision/);
+  assert.match(page,/mergeHallQuoteSnapshot/);assert.ok(!page.includes('setQuoteCounts'));assert.ok(!page.includes('setDetailQuotes('));
+diff --git a/test/quote-condition-design.test.cjs b/test/quote-condition-design.test.cjs
+index 9057a838..b79dd4aa 100644
+--- a/test/quote-condition-design.test.cjs
++++ b/test/quote-condition-design.test.cjs
+@@ -11,11 +11,16 @@ const js = ts.transpileModule(raw, { compilerOptions: { jsx: ts.JsxEmit.React, t
+ const moduleExports = {};
+ new Function('exports', 'React', 'createElement', 'useEffect', 'useState', js)(moduleExports, React, React.createElement, () => {}, React.useState);
+ const render = (name, props) => renderToStaticMarkup(React.createElement(moduleExports[name], props));
+-for (const status of [0, 3, 4, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
++for (const status of [0, -1, 9, NaN]) test(`unacted/nondecision quote status ${status}: blank decision area`, () => {
+   const html = render('QuoteDecisionStatus', { status });
+   assert.match(html, /aria-label="报价处理结果"/);
+   assert.ok(!html.includes('已接受') && !html.includes('已拒绝') && !html.includes('ph-'));
+ });
++test('seller cancellation and expiration get distinct terminal labels, not a decision attributed to the buyer', () => {
++  assert.match(render('QuoteDecisionStatus', { status: 4 }), /quote-cancelled.*卖方已取消报价/);
++  assert.match(render('QuoteDecisionStatus', { status: 3 }), /quote-expired.*报价已过期/);
++  assert.doesNotMatch(render('QuoteDecisionStatus', { status: 2 }), /卖方已取消报价/);
++});
+ for (const [status, label, icon] of [[1, '已接受 · 已锁定', 'check-circle'], [2, '已拒绝 · 已失效', 'x-circle']]) test(`confirmed status ${status}: exact result and library icon`, () => {
+   const html = render('QuoteDecisionStatus', { status });
+   assert.ok(html.includes(label) && html.includes(`ph-${icon}`));
+@@ -36,7 +41,7 @@ test('selected quote border and single four-column trade panel', () => {
+ test('page integration preserves gating, details, and conditional trade information', () => {
+   const page = fs.readFileSync(path.join(prefix, 'frontend/src/pages/MyOrders.tsx'), 'utf8');
+   assert.equal((page.match(/<QuoteConditionRow/g) || []).length, 2);
+-  assert.ok(page.includes('status={Number(quote.status ?? 0)}') && page.includes('<QuoteSellerTerms'));
++  assert.ok(page.includes('status={historyStatus ?? Number(quote.status ?? 0)}') && page.includes('<QuoteSellerTerms'));
+   assert.match(page, /!buyerInquiryOpen && initialWindow\.stage && \([\s\S]*?<QuoteTradeInfo/);
+   assert.ok(page.includes('Number(order.quoteStatus ?? 0) === 1 ? <QuoteTradeInfo'));
+   assert.ok(page.includes('busy || openOrderExpired || !quoteLifecycle.canBuyerAct'));
+diff --git a/test/buyer-quote-sync.test.cjs b/test/buyer-quote-sync.test.cjs
+index 7662ace1..dfbcc5c3 100644
+--- a/test/buyer-quote-sync.test.cjs
++++ b/test/buyer-quote-sync.test.cjs
+@@ -318,9 +318,10 @@ if (process.argv.includes('--baseline')) {
+ 
+   test('headings and rows share the per-order result; accepting still preflights against fresh RPC data', () => {
+     assert.ok(page.includes('报价容量 {buyerQuoteRead.capacity}'));
+-    assert.ok(page.includes('<span>{buyerInquiryOpen ? buyerQuoteRead.title'));
+-    assert.ok(page.includes('{buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0}'));
+-    assert.ok(page.includes('{displayQuotes.length > 0 ? ('));
++    assert.match(page, /buyerInquiryOpen \? <div className="quote-module-bar quote-module-heading"><span>\{buyerQuoteRead\.title\}/);
++    assert.ok(page.includes('{buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={buyerQuoteRecords.current.length > 0}'));
++    assert.match(page, /splitBuyerQuoteRecords\(displayQuotes, currentTime\)/);
++    assert.match(page, /collapsed: false, quotes: buyerQuoteRecords\.current[\s\S]*?collapsed: true, quotes: buyerQuoteRecords\.history/);
+     assert.match(page, /onClick=\{\(\) => buyerQuoteSchedulerRef\.current\?\.refresh\(orderId\)\}/);
+     assert.match(page, /const handleAcceptQuote[\s\S]*?getQuotesForOrder\(orderId\)/);
+     assert.doesNotMatch(effectWith('const loadSellerBase ='), /getQuotesForOrder/);

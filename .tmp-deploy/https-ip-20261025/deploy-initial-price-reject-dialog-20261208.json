@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.484,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-initial-price-reject-dialog-20261208 && tar -xf - -C /tmp/nst-stream-initial-price-reject-dialog-20261208 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz | cut -d ' ' -f1)\" = cfd96348608cfe2bd19e95266b5fe0851bb8af38900b2eda64324dab2a7a37db && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 | cut -d ' ' -f1)\" = 2a8115447030c047e86c0eed7e9ec4401451e7c4a1b84f5f0e2ecb1d5e7df107 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 | cut -d ' ' -f1)\" = 26204dd2397e74bc81318470fde9d44187a8cd6c62fc0bb7767eb87a398827c4 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh | cut -d ' ' -f1)\" = 7a4c7d35a4bff760b0456d546080a42d8e183e0e31cfdb629d18341ec6756d61 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh | cut -d ' ' -f1)\" = 862fc3f34f8891c620ac6cef613fb9e4cd82c6b9ed58e34cee37b4910e6cbf7f && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz /tmp/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 /tmp/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 /tmp/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh /tmp/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh /tmp/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh && rmdir /tmp/nst-stream-initial-price-reject-dialog-20261208",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 0.985
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_PRICE_REJECT_DIALOG_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.484
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_PRICE_REJECT_DIALOG_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

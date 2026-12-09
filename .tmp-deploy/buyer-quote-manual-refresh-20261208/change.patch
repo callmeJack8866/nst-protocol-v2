@@ -1,0 +1,471 @@
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 1fb2fc52..29563cab 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -58,8 +58,13 @@ const targetReadOptionsCore = targetOptionsCoreAddress
+     ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, targetReadProvider)
+     : null;
+ const listReadChain = getTargetChainConfig();
+-const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls]);
++const readRpcUrls = [listReadChain.rpcUrl, ...listReadChain.rpcFallbackUrls];
++const orderListRunner = createRpcOrderListRunner(TARGET_CHAIN_ID, readRpcUrls);
+ const orderListCore = targetOptionsCoreAddress ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, orderListRunner) : null;
++// A timeout during a base order scan must not open the quote display circuit.
++const buyerQuoteReadCore = targetOptionsCoreAddress
++    ? new Contract(targetOptionsCoreAddress.toLowerCase(), OptionsCoreABI, createRpcOrderListRunner(TARGET_CHAIN_ID, readRpcUrls))
++    : null;
+ const ORDER_READ_BATCH_SIZE = 12;
+ const QUOTE_INDEX_READ_BATCH_SIZE = 8;
+ const OrderBookQuoteIndexABI = [
+@@ -1157,9 +1162,9 @@ export function useOptions() {
+     }, [account, getRuntimeContracts, getVaultManagerAddress]);
+ 
+     // Get all quotes for a specific order
+-    const getQuotesForOrder = useCallback(async (orderId: number, listRead = false) => {
+-        const readOptionsCore = listRead ? orderListCore : readCore;
+-        if (listRead && !readOptionsCore) throw Error('ORDER_LIST_UNCONFIGURED');
++    const getQuotesForOrder = useCallback(async (orderId: number, buyerDisplay = false) => {
++        const readOptionsCore = buyerDisplay ? buyerQuoteReadCore : readCore;
++        if (buyerDisplay && !readOptionsCore) throw Error('BUYER_QUOTE_READ_UNCONFIGURED');
+         if (!readOptionsCore) return [];
+         try {
+             const quotes = await readQuotesSafely(readOptionsCore, orderId);
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index 5c489b03..f8fafb8d 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -4329,6 +4329,7 @@ export function MyOrders() {
+   const [loading, setLoading] = useState(true);
+   const [orderListIncomplete, setOrderListIncomplete] = useState(false);
+   const [quoteReadStateByOrder, setQuoteReadStateByOrder] = useState<Record<number, BuyerQuoteReadPhase>>({});
++  const [buyerQuoteManualPending, setBuyerQuoteManualPending] = useState<Record<number, boolean>>({});
+   const buyerQuoteOrdersRef = useRef(buyerOrders);
+   const buyerQuoteSchedulerRef = useRef<ReturnType<typeof createBuyerQuoteScheduler> | null>(null);
+   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+@@ -4710,6 +4711,7 @@ export function MyOrders() {
+   const buyerQuoteSession = isConnected && account && chainId === targetChain.chainId
+     ? `${chainId}:${account.toLowerCase()}` : '';
+   useEffect(() => {
++    setBuyerQuoteManualPending({});
+     if (!buyerQuoteSession || !account) return;
+     const scheduler = createBuyerQuoteScheduler({
+       isVisible: () => document.visibilityState !== 'hidden',
+@@ -4731,6 +4733,15 @@ export function MyOrders() {
+         console.warn(`Failed to load quotes for buyer order #${orderId}:`, error);
+         setQuoteReadStateByOrder(previous => previous[orderId] === 'error' ? previous : { ...previous, [orderId]: 'error' });
+       },
++      onManualPending: (orderId, pending) => {
++        if (activeOrdersAccountRef.current !== buyerQuoteSession) return;
++        setBuyerQuoteManualPending(previous => {
++          const next = { ...previous };
++          if (pending) next[orderId] = true;
++          else delete next[orderId];
++          return next;
++        });
++      },
+     });
+     buyerQuoteSchedulerRef.current = scheduler;
+     const timer = window.setInterval(scheduler.pump, 4_000);
+@@ -7211,11 +7222,22 @@ export function MyOrders() {
+                           </QuoteTradeInfo>
+                         )}
+                       </QuoteCardDetails>
+-                      <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
+-                        onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
+-                        <span>{buyerInquiryOpen ? buyerQuoteRead.title : '报价记录与成交条件'}</span>
+-                        <small>{buyerInquiryOpen ? '查看已失效报价记录' : buyerInquiryExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
+-                      </button>
++                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
++                        <div className="min-w-0 flex-1">
++                          <button type="button" className="quote-module-bar" aria-expanded={buyerInquiryExpanded}
++                            onClick={() => setExpandedBuyerInquiryIds((prev) => ({ ...prev, [orderId]: prev[orderId] === false }))}>
++                            <span>{buyerInquiryOpen ? buyerQuoteRead.title : '报价记录与成交条件'}</span>
++                            <small>{buyerInquiryOpen ? '查看已失效报价记录' : buyerInquiryExpanded ? '收起报价详情' : '查看报价详情'}<QuoteIcon name="caret" /></small>
++                          </button>
++                        </div>
++                        {buyerInquiryOpen && !openOrderExpired && buyerQuoteSession && (
++                          <ActionButton size="sm" variant="ghost" className="shrink-0 self-start sm:self-auto"
++                            onClick={() => buyerQuoteSchedulerRef.current?.refresh(orderId)}
++                            disabled={busy || Boolean(buyerQuoteManualPending[orderId])}>
++                            {buyerQuoteManualPending[orderId] ? '报价刷新中…' : '单独刷新报价'}
++                          </ActionButton>
++                        )}
++                      </div>
+ 
+                       {buyerInquiryExpanded ? (
+                         <div className="space-y-3">
+diff --git a/frontend/src/utils/buyerQuoteScheduler.ts b/frontend/src/utils/buyerQuoteScheduler.ts
+index 26cfe8b1..51eb78d8 100644
+--- a/frontend/src/utils/buyerQuoteScheduler.ts
++++ b/frontend/src/utils/buyerQuoteScheduler.ts
+@@ -8,30 +8,46 @@ export type BuyerQuoteCandidate = {
+ 
+ export const BUYER_QUOTE_REFRESH_MS = 20_000;
+ const BUYER_QUOTE_RETRY_MS = 15_000;
++const MIN_MANUAL_REFRESH_MS = 3_000;
+ const MAX_IN_FLIGHT = 2;
+ 
+-type Entry = BuyerQuoteCandidate & { dueAt: number };
++type Entry = BuyerQuoteCandidate & { dueAt: number; manualAt: number };
+ 
+ export function createBuyerQuoteScheduler<T>({
+-  read, onRead, onError, isVisible, now = Date.now,
++  read, onRead, onError, onManualPending, isVisible, now = Date.now,
+ }: {
+   read: (orderId: number) => Promise<T>;
+   onRead: (orderId: number, snapshot: T) => void;
+   onError: (orderId: number, error: unknown) => void;
++  onManualPending?: (orderId: number, pending: boolean) => void;
+   isVisible: () => boolean;
+   now?: () => number;
+ }) {
+   let entries = new Map<number, Entry>();
+   const inFlight = new Set<number>();
++  const manual = new Map<number, Entry>();
+   let stopped = false;
+   const unexpired = (entry: Entry, time: number) => !entry.expiresAt || time < entry.expiresAt;
++  const isManual = (entry: Entry) => manual.get(entry.orderId) === entry;
+ 
+-  function pump() {
+-    if (stopped || !isVisible() || inFlight.size >= MAX_IN_FLIGHT) return;
++  function settleManual(entry: Entry) {
++    if (!isManual(entry)) return;
++    manual.delete(entry.orderId);
++    onManualPending?.(entry.orderId, false);
++  }
++
++  function drain(onlyOrderId?: number) {
++    if (stopped) return;
+     const time = now();
++    for (const entry of manual.values()) {
++      if (entries.get(entry.orderId) !== entry || !unexpired(entry, time)) settleManual(entry);
++    }
++    if (!isVisible() || inFlight.size >= MAX_IN_FLIGHT) return;
+     const due = [...entries.values()].filter(entry => (
+-      entry.dueAt <= time && unexpired(entry, time) && !inFlight.has(entry.orderId)
+-    )).sort((a, b) => a.dueAt - b.dueAt || b.orderId - a.orderId);
++      (onlyOrderId === undefined || entry.orderId === onlyOrderId)
++      && (entry.dueAt <= time || (isManual(entry) && entry.manualAt <= time))
++      && unexpired(entry, time) && !inFlight.has(entry.orderId)
++    )).sort((a, b) => Number(isManual(b)) - Number(isManual(a)) || a.dueAt - b.dueAt || b.orderId - a.orderId);
+ 
+     for (const entry of due.slice(0, MAX_IN_FLIGHT - inFlight.size)) {
+       const { orderId } = entry;
+@@ -41,17 +57,21 @@ export function createBuyerQuoteScheduler<T>({
+         try {
+           const result = await read(orderId);
+           if (isCurrent()) {
+-            entry.dueAt = entry.cycle === 'inquiry' ? now() + BUYER_QUOTE_REFRESH_MS : Infinity;
++            const finishedAt = now();
++            entry.dueAt = entry.cycle === 'inquiry' ? finishedAt + BUYER_QUOTE_REFRESH_MS : Infinity;
++            if (isManual(entry)) entry.manualAt = finishedAt + MIN_MANUAL_REFRESH_MS;
+             onRead(orderId, result);
+           }
+         } catch (error) {
+           if (isCurrent()) {
+             entry.dueAt = now() + BUYER_QUOTE_RETRY_MS;
++            entry.manualAt = entry.dueAt;
+             onError(orderId, error);
+           }
+         } finally {
+           inFlight.delete(orderId);
+-          pump();
++          settleManual(entry);
++          drain();
+         }
+       })();
+     }
+@@ -65,21 +85,32 @@ export function createBuyerQuoteScheduler<T>({
+           entry.expiresAt = candidate.expiresAt;
+           return [candidate.orderId, entry];
+         }
+-        return [candidate.orderId, { ...candidate, dueAt: 0 }];
++        return [candidate.orderId, { ...candidate, dueAt: 0, manualAt: 0 }];
+       }));
+-      pump();
++      drain();
++    },
++    refresh(orderId: number) {
++      const entry = entries.get(orderId);
++      if (stopped || !entry || entry.cycle !== 'inquiry' || !unexpired(entry, now()) || isManual(entry)) return;
++      // Join any in-flight read; otherwise give this order priority without
++      // invalidating another card or clearing the quote RPC pool's cooldown.
++      manual.set(orderId, entry);
++      onManualPending?.(orderId, true);
++      drain(orderId);
+     },
+     invalidate(orderId: number) {
+       const entry = entries.get(orderId);
+       if (!entry) return;
+       // Discard a pre-transaction result and read once when its slot is free.
+-      entries.set(orderId, { ...entry, dueAt: 0 });
+-      pump();
++      settleManual(entry);
++      entries.set(orderId, { ...entry, dueAt: 0, manualAt: 0 });
++      drain();
+     },
+-    pump,
++    pump: () => drain(),
+     stop() {
+       stopped = true;
+       entries.clear();
++      manual.clear();
+     },
+   };
+ }
+diff --git a/test/order-list-rpc.test.cjs b/test/order-list-rpc.test.cjs
+index 1af5a556..c9382c7d 100644
+--- a/test/order-list-rpc.test.cjs
++++ b/test/order-list-rpc.test.cjs
+@@ -4,6 +4,50 @@ const code=ts.transpileModule(source('services/orderListRpc.ts'),{compilerOption
+ new Function('require','module','exports',code)(req,m,m.exports);
+ const {createOrderListRunner}=m.exports, tx={to:'0x0000000000000000000000000000000000000001',data:'0x1234'};
+ const node=(call,chainId=async()=>97)=>({chainId,call});
++function entryHarness() {
++ const hook=source('hooks/useContracts.ts'), readCalls=[], runners=[];
++ const section=hook.slice(hook.indexOf('const listReadChain ='),hook.indexOf('const ORDER_READ_BATCH_SIZE'));
++ const quoteFn=hook.slice(hook.indexOf('const getQuotesForOrder ='),hook.indexOf('const getSellerQuotedOrders ='));
++ let fail;
++ class Contract {
++   constructor(_address,_abi,runner){this.runner=runner;}
++   async getQuotes(){await this.runner.call({...tx,data:'0x02'});return [{quoteId:169,status:0}];}
++ }
++ const createRpcOrderListRunner=(chainId,urls)=>{
++   assert.equal(chainId,97);
++   assert.deepEqual(urls,['primary','backup']);
++   const position=runners.length;
++   const runner=createOrderListRunner(chainId,urls.map(url=>node(async input=>{
++     readCalls.push({position,url,data:input.data});
++     if(input.data===fail)throw Error('429 Too Many Requests');
++     return '0x01';
++   })));
++   runners.push(runner);
++   return runner;
++ };
++ const scope={
++   Contract,createRpcOrderListRunner,OptionsCoreABI:[],targetOptionsCoreAddress:tx.to,TARGET_CHAIN_ID:97,
++   getTargetChainConfig:()=>({rpcUrl:'primary',rpcFallbackUrls:['backup']}),
++   useCallback:fn=>fn,readQuotesSafely:(core,id)=>core.getQuotes(id),readQuoteMeta:async()=>({}),
++   readResultNumber:(q,k)=>Number(q[k]||0),readResultAddress:()=>tx.to,readResultBigInt:()=>0n,
++   readCore:{getQuotes:async()=>{readCalls.push({position:'direct'});return [{quoteId:169,status:0}];}},
++   console:{error(){}},
++ };
++ const js=ts.transpileModule(section+'\n'+quoteFn+'\nreturn {orderListCore,getQuotesForOrder};',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
++ const bound=new Function(...Object.keys(scope),js)(...Object.values(scope));
++ return {bound,readCalls,runners,fail:value=>{fail=value;}};
++}
++if(process.argv.includes('--baseline-shared-cooldown')){
++ (async()=>{
++   const h=entryHarness();h.fail('0x01');
++   await assert.rejects(h.bound.orderListCore.runner.call({...tx,data:'0x01'}),/ORDER_LIST_RPC_UNAVAILABLE/);
++   await assert.rejects(h.bound.getQuotesForOrder(268,true),/ORDER_LIST_RPC_UNAVAILABLE/);
++   assert.equal(h.runners.length,1);
++   assert.equal(h.readCalls.filter(call=>call.data==='0x02').length,0);
++   assert.doesNotMatch(source('pages/MyOrders.tsx'),/单独刷新报价/);
++   console.log('BASELINE_CONFIRMED: two list 429s enter shared cooldown; fresh #268 quote cannot reach either node; no per-card refresh.');
++ })().catch(error=>{console.error(error);process.exitCode=1;});
++}else{
+ test('stalled primary times out, same read reaches fallback, and cooldown prevents another stalled primary',async()=>{
+  let primary=0,backup=0;const r=createOrderListRunner(97,[node(()=>{primary++;return new Promise(()=>{});}),node(async x=>{assert.equal(x,tx);backup++;return '0x01';})],15,60_000);
+  assert.equal(await r.call(tx),'0x01');assert.equal(await r.call(tx),'0x01');assert.deepEqual([primary,backup],[1,2]);assert.equal(r.sendTransaction,undefined);
+@@ -16,10 +60,27 @@ test('failure UI takes precedence over genuine empty and successful selector doe
+  assert.match(page,/orders\.length === 0 && orderListIncomplete \? null/);
+  assert.match(page,/这不代表当前钱包没有订单/);
+  assert.match(page,/getOrder\(Number\(id\), undefined, true, 'base'\)/);
+- for(const key of['getOrder','getBuyerOrders','getSellerOrders','getQuotesForOrder']) {
++ for(const key of['getOrder','getBuyerOrders','getSellerOrders']) {
+    const start=hook.indexOf('const '+key+' ='),section=hook.slice(start,hook.indexOf('\n    }, [',start)+35);
+    assert.match(section,/listRead \? orderListCore : readCore/);assert.match(section,/\}, \[readCore/);
+  }
+  const seller=hook.slice(hook.indexOf('const getSellerQuotedOrders ='),hook.indexOf('const getUserOrdersByScan ='));
+  assert.doesNotMatch(seller,/nextOrderId\(/); assert.match(seller,/return complete && failed.size === 0/);
+ });
++test('the deployed hook uses a separate quote circuit; list cooldown leaves the buyer quote and default preflight reads available',async()=>{
++ const h=entryHarness();h.fail('0x01');
++ await assert.rejects(h.bound.orderListCore.runner.call({...tx,data:'0x01'}),/ORDER_LIST_RPC_UNAVAILABLE/);
++ assert.equal((await h.bound.getQuotesForOrder(268,true))[0].quoteId,169);
++ assert.equal((await h.bound.getQuotesForOrder(268))[0].quoteId,169);
++ assert.equal(h.runners.length,2);
++ assert.notEqual(h.runners[0],h.runners[1]);
++ assert.deepEqual(h.readCalls,[{position:0,url:'primary',data:'0x01'},{position:0,url:'backup',data:'0x01'},{position:1,url:'primary',data:'0x02'},{position:'direct'}]);
++});
++test('quote-pool failure does not cool the order list or transaction preflight',async()=>{
++ const h=entryHarness();h.fail('0x02');
++ await assert.rejects(h.bound.getQuotesForOrder(268,true),/ORDER_LIST_RPC_UNAVAILABLE/);
++ assert.equal(await h.bound.orderListCore.runner.call({...tx,data:'0x01'}),'0x01');
++ assert.equal((await h.bound.getQuotesForOrder(268))[0].quoteId,169);
++ assert.deepEqual(h.readCalls,[{position:1,url:'primary',data:'0x02'},{position:1,url:'backup',data:'0x02'},{position:0,url:'primary',data:'0x01'},{position:'direct'}]);
++});
++}
+diff --git a/test/buyer-quote-sync.test.cjs b/test/buyer-quote-sync.test.cjs
+index a6ae4c3c..7662ace1 100644
+--- a/test/buyer-quote-sync.test.cjs
++++ b/test/buyer-quote-sync.test.cjs
+@@ -48,8 +48,8 @@ function pageHarness({ ids = [268], cached = [], stalledId = 240, baseline = fal
+   const active = { current: cached.length ? '97:wallet' : '' };
+   const buyerQuoteOrdersRef = { current: cached };
+   const buyerQuoteSchedulerRef = { current: null };
+-  const older = deferred(), quoteCalls = [];
+-  let orders = cached, phase = {}, timeout, loading, time = 1000, visible = true;
++  const older = deferred(), quoteCalls = [], baseReads = [];
++  let orders = cached, phase = {}, manualPending = {}, timeout, loading, time = 1000, visible = true;
+   const base = {
+     ordersLoadGenerationRef: { current: 0 }, activeOrdersAccountRef: active, baseOrdersReadyAccountRef: { current: '' },
+     lastOrdersWalletRef: { current: '' }, isConnected: true, account: 'wallet', chainId: 97, targetChain: { chainId: 97 },
+@@ -58,8 +58,11 @@ function pageHarness({ ids = [268], cached = [], stalledId = 240, baseline = fal
+     setTimeout: (f) => { timeout = f; return 1; }, clearTimeout() {},
+     setBuyerOrders: update => { orders = typeof update === 'function' ? update(orders) : update; },
+     setQuoteReadStateByOrder: update => { phase = typeof update === 'function' ? update(phase) : update; },
+-    getBuyerOrders: async () => ids, getSellerOrders: async () => [], getSellerQuotedOrders: async () => true,
++    getBuyerOrders: async () => { baseReads.push('buyerIds'); return ids; },
++    getSellerOrders: async () => { baseReads.push('sellerIds'); return []; },
++    getSellerQuotedOrders: async () => true,
+     getBuyerOrderForDisplay: async id => {
++      baseReads.push(id);
+       if (id === stalledId) await older.promise;
+       return open(id, details[id]);
+     },
+@@ -78,6 +81,7 @@ function pageHarness({ ids = [268], cached = [], stalledId = 240, baseline = fal
+   const stopBase = compile(effectWith('const loadSellerBase ='), base)();
+   const scope = {
+     ...base, buyerQuoteOrdersRef, buyerQuoteSchedulerRef, buyerQuoteSession: '97:wallet', chainTimeOffset: 0,
++    setBuyerQuoteManualPending: update => { manualPending = typeof update === 'function' ? update(manualPending) : update; },
+     isOpenBuyerQuotePhase: status => status === 0 || status === 1,
+     getRfqDeadline: order => order.expiresAt || 0,
+     window: { setInterval: () => 1, clearInterval() {} },
+@@ -90,8 +94,9 @@ function pageHarness({ ids = [268], cached = [], stalledId = 240, baseline = fal
+     stopQuote = compile(effectWith('const scheduler = createBuyerQuoteScheduler'), scope)();
+   }
+   return {
+-    older, quoteCalls, active, phase: () => phase, orders: () => orders, loading: () => loading,
++    older, quoteCalls, baseReads, active, phase: () => phase, orders: () => orders, loading: () => loading, manualPending: () => manualPending,
+     publish: () => compile(effectWith('const candidates: BuyerQuoteCandidate[]'), { ...scope, buyerOrders: orders })(),
++    refresh: id => buyerQuoteSchedulerRef.current?.refresh(id),
+     tick(ms) { time += ms; buyerQuoteSchedulerRef.current?.pump(); }, timeout: () => timeout(),
+     setVisible(value) { visible = value; }, stop() { stopQuote(); stopBase(); },
+     update: base.setBuyerOrders,
+@@ -161,6 +166,77 @@ if (process.argv.includes('--baseline')) {
+     } finally { h.stop(); }
+   });
+ 
++  test('single-card refresh reads only #267 even with fresh snapshots and does not refetch base orders', async () => {
++    const h = pageHarness({ ids: [268, 267] });
++    try {
++      await flush();
++      h.publish();
++      h.quoteCalls[0].resolve([{ quoteId: 168, status: 0 }]);
++      h.quoteCalls[1].resolve([{ quoteId: 167, status: 0, premiumRate: 490 }]);
++      await flush();
++      h.publish();
++      const baseReads = [...h.baseReads];
++      h.tick(1);
++      h.refresh(267); h.refresh(267); h.refresh(267);
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 267, 267]);
++      assert.deepEqual(h.baseReads, baseReads);
++      assert.deepEqual(h.manualPending(), { 267: true });
++      assert.equal(h.orders().find(row => row.orderId === 267).quotes[0].premiumRate, 490);
++      h.quoteCalls[2].resolve([{ quoteId: 169, status: 0, premiumRate: 495 }]);
++      await flush();
++      assert.deepEqual(h.manualPending(), {});
++      assert.equal(h.orders().find(row => row.orderId === 267).quotes[0].premiumRate, 495);
++      assert.equal(h.orders().find(row => row.orderId === 268).quotes[0].quoteId, 168);
++      h.refresh(267); h.refresh(267); h.tick(2_999);
++      assert.equal(h.quoteCalls.length, 3);
++      h.tick(1);
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 267, 267, 267]);
++    } finally { h.stop(); }
++  });
++
++  test('manual request joins an active read and leads the queue for its own order without exceeding two slots', async () => {
++    const h = pageHarness({ ids: [268, 267, 266, 265] });
++    try {
++      await flush();
++      h.publish();
++      h.refresh(268); h.refresh(265); h.refresh(265);
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 267]);
++      assert.deepEqual(h.manualPending(), { 268: true, 265: true });
++      h.quoteCalls[1].resolve([]);
++      await flush();
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 267, 265]);
++      h.quoteCalls[0].resolve([]);
++      await flush();
++      assert.deepEqual(h.manualPending(), { 265: true });
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 267, 265, 266]);
++      h.quoteCalls[2].resolve([]);
++      await flush();
++      assert.deepEqual(h.manualPending(), {});
++    } finally { h.stop(); }
++  });
++
++  test('a single-card retry respects quote backoff and stops when the order closes', async () => {
++    const h = pageHarness({ ids: [268, 267, 266], details: { 267: { expiresAt: 1 }, 266: { status: 2 } } });
++    try {
++      await flush();
++      h.publish();
++      h.refresh(268); h.refresh(267); h.refresh(266); h.refresh(999);
++      assert.deepEqual(h.quoteCalls.map(c => c.id), [268, 266]);
++      assert.deepEqual(h.manualPending(), { 268: true });
++      h.quoteCalls[0].reject(Error('429')); h.quoteCalls[1].resolve([]);
++      await flush();
++      assert.deepEqual(h.manualPending(), {});
++      assert.equal(h.phase()[268], 'error');
++      h.refresh(268); h.tick(14_999);
++      assert.equal(h.quoteCalls.length, 2);
++      assert.deepEqual(h.manualPending(), { 268: true });
++      h.update(orders => orders.map(order => order.orderId === 268 ? { ...order, status: 10 } : order));
++      h.publish(); h.tick(1);
++      assert.deepEqual(h.manualPending(), {});
++      assert.equal(h.quoteCalls.length, 2);
++    } finally { h.stop(); }
++  });
++
+   test('only confirmed empty is 0/5; failed revalidation of that snapshot is marked stale', () => {
+     assert.equal(getBuyerQuoteRead('ready', true, 0).capacity, '0/5');
+     assert.match(notice('ready', true, 0), /暂无有效报价/);
+@@ -245,6 +321,7 @@ if (process.argv.includes('--baseline')) {
+     assert.ok(page.includes('<span>{buyerInquiryOpen ? buyerQuoteRead.title'));
+     assert.ok(page.includes('{buyerInquiryOpen && <BuyerQuoteSyncNotice read={buyerQuoteRead} hasQuotes={displayQuotes.length > 0}'));
+     assert.ok(page.includes('{displayQuotes.length > 0 ? ('));
++    assert.match(page, /onClick=\{\(\) => buyerQuoteSchedulerRef\.current\?\.refresh\(orderId\)\}/);
+     assert.match(page, /const handleAcceptQuote[\s\S]*?getQuotesForOrder\(orderId\)/);
+     assert.doesNotMatch(effectWith('const loadSellerBase ='), /getQuotesForOrder/);
+   });
+diff --git a/test/buyer-initial-quote-display.test.cjs b/test/buyer-initial-quote-display.test.cjs
+index 2c0ae073..7d015454 100644
+--- a/test/buyer-initial-quote-display.test.cjs
++++ b/test/buyer-initial-quote-display.test.cjs
+@@ -58,7 +58,8 @@ const returned260 = { ...order260, status: ORDER_STATUS.MATCHED, strikePrice: 36
+ // Replay #268's confirmed basics in the pre-trade state shown in the report.
+ const inquiry268 = { ...fixture, orderId: 268, status: ORDER_STATUS.QUOTING, direction: 0, notionalUSDT: 100,
+   createdAt: 1796418614, expiryTimestamp: 1801612800 };
+-function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0, eligibleForTimeout = false, cachedSelected }) {
++function render({ phase, order = fixture, now = deadline - 120, expanded = true, hasSnapshot = false, count = 0, eligibleForTimeout = false, cachedSelected,
++  openOrderExpired = false, buyerQuoteSession = '97:' + buyer, manualRefreshing = false }) {
+   const buyerInquiryOpen = isOpenBuyerQuotePhase(order.status);
+   const isBuyerInquiryOrder = getPreTradeOrderTab(order, buyer) === 'inquiry';
+   const initialWindow = getInitialTradeWindow(order, now);
+@@ -71,7 +72,8 @@ function render({ phase, order = fixture, now = deadline - 120, expanded = true,
+   const matchedDecl = page.includes('const matchedBuyerQuote =') ? find(n => ts.isVariableDeclaration(n) && n.name.getText(tree) === 'matchedBuyerQuote').initializer.getText(tree) : 'undefined';
+   const matchedBuyerQuote = evalExpr(matchedDecl, { acceptedBuyerQuote: cachedSelected, order, isSameAddress });
+   const scope = { ...labelScope, buyerInquiryOpen, buyerInquiryExpanded: expanded, buyerQuoteRead, BuyerQuoteSyncNotice, InitialTradeWindowNotice, QuoteTradeInfo, QuoteCardDetails, OrderProgressPanel, quotingCard: false,
+-    phaseLabel: isBuyerInquiryOrder ? evalExpr(phaseExpr, labelScope) : '', buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired: false, getRfqDeadlineText: () => '剩余 10分0秒',
++    phaseLabel: isBuyerInquiryOrder ? evalExpr(phaseExpr, labelScope) : '', buyerInquiryStatusLabel: buyerQuoteRead.title, openOrderExpired, getRfqDeadlineText: () => '剩余 10分0秒',
++    buyerQuoteSession, buyerQuoteManualPending: manualRefreshing ? { [order.orderId]: true } : {},
+     getMyOrderTypeLabel: () => '买单', getContractStructureLabel: () => '期权结构', shortDirectionLabel: '看涨', directionTone: 'call',
+     QuoteOrderTag: ({ children }) => React.createElement('span', null, children), QuoteIcon: () => null, acceptedBuyerQuote: cachedSelected,
+     initialFeedRules: null, displayQuotes: cachedSelected ? [cachedSelected] : [], orderId: order.orderId, setExpandedBuyerInquiryIds() {},
+@@ -140,6 +142,14 @@ if (process.argv.includes('--baseline-inquiry-summary')) {
+       assert.doesNotMatch(render({ phase: 'error', order }), /初始喂价(?:倒计时|剩余时间)/);
+     }
+   });
++  test('single-order quote refresh is visible when collapsed, pending per card, and hidden outside open inquiries', () => {
++    const props = { phase: 'error', order: inquiry268, expanded: false };
++    assert.match(render(props), /<button>单独刷新报价<\/button>/);
++    assert.match(render({ ...props, manualRefreshing: true }), /<button disabled="">报价刷新中…<\/button>/);
++    assert.doesNotMatch(render({ ...props, openOrderExpired: true }), /单独刷新报价/);
++    assert.doesNotMatch(render({ ...props, buyerQuoteSession: '' }), /单独刷新报价/);
++    assert.doesNotMatch(render({ ...props, order: order260 }), /单独刷新报价/);
++  });
+   test('at expiry, render initial feed timeout rather than quote failure or cancellation', () => {
+     const html = render({ phase: 'error', now: deadline });
+     assert.match(html, /初始喂价已超时/);

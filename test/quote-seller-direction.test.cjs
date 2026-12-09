@@ -7,5 +7,35 @@ for(const [label,inputs]of[['卖出看涨 Call',[0,'0','Call','CALL','call',' Ca
 for(const value of['',2,'unknown','买入看涨','看跌 Put',undefined,null])test('unknown direction '+JSON.stringify(value)+' is not guessed as Call',()=>{assert.equal(ui.sellerQuoteDirectionLabel(value),'--');assert.doesNotMatch(render(value),/卖出看涨 Call|卖出看跌 Put|买入看涨|买入看跌/);});
 for(const variant of[{replaceExistingQuote:true},{error:'RPC test failure'},{submitting:true}])test('requote/error/pending still uses seller direction '+JSON.stringify(variant),()=>{assert.match(render('Put',variant),/卖出看跌 Put/);assert.doesNotMatch(render('Call',variant),/买入看涨/);});
 test('closed confirmation remains empty, no transaction callbacks are invoked while rendering',()=>{let writes=0;assert.equal(render('Call',{open:false,onConfirm:()=>writes++}),'');render('Put',{onConfirm:()=>writes++});assert.equal(writes,0);});
-for(const [file,expression]of[['BuyerHall','selectedRFQ.direction'],['SubmitQuotePage','order.direction']])test(file+' passes raw direction and preserves all payloads and other UI exactly',()=>{const rel='frontend/src/pages/'+file+'.tsx',current=fs.readFileSync(path.join(root,rel),'utf8'),old=fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/'+rel,'utf8');assert.equal(current,old.replace('direction={directionName('+expression+')}','direction={'+expression+'}'));const ast=ts.createSourceFile(rel,current,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let found;function walk(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(ast)==='QuoteSubmissionConfirmModal')found=n.attributes.properties.find(p=>p.name?.getText(ast)==='direction').initializer.expression.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.equal(found,expression);});
+function quoteDirectionSurfaces(file, source) {
+  const ast = ts.createSourceFile(file + '.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const page = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === file);
+  assert.ok(page?.body);
+  const payloads = [];
+  let direction, render;
+  function walk(n) {
+    if (ts.isJsxSelfClosingElement(n) && n.tagName.getText(ast) === 'QuoteSubmissionConfirmModal') {
+      direction = n.attributes.properties.find(p => p.name?.getText(ast) === 'direction').initializer.expression.getText(ast);
+      render = n.getText(ast);
+    }
+    if (ts.isCallExpression(n) && ['submitQuote','createSellerOrder','cancelQuote','acceptQuote','requireTradingChannel'].includes(n.expression.getText(ast))) {
+      payloads.push(n.getText(ast));
+    }
+    ts.forEachChild(n, walk);
+  }
+  walk(page);
+  assert.ok(direction);
+  return { direction, payloads, render };
+}
+for (const [file, expression] of [['BuyerHall', 'selectedRFQ.direction'], ['SubmitQuotePage', 'order.direction']]) {
+  test(file + ' passes raw direction and preserves quote transaction payloads and confirmation UI', () => {
+    const rel = 'frontend/src/pages/' + file + '.tsx';
+    const current = fs.readFileSync(path.join(root, rel), 'utf8');
+    const old = fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/' + rel, 'utf8');
+    const surfaces = quoteDirectionSurfaces(file, current);
+    const expected = old.replace('direction={directionName(' + expression + ')}', 'direction={' + expression + '}');
+    assert.equal(surfaces.direction, expression);
+    assert.deepEqual(surfaces, quoteDirectionSurfaces(file, expected));
+  });
+}
 test('buyer hall continues showing buyer-facing Call/Put labels outside seller confirmation',()=>{const source=fs.readFileSync(path.join(root,'frontend/src/pages/BuyerHall.tsx'),'utf8');assert.match(source,/if \(normalized === '1' \|\| normalized === 'PUT'\) return '买入看跌'/);assert.match(source,/return '买入看涨'/);});

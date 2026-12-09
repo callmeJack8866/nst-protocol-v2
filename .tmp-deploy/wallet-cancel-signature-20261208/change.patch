@@ -1,0 +1,489 @@
+diff --git a/frontend/src/hooks/useContracts.ts b/frontend/src/hooks/useContracts.ts
+index 29563cab..fd6b2bb0 100644
+--- a/frontend/src/hooks/useContracts.ts
++++ b/frontend/src/hooks/useContracts.ts
+@@ -2,6 +2,7 @@
+ import { Contract, JsonRpcProvider, formatUnits, parseUnits, type ContractRunner } from 'ethers';
+ import { createRpcOrderListRunner } from '../services/orderListRpc';
+ import { prepareQuoteStep } from '../utils/quoteTransaction';
++import { requestWalletSignature, WalletSignatureCancelledError } from '../utils/walletSignature';
+ import type { QuoteProgress } from '../utils/quoteTransaction';
+ import { useWalletContext } from '../context/WalletContext';
+ import { requireTradingChannel } from '../services/tradeAlerts';
+@@ -690,7 +691,7 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
+-            const tx = await optionsCore.cancelRFQ(orderId);
++            const tx = await requestWalletSignature(() => optionsCore.cancelRFQ(orderId));
+             return await tx.wait();
+         } catch (err) {
+             const message = err instanceof Error ? err.message : 'Cancel RFQ failed';
+@@ -709,7 +710,7 @@ export function useOptions() {
+         setLoading(true);
+         setError(null);
+         try {
+-            const tx = await optionsCore.cancelSellerOrder(orderId);
++            const tx = await requestWalletSignature(() => optionsCore.cancelSellerOrder(orderId));
+             return await tx.wait();
+         } catch (err) {
+             const message = err instanceof Error ? err.message : 'Cancel seller order failed';
+@@ -1517,9 +1518,13 @@ export function useOptions() {
+                 throw new Error('订单状态已经变化，请刷新后查看最新结果。');
+             }
+ 
+-            const tx = await activeOptionsSettlement.cancelOrderDueToFeedTimeout(orderId);
++            const tx = await requestWalletSignature(() => activeOptionsSettlement.cancelOrderDueToFeedTimeout(orderId));
+             return await tx.wait();
+         } catch (err) {
++            if (err instanceof WalletSignatureCancelledError) {
++                setError(err.message);
++                throw err;
++            }
+             const rawMessage = errorText(err);
+             let message = getReadableContractError(err);
+             if (/InitialFeedDeadlineNotReached/i.test(rawMessage)) {
+@@ -1565,7 +1570,7 @@ export function useOptions() {
+         setError(null);
+         try {
+             const { optionsCore: activeOptionsCore } = await getRuntimeContracts();
+-            const tx = await activeOptionsCore.cancelQuote(quoteId);
++            const tx = await requestWalletSignature(() => activeOptionsCore.cancelQuote(quoteId));
+             const receipt = await tx.wait();
+             return receipt;
+         } catch (err) {
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index f8fafb8d..a0d11c33 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -11,6 +11,7 @@ import { HoldingRiskBadge } from '../components/HoldingRiskBadge';
+ import { isExpiredUnmatchedMarketOrder } from '../utils/expiredMarketWindow';
+ import { getUnderlyingCurrency, formatUnderlyingPrice } from '../utils/underlyingPrice';
+ import { prepareQuoteStep, lockQuoteOperation, unlockQuoteOperation } from '../utils/quoteTransaction';
++import { WalletSignatureCancelledError } from '../utils/walletSignature';
+ import { Link, useLocation, useNavigate } from 'react-router-dom';
+ import { Contract, JsonRpcProvider, formatUnits, parseUnits } from 'ethers';
+ import { readInitialFeedFinancialRules, calculateInitialPriceRejection, type InitialFeedFinancialRules } from '../utils/initialFeedFinancialRules';
+@@ -526,9 +527,6 @@ function getCancelErrorMessage(err: any) {
+   if (/CannotCancelAfterMatch|InvalidStatus|NotInRFQPhase|already matched|execution reverted/i.test(text)) {
+     return '订单已成交或状态已变化，当前无法取消。页面已刷新最新状态。';
+   }
+-  if (/user rejected|ACTION_REJECTED|4001/i.test(text)) {
+-    return '你已取消钱包确认，订单没有被取消。';
+-  }
+   return err?.reason || err?.shortMessage || err?.message || '取消订单失败';
+ }
+ 
+@@ -6104,9 +6102,10 @@ export function MyOrders() {
+       setCancelTarget(null);
+       refreshOrders();
+     } catch (err: any) {
+-      showToast('error', getCancelErrorMessage(err));
++      const declined = err instanceof WalletSignatureCancelledError;
++      showToast(declined ? 'info' : 'error', getCancelErrorMessage(err));
+       setCancelTarget(null);
+-      refreshOrders();
++      if (!declined) refreshOrders();
+     } finally {
+       cancelSubmitInFlight.current = false;
+       setWorkingOrderId(null);
+@@ -6256,7 +6255,8 @@ export function MyOrders() {
+       showToast('success', '超时订单已取消，退款已按合约规则执行');
+       refreshOrders();
+     } catch (err: any) {
+-      showToast('error', err?.reason || err?.shortMessage || err?.message || '取消退款失败，请刷新后重试');
++      showToast(err instanceof WalletSignatureCancelledError ? 'info' : 'error',
++        err?.reason || err?.shortMessage || err?.message || '取消退款失败，请刷新后重试');
+     } finally {
+       setWorkingOrderId(null);
+     }
+@@ -6473,9 +6473,9 @@ export function MyOrders() {
+         await cancelBuyerRFQ(orderId);
+         showToast('success', '原询价单已撤销，请确认新订单内容后发布。');
+       } catch (err: any) {
+-        showToast('error', getCancelErrorMessage(err));
+-        setWorkingOrderId(null);
+-        refreshOrders();
++        const declined = err instanceof WalletSignatureCancelledError;
++        showToast(declined ? 'info' : 'error', getCancelErrorMessage(err));
++        if (!declined) refreshOrders();
+         return;
+       } finally {
+         setWorkingOrderId(null);
+@@ -6499,9 +6499,9 @@ export function MyOrders() {
+         await cancelSellerOrder(orderId);
+         showToast('success', '原公开报价已撤销，请确认新报价内容后发布。');
+       } catch (err: any) {
+-        showToast('error', getCancelErrorMessage(err));
+-        setWorkingOrderId(null);
+-        refreshOrders();
++        const declined = err instanceof WalletSignatureCancelledError;
++        showToast(declined ? 'info' : 'error', getCancelErrorMessage(err));
++        if (!declined) refreshOrders();
+         return;
+       } finally {
+         setWorkingOrderId(null);
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index d67601f7..637d19b2 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -18,6 +18,7 @@ import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
+ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
+ import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+ import { formatReferencePrice } from '../utils/underlyingPrice';
++import { WalletSignatureCancelledError } from '../utils/walletSignature';
+ 
+ interface RFQOrder {
+   orderId: number;
+@@ -587,6 +588,10 @@ export function BuyerHall() {
+       await loadRFQs();
+       return true;
+     } catch (error) {
++      if (error instanceof WalletSignatureCancelledError) {
++        showToast('info', error.message);
++        return false;
++      }
+       const message = error instanceof Error ? error.message : '取消报价失败，请稍后重试。';
+       setSubmitError(message);
+       showToast('error', message);
+@@ -782,6 +787,10 @@ export function BuyerHall() {
+       closeQuoteDialog();
+       await loadRFQs();
+     } catch (err) {
++      if (err instanceof WalletSignatureCancelledError && !cancelledExistingQuote) {
++        showToast('info', err.message);
++        return;
++      }
+       const message = getQuoteSubmitErrorMessage(err, selectedRFQ);
+       setSubmitError(cancelledExistingQuote
+         ? `原报价已取消，但新报价提交失败：${message}。请返回修改后重新提交。`
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index 952d6c2a..c1c6c862 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -49,6 +49,7 @@ function renderHall(account,quotes,error=''){
+   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
+   if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
+   if(id.endsWith('/buyerHallQuotes'))return helper;
++  if(id.endsWith('/walletSignature'))return load(read('frontend/src/utils/walletSignature.ts'));
+   if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
+   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
+   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
+diff --git a/test/quote-seller-direction.test.cjs b/test/quote-seller-direction.test.cjs
+index f75f8f47..29583fd7 100644
+--- a/test/quote-seller-direction.test.cjs
++++ b/test/quote-seller-direction.test.cjs
+@@ -7,5 +7,36 @@ for(const [label,inputs]of[['卖出看涨 Call',[0,'0','Call','CALL','call',' Ca
+ for(const value of['',2,'unknown','买入看涨','看跌 Put',undefined,null])test('unknown direction '+JSON.stringify(value)+' is not guessed as Call',()=>{assert.equal(ui.sellerQuoteDirectionLabel(value),'--');assert.doesNotMatch(render(value),/卖出看涨 Call|卖出看跌 Put|买入看涨|买入看跌/);});
+ for(const variant of[{replaceExistingQuote:true},{error:'RPC test failure'},{submitting:true}])test('requote/error/pending still uses seller direction '+JSON.stringify(variant),()=>{assert.match(render('Put',variant),/卖出看跌 Put/);assert.doesNotMatch(render('Call',variant),/买入看涨/);});
+ test('closed confirmation remains empty, no transaction callbacks are invoked while rendering',()=>{let writes=0;assert.equal(render('Call',{open:false,onConfirm:()=>writes++}),'');render('Put',{onConfirm:()=>writes++});assert.equal(writes,0);});
+-for(const [file,expression]of[['BuyerHall','selectedRFQ.direction'],['SubmitQuotePage','order.direction']])test(file+' passes raw direction and preserves all payloads and other UI exactly',()=>{const rel='frontend/src/pages/'+file+'.tsx',current=fs.readFileSync(path.join(root,rel),'utf8'),old=fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/'+rel,'utf8');assert.equal(current,old.replace('direction={directionName('+expression+')}','direction={'+expression+'}'));const ast=ts.createSourceFile(rel,current,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let found;function walk(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(ast)==='QuoteSubmissionConfirmModal')found=n.attributes.properties.find(p=>p.name?.getText(ast)==='direction').initializer.expression.getText(ast);ts.forEachChild(n,walk);}walk(ast);assert.equal(found,expression);});
++function quoteDirectionSurfaces(file, source) {
++  const ast = ts.createSourceFile(file + '.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const page = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === file);
++  assert.ok(page?.body);
++  const uiReturn = page.body.statements.findLast(ts.isReturnStatement);
++  assert.ok(uiReturn);
++  const payloads = [];
++  let direction;
++  function walk(n) {
++    if (ts.isJsxSelfClosingElement(n) && n.tagName.getText(ast) === 'QuoteSubmissionConfirmModal') {
++      direction = n.attributes.properties.find(p => p.name?.getText(ast) === 'direction').initializer.expression.getText(ast);
++    }
++    if (ts.isCallExpression(n) && ['submitQuote','createSellerOrder','cancelQuote','acceptQuote','requireTradingChannel'].includes(n.expression.getText(ast))) {
++      payloads.push(n.getText(ast));
++    }
++    ts.forEachChild(n, walk);
++  }
++  walk(page);
++  assert.ok(direction);
++  return { direction, payloads, render: uiReturn.getText(ast) };
++}
++for (const [file, expression] of [['BuyerHall', 'selectedRFQ.direction'], ['SubmitQuotePage', 'order.direction']]) {
++  test(file + ' passes raw direction and preserves quote transaction payloads and rendered UI', () => {
++    const rel = 'frontend/src/pages/' + file + '.tsx';
++    const current = fs.readFileSync(path.join(root, rel), 'utf8');
++    const old = fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/' + rel, 'utf8');
++    const surfaces = quoteDirectionSurfaces(file, current);
++    const expected = old.replace('direction={directionName(' + expression + ')}', 'direction={' + expression + '}');
++    assert.equal(surfaces.direction, expression);
++    assert.deepEqual(surfaces, quoteDirectionSurfaces(file, expected));
++  });
++}
+ test('buyer hall continues showing buyer-facing Call/Put labels outside seller confirmation',()=>{const source=fs.readFileSync(path.join(root,'frontend/src/pages/BuyerHall.tsx'),'utf8');assert.match(source,/if \(normalized === '1' \|\| normalized === 'PUT'\) return '买入看跌'/);assert.match(source,/return '买入看涨'/);});
+diff --git a/frontend/src/utils/walletSignature.ts b/frontend/src/utils/walletSignature.ts
+new file mode 100644
+index 00000000..7f3478d7
+--- /dev/null
++++ b/frontend/src/utils/walletSignature.ts
+@@ -0,0 +1,62 @@
++export const WALLET_SIGNATURE_CANCELLED_MESSAGE = '你已取消签名，本次操作未提交';
++
++export class WalletSignatureCancelledError extends Error {
++  constructor(cause: unknown) {
++    super(WALLET_SIGNATURE_CANCELLED_MESSAGE, { cause });
++    this.name = 'WalletSignatureCancelledError';
++  }
++}
++
++type WalletErrorEnvelope = {
++  code?: unknown;
++  message?: unknown;
++  reason?: unknown;
++  shortMessage?: unknown;
++  cause?: unknown;
++  error?: unknown;
++  originalError?: unknown;
++  info?: { error?: unknown };
++  data?: { originalError?: unknown; cause?: unknown };
++  receipt?: unknown;
++  hash?: unknown;
++  transactionHash?: unknown;
++  transaction?: { hash?: unknown };
++};
++
++const isTransactionHash = (value: unknown) => typeof value === 'string' && /^0x[\da-f]{64}$/i.test(value);
++const isDenialText = (value: unknown) => typeof value === 'string'
++  && !/execution reverted|transaction replaced/i.test(value)
++  && (/^(?:Error:\s*)?rejected\.?$/i.test(value.trim())
++    || /\buser (?:denied|rejected) (?:the )?(?:transaction|signature|signing|request|action)\b/i.test(value));
++
++function isWalletDenial(error: unknown) {
++  const pending = [error];
++  const seen = new Set<object>();
++  let denied = false;
++  while (pending.length && seen.size < 16) {
++    const value = pending.pop();
++    if (isDenialText(value)) denied = true;
++    if (!value || typeof value !== 'object' || seen.has(value)) continue;
++    seen.add(value);
++    const entry = value as WalletErrorEnvelope;
++    const { code, reason } = entry;
++    if (entry.receipt || [entry.hash, entry.transactionHash, entry.transaction?.hash].some(isTransactionHash)
++      || code === 'TRANSACTION_REPLACED' || code === 'CALL_EXCEPTION') return false;
++    if (code === 'ACTION_REJECTED' && (reason === 'pending' || reason === 'expired')) return false;
++    denied ||= code === 4001 || code === '4001' || code === 'ACTION_REJECTED'
++      || isDenialText(entry.message) || isDenialText(entry.shortMessage) || isDenialText(reason);
++    pending.push(entry.cause, entry.error, entry.originalError, entry.info?.error, entry.data?.originalError, entry.data?.cause);
++  }
++  return denied;
++}
++
++/** Wrap the wallet send request, never the receipt wait or order verification. */
++export async function requestWalletSignature<T>(submit: () => Promise<T>): Promise<T> {
++  try {
++    return await submit();
++  } catch (error) {
++    if (error instanceof WalletSignatureCancelledError) throw error;
++    if (isWalletDenial(error)) throw new WalletSignatureCancelledError(error);
++    throw error;
++  }
++}
+diff --git a/test/wallet-cancel-signature.test.cjs b/test/wallet-cancel-signature.test.cjs
+new file mode 100644
+index 00000000..480c351d
+--- /dev/null
++++ b/test/wallet-cancel-signature.test.cjs
+@@ -0,0 +1,202 @@
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { createRequire } = require('node:module');
++const { test } = require('node:test');
++const req = createRequire(path.resolve('frontend/package.json'));
++const ts = req('typescript');
++const sourceRoot = process.env.WALLET_CANCEL_SOURCE_ROOT || '.';
++const read = file => fs.readFileSync(path.join(sourceRoot, 'frontend/src', file), 'utf8');
++const baseline = process.argv.includes('--baseline');
++const expected = '你已取消签名，本次操作未提交';
++const raw = { code: 4001, message: 'MetaMask Tx Signature: User denied transaction signature.', data: { location: 'confirmation', cause: null } };
++const account = '0x000000000000000000000000000000000000b036';
++const txHash = '0x' + 'a'.repeat(64), receipt = { status: 1, hash: txHash };
++const noop = () => {};
++const optionsNames = ['cancelBuyerRFQ', 'cancelSellerOrder', 'cancelQuote', 'cancelOrderDueToFeedTimeout'];
++const transpile = text => ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
++function compile(text, deps) {
++  return new Function(...Object.keys(deps), transpile(text))(...Object.values(deps));
++}
++function pick(file, names) {
++  const tree = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
++  const found = new Map();
++  function walk(n) {
++    if (ts.isFunctionDeclaration(n) && names.includes(n.name?.text)) found.set(n.name.text, n.getText(tree));
++    if (ts.isVariableDeclaration(n) && names.includes(n.name.getText(tree))) found.set(n.name.getText(tree), 'const ' + n.getText(tree) + ';');
++    ts.forEachChild(n, walk);
++  }
++  walk(tree);
++  return names.map(n => { assert.ok(found.has(n), n); return found.get(n); }).join('\n');
++}
++const wallet = baseline ? {} : compile(read('utils/walletSignature.ts') + '\nreturn exports;', { exports: {} });
++
++function harness({ rejected, waitError, preflightError, quote = false, seller = false } = {}) {
++  const calls = [], toasts = [], errors = [], working = [], result = [], targets = [], submissions = [];
++  const order = { orderId: 268, buyer: account, status: 1, createdAt: 100, sellerQuotePending: quote, quoteId: 169 };
++  const activeQuote = { quoteId: 169, status: 0, expiresAt: 10_000, createdAt: 110, seller: account };
++  const send = action => async id => {
++    calls.push(['wallet', action, id]);
++    if (rejected !== undefined) throw rejected;
++    return { hash: txHash, wait: async () => {
++      calls.push(['wait', action]);
++      if (waitError !== undefined) throw waitError;
++      return receipt;
++    } };
++  };
++  const optionsCore = {
++    cancelRFQ: send('rfq'), cancelSellerOrder: send('seller-order'), cancelQuote: send('quote'),
++    getOrder: async () => ({ status: 2 }),
++  };
++  const opts = compile(pick('hooks/useContracts.ts', optionsNames) + '\nreturn {' + optionsNames.join(',') + '};', {
++    ...wallet, useCallback: callback => callback, optionsCore, setLoading: noop, setError: v => errors.push(v),
++    getRuntimeContracts: async () => ({
++      optionsCore, optionsSettlement: { cancelOrderDueToFeedTimeout: send('timeout-refund') },
++    }),
++    readResultNumber: (o, key) => Number(o[key]),
++    errorText: err => err?.message || '',
++    getReadableContractError: err => err?.message || '读取交易结果失败',
++  });
++  const state = { current: false };
++  const refresh = () => calls.push(['refresh-orders']);
++  const deps = {
++    ...wallet, ...opts, account, chainId: 97, TARGET_CHAIN_ID: 97,
++    cancelTarget: { order, isSellerOrder: seller }, cancelSubmitInFlight: state, currentTime: 120,
++    setCancelTarget: t => targets.push(t), setWorkingOrderId: id => working.push(id),
++    getOrder: async () => { if (preflightError) throw preflightError; return order; },
++    getQuotesForOrder: async () => [activeQuote], isSellerQuoteExpired: () => false,
++    isOpenOrderExpired: () => false, isCancelStillAvailable: () => true,
++    showToast: (...args) => toasts.push(args), showCancellationResult: (...args) => result.push(args),
++    refreshOrders: refresh, navigate: () => calls.push(['navigate']), serializeOrderForRepublish: o => o, getReissuedExpiry: () => 1000,
++    window: { confirm: () => true }, getContractAddresses: () => ({}),
++    readProvider: { getBlock: async () => ({ timestamp: 500 }) },
++    readInitialFeedFinancialRules: async () => ({ deadlineSeconds: 100 }),
++    isInitialFeedTimeoutEligible: () => true,
++  };
++  const mineNames = ['getCancelErrorMessage', 'handleCancelOrder', 'republishBuyerRFQ', 'republishSellerOrder', 'handleCancelInitialFeedTimeout'];
++  const mine = compile(pick('pages/MyOrders.tsx', mineNames) + '\nreturn {' + mineNames.join(',') + '};', deps);
++  const hallNames = ['getQuoteSubmitErrorMessage', 'cancelCurrentQuote', 'submitSelectedQuote'];
++  const hall = compile(pick('pages/BuyerHall.tsx', hallNames) + '\nreturn {' + hallNames.join(',') + '};', {
++    ...deps, selectedRFQ: { ...order, buyer: '0x00000000000000000000000000000000000010f4', maxPremiumRate: 500 },
++    quoteForm: { premiumRate: '4.95', marginRate: '10', overnightRateBp: '0', profitShareRate: '0', liquidationRule: 0 },
++    provider: {}, nowTimestamp: 120, setQuoteConfirmOpen: noop, setReplacementCancelled: noop, setSubmitting: noop, setCancellingQuoteId: noop,
++    isMarketListingExpired: () => false, getPremiumRateLimitError: () => '', minAllowedMarginRateBp: 1000, quoteConfirmed: true,
++    getActiveQuoteFromAccount: () => activeQuote,
++    setSubmitError: error => submissions.push(error), setDetailQuotesRefreshKey: () => calls.push(['refresh-detail']),
++    loadRFQs: async () => calls.push(['refresh-hall']),
++    requireTradingChannel: async () => calls.push(['binding-preflight']),
++    getQuoteSubmissionRoute: () => { throw Error('The replacement quote must not start after a declined cancellation'); },
++  });
++  return { order, opts, mine, hall, toasts, errors, result, state, targets, working, calls, submissions };
++}
++
++if (baseline) {
++  (async () => {
++    const direct = harness({ rejected: raw });
++    await direct.mine.handleCancelOrder();
++    assert.deepEqual(direct.toasts, [['error', raw.message]]);
++    assert.deepEqual(direct.calls, [['wallet', 'rfq', 268], ['refresh-orders']]);
++    const bare = harness({ quote: true, rejected: new Error('rejected') });
++    await bare.mine.handleCancelOrder();
++    assert.deepEqual(bare.toasts, [['error', 'rejected']]);
++    const hall = harness({ rejected: raw });
++    assert.equal(await hall.hall.cancelCurrentQuote(hall.order), false);
++    assert.deepEqual(hall.toasts, [['error', '取消报价失败，请稍后重试。']]);
++    console.log('BASELINE raw 4001 leaks MetaMask English; bare rejected leaks "rejected"; Buyer Hall does not share the same message.');
++  })().catch(error => { console.error(error); process.exitCode = 1; });
++} else {
++  const { requestWalletSignature, WalletSignatureCancelledError } = wallet;
++  test('normalizes direct and wrapped MetaMask/ethers wallet rejection exactly once and preserves the original cause', async () => {
++    const { BrowserProvider } = req('ethers');
++    const localOnly = new BrowserProvider({ request: async () => { throw Error('Unexpected external request'); } });
++    const parsed = localOnly.getRpcError(
++      { id: 1, jsonrpc: '2.0', method: 'eth_sendTransaction', params: [{ from: account }] },
++      { id: 1, error: raw },
++    );
++    assert.equal(parsed.code, 'ACTION_REJECTED');
++    localOnly.destroy();
++    const cyclic = { error: raw }; cyclic.cause = cyclic;
++    for (const e of [
++      raw, { code: '4001', message: '拒绝' }, parsed, cyclic, new Error('rejected'),
++      { code: 'ACTION_REJECTED', reason: 'rejected' }, { shortMessage: 'User denied transaction signature.' },
++      { code: 'UNKNOWN_ERROR', info: { error: { data: { originalError: raw } } } },
++      new Error('wallet returned an error', { cause: raw }),
++    ]) {
++      let sends = 0;
++      await assert.rejects(requestWalletSignature(async () => { sends++; throw e; }), err => {
++        assert.ok(err instanceof WalletSignatureCancelledError);
++        assert.equal(err.message, expected);
++        assert.equal(err.cause, e);
++        return true;
++      });
++      assert.equal(sends, 1);
++    }
++  });
++  test('network, pending, contract reverts, and transaction replacements are never shown as unsent wallet denials', async () => {
++    for (const e of [
++      Error('could not coalesce error (limit exceeded) for block 4001'),
++      { code: -32005, message: 'request rejected by RPC rate limiter' },
++      { code: 'ACTION_REJECTED', reason: 'pending' }, { code: 'ACTION_REJECTED', reason: 'expired' },
++      { code: 'CALL_EXCEPTION', message: 'execution reverted: user rejected action', info: { error: raw } },
++      { code: 'TRANSACTION_REPLACED', reason: 'cancelled', receipt }, { ...raw, transactionHash: txHash },
++    ]) {
++      await assert.rejects(requestWalletSignature(async () => { throw e; }), actual => actual === e);
++    }
++  });
++  for (const [label, flags, action, id] of [
++    ['buyer RFQ', {}, 'rfq', 268], ['public seller order', { seller: true }, 'seller-order', 268],
++    ['seller quote', { quote: true }, 'quote', 169],
++  ]) {
++    test('My Orders ' + label + ': rejected signature closes pending UI with no receipt, refund view or refresh', async () => {
++      const h = harness({ ...flags, rejected: raw });
++      await h.mine.handleCancelOrder();
++      assert.deepEqual(h.toasts, [['info', expected]]);
++      assert.deepEqual(h.calls, [['wallet', action, id]]);
++      assert.deepEqual(h.result, []);
++      assert.deepEqual(h.targets, [null]);
++      assert.deepEqual(h.working, [268, null]);
++      assert.equal(h.state.current, false);
++      assert.equal(h.errors.at(-1), expected);
++    });
++  }
++  test('Buyer Hall standalone cancellation and re-quote cancellation use the same denial message, no new quote or refresh', async () => {
++    const h = harness({ rejected: raw });
++    assert.equal(await h.hall.cancelCurrentQuote(h.order), false);
++    assert.deepEqual(h.toasts, [['info', expected]]);
++    assert.deepEqual(h.calls, [['wallet', 'quote', 169]]);
++    assert.deepEqual(h.submissions, ['']);
++    const replacement = harness({ rejected: raw });
++    await replacement.hall.submitSelectedQuote(true);
++    assert.deepEqual(replacement.toasts, [['info', expected]]);
++    assert.deepEqual(replacement.calls, [['binding-preflight'], ['wallet', 'quote', 169]]);
++  });
++  test('republish and initial-feed timeout cancellation stop cleanly with the shared wallet message', async () => {
++    for (const [handler, action] of [
++      ['republishBuyerRFQ', 'rfq'], ['republishSellerOrder', 'seller-order'], ['handleCancelInitialFeedTimeout', 'timeout-refund'],
++    ]) {
++      const h = harness({ rejected: raw });
++      await h.mine[handler](h.order);
++      assert.deepEqual(h.toasts, [['info', expected]]);
++      assert.deepEqual(h.calls, [['wallet', action, 268]]);
++      assert.deepEqual(h.working, [268, null]);
++    }
++  });
++  test('confirmed cancellation still opens the receipt-based result and refreshes; preflight and receipt failures do not show denial', async () => {
++    const success = harness({ quote: true });
++    await success.mine.handleCancelOrder();
++    assert.deepEqual(success.calls, [['wallet', 'quote', 169], ['wait', 'quote'], ['refresh-orders']]);
++    assert.deepEqual(success.toasts, [['success', '报价已取消']]);
++    assert.equal(success.result[0][0], receipt);
++    for (const [scenario, calls] of [
++      [{ preflightError: Error('RPC 429') }, [['refresh-orders']]],
++      [{ waitError: Object.assign(Error('wallet returned 4001 while reading receipt'), raw) }, [['wallet', 'rfq', 268], ['wait', 'rfq'], ['refresh-orders']]],
++    ]) {
++      const failure = harness(scenario);
++      await failure.mine.handleCancelOrder();
++      assert.equal(failure.toasts[0][0], 'error');
++      assert.notEqual(failure.toasts[0][1], expected);
++      assert.deepEqual(failure.calls, calls);
++      assert.deepEqual(failure.result, []);
++    }
++  });
++}

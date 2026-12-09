@@ -21,7 +21,7 @@ function modalSource(file = path.resolve('frontend/src/pages/MyOrders.tsx')) {
 const fixture = `
   const marginAction = 'add', marginSide = 'seller', marginModalOpen = true, marginOrderId = 254, workingOrderId = null;
   const buyerOrders = [], sellerOrders = [{orderId:254, notionalUSDT:100, sellerAdditionalMarginRate:300}];
-  const marginTarget = {notional:parseUnits('100',18), initial:parseUnits('40',18), required:parseUnits(required,18)};
+  const marginTarget = {notional:parseUnits('100',18), initial:parseUnits('10',18), required:parseUnits(required,18), orderMinimum:parseUnits('3',18), restoreAmount:parseUnits(required,18)};
   const marginTargetError = '', toNumber = Number, formatPercentFromBp = value => (value / 100).toFixed(2) + '%';
   const setMarginModalOpen = () => {}, openMarginModal = () => {};
   const Modal = ({title,children}) => <section aria-label={title}>{children}</section>;
@@ -72,6 +72,23 @@ if (require.main === module) {
         assert.equal(hasWarning(html), !allowed);
         assert.equal(submitDisabled(html), !allowed);
         if (!allowed) assert.ok(html.includes(`请至少追加 ${required} USDT`));
+      }
+    });
+    test('#271 modal clearly distinguishes initial restoration and single-order floor from what can be submitted', () => {
+      const required = '6.181318681318681318';
+      if (process.argv.includes('--minimum-overview-baseline')) {
+        assert.match(render(required, required), /本次至少追加 6\.181318681318681318 USDT/);
+        assert.doesNotMatch(render(required, required), /本次实际最低补足/);
+        return;
+      }
+      const output = render(required, required);
+      assert.match(output, /本次实际最低补足：6\.181318681318681318 USDT/);
+      assert.match(output, /恢复至初始保证金率（10\.00%）需补 6\.181318681318681318 USDT/);
+      assert.match(output, /单次最低追加（订单约定）：3\.0 USDT/);
+      assert.equal(submitDisabled(output), false);
+      for (const low of ['0', '1.18', '3', '6.1813', '6.181318681318681317']) {
+        assert.equal(hasWarning(render(low, required)), true, low);
+        assert.equal(submitDisabled(render(low, required)), true, low);
       }
     });
   }

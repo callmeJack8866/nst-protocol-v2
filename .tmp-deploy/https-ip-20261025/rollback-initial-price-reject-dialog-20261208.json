@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.438,
+  "script": "rollback-initial-price-reject-dialog-20261208.sh",
+  "scriptSha256": "862fc3f34f8891c620ac6cef613fb9e4cd82c6b9ed58e34cee37b4910e6cbf7f",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nINITIAL_PRICE_REJECT_DIALOG_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

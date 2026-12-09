@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.547,
+  "script": "rollback-requote-bigint-272-20261209.sh",
+  "scriptSha256": "3aae00ee8a64a153477b68c9e61daeac8b956ab1cef5439c52b35dc57f339574",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-requote-bigint-272-20261209.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DBM36Nmq.css: OK\nassets/index-xxm0zkU1.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DBM36Nmq.css: OK\nassets/index-Df_4oKuS.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nREQUOTE_BIGINT_272_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

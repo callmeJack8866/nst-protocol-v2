@@ -1,0 +1,24 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.578,
+  "steps": [
+    {
+      "command": "umask 077 && mkdir /tmp/nst-stream-seller-rfq-countdown-272-20261209 && tar -xf - -C /tmp/nst-stream-seller-rfq-countdown-272-20261209 && test \"$(sha256sum /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-frontend-seller-rfq-countdown-272-20261209.tgz | cut -d ' ' -f1)\" = 30c5815b079b3b9413d6c6aef8940bc244f27bdb6dba9d65af3d93bff4f9df4e && test \"$(sha256sum /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-seller-rfq-countdown-272-20261209.sha256 | cut -d ' ' -f1)\" = 053de67b0a40ce794491b53129f618b12b9eddc64f2bd772bd4328b7a71a0d1c && test \"$(sha256sum /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-seller-rfq-countdown-272-20261209-before.sha256 | cut -d ' ' -f1)\" = f729d3386927fc891ccdeb718ab26be1a8a95038799f3098cb5b1dc98398fd69 && test \"$(sha256sum /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-deploy-seller-rfq-countdown-272-20261209.sh | cut -d ' ' -f1)\" = 951e481d7e29b9bf2f6c5aa2f8b7d639964f0025a307ef8adad4f2206f31e6ab && test \"$(sha256sum /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-rollback-seller-rfq-countdown-272-20261209.sh | cut -d ' ' -f1)\" = 8778652a9570fc9848895c39c0043c1d711a37e58b0a854ef2b3d4c09bd047df && mv -f /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-frontend-seller-rfq-countdown-272-20261209.tgz /tmp/nst-https-ip-20261025-frontend-seller-rfq-countdown-272-20261209.tgz && mv -f /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-seller-rfq-countdown-272-20261209.sha256 /tmp/nst-https-ip-20261025-seller-rfq-countdown-272-20261209.sha256 && mv -f /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-seller-rfq-countdown-272-20261209-before.sha256 /tmp/nst-https-ip-20261025-seller-rfq-countdown-272-20261209-before.sha256 && mv -f /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-deploy-seller-rfq-countdown-272-20261209.sh /tmp/nst-https-ip-20261025-deploy-seller-rfq-countdown-272-20261209.sh && mv -f /tmp/nst-stream-seller-rfq-countdown-272-20261209/nst-https-ip-20261025-rollback-seller-rfq-countdown-272-20261209.sh /tmp/nst-https-ip-20261025-rollback-seller-rfq-countdown-272-20261209.sh && rmdir /tmp/nst-stream-seller-rfq-countdown-272-20261209",
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.579
+    },
+    {
+      "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-seller-rfq-countdown-272-20261209.sh",
+      "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CEyE6WFF.js: OK\nassets/index-Cokh7sND.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cokh7sND.css: OK\nassets/index-D8KjklWg.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSELLER_RFQ_COUNTDOWN_272_DEPLOYED frontend only\n",
+      "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+      "exitStatus": 0,
+      "elapsedSeconds": 1.828
+    }
+  ],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-CEyE6WFF.js: OK\nassets/index-Cokh7sND.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cokh7sND.css: OK\nassets/index-D8KjklWg.js: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nSELLER_RFQ_COUNTDOWN_272_DEPLOYED frontend only\n",
+  "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+}

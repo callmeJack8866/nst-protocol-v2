@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-08T08:17:25.640512+00:00", "label": "initial-price-reject-dialog-20261208-build", "seconds": 15.896, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

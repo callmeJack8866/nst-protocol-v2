@@ -17,6 +17,8 @@ const actions = load(`${prefix}frontend/src/utils/marginActions.ts`);
 const metrics = load(`${prefix}frontend/src/utils/marginRisk.ts`);
 const pnl = load(`${prefix}shared/positionPnl.mts`);
 const countdown = load(`${prefix}frontend/src/utils/marginCountdown.ts`);
+const exerciseFeed = load('frontend/src/utils/exerciseSellerFeed.ts');
+const sellerMarginTarget = load('frontend/src/utils/sellerMarginTarget.ts');
 const { ORDER_STATUS } = load(`${prefix}frontend/src/constants/orderStatus.ts`);
 const { MarginRiskReaderABI } = load(`${prefix}frontend/src/contracts/abis.ts`);
 const interfaceGood = new Interface(MarginRiskReaderABI);
@@ -38,7 +40,7 @@ const code = names.map(name => {
   const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
   assert.ok(node, `Actual source function ${name}`); return node.getText(ast);
 }).join('\n');
-const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ORDER_STATUS,
+const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ...exerciseFeed, ...sellerMarginTarget, ORDER_STATUS,
   ZERO_ADDRESS: '0x0000000000000000000000000000000000000000', DEFAULT_CLOSING_FEED_DEADLINE_SECONDS: 600, AUTO_PENDING_SETTLEMENT_SECONDS: 86400, FEED_TYPE: { FINAL: 2 },
   formatPercentFromBp: bp => `${(Number(bp || 0) / 100).toFixed(2)}%`,
   formatBooleanStatus: enabled => enabled ? '可用' : '不可用',
@@ -101,7 +103,7 @@ for (const viewer of ['buyer', 'seller']) test(`${viewer}: locked 10, risk 3.97%
   assert.equal(sell.minimumAdditionalMarginAmount, 3); assert.equal(sell.riskStatus, 'margin_call');
   assert.equal(snapshot.canAddMargin, viewer === 'seller');
   const output = html(snapshot);
-  assert.ok(output.includes('3.97%') && output.includes('追保中') && output.includes('1.03 USDT') && output.includes('3.00 USDT'));
+  assert.ok(output.includes('3.97%') && output.includes('追保中') && output.includes('1.03 USDT') && /3\.0{1,2} USDT/.test(output));
   assert.ok(!output.includes('已追加，待动态喂价确认'));
   const button = output.match(/<button[^>]*>追加保证金<\/button>/)?.[0];
   if (viewer === 'seller') assert.ok(button && !button.includes('disabled')); else assert.equal(button, undefined);
@@ -113,6 +115,40 @@ test('reader failure has explicit alert and retry, no guessed normal/added state
   const output = html(failed);
   assert.ok(output.includes('BAD_DATA') && output.includes('重新读取风险') && output.includes('风险状态待核实'));
   assert.ok(!output.includes('已追加') && !output.includes('10.00%') && !output.includes('保证金状态正常'));
+});
+test('#271 at capture: reaching 5% is not the quote for recovering the initial 10% margin', () => {
+  // The currently settled/closing order is not modified. Replay the locked balance
+  // captured before the addition, with the same confirmed strike and latest price.
+  const pictured = { ...order, orderId: 271, strikePrice: U('7.28'), lastFeedPrice: U('7.73') };
+  const risk271 = { ...read, seller: { ...seller, currentMarginRateBp: 381n, requiredToMarginCallLine: U('1.181318681318681318') },
+    orderKey: utils.getHoldingRiskReadKey(pictured) };
+  for (const viewer of ['seller', 'buyer']) {
+    const snapshot = build(viewer, risk271, pictured), output = html(snapshot, pictured);
+    if (process.argv.includes('--minimum-overview-baseline')) {
+      assert.match(output, /需追加 1\.18 USDT 方可恢复至追保线/);
+      assert.doesNotMatch(output, /本次实际最低补足/);
+      continue;
+    }
+    const sell = [snapshot.mySide, snapshot.counterSide].find(s => s.side === 'seller');
+    assert.equal(sell.sellerTopUp.required, U('6.181318681318681318'));
+    assert.equal(sell.sellerTopUp.orderMinimum, U('3'));
+    assert.match(output, /距追保线差额 1\.18 USDT（非提交金额）/);
+    assert.match(output, /本次实际最低补足：6\.181318681318681318 USDT/);
+    assert.match(output, /恢复至初始保证金率（10\.00%）需补 6\.181318681318681318 USDT/);
+    assert.doesNotMatch(output, /需追加 1\.18 USDT|本次实际最低补足：1\.18/);
+  }
+  if (!process.argv.includes('--minimum-overview-baseline')) {
+    const changedTerms = { ...pictured, sellerAdditionalMarginRate: 700n };
+    assert.notEqual(utils.getHoldingRiskReadKey(changedTerms), risk271.orderKey);
+    const stale = html(build('seller', risk271, changedTerms), changedTerms);
+    assert.match(stale, /本次实际最低补足<\/span><span[^>]+>待核验/);
+    assert.doesNotMatch(stale, /6\.181318681318681318 USDT/);
+    const current = { ...risk271, orderKey: utils.getHoldingRiskReadKey(changedTerms) };
+    assert.match(html(build('seller', current, changedTerms), changedTerms), /本次实际最低补足：7\.0 USDT/);
+  }
+  console.log(process.argv.includes('--minimum-overview-baseline')
+    ? '#271 BEFORE: 1.18 USDT advertised as restoration without actual submission minimum'
+    : '#271 AFTER: reference shortfall 1.18 USDT, order floor 3 USDT, actual minimum 6.181318681318681318 USDT');
 });
 test('successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred', () => {
   const updated = { ...order, currentMargin: U(13) };

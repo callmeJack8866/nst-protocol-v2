@@ -1,0 +1,247 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index b82e8ad7..6e57b629 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -1238,6 +1238,8 @@ type HoldingSideSnapshot = {
+   liquidationAmount: number;
+   distanceToLiquidationAmount: number;
+   minimumAdditionalMarginAmount: number;
++  // Undefined outside live seller holdings; null if the current order/risk data is not verified.
++  sellerTopUp?: ReturnType<typeof getSellerMarginTarget> | null;
+   deadline: number;
+ };
+ 
+@@ -2076,6 +2078,14 @@ function buildHoldingSideSnapshot(
+     marginCallRateBp: normalizeBasisPoints(marginCallRate),
+     liquidationRateBp: normalizeBasisPoints(liquidationRate),
+   });
++  let sellerTopUp: HoldingSideSnapshot['sellerTopUp'];
++  if (side === 'seller' && getStatusValue(order) === ORDER_STATUS.LIVE) {
++    sellerTopUp = null;
++    if (riskSnapshot && riskStatus !== 'unknown') {
++      try { sellerTopUp = getSellerMarginTarget(order); }
++      catch { /* Incomplete order data is not a verified minimum. */ }
++    }
++  }
+ 
+   return {
+     side,
+@@ -2112,6 +2122,7 @@ function buildHoldingSideSnapshot(
+     liquidationAmount: marginRiskMetrics.liquidationAmount,
+     distanceToLiquidationAmount: marginRiskMetrics.distanceToLiquidationAmount,
+     minimumAdditionalMarginAmount: toNumber(order.notionalUSDT) * Number(side === 'buyer' ? order.buyerAdditionalMarginRate || 0 : order.sellerAdditionalMarginRate || 0) / 10000,
++    sellerTopUp,
+     deadline,
+   };
+ }
+@@ -2398,11 +2409,14 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
+         <div className="font-semibold">{snapshot.identityLabel}保证金（{snapshot.roleLabel}）</div>
+         <div className="mt-3 text-orange-200">风险状态待核实</div>
+         <SnapshotLine label="已锁定保证金（订单记录）" value={formatUsdtAmount(snapshot.currentMarginAmount)} />
++        {snapshot.sellerTopUp === null && <SnapshotLine label="本次实际最低补足" value="待核验" />}
+         <p className="mt-2 text-xs text-muted-foreground">尚未取得有效的链上风险比率，不显示正常或已补款状态。</p>
+       </div>
+     );
+   }
+   const warning = snapshot.riskStatus === 'margin_call' || snapshot.riskStatus === 'margin_call_timeout';
++  const sellerTopUp = snapshot.sellerTopUp;
++  const showSellerTopUp = sellerTopUp !== undefined && (warning || snapshot.riskStatus === 'liquidation');
+   const valueTone = warning ? 'text-orange-300' : snapshot.riskStatus === 'liquidation' ? 'text-rose-300' : 'text-emerald-300';
+   return (
+     <div className={`rounded-lg border p-4 ${snapshot.riskStatus === 'liquidation' ? 'border-rose-400/60 bg-rose-500/10' : 'border-border bg-secondary/20'}`}>
+@@ -2422,9 +2436,18 @@ function HoldingMarginColumn({ snapshot, contractStructure }: { snapshot: Holdin
+       <SnapshotLine label="累计提取保证金" value={formatUsdtAmount(snapshot.withdrawnMarginAmount)} />
+       <SnapshotLine label="追保线" value={`${formatUsdtAmount(snapshot.marginCallAmount)}（${snapshot.marginCallRate}）`} />
+       <SnapshotLine label="当前追保状态" value={snapshot.riskStatusText} highlight={warning} />
+-      <SnapshotLine label="当前追保额度" value={snapshot.requiredToMarginCallLine} />
+-      <SnapshotLine label="单次最低追加" value={snapshot.minimumAdditionalMarginAmount > 0 ? formatUsdtAmount(snapshot.minimumAdditionalMarginAmount) : '大于 0 USDT'} />
+-      <p className="py-2 text-xs text-muted-foreground">补款按订单最低值执行，不设剩余差额例外；动态喂价确认前保留原追保倒计时。</p>
++      {snapshot.riskStatus !== 'pending_feed_confirm' && <SnapshotLine label="距追保线差额（非提交金额）" value={snapshot.requiredToMarginCallLine} />}
++      <SnapshotLine label="单次最低追加（订单约定）" value={sellerTopUp
++        ? (sellerTopUp.orderMinimum > 0n ? `${formatUnits(sellerTopUp.orderMinimum, 18)} USDT` : '大于 0 USDT')
++        : snapshot.minimumAdditionalMarginAmount > 0 ? formatUsdtAmount(snapshot.minimumAdditionalMarginAmount) : '大于 0 USDT'} />
++      {showSellerTopUp ? <div className="my-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm">
++        <div className="font-semibold text-primary">本次实际最低补足</div>
++        <div className="mt-1 font-semibold text-foreground tabular-nums [overflow-wrap:anywhere]">{sellerTopUp ? `${formatUnits(sellerTopUp.required, 18)} USDT` : '待核验'}</div>
++        <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{sellerTopUp
++          ? `恢复至初始保证金率（${formatPercentFromBp(snapshot.initialMarginRateBp)}）需补 ${formatUnits(sellerTopUp.restoreAmount, 18)} USDT；与订单单次最低额取较高值。`
++          : '请重新读取风险或打开追加弹窗核对，距追保线差额不作为可提交金额。'}</p>
++      </div> : null}
++      <p className="py-2 text-xs text-muted-foreground">动态喂价确认前保留原追保倒计时。</p>
+       <SnapshotLine label="强平线" value={`${formatUsdtAmount(snapshot.liquidationAmount)}（${snapshot.liquidationRate}）`} />
+       <SnapshotLine label="当前强平状态" value={snapshot.riskStatus === 'liquidation' ? '已触发' : '未触发'} highlight={snapshot.riskStatus === 'liquidation'} />
+       <SnapshotLine label="距离强平线差额" value={formatUsdtAmount(snapshot.distanceToLiquidationAmount)} />
+@@ -4023,7 +4046,8 @@ function HoldingOrderPanels({
+       ? `${activeMarginCallSide.roleLabel}已触发强平线，具体处置以链上状态及合约规则为准；下方显示原追保截止时间。`
+       : activeMarginCallSide.riskStatus === 'pending_feed_confirm'
+       ? `${activeMarginCallSide.identityLabel}保证金已达到追保线，等待动态喂价确认；原追保倒计时保持不变。`
+-      : `${activeMarginCallSide.identityLabel}当前追保状态：追保中，当前追保额度 ${activeMarginCallSide.requiredToMarginCallLine}，需追加 ${activeMarginCallSide.requiredToMarginCallLine} 方可恢复至追保线。`
++      : `${activeMarginCallSide.identityLabel}追保中：距追保线差额 ${activeMarginCallSide.requiredToMarginCallLine}（非提交金额）。${activeMarginCallSide.sellerTopUp !== undefined
++        ? `本次实际最低补足：${activeMarginCallSide.sellerTopUp ? `${formatUnits(activeMarginCallSide.sellerTopUp.required, 18)} USDT` : '待核验'}。` : ''}`
+     : snapshot.statusHint;
+   if (marginDetailOpen) {
+     return (
+@@ -6497,8 +6521,6 @@ export function MyOrders() {
+   };
+ 
+   const marginOrder = [...buyerOrders, ...sellerOrders].find((item) => Number(item.orderId) === marginOrderId);
+-  const marginMinimum = marginSide === 'seller' && marginOrder
+-    ? toNumber(marginOrder.notionalUSDT) * Number(marginOrder.sellerAdditionalMarginRate || 0) / 10000 : 0;
+   const sellerTopUp = marginAction === 'add' && marginSide === 'seller';
+   // An entered zero is an amount below the target, not an empty or incomplete input.
+   let marginAmountWei: bigint | null = null;
+@@ -7964,11 +7986,11 @@ export function MyOrders() {
+           </div>
+           {marginAction === 'add' && marginSide === 'seller' ? (
+             <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
+-              <div>单次最低追加：{marginMinimum > 0 ? `${marginMinimum.toLocaleString(undefined, { maximumFractionDigits: 18 })} USDT（名义本金 × ${formatPercentFromBp(marginOrder?.sellerAdditionalMarginRate)}）` : '大于 0 USDT'}</div>
+               {marginTargetLoading ? <div className="mt-2 text-primary" role="status">正在按最新链上价格计算补足金额...</div> : marginTarget ? <>
+-                <div className="mt-2">恢复目标：初始风险保证金率 {marginTarget.notional > 0n ? (Number(marginTarget.initial * 1000000n / marginTarget.notional) / 10000).toFixed(2) : '0.00'}%</div>
+-                <div className="mt-2 font-semibold text-primary">本次至少追加 {formatUnits(marginTarget.required, 18)} USDT</div>
+-                <div className="mt-1 text-xs text-muted-foreground">含浮亏差额；取恢复初始率所需金额与订单单次最低值中的较高值。</div>
++                <div className="font-semibold text-primary [overflow-wrap:anywhere]">本次实际最低补足：{formatUnits(marginTarget.required, 18)} USDT</div>
++                <div className="mt-2 [overflow-wrap:anywhere]">恢复至初始保证金率（{marginTarget.notional > 0n ? (Number(marginTarget.initial * 1000000n / marginTarget.notional) / 10000).toFixed(2) : '0.00'}%）需补 {formatUnits(marginTarget.restoreAmount, 18)} USDT</div>
++                <div className="mt-1">单次最低追加（订单约定）：{marginTarget.orderMinimum > 0n ? `${formatUnits(marginTarget.orderMinimum, 18)} USDT` : '大于 0 USDT'}</div>
++                <div className="mt-1 text-xs text-muted-foreground">实际最低额取这两个金额中的较高值，距追保线的差额不是提交金额。</div>
+                 {marginAmountWei !== null && marginAmountWei < marginTarget.required ? <div className="mt-2 text-destructive" role="alert">当前金额不足以满足本次补足要求，请至少追加 {formatUnits(marginTarget.required, 18)} USDT。</div> : null}
+               </> : null}
+               {marginTargetError ? <div className="mt-2 text-destructive" role="alert">{marginTargetError}</div> : null}
+diff --git a/frontend/src/utils/holdingRiskSnapshot.ts b/frontend/src/utils/holdingRiskSnapshot.ts
+index ae7be897..72ba8a32 100644
+--- a/frontend/src/utils/holdingRiskSnapshot.ts
++++ b/frontend/src/utils/holdingRiskSnapshot.ts
+@@ -51,7 +51,10 @@ export async function withRiskReadTimeout<T>(operation: Promise<T>, timeoutMs =
+ }
+ 
+ export function getHoldingRiskReadKey(order: any) {
+-  return ['orderId', 'status', 'contractStructure', 'direction', 'notionalUSDT', 'strikePrice', 'lastFeedPrice', 'dividendAdjustment', 'dividendAmount', 'currentMargin', 'buyerCurrentMargin', 'initialMargin', 'buyerInitialMargin', 'marginCallDeadline', 'marginCallSide', 'sellerMaintenanceMarginRate', 'buyerMaintenanceMarginRate', 'sellerLiquidationMarginRate', 'buyerLiquidationMarginRate', 'minMarginRate'].map(field => String(order?.[field] ?? '')).join('|');
++  const key = ['orderId', 'status', 'contractStructure', 'direction', 'notionalUSDT', 'strikePrice', 'lastFeedPrice', 'dividendAdjustment', 'dividendAmount', 'currentMargin', 'buyerCurrentMargin', 'initialMargin', 'buyerInitialMargin', 'marginCallDeadline', 'marginCallSide', 'sellerMaintenanceMarginRate', 'buyerMaintenanceMarginRate', 'sellerLiquidationMarginRate', 'buyerLiquidationMarginRate', 'minMarginRate'].map(field => String(order?.[field] ?? '')).join('|');
++  // Legacy risk snapshots without this term can still describe risk, but
++  // cannot supply the actual submission minimum for a live top-up.
++  return order?.sellerAdditionalMarginRate == null ? key : `${key}|${String(order.sellerAdditionalMarginRate)}`;
+ }
+ 
+ export function selectCurrentRiskRead(order: any, read?: HoldingRiskRead): HoldingRiskRead {
+diff --git a/test/dynamic-risk-ui.test.cjs b/test/dynamic-risk-ui.test.cjs
+index 26463118..c59bc90d 100644
+--- a/test/dynamic-risk-ui.test.cjs
++++ b/test/dynamic-risk-ui.test.cjs
+@@ -18,6 +18,7 @@ const metrics = load(`${prefix}frontend/src/utils/marginRisk.ts`);
+ const pnl = load(`${prefix}shared/positionPnl.mts`);
+ const countdown = load(`${prefix}frontend/src/utils/marginCountdown.ts`);
+ const exerciseFeed = load('frontend/src/utils/exerciseSellerFeed.ts');
++const sellerMarginTarget = load('frontend/src/utils/sellerMarginTarget.ts');
+ const { ORDER_STATUS } = load(`${prefix}frontend/src/constants/orderStatus.ts`);
+ const { MarginRiskReaderABI } = load(`${prefix}frontend/src/contracts/abis.ts`);
+ const interfaceGood = new Interface(MarginRiskReaderABI);
+@@ -39,7 +40,7 @@ const code = names.map(name => {
+   const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
+   assert.ok(node, `Actual source function ${name}`); return node.getText(ast);
+ }).join('\n');
+-const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ...exerciseFeed, ORDER_STATUS,
++const deps = { React, useState: React.useState, formatUnits, ...utils, ...actions, ...metrics, ...pnl, ...countdown, ...exerciseFeed, ...sellerMarginTarget, ORDER_STATUS,
+   ZERO_ADDRESS: '0x0000000000000000000000000000000000000000', DEFAULT_CLOSING_FEED_DEADLINE_SECONDS: 600, AUTO_PENDING_SETTLEMENT_SECONDS: 86400, FEED_TYPE: { FINAL: 2 },
+   formatPercentFromBp: bp => `${(Number(bp || 0) / 100).toFixed(2)}%`,
+   formatBooleanStatus: enabled => enabled ? '可用' : '不可用',
+@@ -102,7 +103,7 @@ for (const viewer of ['buyer', 'seller']) test(`${viewer}: locked 10, risk 3.97%
+   assert.equal(sell.minimumAdditionalMarginAmount, 3); assert.equal(sell.riskStatus, 'margin_call');
+   assert.equal(snapshot.canAddMargin, viewer === 'seller');
+   const output = html(snapshot);
+-  assert.ok(output.includes('3.97%') && output.includes('追保中') && output.includes('1.03 USDT') && output.includes('3.00 USDT'));
++  assert.ok(output.includes('3.97%') && output.includes('追保中') && output.includes('1.03 USDT') && /3\.0{1,2} USDT/.test(output));
+   assert.ok(!output.includes('已追加，待动态喂价确认'));
+   const button = output.match(/<button[^>]*>追加保证金<\/button>/)?.[0];
+   if (viewer === 'seller') assert.ok(button && !button.includes('disabled')); else assert.equal(button, undefined);
+@@ -115,6 +116,40 @@ test('reader failure has explicit alert and retry, no guessed normal/added state
+   assert.ok(output.includes('BAD_DATA') && output.includes('重新读取风险') && output.includes('风险状态待核实'));
+   assert.ok(!output.includes('已追加') && !output.includes('10.00%') && !output.includes('保证金状态正常'));
+ });
++test('#271 at capture: reaching 5% is not the quote for recovering the initial 10% margin', () => {
++  // The currently settled/closing order is not modified. Replay the locked balance
++  // captured before the addition, with the same confirmed strike and latest price.
++  const pictured = { ...order, orderId: 271, strikePrice: U('7.28'), lastFeedPrice: U('7.73') };
++  const risk271 = { ...read, seller: { ...seller, currentMarginRateBp: 381n, requiredToMarginCallLine: U('1.181318681318681318') },
++    orderKey: utils.getHoldingRiskReadKey(pictured) };
++  for (const viewer of ['seller', 'buyer']) {
++    const snapshot = build(viewer, risk271, pictured), output = html(snapshot, pictured);
++    if (process.argv.includes('--minimum-overview-baseline')) {
++      assert.match(output, /需追加 1\.18 USDT 方可恢复至追保线/);
++      assert.doesNotMatch(output, /本次实际最低补足/);
++      continue;
++    }
++    const sell = [snapshot.mySide, snapshot.counterSide].find(s => s.side === 'seller');
++    assert.equal(sell.sellerTopUp.required, U('6.181318681318681318'));
++    assert.equal(sell.sellerTopUp.orderMinimum, U('3'));
++    assert.match(output, /距追保线差额 1\.18 USDT（非提交金额）/);
++    assert.match(output, /本次实际最低补足：6\.181318681318681318 USDT/);
++    assert.match(output, /恢复至初始保证金率（10\.00%）需补 6\.181318681318681318 USDT/);
++    assert.doesNotMatch(output, /需追加 1\.18 USDT|本次实际最低补足：1\.18/);
++  }
++  if (!process.argv.includes('--minimum-overview-baseline')) {
++    const changedTerms = { ...pictured, sellerAdditionalMarginRate: 700n };
++    assert.notEqual(utils.getHoldingRiskReadKey(changedTerms), risk271.orderKey);
++    const stale = html(build('seller', risk271, changedTerms), changedTerms);
++    assert.match(stale, /本次实际最低补足<\/span><span[^>]+>待核验/);
++    assert.doesNotMatch(stale, /6\.181318681318681318 USDT/);
++    const current = { ...risk271, orderKey: utils.getHoldingRiskReadKey(changedTerms) };
++    assert.match(html(build('seller', current, changedTerms), changedTerms), /本次实际最低补足：7\.0 USDT/);
++  }
++  console.log(process.argv.includes('--minimum-overview-baseline')
++    ? '#271 BEFORE: 1.18 USDT advertised as restoration without actual submission minimum'
++    : '#271 AFTER: reference shortfall 1.18 USDT, order floor 3 USDT, actual minimum 6.181318681318681318 USDT');
++});
+ test('successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred', () => {
+   const updated = { ...order, currentMargin: U(13) };
+   const freshRead = { ...read, seller: { ...seller, currentMargin: U(13), addedMargin: U(3), currentMarginRateBp: 697n, riskStatus: 'pending_feed_confirm', requiredToMarginCallLine: 0n, needDynamicFeedConfirm: true }, orderKey: utils.getHoldingRiskReadKey(updated) };
+diff --git a/test/margin-zero-warning.test.cjs b/test/margin-zero-warning.test.cjs
+index 673c8c73..767827ba 100644
+--- a/test/margin-zero-warning.test.cjs
++++ b/test/margin-zero-warning.test.cjs
+@@ -21,7 +21,7 @@ function modalSource(file = path.resolve('frontend/src/pages/MyOrders.tsx')) {
+ const fixture = `
+   const marginAction = 'add', marginSide = 'seller', marginModalOpen = true, marginOrderId = 254, workingOrderId = null;
+   const buyerOrders = [], sellerOrders = [{orderId:254, notionalUSDT:100, sellerAdditionalMarginRate:300}];
+-  const marginTarget = {notional:parseUnits('100',18), initial:parseUnits('40',18), required:parseUnits(required,18)};
++  const marginTarget = {notional:parseUnits('100',18), initial:parseUnits('10',18), required:parseUnits(required,18), orderMinimum:parseUnits('3',18), restoreAmount:parseUnits(required,18)};
+   const marginTargetError = '', toNumber = Number, formatPercentFromBp = value => (value / 100).toFixed(2) + '%';
+   const setMarginModalOpen = () => {}, openMarginModal = () => {};
+   const Modal = ({title,children}) => <section aria-label={title}>{children}</section>;
+@@ -74,6 +74,23 @@ if (require.main === module) {
+         if (!allowed) assert.ok(html.includes(`请至少追加 ${required} USDT`));
+       }
+     });
++    test('#271 modal clearly distinguishes initial restoration and single-order floor from what can be submitted', () => {
++      const required = '6.181318681318681318';
++      if (process.argv.includes('--minimum-overview-baseline')) {
++        assert.match(render(required, required), /本次至少追加 6\.181318681318681318 USDT/);
++        assert.doesNotMatch(render(required, required), /本次实际最低补足/);
++        return;
++      }
++      const output = render(required, required);
++      assert.match(output, /本次实际最低补足：6\.181318681318681318 USDT/);
++      assert.match(output, /恢复至初始保证金率（10\.00%）需补 6\.181318681318681318 USDT/);
++      assert.match(output, /单次最低追加（订单约定）：3\.0 USDT/);
++      assert.equal(submitDisabled(output), false);
++      for (const low of ['0', '1.18', '3', '6.1813', '6.181318681318681317']) {
++        assert.equal(hasWarning(render(low, required)), true, low);
++        assert.equal(submitDisabled(render(low, required)), true, low);
++      }
++    });
+   }
+ }
+ 
+diff --git a/test/holding-sidebar-risk.test.cjs b/test/holding-sidebar-risk.test.cjs
+index 6d841785..95aa881e 100644
+--- a/test/holding-sidebar-risk.test.cjs
++++ b/test/holding-sidebar-risk.test.cjs
+@@ -4,7 +4,9 @@ function load(f){const m={exports:{}};new Function('require','module','exports',
+ const utils=load('frontend/src/utils/holdingRiskSnapshot.ts'),{getHoldingRiskSummary}=load('frontend/src/utils/holdingPortfolioRisk.ts'),{HoldingRiskBadge}=load('frontend/src/components/HoldingRiskBadge.tsx');
+ const source=fs.readFileSync(path.join(root,'frontend/src/pages/MyOrders.tsx'),'utf8'),ast=ts.createSourceFile('MyOrders.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function evaluate(name,vars){const n=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);assert.ok(n,name);const js=ts.transpileModule('exports.result='+n.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,m={};new Function('exports',...Object.keys(vars),js)(m,...Object.values(vars));return m.result;}
+-const getHoldingState=evaluate('getHoldingState',{getHoldingRiskSummary}),getHoldingRiskStatus=evaluate('getHoldingRiskStatus',{...utils}),proof=JSON.parse(fs.readFileSync(path.join(root,'test/fixtures/holding-risk-216.json'),'utf8'),(_k,v)=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):v),order=proof.order,read=proof.read;
++const getHoldingState=evaluate('getHoldingState',{getHoldingRiskSummary}),getHoldingRiskStatus=evaluate('getHoldingRiskStatus',{...utils}),proof=JSON.parse(fs.readFileSync(path.join(root,'test/fixtures/holding-risk-216.json'),'utf8'),(_k,v)=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):v),order=proof.order;
++assert.equal(proof.read.orderKey,utils.getHoldingRiskReadKey({...order,sellerAdditionalMarginRate:undefined}));
++const read={...proof.read,orderKey:utils.getHoldingRiskReadKey(order)};
+ const withRisk=(status='normal',rate=1000n)=>({...read,seller:{...read.seller,riskStatus:status,currentMarginRateBp:rate}});
+ const render=(o,r)=>renderToStaticMarkup(React.createElement(HoldingRiskBadge,{state:getHoldingState(o,r)}));
+ 

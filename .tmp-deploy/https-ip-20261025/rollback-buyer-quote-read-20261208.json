@@ -1,0 +1,13 @@
+{
+  "host": "165.154.40.91",
+  "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+  "sshConnectSeconds": 0.531,
+  "script": "rollback-buyer-quote-read-20261208.sh",
+  "scriptSha256": "1c3a07b885583fad87645bf00fd1148ac14a24dfc1f2070ca70eabf2385646fb",
+  "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-buyer-quote-read-20261208.sh --check",
+  "assets": [],
+  "downloads": [],
+  "exitStatus": 0,
+  "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-95WW0s1H.js: OK\nassets/index-CIri4qjn.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-Cv3EFO-e.js: OK\nassets/index-DQx7mbDf.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nBUYER_QUOTE_READ_ROLLBACK_READY no mutation\n",
+  "stderr": ""
+}

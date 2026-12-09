@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-09T09:12:29.052142+00:00", "label": "seller-quote-history-272-20261209-build", "seconds": 15.314, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-quote-history-272-20261209\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

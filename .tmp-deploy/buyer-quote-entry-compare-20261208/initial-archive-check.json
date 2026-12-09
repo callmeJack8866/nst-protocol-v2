@@ -1,0 +1,343 @@
+{
+  "scope": "Same RFQ in Buyer Hall detail vs My Orders with controlled RPC failure, historical state and local transaction spies.",
+  "command": [
+    "E:\\nodejs\\node.exe",
+    "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-quote-entry-compare-20261208\\diagnose.cjs"
+  ],
+  "cwd": "F:\\Unstandardized_Products\\NST",
+  "chainId": 97,
+  "orderId": 268,
+  "quoteId": 169,
+  "writeMethods": [],
+  "actualWalletRequests": 0,
+  "actualTransactions": 0,
+  "calls": [
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_chainId",
+      "input": [],
+      "output": "0x61",
+      "ok": true,
+      "elapsedMs": 1797
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        145730320,
+        false
+      ],
+      "output": 1796034674,
+      "ok": true,
+      "elapsedMs": 265
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        147230320,
+        false
+      ],
+      "output": 1796711423,
+      "ok": true,
+      "elapsedMs": 257
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146480320,
+        false
+      ],
+      "output": 1796372945,
+      "ok": true,
+      "elapsedMs": 794
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146855320,
+        false
+      ],
+      "output": 1796542347,
+      "ok": true,
+      "elapsedMs": 578
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146667820,
+        false
+      ],
+      "output": 1796457786,
+      "ok": true,
+      "elapsedMs": 278
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146574070,
+        false
+      ],
+      "output": 1796415501,
+      "ok": true,
+      "elapsedMs": 259
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146620945,
+        false
+      ],
+      "output": 1796436639,
+      "ok": true,
+      "elapsedMs": 568
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146597507,
+        false
+      ],
+      "output": 1796426076,
+      "ok": true,
+      "elapsedMs": 492
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146585788,
+        false
+      ],
+      "output": 1796420788,
+      "ok": true,
+      "elapsedMs": 388
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146591647,
+        false
+      ],
+      "output": 1796423431,
+      "ok": true,
+      "elapsedMs": 357
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146588717,
+        false
+      ],
+      "output": 1796422108,
+      "ok": true,
+      "elapsedMs": 611
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146587252,
+        false
+      ],
+      "output": 1796421448,
+      "ok": true,
+      "elapsedMs": 328
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586520,
+        false
+      ],
+      "output": 1796421118,
+      "ok": true,
+      "elapsedMs": 622
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586886,
+        false
+      ],
+      "output": 1796421283,
+      "ok": true,
+      "elapsedMs": 658
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586703,
+        false
+      ],
+      "output": 1796421201,
+      "ok": true,
+      "elapsedMs": 322
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586611,
+        false
+      ],
+      "output": 1796421159,
+      "ok": true,
+      "elapsedMs": 314
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586565,
+        false
+      ],
+      "output": 1796421139,
+      "ok": true,
+      "elapsedMs": 311
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586542,
+        false
+      ],
+      "output": 1796421128,
+      "ok": true,
+      "elapsedMs": 320
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586531,
+        false
+      ],
+      "output": 1796421123,
+      "ok": true,
+      "elapsedMs": 316
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586525,
+        false
+      ],
+      "output": 1796421121,
+      "ok": true,
+      "elapsedMs": 1230
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586528,
+        false
+      ],
+      "output": 1796421122,
+      "ok": true,
+      "elapsedMs": 441
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getBlockByNumber",
+      "input": [
+        146586529,
+        false
+      ],
+      "output": 1796421123,
+      "ok": true,
+      "elapsedMs": 460
+    },
+    {
+      "endpoint": "https://bsc-testnet-rpc.publicnode.com",
+      "method": "eth_getLogs",
+      "input": {
+        "fromBlock": 146586529,
+        "toBlock": 146586537,
+        "address": "0x727EE51074cEC53123a7E1b10353A9ae98A4B4aB",
+        "event": "QuoteSubmitted",
+        "orderId": 268,
+        "quoteId": 169
+      },
+      "ok": false,
+      "error": "Expected values to be strictly equal:\n\n0 !== 1\n",
+      "elapsedMs": 264
+    }
+  ],
+  "commands": [
+    {
+      "label": "GET buyer-hall",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst/buyer-hall"
+      ],
+      "status": 0,
+      "stdout": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/nst/vite.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>frontend</title>\n    <script type=\"module\" crossorigin src=\"/nst/assets/index-Cv3EFO-e.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/nst/assets/index-DQx7mbDf.css\">\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n",
+      "stderr": ""
+    },
+    {
+      "label": "GET orders",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "status": 0,
+      "stdout": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/nst/vite.svg\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>frontend</title>\n    <script type=\"module\" crossorigin src=\"/nst/assets/index-Cv3EFO-e.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/nst/assets/index-DQx7mbDf.css\">\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n",
+      "stderr": ""
+    },
+    {
+      "label": "GET deployed JS",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--compressed",
+        "--max-time",
+        "30",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\buyer-quote-entry-compare-20261208\\index-Cv3EFO-e.js",
+        "https://165.154.40.91/nst/assets/index-Cv3EFO-e.js"
+      ],
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "publicRelease": {
+    "routes": [
+      "buyer-hall",
+      "orders"
+    ],
+    "file": "assets/index-Cv3EFO-e.js",
+    "sha256": "f79a8931d09abcf61b939a151bef7461366577fe6d39452cd759db47ff07116f"
+  },
+  "exitStatus": 1,
+  "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+}

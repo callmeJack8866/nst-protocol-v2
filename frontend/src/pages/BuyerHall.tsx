@@ -1,5 +1,5 @@
 import { type InputHTMLAttributes, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { usdtToNumber } from '../utils/transformers';
 import { useOptions } from '../hooks';
@@ -16,8 +16,16 @@ import { getPremiumRateLimitError, getQuoteSubmissionRoute } from '../utils/quot
 import { orderMatchesAssetPresetSearch } from '../constants/assetPresets';
 import { BEIJING_TIME_ZONE, formatBeijingDateTime } from '../utils/beijingTime';
 import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER_RFQ } from '../utils/marketLifecycle';
-import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, inactiveBuyerQuoteStatus, splitBuyerQuoteRecords, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+import { QuoteCancellationNotice, QuoteConditionRow, QuoteRecordsGroup } from '../components/QuoteConditionRow';
 import { formatReferencePrice } from '../utils/underlyingPrice';
+import { WalletSignatureCancelledError } from '../utils/walletSignature';
+import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+import { assertSellerRequoteState, buildActiveSellerRequote, parseSellerRequoteIntent, type SellerRequoteIntent } from '../utils/sellerRequote';
+import { createRpcSellerRequoteReader } from '../services/sellerRequoteRead';
+
+const requoteChain = getTargetChainConfig();
+const readSellerRequote = createRpcSellerRequoteReader(TARGET_CHAIN_ID, [requoteChain.rpcUrl, ...requoteChain.rpcFallbackUrls], getContractAddresses(TARGET_CHAIN_ID).OptionsCore);
 
 interface RFQOrder {
   orderId: number;
@@ -70,6 +78,7 @@ interface RFQOrder {
 
 interface RFQQuote {
   quoteId: number;
+  orderId?: number;
   seller: string;
   sellerType?: number;
   premiumRate?: number;
@@ -85,6 +94,7 @@ interface RFQQuote {
   sellerWithdrawableMarginRate?: number;
   createdAt?: number;
   expiresAt?: number;
+  cancelledAt?: number;
   status?: number;
 }
 
@@ -265,6 +275,7 @@ export function BuyerHall() {
   const { isSeatActive, getSeatCapacity } = useSeatManager();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [structureFilter, setStructureFilter] = useState<StructureFilter>('all');
@@ -311,6 +322,11 @@ export function BuyerHall() {
   sessionRef.current = sessionKey;
   const [cancellingQuoteId, setCancellingQuoteId] = useState<number | null>(null);
   const [replacementCancelled, setReplacementCancelled] = useState(false);
+  const [replacementTarget, setReplacementTarget] = useState<SellerRequoteIntent | null>(null);
+  const replacementSubmitting = useRef(false);
+  const openingRequote = useRef<SellerRequoteIntent | null>(null);
+  const lastRequoteWarning = useRef({ key: '', at: 0 });
+  const [openingRequoteId, setOpeningRequoteId] = useState<number | null>(null);
   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
 
   const quoteCounts = useMemo(() => Object.fromEntries(Object.entries(quoteSnapshots)
@@ -345,16 +361,21 @@ export function BuyerHall() {
         result.status === 'fulfilled' && result.value ? [result.value] : []
       ));
       const visibleOrders = [...fetchedOrders, ...recoveredOrders];
-      const summaries = await withTimeout(Promise.all(
-        visibleOrders.map(async (order) => {
-          try {
-            const quotes = await withTimeout(getQuotesForOrder(Number(order.orderId)), '报价读取');
-            return { orderId: Number(order.orderId), quotes: quotes as RFQQuote[], revision: readRevision, error: '' };
-          } catch {
-            return { orderId: Number(order.orderId), quotes: [] as RFQQuote[], revision: readRevision, error: '报价读取失败，请查看详情并重试。' };
-          }
-        })
-      ), '报价数量读取', LOAD_TIMEOUT_MS + 1000);
+      const summaries = await withTimeout((async () => {
+        const results: (HallQuoteSnapshot<RFQQuote> & { orderId: number })[] = [];
+        for (let i = 0; i < visibleOrders.length && isCurrent(); i += 4) {
+          results.push(...await Promise.all(visibleOrders.slice(i, i + 4).map(async (order) => {
+            const orderId = Number(order.orderId);
+            try {
+              const quotes = await withTimeout(getQuotesForOrder(orderId, true), '报价读取');
+              return { orderId, quotes: quotes as RFQQuote[], revision: readRevision, error: '' };
+            } catch {
+              return { orderId, quotes: [] as RFQQuote[], revision: readRevision, error: '报价读取失败，请查看详情并重试。' };
+            }
+          })));
+        }
+        return results;
+      })(), '报价数量读取', LOAD_TIMEOUT_MS + 1000);
       if (!isCurrent()) return;
       rfqsRef.current = visibleOrders;
       setRfqs(visibleOrders);
@@ -397,6 +418,13 @@ export function BuyerHall() {
     setRfqs([]);
     setQuoteSnapshots({});
     setDetailRFQ(null);
+    setSelectedRFQ(null);
+    setReplacementTarget(null);
+    openingRequote.current = null;
+    setOpeningRequoteId(null);
+    setQuoteConfirmOpen(false);
+    setQuoteConfirmed(false);
+    return () => { openingRequote.current = null; };
   }, [sessionKey]);
 
   useEffect(() => {
@@ -407,6 +435,7 @@ export function BuyerHall() {
   const detailMyActiveQuote = detailRFQ ? myActiveQuotes[Number(detailRFQ.orderId)] : undefined;
   const detailSnapshot = detailRFQ ? quoteSnapshots[Number(detailRFQ.orderId)] : undefined;
   const detailQuotes = detailRFQ ? visibleHallQuotes(detailSnapshot?.quotes || [], detailRFQ.buyer, account, nowTimestamp) : [];
+  const detailQuoteRecords = splitBuyerQuoteRecords(detailIsOwnedByAccount ? detailSnapshot?.quotes || [] : [], nowTimestamp);
   const detailQuoteCount = detailSnapshot && !detailSnapshot.error
     ? activeHallQuotes(detailSnapshot.quotes, nowTimestamp).length : null;
 
@@ -421,7 +450,7 @@ export function BuyerHall() {
     const orderId = Number(detailRFQ.orderId);
     const revision = ++quoteReadRevision.current;
     setDetailQuotesLoading(true);
-    void withTimeout(getQuotesForOrder(orderId), '订单报价读取')
+    void withTimeout(getQuotesForOrder(orderId, true), '订单报价读取')
       .then(quotes => {
         if (cancelled || sessionRef.current !== sessionKey) return;
         setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, orderId, { quotes: quotes as RFQQuote[], revision, error: '' }));
@@ -501,6 +530,7 @@ export function BuyerHall() {
 
   const closeQuoteDialog = () => {
     setSelectedRFQ(null);
+    setReplacementTarget(null);
     setQuoteConfirmOpen(false);
     setQuoteConfirmed(false);
     setSubmitError('');
@@ -530,11 +560,8 @@ export function BuyerHall() {
     return '';
   };
 
-  const openQuote = (rfq: RFQOrder) => {
-    const blocked = quoteBlockedReason(rfq);
-    if (blocked) return;
+  const showQuoteForm = useCallback((rfq: RFQOrder, existingQuote?: RFQQuote, target: SellerRequoteIntent | null = null) => {
     const maxPremiumRate = Number(rfq.maxPremiumRate || 0);
-    const existingQuote = myActiveQuotes[Number(rfq.orderId)];
     const quoteFieldValue = (quoteValue: number | undefined, fallbackValue: number | undefined) => (
       existingQuote && quoteValue !== undefined ? Number(quoteValue) : Number(fallbackValue || 0)
     );
@@ -545,6 +572,7 @@ export function BuyerHall() {
     const sellerLiquidationMarginRate = quoteFieldValue(existingQuote?.sellerLiquidationMarginRate, rfq.sellerLiquidationMarginRate);
     const sellerWithdrawableMarginRate = quoteFieldValue(existingQuote?.sellerWithdrawableMarginRate, rfq.sellerWithdrawableMarginRate);
     setSelectedRFQ(rfq);
+    setReplacementTarget(target);
     setSubmitError('');
     setSubmitting(false);
     setQuoteConfirmed(false);
@@ -568,6 +596,87 @@ export function BuyerHall() {
       sellerLiquidationMarginRate: sellerLiquidationMarginRate ? (sellerLiquidationMarginRate / 100).toFixed(2) : '',
       sellerWithdrawableMarginRate: sellerWithdrawableMarginRate ? (sellerWithdrawableMarginRate / 100).toFixed(2) : '',
     });
+  }, []);
+
+  const readRequoteTarget = useCallback(async (target: SellerRequoteIntent, originalCancelled = false, minimumBlock = 0) => {
+    const expectedSession = `${target.chainId}:${target.seller}`;
+    const requireSameWallet = () => {
+      if (target.chainId !== TARGET_CHAIN_ID || sessionRef.current !== expectedSession) {
+        throw new Error('请使用提交原报价的钱包和网络。');
+      }
+    };
+    requireSameWallet();
+    const { order, quotes, block } = await readSellerRequote(target.orderId, target.quoteId, minimumBlock);
+    requireSameWallet();
+    const quote = assertSellerRequoteState(order, quotes as RFQQuote[], target, block.timestamp, originalCancelled);
+    return { order: order as unknown as RFQOrder, quotes: quotes as RFQQuote[], quote };
+  }, []);
+
+  const openVerifiedRequote = useCallback(async (target: SellerRequoteIntent) => {
+      if (openingRequote.current) return;
+      openingRequote.current = target;
+      setOpeningRequoteId(target.orderId);
+      const active = () => openingRequote.current === target;
+      try {
+        const { order, quotes, quote } = await readRequoteTarget(target);
+        if (!active()) return;
+        if (Number(order.sellerType) === 1) {
+          const [eligible, capacity] = await Promise.all([
+            withTimeout(isSeatActive(target.seller), '席位状态读取', SEAT_STATUS_TIMEOUT_MS),
+            withTimeout(getSeatCapacity(target.seller), '席位额度读取', SEAT_STATUS_TIMEOUT_MS),
+          ]);
+          if (!active()) return;
+          if (!eligible || !capacity || order.notionalUSDT > capacity.availableNotionalLimit
+            || (capacity.singleOrderLimit > 0n && order.notionalUSDT > capacity.singleOrderLimit)) {
+            throw new Error('当前席位或额度不满足该询价的报价要求。');
+          }
+        }
+        if (!active() || sessionRef.current !== `${target.chainId}:${target.seller}`) return;
+        const revision = ++quoteReadRevision.current;
+        setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, target.orderId, { quotes, revision, error: '' }));
+        showQuoteForm(order, quote, target);
+      } catch (err) {
+        if (active()) {
+          const message = err instanceof Error ? err.message : '该报价状态待核验，请稍后重试。';
+          const key = `${target.chainId}:${target.seller}:${target.orderId}:${target.quoteId}:${message}`;
+          const at = Date.now();
+          if (lastRequoteWarning.current.key !== key || at - lastRequoteWarning.current.at >= 3000) {
+            lastRequoteWarning.current = { key, at };
+            showToast('warning', message);
+          }
+        }
+      } finally {
+        if (active()) {
+          openingRequote.current = null;
+          setOpeningRequoteId(null);
+        }
+      }
+  }, [getSeatCapacity, isSeatActive, readRequoteTarget, showQuoteForm, showToast]);
+
+  useEffect(() => {
+    const target = parseSellerRequoteIntent(location.state);
+    if (!target || !account || !chainId) return;
+    void openVerifiedRequote(target);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [account, chainId, location.pathname, location.search, location.state, navigate, openVerifiedRequote]);
+
+  const openQuote = (rfq: RFQOrder) => {
+    if (openingRequote.current) return;
+    const existing = getActiveQuoteFromAccount(quoteSnapshots[Number(rfq.orderId)]?.quotes || [], account);
+    if (!existing) {
+      if (!quoteBlockedReason(rfq)) showQuoteForm(rfq);
+      return;
+    }
+    if (chainId !== TARGET_CHAIN_ID) {
+      showToast('warning', '请切回提交原报价时使用的网络。');
+      return;
+    }
+    const target = buildActiveSellerRequote(rfq, existing, account, chainId, Math.floor(Date.now() / 1000));
+    if (!target) {
+      showToast('warning', '原询价或报价已不在可修改阶段，请核对订单。');
+      return;
+    }
+    void openVerifiedRequote(target);
   };
 
   const cancelCurrentQuote = async (rfq: RFQOrder) => {
@@ -587,6 +696,10 @@ export function BuyerHall() {
       await loadRFQs();
       return true;
     } catch (error) {
+      if (error instanceof WalletSignatureCancelledError) {
+        showToast('info', error.message);
+        return false;
+      }
       const message = error instanceof Error ? error.message : '取消报价失败，请稍后重试。';
       setSubmitError(message);
       showToast('error', message);
@@ -661,10 +774,12 @@ export function BuyerHall() {
   };
 
   const submitSelectedQuote = async (confirmedSubmission = false) => {
-    if (!selectedRFQ) return;
+    if (!selectedRFQ || (replacementTarget && replacementSubmitting.current)) return;
+    if (replacementTarget) replacementSubmitting.current = true;
     setSubmitting(true);
     setSubmitError('');
-    let cancelledExistingQuote = false;
+    let cancelledExistingQuote = Boolean(replacementTarget && replacementCancelled);
+    let cancellationBlock = 0;
     try {
       const premiumRateBp = Math.round(Number(quoteForm.premiumRate || 0) * 100);
       const marginRateBp = Math.round(Number(quoteForm.marginRate || 0) * 100);
@@ -690,20 +805,35 @@ export function BuyerHall() {
       const liquidationRule = Number(selectedRFQ.liquidationRule || 0);
       const consecutiveDays = Math.max(1, Math.round(Number(selectedRFQ.consecutiveDays || 1)));
       const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(selectedRFQ.dailyLimitPercent || 0))));
-      const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
-      const existingActiveQuote = getActiveQuoteFromAccount(latestQuotes as RFQQuote[], account, nowTimestamp);
+      let existingActiveQuote: RFQQuote | null = null;
+      const checkReplacement = async () => {
+        if (!replacementTarget) return;
+        const fresh = await readRequoteTarget(replacementTarget, cancelledExistingQuote, cancellationBlock);
+        const limitError = getPremiumRateLimitError(premiumRateBp, Number(fresh.order.maxPremiumRate || 0));
+        if (limitError) throw new Error(limitError);
+        existingActiveQuote = cancelledExistingQuote ? null : fresh.quote;
+      };
+      if (replacementTarget) await checkReplacement();
+      else {
+        const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
+        existingActiveQuote = getActiveQuoteFromAccount(latestQuotes as RFQQuote[], account, nowTimestamp);
+      }
       if (!confirmedSubmission) {
         setQuoteConfirmOpen(true);
         return;
       }
       // A replacement must pass the new-trade gate before cancelling its old quote.
       await requireTradingChannel(account, chainId, provider, 'submitQuote');
+      if (replacementTarget) await checkReplacement();
       if (existingActiveQuote) {
         setCancellingQuoteId(Number(existingActiveQuote.quoteId));
-        await cancelQuote(Number(existingActiveQuote.quoteId));
+        const receipt = await cancelQuote(Number(existingActiveQuote.quoteId));
+        if (replacementTarget && receipt?.status !== 1) throw new Error('原报价撤销结果待核实，未提交新报价。');
+        cancellationBlock = Number(receipt?.blockNumber || 0);
         cancelledExistingQuote = true;
         setReplacementCancelled(true);
         setCancellingQuoteId(null);
+        if (replacementTarget) await checkReplacement();
       }
       const route = getQuoteSubmissionRoute(premiumRateBp, maxPremiumRate);
 
@@ -782,11 +912,16 @@ export function BuyerHall() {
       closeQuoteDialog();
       await loadRFQs();
     } catch (err) {
+      if (err instanceof WalletSignatureCancelledError && !cancelledExistingQuote) {
+        showToast('info', err.message);
+        return;
+      }
       const message = getQuoteSubmitErrorMessage(err, selectedRFQ);
       setSubmitError(cancelledExistingQuote
         ? `原报价已取消，但新报价提交失败：${message}。请返回修改后重新提交。`
         : message);
     } finally {
+      if (replacementTarget) replacementSubmitting.current = false;
       setCancellingQuoteId(null);
       setSubmitting(false);
     }
@@ -896,6 +1031,9 @@ export function BuyerHall() {
             const quoteCountText = snapshot && !snapshot.error ? `${quoteCount}/${MAX_QUOTES_PER_RFQ}` : '--（读取失败）';
             const quoteCapacityFull = quoteCount >= MAX_QUOTES_PER_RFQ;
             const myActiveQuote = myActiveQuotes[Number(rfq.orderId)];
+            // A cached quote may identify which exact quote to verify, but is not permission to submit.
+            const requoteCandidate = myActiveQuote || getActiveQuoteFromAccount(snapshot?.quotes || [], account, nowTimestamp);
+            const requoteBlocked = blocked === '请先刷新报价状态' ? '' : blocked;
             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
             const quoteDeadline = getMarketListingExpiresAt(rfq);
             const quoteWindowText = Number(rfq.createdAt || 0) ? formatCountdown(quoteDeadline, nowTimestamp) : '--';
@@ -931,13 +1069,13 @@ export function BuyerHall() {
                 actions={
                   <>
                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
-                    {myActiveQuote ? (
+                    {requoteCandidate ? (
                       <>
-                        <ActionButton size="sm" variant="destructive" onClick={() => void cancelCurrentQuote(rfq)} disabled={cancellingMyQuote || submitting}>
+                        {myActiveQuote && <ActionButton size="sm" variant="destructive" onClick={() => void cancelCurrentQuote(rfq)} disabled={cancellingMyQuote || submitting || openingRequoteId !== null}>
                           {cancellingMyQuote ? '取消中...' : '取消报价'}
-                        </ActionButton>
-                        <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected || cancellingMyQuote}>
-                          {blocked || '重新报价'}
+                        </ActionButton>}
+                        <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(requoteBlocked) || !isConnected || cancellingMyQuote || openingRequoteId !== null}>
+                          {openingRequoteId === Number(rfq.orderId) ? '核验原报价…' : requoteBlocked || '重新报价'}
                         </ActionButton>
                       </>
                     ) : (
@@ -947,6 +1085,7 @@ export function BuyerHall() {
                 }
               >
                 {myActiveQuote && <MyActiveQuoteSummary quote={myActiveQuote} rfq={rfq} compact />}
+                {isSameAddress(rfq.buyer, account) && <QuoteCancellationNotice quotes={splitBuyerQuoteRecords(snapshot?.quotes || [], nowTimestamp).cancelled} stale={Boolean(snapshot?.error)} />}
               </HallOrderCard>
             );
           })}
@@ -1146,6 +1285,7 @@ export function BuyerHall() {
                 </span>
               </div>
 
+              <QuoteCancellationNotice quotes={detailQuoteRecords.cancelled} stale={Boolean(detailQuotesLoading || detailSnapshot?.error)} />
               {detailQuotesLoading ? (
                 <div className="mt-3 rounded-md border border-border/70 bg-background/30 px-3 py-4 text-center text-xs text-muted-foreground">报价同步中...</div>
               ) : detailQuotes.length > 0 ? (
@@ -1181,7 +1321,18 @@ export function BuyerHall() {
                   })}
                 </div>
               ) : null}
-
+              <QuoteRecordsGroup title="历史报价" count={detailQuoteRecords.history.length} collapsed>
+                {detailQuoteRecords.history.map(quote => {
+                  const status = inactiveBuyerQuoteStatus(quote, nowTimestamp);
+                  return <QuoteConditionRow key={quote.quoteId} title={`报价 #${quote.quoteId} · ${formatShortAddress(quote.seller)}`}
+                    timestamp={formatFullDateTime(quote.createdAt)} status={status ?? 0} items={[
+                      { label: '开仓费率', value: formatRateFromBp(quote.premiumRate, '0.00%') },
+                      { label: '保证金率', value: formatRateFromBp(quote.marginRate, '0.00%') },
+                    ]} actions={null}>
+                    {status === 4 && Number(quote.cancelledAt || 0) > 0 && <p className="mt-1 text-xs text-rose-300">取消时间：{formatFullDateTime(quote.cancelledAt)}（北京时间）</p>}
+                  </QuoteConditionRow>;
+                })}
+              </QuoteRecordsGroup>
             </section>
           ) : (
             <section className="rounded-lg border border-border/70 bg-secondary/15 p-3">

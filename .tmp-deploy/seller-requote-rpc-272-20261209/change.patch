@@ -1,0 +1,571 @@
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index d88876a9..9d656d16 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -19,8 +19,12 @@ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER
+ import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+ import { formatReferencePrice } from '../utils/underlyingPrice';
+ import { WalletSignatureCancelledError } from '../utils/walletSignature';
+-import { TARGET_CHAIN_ID } from '../contracts/config';
++import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../contracts/config';
+ import { assertSellerRequoteState, buildActiveSellerRequote, parseSellerRequoteIntent, type SellerRequoteIntent } from '../utils/sellerRequote';
++import { createRpcSellerRequoteReader } from '../services/sellerRequoteRead';
++
++const requoteChain = getTargetChainConfig();
++const readSellerRequote = createRpcSellerRequoteReader(TARGET_CHAIN_ID, [requoteChain.rpcUrl, ...requoteChain.rpcFallbackUrls], getContractAddresses(TARGET_CHAIN_ID).OptionsCore);
+ 
+ interface RFQOrder {
+   orderId: number;
+@@ -318,6 +322,9 @@ export function BuyerHall() {
+   const [replacementCancelled, setReplacementCancelled] = useState(false);
+   const [replacementTarget, setReplacementTarget] = useState<SellerRequoteIntent | null>(null);
+   const replacementSubmitting = useRef(false);
++  const openingRequote = useRef<SellerRequoteIntent | null>(null);
++  const lastRequoteWarning = useRef({ key: '', at: 0 });
++  const [openingRequoteId, setOpeningRequoteId] = useState<number | null>(null);
+   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
+ 
+   const quoteCounts = useMemo(() => Object.fromEntries(Object.entries(quoteSnapshots)
+@@ -352,16 +359,21 @@ export function BuyerHall() {
+         result.status === 'fulfilled' && result.value ? [result.value] : []
+       ));
+       const visibleOrders = [...fetchedOrders, ...recoveredOrders];
+-      const summaries = await withTimeout(Promise.all(
+-        visibleOrders.map(async (order) => {
+-          try {
+-            const quotes = await withTimeout(getQuotesForOrder(Number(order.orderId)), '报价读取');
+-            return { orderId: Number(order.orderId), quotes: quotes as RFQQuote[], revision: readRevision, error: '' };
+-          } catch {
+-            return { orderId: Number(order.orderId), quotes: [] as RFQQuote[], revision: readRevision, error: '报价读取失败，请查看详情并重试。' };
+-          }
+-        })
+-      ), '报价数量读取', LOAD_TIMEOUT_MS + 1000);
++      const summaries = await withTimeout((async () => {
++        const results: (HallQuoteSnapshot<RFQQuote> & { orderId: number })[] = [];
++        for (let i = 0; i < visibleOrders.length && isCurrent(); i += 4) {
++          results.push(...await Promise.all(visibleOrders.slice(i, i + 4).map(async (order) => {
++            const orderId = Number(order.orderId);
++            try {
++              const quotes = await withTimeout(getQuotesForOrder(orderId, true), '报价读取');
++              return { orderId, quotes: quotes as RFQQuote[], revision: readRevision, error: '' };
++            } catch {
++              return { orderId, quotes: [] as RFQQuote[], revision: readRevision, error: '报价读取失败，请查看详情并重试。' };
++            }
++          })));
++        }
++        return results;
++      })(), '报价数量读取', LOAD_TIMEOUT_MS + 1000);
+       if (!isCurrent()) return;
+       rfqsRef.current = visibleOrders;
+       setRfqs(visibleOrders);
+@@ -406,8 +418,11 @@ export function BuyerHall() {
+     setDetailRFQ(null);
+     setSelectedRFQ(null);
+     setReplacementTarget(null);
++    openingRequote.current = null;
++    setOpeningRequoteId(null);
+     setQuoteConfirmOpen(false);
+     setQuoteConfirmed(false);
++    return () => { openingRequote.current = null; };
+   }, [sessionKey]);
+ 
+   useEffect(() => {
+@@ -432,7 +447,7 @@ export function BuyerHall() {
+     const orderId = Number(detailRFQ.orderId);
+     const revision = ++quoteReadRevision.current;
+     setDetailQuotesLoading(true);
+-    void withTimeout(getQuotesForOrder(orderId), '订单报价读取')
++    void withTimeout(getQuotesForOrder(orderId, true), '订单报价读取')
+       .then(quotes => {
+         if (cancelled || sessionRef.current !== sessionKey) return;
+         setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, orderId, { quotes: quotes as RFQQuote[], revision, error: '' }));
+@@ -580,19 +595,7 @@ export function BuyerHall() {
+     });
+   }, []);
+ 
+-  const openQuote = (rfq: RFQOrder) => {
+-    if (quoteBlockedReason(rfq)) return;
+-    const existing = myActiveQuotes[Number(rfq.orderId)];
+-    const target = existing && chainId === TARGET_CHAIN_ID
+-      ? buildActiveSellerRequote(rfq, existing, account, chainId, Math.floor(Date.now() / 1000)) : null;
+-    if (existing && !target) {
+-      showToast('warning', '原报价状态或钱包网络已变化，请刷新后重试。');
+-      return;
+-    }
+-    showQuoteForm(rfq, existing, target);
+-  };
+-
+-  const readRequoteTarget = useCallback(async (target: SellerRequoteIntent, originalCancelled = false) => {
++  const readRequoteTarget = useCallback(async (target: SellerRequoteIntent, originalCancelled = false, minimumBlock = 0) => {
+     const expectedSession = `${target.chainId}:${target.seller}`;
+     const requireSameWallet = () => {
+       if (target.chainId !== TARGET_CHAIN_ID || sessionRef.current !== expectedSession) {
+@@ -600,47 +603,78 @@ export function BuyerHall() {
+       }
+     };
+     requireSameWallet();
+-    const [order, quotes] = await Promise.all([
+-      withTimeout(getOrder(target.orderId), '询价订单状态读取'),
+-      withTimeout(getQuotesForOrder(target.orderId), '原报价状态读取'),
+-    ]);
++    const { order, quotes, block } = await readSellerRequote(target.orderId, target.quoteId, minimumBlock);
+     requireSameWallet();
+-    const quote = assertSellerRequoteState(order, quotes as RFQQuote[], target, Math.floor(Date.now() / 1000), originalCancelled);
+-    return { order: order as RFQOrder, quotes: quotes as RFQQuote[], quote };
+-  }, [getOrder, getQuotesForOrder]);
++    const quote = assertSellerRequoteState(order, quotes as RFQQuote[], target, block.timestamp, originalCancelled);
++    return { order: order as unknown as RFQOrder, quotes: quotes as RFQQuote[], quote };
++  }, []);
+ 
+-  useEffect(() => {
+-    const target = parseSellerRequoteIntent(location.state);
+-    if (!target || !account || !chainId) return;
+-    let active = true;
+-    const openRequestedQuote = async () => {
++  const openVerifiedRequote = useCallback(async (target: SellerRequoteIntent) => {
++      if (openingRequote.current) return;
++      openingRequote.current = target;
++      setOpeningRequoteId(target.orderId);
++      const active = () => openingRequote.current === target;
+       try {
+         const { order, quotes, quote } = await readRequoteTarget(target);
+-        if (!active) return;
++        if (!active()) return;
+         if (Number(order.sellerType) === 1) {
+           const [eligible, capacity] = await Promise.all([
+-            withTimeout(isSeatActive(account), '席位状态读取', SEAT_STATUS_TIMEOUT_MS),
+-            withTimeout(getSeatCapacity(account), '席位额度读取', SEAT_STATUS_TIMEOUT_MS),
++            withTimeout(isSeatActive(target.seller), '席位状态读取', SEAT_STATUS_TIMEOUT_MS),
++            withTimeout(getSeatCapacity(target.seller), '席位额度读取', SEAT_STATUS_TIMEOUT_MS),
+           ]);
+-          if (!active) return;
++          if (!active()) return;
+           if (!eligible || !capacity || order.notionalUSDT > capacity.availableNotionalLimit
+             || (capacity.singleOrderLimit > 0n && order.notionalUSDT > capacity.singleOrderLimit)) {
+             throw new Error('当前席位或额度不满足该询价的报价要求。');
+           }
+         }
+-        if (!active || sessionRef.current !== `${target.chainId}:${target.seller}`) return;
++        if (!active() || sessionRef.current !== `${target.chainId}:${target.seller}`) return;
+         const revision = ++quoteReadRevision.current;
+         setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, target.orderId, { quotes, revision, error: '' }));
+         showQuoteForm(order, quote, target);
+       } catch (err) {
+-        if (active) showToast('warning', err instanceof Error ? err.message : '该报价状态待核验，请刷新后重试。');
++        if (active()) {
++          const message = err instanceof Error ? err.message : '该报价状态待核验，请稍后重试。';
++          const key = `${target.chainId}:${target.seller}:${target.orderId}:${target.quoteId}:${message}`;
++          const at = Date.now();
++          if (lastRequoteWarning.current.key !== key || at - lastRequoteWarning.current.at >= 3000) {
++            lastRequoteWarning.current = { key, at };
++            showToast('warning', message);
++          }
++        }
+       } finally {
+-        if (active) navigate(location.pathname + location.search, { replace: true, state: null });
++        if (active()) {
++          openingRequote.current = null;
++          setOpeningRequoteId(null);
++        }
+       }
+-    };
+-    void openRequestedQuote();
+-    return () => { active = false; };
+-  }, [account, chainId, getSeatCapacity, isSeatActive, location.pathname, location.search, location.state, navigate, readRequoteTarget, showQuoteForm, showToast]);
++  }, [getSeatCapacity, isSeatActive, readRequoteTarget, showQuoteForm, showToast]);
++
++  useEffect(() => {
++    const target = parseSellerRequoteIntent(location.state);
++    if (!target || !account || !chainId) return;
++    void openVerifiedRequote(target);
++    navigate(location.pathname + location.search, { replace: true, state: null });
++  }, [account, chainId, location.pathname, location.search, location.state, navigate, openVerifiedRequote]);
++
++  const openQuote = (rfq: RFQOrder) => {
++    if (openingRequote.current) return;
++    const existing = getActiveQuoteFromAccount(quoteSnapshots[Number(rfq.orderId)]?.quotes || [], account);
++    if (!existing) {
++      if (!quoteBlockedReason(rfq)) showQuoteForm(rfq);
++      return;
++    }
++    if (chainId !== TARGET_CHAIN_ID) {
++      showToast('warning', '请切回提交原报价时使用的网络。');
++      return;
++    }
++    const target = buildActiveSellerRequote(rfq, existing, account, chainId, Math.floor(Date.now() / 1000));
++    if (!target) {
++      showToast('warning', '原询价或报价已不在可修改阶段，请核对订单。');
++      return;
++    }
++    void openVerifiedRequote(target);
++  };
+ 
+   const cancelCurrentQuote = async (rfq: RFQOrder) => {
+     const orderId = Number(rfq.orderId);
+@@ -742,6 +776,7 @@ export function BuyerHall() {
+     setSubmitting(true);
+     setSubmitError('');
+     let cancelledExistingQuote = Boolean(replacementTarget && replacementCancelled);
++    let cancellationBlock = 0;
+     try {
+       const premiumRateBp = Math.round(Number(quoteForm.premiumRate || 0) * 100);
+       const marginRateBp = Math.round(Number(quoteForm.marginRate || 0) * 100);
+@@ -770,7 +805,7 @@ export function BuyerHall() {
+       let existingActiveQuote: RFQQuote | null = null;
+       const checkReplacement = async () => {
+         if (!replacementTarget) return;
+-        const fresh = await readRequoteTarget(replacementTarget, cancelledExistingQuote);
++        const fresh = await readRequoteTarget(replacementTarget, cancelledExistingQuote, cancellationBlock);
+         const limitError = getPremiumRateLimitError(premiumRateBp, Number(fresh.order.maxPremiumRate || 0));
+         if (limitError) throw new Error(limitError);
+         existingActiveQuote = cancelledExistingQuote ? null : fresh.quote;
+@@ -791,6 +826,7 @@ export function BuyerHall() {
+         setCancellingQuoteId(Number(existingActiveQuote.quoteId));
+         const receipt = await cancelQuote(Number(existingActiveQuote.quoteId));
+         if (replacementTarget && receipt?.status !== 1) throw new Error('原报价撤销结果待核实，未提交新报价。');
++        cancellationBlock = Number(receipt?.blockNumber || 0);
+         cancelledExistingQuote = true;
+         setReplacementCancelled(true);
+         setCancellingQuoteId(null);
+@@ -992,6 +1028,9 @@ export function BuyerHall() {
+             const quoteCountText = snapshot && !snapshot.error ? `${quoteCount}/${MAX_QUOTES_PER_RFQ}` : '--（读取失败）';
+             const quoteCapacityFull = quoteCount >= MAX_QUOTES_PER_RFQ;
+             const myActiveQuote = myActiveQuotes[Number(rfq.orderId)];
++            // A cached quote may identify which exact quote to verify, but is not permission to submit.
++            const requoteCandidate = myActiveQuote || getActiveQuoteFromAccount(snapshot?.quotes || [], account, nowTimestamp);
++            const requoteBlocked = blocked === '请先刷新报价状态' ? '' : blocked;
+             const cancellingMyQuote = Boolean(myActiveQuote && cancellingQuoteId === Number(myActiveQuote.quoteId));
+             const quoteDeadline = getMarketListingExpiresAt(rfq);
+             const quoteWindowText = Number(rfq.createdAt || 0) ? formatCountdown(quoteDeadline, nowTimestamp) : '--';
+@@ -1027,13 +1066,13 @@ export function BuyerHall() {
+                 actions={
+                   <>
+                     <ActionButton size="sm" variant="ghost" onClick={() => setDetailRFQ(rfq)}>查看详情</ActionButton>
+-                    {myActiveQuote ? (
++                    {requoteCandidate ? (
+                       <>
+-                        <ActionButton size="sm" variant="destructive" onClick={() => void cancelCurrentQuote(rfq)} disabled={cancellingMyQuote || submitting}>
++                        {myActiveQuote && <ActionButton size="sm" variant="destructive" onClick={() => void cancelCurrentQuote(rfq)} disabled={cancellingMyQuote || submitting || openingRequoteId !== null}>
+                           {cancellingMyQuote ? '取消中...' : '取消报价'}
+-                        </ActionButton>
+-                        <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(blocked) || !isConnected || cancellingMyQuote}>
+-                          {blocked || '重新报价'}
++                        </ActionButton>}
++                        <ActionButton size="sm" onClick={() => openQuote(rfq)} disabled={Boolean(requoteBlocked) || !isConnected || cancellingMyQuote || openingRequoteId !== null}>
++                          {openingRequoteId === Number(rfq.orderId) ? '核验原报价…' : requoteBlocked || '重新报价'}
+                         </ActionButton>
+                       </>
+                     ) : (
+diff --git a/frontend/src/utils/sellerRequote.ts b/frontend/src/utils/sellerRequote.ts
+index 4a38afeb..fa476622 100644
+--- a/frontend/src/utils/sellerRequote.ts
++++ b/frontend/src/utils/sellerRequote.ts
+@@ -28,7 +28,9 @@ const active = (quote: SellerQuote, now: number) => quote.status != null && Numb
+ 
+ function inquiryAcceptsReplacement(order: Inquiry, seller: string, now: number) {
+   const buyer = wallet(order.buyer);
+-  const status = Number(order.status);
++  // Hall cards use named statuses; fresh chain reads use the numeric enum.
++  const status = order.status === 'RFQ_CREATED' ? 0 : order.status === 'QUOTING' ? 1
++    : order.status === '0' || order.status === 0n ? 0 : order.status === '1' || order.status === 1n ? 1 : order.status;
+   const deadline = getMarketListingExpiresAt(order);
+   return Boolean(buyer && buyer !== zero && buyer !== seller
+     && Number(order.createdAt) > 0 && deadline > now
+diff --git a/test/seller-active-requote.test.cjs b/test/seller-active-requote.test.cjs
+index fba36a56..2a094347 100644
+--- a/test/seller-active-requote.test.cjs
++++ b/test/seller-active-requote.test.cjs
+@@ -7,8 +7,12 @@ const req = createRequire(path.resolve('frontend/package.json'));
+ const ts = req('typescript'), React = req('react');
+ const { renderToStaticMarkup } = req('react-dom/server');
+ const root = process.env.REQUOTE_SOURCE_ROOT || '.';
+-const read = file => fs.readFileSync(path.join(root, 'frontend/src', file), 'utf8');
++const read = file => {
++  const snapshot = path.join(root, 'frontend/src', file);
++  return fs.readFileSync(fs.existsSync(snapshot) ? snapshot : path.join('frontend/src', file), 'utf8');
++};
+ const baseline = process.argv.includes('--baseline');
++const rpcBaseline = process.argv.includes('--rpc-baseline');
+ const buyer = '0x000000000000000000000000000000000000b036';
+ const seller = '0x00000000000000000000000000000000000010f4';
+ const other = '0x000000000000000000000000000000000000f3e4';
+@@ -67,8 +71,9 @@ function sellerCardActions(value, account = seller, chainId = 97) {
+ }
+ 
+ function hallFlow({ status = 1, original = quote, statusAfterGate, statusAfterCancel, newReceipt = { status: 1 },
+-  alreadyCancelled = false, changedWallet = false, decline = false } = {}) {
++  alreadyCancelled = false, changedWallet = false, decline = false, readError } = {}) {
+   const calls = [], toasts = [], formErrors = [], opened = [];
++  const openingRequote = { current: null };
+   const current = { status, original };
+   const cancellationClass = load('utils/walletSignature.ts').WalletSignatureCancelledError;
+   const replacementSubmitting = { current: false };
+@@ -77,18 +82,34 @@ function hallFlow({ status = 1, original = quote, statusAfterGate, statusAfterCa
+     Date: clock, useCallback: fn => fn, withTimeout: work => work,
+     getOrder: async id => { calls.push(['getOrder', id]); return { ...order, status: current.status }; },
+     getQuotesForOrder: async id => { calls.push(['getQuotes', id]); return [current.original]; },
++    readSellerRequote: async (id, quoteId, minimumBlock) => {
++      calls.push(['getOrder', id], ['getQuotes', id]);
++      assert.equal(quoteId, intent.quoteId);
++      if (newReceipt?.blockNumber && Number(current.original.status) === 4 && !alreadyCancelled) assert.equal(minimumBlock, newReceipt.blockNumber);
++      if (readError) throw readError;
++      return { order: { ...order, status: current.status }, quotes: [current.original], block: { number: 123, timestamp: now } };
++    },
+   };
+   const readRequoteTarget = compile('return (' + decl(hall, 'readRequoteTarget') + ');', common);
+   const effect = find(hall, n => ts.isCallExpression(n) && n.expression.getText(hall) === 'useEffect' &&
+     n.arguments[0]?.getText(hall).includes('parseSellerRequoteIntent(location.state)'));
+   assert.ok(effect);
+-  const runEffect = compile('return (' + effect.arguments[0].getText(hall) + ');', {
+-    ...common, readRequoteTarget, account: seller, chainId: 97,
+-    location: { pathname: '/buyer-hall', search: '', state: { sellerRequote: intent } },
++  const openVerifiedRequote = compile('return (' + decl(hall, 'openVerifiedRequote') + ');', {
++    ...common, readRequoteTarget, openingRequote, setOpeningRequoteId: noop, lastRequoteWarning: { current: { key: '', at: 0 } },
++    getSeatCapacity: noop, isSeatActive: noop,
+     showQuoteForm: (rfq, q, target) => opened.push({ rfq, q, target }),
+     showToast: (...args) => toasts.push(args), setQuoteSnapshots: noop, quoteReadRevision: { current: 0 },
++  });
++  const runEffect = compile('return (' + effect.arguments[0].getText(hall) + ');', {
++    ...common, openVerifiedRequote, account: seller, chainId: 97,
++    location: { pathname: '/buyer-hall', search: '', state: { sellerRequote: intent } },
+     navigate: (...args) => calls.push(['navigate', ...args]),
+   });
++  const openFromHall = compile('return (' + decl(hall, 'openQuote') + ');', {
++    ...common, openVerifiedRequote, openingRequote, account: seller, chainId: 97,
++    getActiveQuoteFromAccount: quotes => quotes[0], quoteSnapshots: { 268: { quotes: [original] } },
++    showToast: (...args) => toasts.push(args),
++  });
+   const submitSelectedQuote = compile('return (' + decl(hall, 'submitSelectedQuote') + ');', {
+     ...common, readRequoteTarget, account: seller, chainId: 97, nowTimestamp: now,
+     replacementTarget: intent, replacementCancelled: alreadyCancelled, replacementSubmitting, selectedRFQ: order,
+@@ -111,10 +132,22 @@ function hallFlow({ status = 1, original = quote, statusAfterGate, statusAfterCa
+     showToast: (...args) => toasts.push(args), WalletSignatureCancelledError: cancellationClass,
+     getQuoteSubmitErrorMessage: e => e.message, clearAlertsDraft: noop, closeQuoteDialog: () => calls.push(['close']), loadRFQs: async () => calls.push(['refresh']),
+   });
+-  return { calls, toasts, formErrors, opened, runEffect, submitSelectedQuote, replacementSubmitting };
++  return { calls, toasts, formErrors, opened, runEffect, openFromHall, submitSelectedQuote, replacementSubmitting };
+ }
+ 
+-if (baseline) {
++if (rpcBaseline) {
++  const opened = [], warnings = [];
++  const hallOrder = { ...order, orderId: 272, status: 'QUOTING', createdAt: 1796771992, expiryTimestamp: 1804550400 };
++  const hallQuote = { ...quote, orderId: 272, quoteId: 174, expiresAt: 1796775592 };
++  compile('return (' + decl(hall, 'openQuote') + ');', {
++    quoteBlockedReason: () => '', myActiveQuotes: { 272: hallQuote }, chainId: 97, TARGET_CHAIN_ID: 97, account: seller,
++    Date: { now: () => 1796772600 * 1000 }, ...util,
++    showToast: (...args) => warnings.push(args), showQuoteForm: (...args) => opened.push(args),
++  })(hallOrder);
++  assert.deepEqual(opened, []);
++  assert.deepEqual(warnings, [['warning', '原报价状态或钱包网络已变化，请刷新后重试。']]);
++  console.log('BASELINE #272/#174 active QUOTING card rejects re-quote without making an RPC call');
++} else if (baseline) {
+   const old = sellerCardActions(row);
+   assert.match(old.markup, /取消报价/);
+   assert.doesNotMatch(old.markup, /重新报价/);
+@@ -149,6 +182,22 @@ if (baseline) {
+     assert.deepEqual(h.calls.slice(-3), [['getOrder', 268], ['getQuotes', 268], ['confirm', true]]);
+     assert.equal(h.replacementSubmitting.current, false);
+   });
++  test('Hall QUOTING status opens the form once on repeated clicks; transport failure is not an invalid quote or wallet', async () => {
++    const card = { ...order, status: 'QUOTING' };
++    const h = hallFlow();
++    h.openFromHall(card); h.openFromHall(card); h.openFromHall(card);
++    await flush();
++    assert.deepEqual(h.calls, [['getOrder', 268], ['getQuotes', 268]]);
++    assert.equal(h.opened.length, 1);
++    const busy = hallFlow({ readError: new Error('链上报价读取繁忙，请稍后再点「重新报价」，无需刷新整页。') });
++    busy.openFromHall(card); busy.openFromHall(card);
++    await flush();
++    busy.openFromHall(card);
++    await flush();
++    assert.equal(busy.opened.length, 0);
++    assert.deepEqual(busy.toasts, [['warning', '链上报价读取繁忙，请稍后再点「重新报价」，无需刷新整页。']]);
++    assert.ok(!busy.calls.some(([name]) => name === 'cancelQuote' || name === 'submitQuote'));
++  });
+   test('stale card cannot open the form if already accepted; session switch or a different original quote blocks the same deep link', async () => {
+     for (const opts of [{ status: 3 }, { status: 2 }, { changedWallet: true }, { original: { ...quote, quoteId: 170 } }]) {
+       const h = hallFlow(opts);
+@@ -168,7 +217,7 @@ if (baseline) {
+     }
+   });
+   test('confirmed replacement uses the existing exact-quote cancellation then submits the edited quote only after receipt and latest RFQ check', async () => {
+-    const h = hallFlow();
++    const h = hallFlow({ newReceipt: { status: 1, blockNumber: 123 } });
+     await h.submitSelectedQuote(true);
+     assert.deepEqual(h.calls, [
+       ['getOrder', 268], ['getQuotes', 268], ['binding'], ['getOrder', 268], ['getQuotes', 268],
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index 2803a27e..f1db5b1d 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -50,7 +50,8 @@ function renderHall(account,quotes,error=''){
+   if(id==='react-router-dom')return {useNavigate:()=>()=>{},useLocation:()=>({pathname:'/buyer-hall',search:'',state:null})};
+   if(id.endsWith('/buyerHallQuotes'))return helper;
+   if(id.endsWith('/walletSignature'))return load(read('frontend/src/utils/walletSignature.ts'));
+-  if(id.endsWith('/contracts/config'))return {TARGET_CHAIN_ID:97};
++  if(id.endsWith('/contracts/config'))return {TARGET_CHAIN_ID:97,getContractAddresses:()=>({OptionsCore:'target'}),getTargetChainConfig:()=>({rpcUrl:'test',rpcFallbackUrls:[]})};
++  if(id.endsWith('/sellerRequoteRead'))return {createRpcSellerRequoteReader:()=>async()=>assert.fail('render must not read chain')};
+   if(id.endsWith('/sellerRequote'))return {};
+   if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
+   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
+diff --git a/test/quote-seller-direction.test.cjs b/test/quote-seller-direction.test.cjs
+index 29583fd7..e9409d13 100644
+--- a/test/quote-seller-direction.test.cjs
++++ b/test/quote-seller-direction.test.cjs
+@@ -11,13 +11,12 @@ function quoteDirectionSurfaces(file, source) {
+   const ast = ts.createSourceFile(file + '.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+   const page = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === file);
+   assert.ok(page?.body);
+-  const uiReturn = page.body.statements.findLast(ts.isReturnStatement);
+-  assert.ok(uiReturn);
+   const payloads = [];
+-  let direction;
++  let direction, render;
+   function walk(n) {
+     if (ts.isJsxSelfClosingElement(n) && n.tagName.getText(ast) === 'QuoteSubmissionConfirmModal') {
+       direction = n.attributes.properties.find(p => p.name?.getText(ast) === 'direction').initializer.expression.getText(ast);
++      render = n.getText(ast);
+     }
+     if (ts.isCallExpression(n) && ['submitQuote','createSellerOrder','cancelQuote','acceptQuote','requireTradingChannel'].includes(n.expression.getText(ast))) {
+       payloads.push(n.getText(ast));
+@@ -26,10 +25,10 @@ function quoteDirectionSurfaces(file, source) {
+   }
+   walk(page);
+   assert.ok(direction);
+-  return { direction, payloads, render: uiReturn.getText(ast) };
++  return { direction, payloads, render };
+ }
+ for (const [file, expression] of [['BuyerHall', 'selectedRFQ.direction'], ['SubmitQuotePage', 'order.direction']]) {
+-  test(file + ' passes raw direction and preserves quote transaction payloads and rendered UI', () => {
++  test(file + ' passes raw direction and preserves quote transaction payloads and confirmation UI', () => {
+     const rel = 'frontend/src/pages/' + file + '.tsx';
+     const current = fs.readFileSync(path.join(root, rel), 'utf8');
+     const old = fs.readFileSync('.tmp-deploy/quote-seller-direction-20261116/original/' + rel, 'utf8');
+diff --git a/frontend/src/services/sellerRequoteRead.ts b/frontend/src/services/sellerRequoteRead.ts
+new file mode 100644
+index 00000000..817a0c8f
+--- /dev/null
++++ b/frontend/src/services/sellerRequoteRead.ts
+@@ -0,0 +1,69 @@
++import { Contract, FetchRequest, JsonRpcProvider } from 'ethers';
++import { OptionsCoreABI } from '../contracts/abis';
++
++type Block = { number: number; timestamp: number };
++type RequoteReadSource<T> = {
++  chainId(): Promise<unknown>;
++  head(): Promise<Block | null>;
++  read(orderId: number, quoteId: number, blockNumber: number): Promise<T>;
++};
++
++export class RequoteReadUnavailable extends Error {
++  constructor() { super('链上报价读取繁忙，请稍后再点「重新报价」，无需刷新整页。'); }
++}
++
++/** Foreground verification has its own cooldown, separate from list polling. */
++export function createSellerRequoteReader<T>(chainId: number, sources: readonly RequoteReadSource<T>[], timeoutMs = 3_200, cooldownMs = 15_000) {
++  const nodes = sources.map(source => ({ source, retryAt: 0 }));
++  const pending = new Map<string, Promise<T & { block: Block }>>();
++  return (orderId: number, quoteId: number, minimumBlock = 0) => {
++    const key = `${orderId}:${quoteId}:${minimumBlock}`;
++    const existing = pending.get(key);
++    if (existing) return existing;
++    const read = (async () => {
++      for (const node of nodes) {
++        if (node.retryAt > Date.now()) continue;
++        let timer: ReturnType<typeof setTimeout> | undefined;
++        try {
++          return await Promise.race([(async () => {
++            const [network, block] = await Promise.all([node.source.chainId(), node.source.head()]);
++            if (Number(network) !== chainId || !block || !Number.isSafeInteger(block.number) || block.number <= 0
++              || block.number < minimumBlock || !Number.isSafeInteger(block.timestamp) || block.timestamp <= 0) throw Error('REQUOTE_UNVERIFIED_HEAD');
++            const result = await node.source.read(orderId, quoteId, block.number);
++            return { ...result, block };
++          })(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new RequoteReadUnavailable()), timeoutMs); })]);
++        } catch {
++          node.retryAt = Date.now() + cooldownMs;
++        } finally { if (timer !== undefined) clearTimeout(timer); }
++      }
++      throw new RequoteReadUnavailable();
++    })();
++    pending.set(key, read);
++    void read.finally(() => pending.delete(key)).catch(() => {});
++    return read;
++  };
++}
++
++export function createRpcSellerRequoteReader(chainId: number, urls: readonly string[], coreAddress: string) {
++  const sources = coreAddress ? [...new Set(urls.filter(Boolean))].slice(0, 3).map(url => {
++    const request = new FetchRequest(url);
++    request.timeout = 3_200;
++    request.setThrottleParams({ maxAttempts: 1 });
++    const provider = new JsonRpcProvider(request, chainId, { batchMaxCount: 1, staticNetwork: true, cacheTimeout: -1 });
++    const core = new Contract(coreAddress, OptionsCoreABI, provider);
++    return {
++      chainId: () => provider.send('eth_chainId', []), head: () => provider.getBlock('latest'),
++      read: async (orderId: number, quoteId: number, blockTag: number) => {
++        const at = { blockTag };
++        const [order, quotes, meta] = await Promise.all([core.getOrder(orderId, at), core.getQuotes(orderId, at), core.getQuoteMeta(quoteId, at)]);
++        if (typeof meta.archivedBySeller !== 'boolean' || Number(order.orderId) !== orderId || !Array.isArray(quotes)) throw Error('REQUOTE_UNVERIFIED_RESULT');
++        return { order: { ...order.toObject(), orderId, status: Number(order.status) }, quotes: quotes.map(quote => {
++          if (Number(quote.orderId) !== orderId || Number(quote.quoteId) <= 0 || ![0, 1, 2, 3, 4].includes(Number(quote.status))) throw Error('REQUOTE_UNVERIFIED_QUOTE');
++          return { ...quote.toObject(), orderId, quoteId: Number(quote.quoteId), status: Number(quote.status), expiresAt: Number(quote.expiresAt),
++            ...(Number(quote.quoteId) === quoteId ? { archivedBySeller: meta.archivedBySeller } : {}) };
++        }) };
++      },
++    };
++  }) : [];
++  return createSellerRequoteReader(chainId, sources);
++}
+diff --git a/test/seller-requote-rpc.test.cjs b/test/seller-requote-rpc.test.cjs
+new file mode 100644
+index 00000000..5d51395d
+--- /dev/null
++++ b/test/seller-requote-rpc.test.cjs
+@@ -0,0 +1,46 @@
++const { test } = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const root = process.env.REQUOTE_SOURCE_ROOT || '.';
++const mod = { exports: {} };
++const bundle = req('esbuild').buildSync({ entryPoints: [path.join(root, 'frontend/src/services/sellerRequoteRead.ts')],
++  bundle: true, write: false, platform: 'node', format: 'cjs', external: ['ethers'] }).outputFiles[0].text;
++new Function('require', 'module', 'exports', bundle)(req, mod, mod.exports);
++const { createSellerRequoteReader, RequoteReadUnavailable } = mod.exports;
++const status = n => Object.assign(new Error(`HTTP ${n}`), { status: n });
++const block = { number: 123, timestamp: 1796772570 };
++const src = (fn, network = 97, head = block) => ({ chainId: async () => network, head: async () => head, read: fn });
++
++test('two limited endpoints fall back once to the third: same block, exact order and quote; repeated clicks share one read', async () => {
++  const seen = [];
++  const slow = name => src(async (...args) => { seen.push([name, ...args]); throw status(429); });
++  const read = createSellerRequoteReader(97, [slow('primary'), slow('public'), src(async (...args) => {
++    seen.push(['fallback', ...args]); return { order: 272, quote: 174 };
++  })]);
++  const once = read(272, 174), repeated = read(272, 174);
++  assert.strictEqual(repeated, once);
++  assert.deepEqual(await once, { order: 272, quote: 174, block });
++  assert.deepEqual(seen, ['primary', 'public', 'fallback'].map(name => [name, 272, 174, 123]));
++  await read(272, 174);
++  assert.deepEqual(seen.at(-1), ['fallback', 272, 174, 123]);
++  assert.equal(seen.length, 4);
++});
++
++test('all 429 yields a single recoverable read failure without pretending that a quote changed or an order is empty', async () => {
++  let sent = 0;
++  const read = createSellerRequoteReader(97, [src(async () => { sent++; throw status(429); })]);
++  for (let i = 0; i < 3; i++) await assert.rejects(read(272, 174), error => error instanceof RequoteReadUnavailable && /无需刷新整页/.test(error.message));
++  assert.equal(sent, 1);
++});
++
++test('wrong chain and a block older than the cancellation receipt are never used', async () => {
++  const forbid = () => assert.fail('unverified snapshot should not read quotes');
++  const read = createSellerRequoteReader(97, [src(forbid, 56), src(forbid), src(async (id, quote, height) => ({ id, quote, height }), 97, { ...block, number: 124 })]);
++  assert.deepEqual(await read(272, 174, 124), { id: 272, quote: 174, height: 124, block: { ...block, number: 124 } });
++  const source = fs.readFileSync(path.join(root, 'frontend/src/pages/BuyerHall.tsx'), 'utf8');
++  assert.match(source, /readRequoteTarget\(replacementTarget, cancelledExistingQuote, cancellationBlock\)/);
++  assert.match(source, /cancellationBlock = Number\(receipt\?\.blockNumber/);
++});

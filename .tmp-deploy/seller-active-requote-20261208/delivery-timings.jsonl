@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-08T08:01:17.412040+00:00", "label": "seller-active-requote-20261208-build", "seconds": 13.607, "exitCode": 0, "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\seller-active-requote-20261208\\modified\\frontend", "command": ["npm.cmd", "run", "build"]}

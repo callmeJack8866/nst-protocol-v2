@@ -1,0 +1,577 @@
+diff --git a/frontend/src/pages/MyOrders.tsx b/frontend/src/pages/MyOrders.tsx
+index a0d11c33..0335d20b 100644
+--- a/frontend/src/pages/MyOrders.tsx
++++ b/frontend/src/pages/MyOrders.tsx
+@@ -32,6 +32,7 @@ import { getContractAddresses, getTargetChainConfig, TARGET_CHAIN_ID } from '../
+ import { ConfigABI, FeedProtocolABI, MarginRiskReaderABI, OptionsSettlementABI } from '../contracts/abis';
+ import { getPreTradeOrderTab } from '../../../shared/myOrderTabs.mts';
+ import { canRequoteSellerQuote, getSellerQuoteLifecycle } from '../../../shared/sellerQuoteLifecycle.mts';
++import { buildActiveSellerRequote } from '../utils/sellerRequote';
+ import { countActiveQuotes, getBuyerAcceptedPhaseLabel, getBuyerQuoteLifecycle, isActiveQuote } from '../../../shared/quoteSelectionLifecycle.mts';
+ import { parseOrderTradeTransaction, saveOrderTradeTransaction } from '../utils/orderTransaction';
+ import { calculateMarginRiskMetrics, normalizeBasisPoints } from '../utils/marginRisk';
+@@ -6853,6 +6854,12 @@ export function MyOrders() {
+             const acceptedBuyerQuote = displayQuotes.find((quote: any) => Number(quote.status || 0) === 1);
+             const matchedBuyerQuote = acceptedBuyerQuote && isSameAddress(acceptedBuyerQuote.seller, order.seller) ? acceptedBuyerQuote : undefined;
+             const activeSellerQuoteExpired = Number(order.quoteStatus ?? 0) === 0 && isSellerQuoteExpired(order, currentTime);
++            const activeRequoteTarget = order.sellerQuotePending && isConnected && chainId === targetChain.chainId
++              ? buildActiveSellerRequote(order, {
++                orderId, quoteId: order.quoteId, seller: order.seller, status: order.quoteStatus,
++                expiresAt: order.quoteExpiresAt, archivedBySeller: order.archivedBySeller,
++              }, account, targetChain.chainId, currentTime)
++              : null;
+             const sellerQuoteCanRequote = order.sellerQuotePending && canRequoteSellerQuote(order, {
+               quoteExpired: activeSellerQuoteExpired,
+               orderExpired: openOrderExpired,
+@@ -6927,8 +6934,17 @@ export function MyOrders() {
+                               sellerQuoteCanRequote ? openRequote(order) : requestCancelOrder(order, true);
+                             }}
+                           >
+-                            {sellerQuoteCanRequote ? '重新报价' : '取消报价'}
++                            {sellerQuoteCanRequote ? '按原条件新报价' : '取消报价'}
+                           </button>
++                          {activeRequoteTarget && <button
++                            type="button"
++                            className="rounded-full border border-primary/50 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
++                            disabled={busy}
++                            onClick={(event) => {
++                              event.stopPropagation();
++                              navigate('/buyer-hall', { state: { sellerRequote: activeRequoteTarget } });
++                            }}
++                          >重新报价</button>}
+                           <button
+                             type="button"
+                             className="rounded-full border border-border bg-secondary/40 px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+diff --git a/frontend/src/pages/BuyerHall.tsx b/frontend/src/pages/BuyerHall.tsx
+index 637d19b2..d88876a9 100644
+--- a/frontend/src/pages/BuyerHall.tsx
++++ b/frontend/src/pages/BuyerHall.tsx
+@@ -1,5 +1,5 @@
+ import { type InputHTMLAttributes, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+-import { useNavigate } from 'react-router-dom';
++import { useLocation, useNavigate } from 'react-router-dom';
+ 
+ import { usdtToNumber } from '../utils/transformers';
+ import { useOptions } from '../hooks';
+@@ -19,6 +19,8 @@ import { getMarketListingExpiresAt, isMarketListingExpired, MAX_QUOTES_PER_BUYER
+ import { activeHallQuotes, visibleHallQuotes, mergeHallQuoteSnapshot, type HallQuoteSnapshot } from '../utils/buyerHallQuotes';
+ import { formatReferencePrice } from '../utils/underlyingPrice';
+ import { WalletSignatureCancelledError } from '../utils/walletSignature';
++import { TARGET_CHAIN_ID } from '../contracts/config';
++import { assertSellerRequoteState, buildActiveSellerRequote, parseSellerRequoteIntent, type SellerRequoteIntent } from '../utils/sellerRequote';
+ 
+ interface RFQOrder {
+   orderId: number;
+@@ -71,6 +73,7 @@ interface RFQOrder {
+ 
+ interface RFQQuote {
+   quoteId: number;
++  orderId?: number;
+   seller: string;
+   sellerType?: number;
+   premiumRate?: number;
+@@ -266,6 +269,7 @@ export function BuyerHall() {
+   const { isSeatActive, getSeatCapacity } = useSeatManager();
+   const { showToast } = useToast();
+   const navigate = useNavigate();
++  const location = useLocation();
+ 
+   const [sortMode, setSortMode] = useState<SortMode>('newest');
+   const [structureFilter, setStructureFilter] = useState<StructureFilter>('all');
+@@ -312,6 +316,8 @@ export function BuyerHall() {
+   sessionRef.current = sessionKey;
+   const [cancellingQuoteId, setCancellingQuoteId] = useState<number | null>(null);
+   const [replacementCancelled, setReplacementCancelled] = useState(false);
++  const [replacementTarget, setReplacementTarget] = useState<SellerRequoteIntent | null>(null);
++  const replacementSubmitting = useRef(false);
+   const [nowTimestamp, setNowTimestamp] = useState(() => Math.floor(Date.now() / 1000));
+ 
+   const quoteCounts = useMemo(() => Object.fromEntries(Object.entries(quoteSnapshots)
+@@ -398,6 +404,10 @@ export function BuyerHall() {
+     setRfqs([]);
+     setQuoteSnapshots({});
+     setDetailRFQ(null);
++    setSelectedRFQ(null);
++    setReplacementTarget(null);
++    setQuoteConfirmOpen(false);
++    setQuoteConfirmed(false);
+   }, [sessionKey]);
+ 
+   useEffect(() => {
+@@ -502,6 +512,7 @@ export function BuyerHall() {
+ 
+   const closeQuoteDialog = () => {
+     setSelectedRFQ(null);
++    setReplacementTarget(null);
+     setQuoteConfirmOpen(false);
+     setQuoteConfirmed(false);
+     setSubmitError('');
+@@ -531,11 +542,8 @@ export function BuyerHall() {
+     return '';
+   };
+ 
+-  const openQuote = (rfq: RFQOrder) => {
+-    const blocked = quoteBlockedReason(rfq);
+-    if (blocked) return;
++  const showQuoteForm = useCallback((rfq: RFQOrder, existingQuote?: RFQQuote, target: SellerRequoteIntent | null = null) => {
+     const maxPremiumRate = Number(rfq.maxPremiumRate || 0);
+-    const existingQuote = myActiveQuotes[Number(rfq.orderId)];
+     const quoteFieldValue = (quoteValue: number | undefined, fallbackValue: number | undefined) => (
+       existingQuote && quoteValue !== undefined ? Number(quoteValue) : Number(fallbackValue || 0)
+     );
+@@ -546,6 +554,7 @@ export function BuyerHall() {
+     const sellerLiquidationMarginRate = quoteFieldValue(existingQuote?.sellerLiquidationMarginRate, rfq.sellerLiquidationMarginRate);
+     const sellerWithdrawableMarginRate = quoteFieldValue(existingQuote?.sellerWithdrawableMarginRate, rfq.sellerWithdrawableMarginRate);
+     setSelectedRFQ(rfq);
++    setReplacementTarget(target);
+     setSubmitError('');
+     setSubmitting(false);
+     setQuoteConfirmed(false);
+@@ -569,8 +578,70 @@ export function BuyerHall() {
+       sellerLiquidationMarginRate: sellerLiquidationMarginRate ? (sellerLiquidationMarginRate / 100).toFixed(2) : '',
+       sellerWithdrawableMarginRate: sellerWithdrawableMarginRate ? (sellerWithdrawableMarginRate / 100).toFixed(2) : '',
+     });
++  }, []);
++
++  const openQuote = (rfq: RFQOrder) => {
++    if (quoteBlockedReason(rfq)) return;
++    const existing = myActiveQuotes[Number(rfq.orderId)];
++    const target = existing && chainId === TARGET_CHAIN_ID
++      ? buildActiveSellerRequote(rfq, existing, account, chainId, Math.floor(Date.now() / 1000)) : null;
++    if (existing && !target) {
++      showToast('warning', '原报价状态或钱包网络已变化，请刷新后重试。');
++      return;
++    }
++    showQuoteForm(rfq, existing, target);
+   };
+ 
++  const readRequoteTarget = useCallback(async (target: SellerRequoteIntent, originalCancelled = false) => {
++    const expectedSession = `${target.chainId}:${target.seller}`;
++    const requireSameWallet = () => {
++      if (target.chainId !== TARGET_CHAIN_ID || sessionRef.current !== expectedSession) {
++        throw new Error('请使用提交原报价的钱包和网络。');
++      }
++    };
++    requireSameWallet();
++    const [order, quotes] = await Promise.all([
++      withTimeout(getOrder(target.orderId), '询价订单状态读取'),
++      withTimeout(getQuotesForOrder(target.orderId), '原报价状态读取'),
++    ]);
++    requireSameWallet();
++    const quote = assertSellerRequoteState(order, quotes as RFQQuote[], target, Math.floor(Date.now() / 1000), originalCancelled);
++    return { order: order as RFQOrder, quotes: quotes as RFQQuote[], quote };
++  }, [getOrder, getQuotesForOrder]);
++
++  useEffect(() => {
++    const target = parseSellerRequoteIntent(location.state);
++    if (!target || !account || !chainId) return;
++    let active = true;
++    const openRequestedQuote = async () => {
++      try {
++        const { order, quotes, quote } = await readRequoteTarget(target);
++        if (!active) return;
++        if (Number(order.sellerType) === 1) {
++          const [eligible, capacity] = await Promise.all([
++            withTimeout(isSeatActive(account), '席位状态读取', SEAT_STATUS_TIMEOUT_MS),
++            withTimeout(getSeatCapacity(account), '席位额度读取', SEAT_STATUS_TIMEOUT_MS),
++          ]);
++          if (!active) return;
++          if (!eligible || !capacity || order.notionalUSDT > capacity.availableNotionalLimit
++            || (capacity.singleOrderLimit > 0n && order.notionalUSDT > capacity.singleOrderLimit)) {
++            throw new Error('当前席位或额度不满足该询价的报价要求。');
++          }
++        }
++        if (!active || sessionRef.current !== `${target.chainId}:${target.seller}`) return;
++        const revision = ++quoteReadRevision.current;
++        setQuoteSnapshots(current => mergeHallQuoteSnapshot(current, target.orderId, { quotes, revision, error: '' }));
++        showQuoteForm(order, quote, target);
++      } catch (err) {
++        if (active) showToast('warning', err instanceof Error ? err.message : '该报价状态待核验，请刷新后重试。');
++      } finally {
++        if (active) navigate(location.pathname + location.search, { replace: true, state: null });
++      }
++    };
++    void openRequestedQuote();
++    return () => { active = false; };
++  }, [account, chainId, getSeatCapacity, isSeatActive, location.pathname, location.search, location.state, navigate, readRequoteTarget, showQuoteForm, showToast]);
++
+   const cancelCurrentQuote = async (rfq: RFQOrder) => {
+     const orderId = Number(rfq.orderId);
+     try {
+@@ -666,10 +737,11 @@ export function BuyerHall() {
+   };
+ 
+   const submitSelectedQuote = async (confirmedSubmission = false) => {
+-    if (!selectedRFQ) return;
++    if (!selectedRFQ || (replacementTarget && replacementSubmitting.current)) return;
++    if (replacementTarget) replacementSubmitting.current = true;
+     setSubmitting(true);
+     setSubmitError('');
+-    let cancelledExistingQuote = false;
++    let cancelledExistingQuote = Boolean(replacementTarget && replacementCancelled);
+     try {
+       const premiumRateBp = Math.round(Number(quoteForm.premiumRate || 0) * 100);
+       const marginRateBp = Math.round(Number(quoteForm.marginRate || 0) * 100);
+@@ -695,20 +767,34 @@ export function BuyerHall() {
+       const liquidationRule = Number(selectedRFQ.liquidationRule || 0);
+       const consecutiveDays = Math.max(1, Math.round(Number(selectedRFQ.consecutiveDays || 1)));
+       const dailyLimitPercent = Math.max(0, Math.min(100, Math.round(Number(selectedRFQ.dailyLimitPercent || 0))));
+-      const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
+-      const existingActiveQuote = getActiveQuoteFromAccount(latestQuotes as RFQQuote[], account, nowTimestamp);
++      let existingActiveQuote: RFQQuote | null = null;
++      const checkReplacement = async () => {
++        if (!replacementTarget) return;
++        const fresh = await readRequoteTarget(replacementTarget, cancelledExistingQuote);
++        const limitError = getPremiumRateLimitError(premiumRateBp, Number(fresh.order.maxPremiumRate || 0));
++        if (limitError) throw new Error(limitError);
++        existingActiveQuote = cancelledExistingQuote ? null : fresh.quote;
++      };
++      if (replacementTarget) await checkReplacement();
++      else {
++        const latestQuotes = await getQuotesForOrder(Number(selectedRFQ.orderId));
++        existingActiveQuote = getActiveQuoteFromAccount(latestQuotes as RFQQuote[], account, nowTimestamp);
++      }
+       if (!confirmedSubmission) {
+         setQuoteConfirmOpen(true);
+         return;
+       }
+       // A replacement must pass the new-trade gate before cancelling its old quote.
+       await requireTradingChannel(account, chainId, provider, 'submitQuote');
++      if (replacementTarget) await checkReplacement();
+       if (existingActiveQuote) {
+         setCancellingQuoteId(Number(existingActiveQuote.quoteId));
+-        await cancelQuote(Number(existingActiveQuote.quoteId));
++        const receipt = await cancelQuote(Number(existingActiveQuote.quoteId));
++        if (replacementTarget && receipt?.status !== 1) throw new Error('原报价撤销结果待核实，未提交新报价。');
+         cancelledExistingQuote = true;
+         setReplacementCancelled(true);
+         setCancellingQuoteId(null);
++        if (replacementTarget) await checkReplacement();
+       }
+       const route = getQuoteSubmissionRoute(premiumRateBp, maxPremiumRate);
+ 
+@@ -796,6 +882,7 @@ export function BuyerHall() {
+         ? `原报价已取消，但新报价提交失败：${message}。请返回修改后重新提交。`
+         : message);
+     } finally {
++      if (replacementTarget) replacementSubmitting.current = false;
+       setCancellingQuoteId(null);
+       setSubmitting(false);
+     }
+diff --git a/test/buyer-hall-quotes.test.cjs b/test/buyer-hall-quotes.test.cjs
+index c1c6c862..2803a27e 100644
+--- a/test/buyer-hall-quotes.test.cjs
++++ b/test/buyer-hall-quotes.test.cjs
+@@ -47,9 +47,11 @@ function renderHall(account,quotes,error=''){
+  const pass=({children})=>React.createElement('div',null,children);
+  const mockedRequire=id=>{
+   if(id==='react')return {...React,useState:initial=>{const name=stateNames[cursor++];return [Object.hasOwn(overrides,name)?overrides[name]:(typeof initial==='function'?initial():initial),()=>{}]},useEffect:()=>{},useRef:value=>({current:value}),useCallback:fn=>fn,useMemo:fn=>fn()};
+-  if(id==='react-router-dom')return {useNavigate:()=>()=>{}};
++  if(id==='react-router-dom')return {useNavigate:()=>()=>{},useLocation:()=>({pathname:'/buyer-hall',search:'',state:null})};
+   if(id.endsWith('/buyerHallQuotes'))return helper;
+   if(id.endsWith('/walletSignature'))return load(read('frontend/src/utils/walletSignature.ts'));
++  if(id.endsWith('/contracts/config'))return {TARGET_CHAIN_ID:97};
++  if(id.endsWith('/sellerRequote'))return {};
+   if(id.endsWith('/underlyingPrice'))return load(read('frontend/src/utils/underlyingPrice.ts'));
+   if(id.endsWith('/transformers'))return {usdtToNumber:v=>Number(v)/1e18};
+   if(id.endsWith('/hooks'))return {useOptions:()=>({isConnected:Boolean(account)})};
+diff --git a/test/wallet-cancel-signature.test.cjs b/test/wallet-cancel-signature.test.cjs
+index 480c351d..5076aa6d 100644
+--- a/test/wallet-cancel-signature.test.cjs
++++ b/test/wallet-cancel-signature.test.cjs
+@@ -80,6 +80,7 @@ function harness({ rejected, waitError, preflightError, quote = false, seller =
+     ...deps, selectedRFQ: { ...order, buyer: '0x00000000000000000000000000000000000010f4', maxPremiumRate: 500 },
+     quoteForm: { premiumRate: '4.95', marginRate: '10', overnightRateBp: '0', profitShareRate: '0', liquidationRule: 0 },
+     provider: {}, nowTimestamp: 120, setQuoteConfirmOpen: noop, setReplacementCancelled: noop, setSubmitting: noop, setCancellingQuoteId: noop,
++    replacementTarget: null, replacementCancelled: false, replacementSubmitting: { current: false },
+     isMarketListingExpired: () => false, getPremiumRateLimitError: () => '', minAllowedMarginRateBp: 1000, quoteConfirmed: true,
+     getActiveQuoteFromAccount: () => activeQuote,
+     setSubmitError: error => submissions.push(error), setDetailQuotesRefreshKey: () => calls.push(['refresh-detail']),
+diff --git a/frontend/src/utils/sellerRequote.ts b/frontend/src/utils/sellerRequote.ts
+new file mode 100644
+index 00000000..4a38afeb
+--- /dev/null
++++ b/frontend/src/utils/sellerRequote.ts
+@@ -0,0 +1,72 @@
++import { getMarketListingExpiresAt, MAX_QUOTES_PER_BUYER_RFQ } from './marketLifecycle';
++
++export type SellerRequoteIntent = { orderId: number; quoteId: number; seller: string; chainId: number };
++
++type Inquiry = {
++  orderId?: unknown;
++  buyer?: unknown;
++  status?: unknown;
++  sellerType?: unknown;
++  designatedSeller?: unknown;
++  createdAt?: number | bigint | string;
++  expiryTimestamp?: number | bigint | string;
++};
++
++type SellerQuote = {
++  orderId?: unknown;
++  quoteId?: unknown;
++  seller?: unknown;
++  status?: unknown;
++  expiresAt?: unknown;
++  archivedBySeller?: unknown;
++};
++
++const zero = '0x0000000000000000000000000000000000000000';
++const wallet = (value: unknown) => typeof value === 'string' && /^0x[\da-f]{40}$/i.test(value) ? value.toLowerCase() : '';
++const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
++const active = (quote: SellerQuote, now: number) => quote.status != null && Number(quote.status) === 0 && Number(quote.expiresAt) > now;
++
++function inquiryAcceptsReplacement(order: Inquiry, seller: string, now: number) {
++  const buyer = wallet(order.buyer);
++  const status = Number(order.status);
++  const deadline = getMarketListingExpiresAt(order);
++  return Boolean(buyer && buyer !== zero && buyer !== seller
++    && Number(order.createdAt) > 0 && deadline > now
++    && order.status != null && (status === 0 || status === 1)
++    && (Number(order.sellerType) !== 2 || wallet(order.designatedSeller) === seller));
++}
++
++export function buildActiveSellerRequote(order: Inquiry, quote: SellerQuote, account: unknown, chainId: number, now: number): SellerRequoteIntent | null {
++  const seller = wallet(account), orderId = Number(order.orderId), quoteId = Number(quote.quoteId);
++  if (!seller || seller === zero || !validId(orderId) || !validId(quoteId) || !validId(chainId)
++    || !inquiryAcceptsReplacement(order, seller, now)
++    || Number(quote.orderId) !== orderId || wallet(quote.seller) !== seller
++    || quote.archivedBySeller || !active(quote, now)) return null;
++  return { orderId, quoteId, seller, chainId };
++}
++
++export function parseSellerRequoteIntent(state: unknown): SellerRequoteIntent | null {
++  if (!state || typeof state !== 'object' || !('sellerRequote' in state)) return null;
++  const intent = state.sellerRequote as Partial<SellerRequoteIntent> | null;
++  if (!intent || !validId(Number(intent.orderId)) || !validId(Number(intent.quoteId))
++    || !validId(Number(intent.chainId)) || !wallet(intent.seller) || wallet(intent.seller) === zero) return null;
++  return { orderId: Number(intent.orderId), quoteId: Number(intent.quoteId), chainId: Number(intent.chainId), seller: wallet(intent.seller) };
++}
++
++/** A replacement stays bound to the exact old quote, even if another tab submits a newer one. */
++export function assertSellerRequoteState<T extends SellerQuote>(
++  order: Inquiry, quotes: readonly T[], target: SellerRequoteIntent, now: number, originalCancelled = false,
++): T {
++  if (Number(order.orderId) !== target.orderId || !inquiryAcceptsReplacement(order, target.seller, now)) {
++    throw new Error('原买方询价已被接受、取消或过期，当前不可重新报价。');
++  }
++  const original = quotes.find(q => Number(q.quoteId) === target.quoteId && Number(q.orderId) === target.orderId && wallet(q.seller) === target.seller);
++  const otherActive = quotes.filter(q => Number(q.quoteId) !== target.quoteId && active(q, now));
++  if (!original || original.archivedBySeller
++    || (originalCancelled ? Number(original.status) !== 4 : !active(original, now))
++    || otherActive.some(q => wallet(q.seller) === target.seller)) {
++    throw new Error('原报价状态已变化，未继续提交；请刷新订单后重新核对。');
++  }
++  if (otherActive.length >= MAX_QUOTES_PER_BUYER_RFQ) throw new Error('该询价的有效报价已满，当前不可重新报价。');
++  return original;
++}
+diff --git a/test/seller-active-requote.test.cjs b/test/seller-active-requote.test.cjs
+new file mode 100644
+index 00000000..fba36a56
+--- /dev/null
++++ b/test/seller-active-requote.test.cjs
+@@ -0,0 +1,204 @@
++const { test } = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { createRequire } = require('node:module');
++const req = createRequire(path.resolve('frontend/package.json'));
++const ts = req('typescript'), React = req('react');
++const { renderToStaticMarkup } = req('react-dom/server');
++const root = process.env.REQUOTE_SOURCE_ROOT || '.';
++const read = file => fs.readFileSync(path.join(root, 'frontend/src', file), 'utf8');
++const baseline = process.argv.includes('--baseline');
++const buyer = '0x000000000000000000000000000000000000b036';
++const seller = '0x00000000000000000000000000000000000010f4';
++const other = '0x000000000000000000000000000000000000f3e4';
++const now = 1796421150;
++const order = { orderId: 268, buyer, status: 1, notionalUSDT: 100n * 10n ** 18n,
++  maxPremiumRate: 500, createdAt: 1796418614, expiryTimestamp: 1801612800 };
++const quote = { orderId: 268, quoteId: 169, seller, status: 0, premiumRate: 495, marginRate: 1000, expiresAt: 1796422214 };
++const row = { ...order, seller, sellerQuotePending: true, quoteId: 169, quoteStatus: 0, quoteExpiresAt: quote.expiresAt };
++const intent = { orderId: 268, quoteId: 169, seller, chainId: 97 };
++const flush = () => new Promise(resolve => setImmediate(resolve));
++const noop = () => {};
++const clock = { now: () => now * 1000 };
++const transpile = text => ts.transpileModule(text, { compilerOptions: {
++  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
++} }).outputText;
++function compile(code, vars = {}) {
++  return new Function('require', 'exports', ...Object.keys(vars), transpile(code))(req, {}, ...Object.values(vars));
++}
++function load(file, deps = {}) {
++  const out = {};
++  new Function('require', 'exports', transpile(read(file)))(key => deps[key] || req(key), out);
++  return out;
++}
++const util = baseline ? {} : load('utils/sellerRequote.ts', { './marketLifecycle': load('utils/marketLifecycle.ts') });
++function parse(file) {
++  return ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++}
++function find(tree, condition) {
++  let match;
++  function walk(node) {
++    if (condition(node)) match = node;
++    if (!match) ts.forEachChild(node, walk);
++  }
++  walk(tree);
++  return match;
++}
++const mine = parse('pages/MyOrders.tsx'), hall = parse('pages/BuyerHall.tsx');
++function decl(tree, name) {
++  return find(tree, n => ts.isVariableDeclaration(n) && n.name.getText(tree) === name)?.initializer?.getText(tree);
++}
++function sellerCardActions(value, account = seller, chainId = 97) {
++  const attr = find(mine, n => ts.isJsxAttribute(n) && n.name.getText(mine) === 'actions' && n.getText(mine).includes('archiveSellerQuote(order)'));
++  assert.ok(attr);
++  const nav = [];
++  const scope = { ...util, isConnected: Boolean(account), chainId, account, targetChain: { chainId: 97 },
++    order: value, orderId: value.orderId, currentTime: now, busy: false,
++    orderUnread: false, sellerQuoteCanRequote: false, isSellerQuotePending: item => item.quoteStatus === 0 && item.status === 1,
++    sellerQuoteArchiveEnabled: false, QuoteCardToggle: () => null, quoteCardExpanded: true,
++    navigate: (...args) => nav.push(args),
++  };
++  const targetSource = decl(mine, 'activeRequoteTarget');
++  const activeRequoteTarget = targetSource ? compile('return (' + targetSource + ');', scope) : null;
++  const jsx = compile('return (' + attr.initializer.expression.getText(mine) + ');', { ...scope, activeRequoteTarget });
++  const button = React.Children.toArray(jsx.props.children).find(child => child.props.children === '重新报价');
++  return { markup: renderToStaticMarkup(jsx), button, nav };
++}
++
++function hallFlow({ status = 1, original = quote, statusAfterGate, statusAfterCancel, newReceipt = { status: 1 },
++  alreadyCancelled = false, changedWallet = false, decline = false } = {}) {
++  const calls = [], toasts = [], formErrors = [], opened = [];
++  const current = { status, original };
++  const cancellationClass = load('utils/walletSignature.ts').WalletSignatureCancelledError;
++  const replacementSubmitting = { current: false };
++  const common = {
++    ...util, TARGET_CHAIN_ID: 97, sessionRef: { current: '97:' + (changedWallet ? other : seller) },
++    Date: clock, useCallback: fn => fn, withTimeout: work => work,
++    getOrder: async id => { calls.push(['getOrder', id]); return { ...order, status: current.status }; },
++    getQuotesForOrder: async id => { calls.push(['getQuotes', id]); return [current.original]; },
++  };
++  const readRequoteTarget = compile('return (' + decl(hall, 'readRequoteTarget') + ');', common);
++  const effect = find(hall, n => ts.isCallExpression(n) && n.expression.getText(hall) === 'useEffect' &&
++    n.arguments[0]?.getText(hall).includes('parseSellerRequoteIntent(location.state)'));
++  assert.ok(effect);
++  const runEffect = compile('return (' + effect.arguments[0].getText(hall) + ');', {
++    ...common, readRequoteTarget, account: seller, chainId: 97,
++    location: { pathname: '/buyer-hall', search: '', state: { sellerRequote: intent } },
++    showQuoteForm: (rfq, q, target) => opened.push({ rfq, q, target }),
++    showToast: (...args) => toasts.push(args), setQuoteSnapshots: noop, quoteReadRevision: { current: 0 },
++    navigate: (...args) => calls.push(['navigate', ...args]),
++  });
++  const submitSelectedQuote = compile('return (' + decl(hall, 'submitSelectedQuote') + ');', {
++    ...common, readRequoteTarget, account: seller, chainId: 97, nowTimestamp: now,
++    replacementTarget: intent, replacementCancelled: alreadyCancelled, replacementSubmitting, selectedRFQ: order,
++    setSubmitting: noop, setSubmitError: msg => formErrors.push(msg), setQuoteConfirmOpen: confirmed => calls.push(['confirm', confirmed]),
++    isMarketListingExpired: () => false, getPremiumRateLimitError: () => '', getQuoteSubmissionRoute: () => ({ kind: 'quote' }),
++    minAllowedMarginRateBp: 1000, quoteConfirmed: true, quoteForm: { premiumRate: '4.8', marginRate: '10' },
++    provider: {}, requireTradingChannel: async () => {
++      calls.push(['binding']);
++      if (statusAfterGate !== undefined) current.status = statusAfterGate;
++    },
++    setCancellingQuoteId: noop, setReplacementCancelled: next => calls.push(['replacementCancelled', next]),
++    cancelQuote: async id => {
++      calls.push(['cancelQuote', id]);
++      if (decline) throw new cancellationClass({ code: 4001 });
++      if (newReceipt?.status === 1) current.original = { ...current.original, status: 4 };
++      if (statusAfterCancel !== undefined) current.status = statusAfterCancel;
++      return newReceipt;
++    },
++    clampHoursInput: () => '12', submitQuote: async params => calls.push(['submitQuote', params.orderId, params.premiumRate]),
++    showToast: (...args) => toasts.push(args), WalletSignatureCancelledError: cancellationClass,
++    getQuoteSubmitErrorMessage: e => e.message, clearAlertsDraft: noop, closeQuoteDialog: () => calls.push(['close']), loadRFQs: async () => calls.push(['refresh']),
++  });
++  return { calls, toasts, formErrors, opened, runEffect, submitSelectedQuote, replacementSubmitting };
++}
++
++if (baseline) {
++  const old = sellerCardActions(row);
++  assert.match(old.markup, /取消报价/);
++  assert.doesNotMatch(old.markup, /重新报价/);
++  assert.equal(decl(hall, 'readRequoteTarget'), undefined);
++  console.log('BASELINE active #B-00268 / #169 seller card has 取消报价 but no 重新报价; no fresh per-quote route.');
++} else {
++  test('My Orders active seller row keeps cancel and adds an independent re-quote action bound to its order, quote, wallet and chain', () => {
++    const card = sellerCardActions(row);
++    assert.match(card.markup, /取消报价/);
++    assert.ok(card.button);
++    let stopped = false;
++    card.button.props.onClick({ stopPropagation() { stopped = true; } });
++    assert.equal(stopped, true);
++    assert.deepEqual(card.nav, [['/buyer-hall', { state: { sellerRequote: intent } }]]);
++  });
++  test('render hides re-quote for buyer/other wallet, wrong chain, missing quote, locked, accepted, cancelled, rejected, expired, or archived', () => {
++    for (const status of [2, 3, 4, 10]) assert.equal(sellerCardActions({ ...row, status }).button, undefined);
++    for (const quoteStatus of [undefined, null, 1, 2, 3, 4]) assert.equal(sellerCardActions({ ...row, quoteStatus }).button, undefined);
++    for (const overrides of [{ quoteExpiresAt: now }, { quoteId: 0 }, { archivedBySeller: true }, { createdAt: now - 3600 }]) {
++      assert.equal(sellerCardActions({ ...row, ...overrides }).button, undefined);
++    }
++    for (const address of [buyer, other, null]) assert.equal(sellerCardActions(row, address).button, undefined);
++    assert.equal(sellerCardActions(row, seller, 56).button, undefined);
++  });
++  test('direct entry opens the existing form with the freshly read original terms; opening/clicking to review never touches the wallet', async () => {
++    const h = hallFlow();
++    h.runEffect();
++    await flush();
++    assert.deepEqual(h.opened, [{ rfq: order, q: quote, target: intent }]);
++    assert.deepEqual(h.calls, [['getOrder', 268], ['getQuotes', 268], ['navigate', '/buyer-hall', { replace: true, state: null }]]);
++    await h.submitSelectedQuote(false);
++    assert.deepEqual(h.calls.slice(-3), [['getOrder', 268], ['getQuotes', 268], ['confirm', true]]);
++    assert.equal(h.replacementSubmitting.current, false);
++  });
++  test('stale card cannot open the form if already accepted; session switch or a different original quote blocks the same deep link', async () => {
++    for (const opts of [{ status: 3 }, { status: 2 }, { changedWallet: true }, { original: { ...quote, quoteId: 170 } }]) {
++      const h = hallFlow(opts);
++      h.runEffect();
++      await flush();
++      assert.deepEqual(h.opened, []);
++      assert.equal(h.toasts[0][0], 'warning');
++      assert.ok(!h.calls.some(([action]) => action === 'cancelQuote' || action === 'submitQuote'));
++    }
++  });
++  test('confirm rechecks chain before asking for cancellation and again after the reminder gate', async () => {
++    for (const opts of [{ status: 3 }, { statusAfterGate: 3 }, { status: 1, original: { ...quote, status: 1 } }]) {
++      const h = hallFlow(opts);
++      await h.submitSelectedQuote(true);
++      assert.ok(h.formErrors.at(-1));
++      assert.ok(!h.calls.some(([action]) => action === 'cancelQuote' || action === 'submitQuote'));
++    }
++  });
++  test('confirmed replacement uses the existing exact-quote cancellation then submits the edited quote only after receipt and latest RFQ check', async () => {
++    const h = hallFlow();
++    await h.submitSelectedQuote(true);
++    assert.deepEqual(h.calls, [
++      ['getOrder', 268], ['getQuotes', 268], ['binding'], ['getOrder', 268], ['getQuotes', 268],
++      ['cancelQuote', 169], ['replacementCancelled', true], ['getOrder', 268], ['getQuotes', 268],
++      ['submitQuote', 268, 480], ['close'], ['refresh'],
++    ]);
++    assert.deepEqual(h.toasts, [['success', '原报价已取消，新报价已提交成功。']]);
++  });
++  test('rejecting the cancellation signature or lacking a success receipt never submits a new quote', async () => {
++    for (const opts of [{ decline: true }, { newReceipt: null }, { newReceipt: { status: 0 } }]) {
++      const h = hallFlow(opts);
++      await h.submitSelectedQuote(true);
++      assert.equal(h.calls.filter(([name]) => name === 'cancelQuote').length, 1);
++      assert.ok(!h.calls.some(([name]) => name === 'submitQuote' || name === 'replacementCancelled'));
++      if (opts.decline) assert.deepEqual(h.toasts, [['info', '你已取消签名，本次操作未提交']]);
++    }
++  });
++  test('if a buyer selects another quote meanwhile, stop before new submit; retry after verified prior cancellation does not cancel again', async () => {
++    const h = hallFlow({ statusAfterCancel: 3 });
++    await h.submitSelectedQuote(true);
++    assert.ok(!h.calls.some(([name]) => name === 'submitQuote'));
++    assert.match(h.formErrors.at(-1), /原报价已取消.*已被接受/);
++    const retry = hallFlow({ alreadyCancelled: true, original: { ...quote, status: 4 } });
++    await retry.submitSelectedQuote(true);
++    assert.ok(!retry.calls.some(([name]) => name === 'cancelQuote'));
++    assert.deepEqual(retry.calls.find(([name]) => name === 'submitQuote'), ['submitQuote', 268, 480]);
++  });
++  test('forged owner/chain state and new quote under the same wallet cannot bypass the exact original quote check', () => {
++    assert.equal(util.parseSellerRequoteIntent({ sellerRequote: { ...intent, seller: 'invalid' } }), null);
++    assert.throws(() => util.assertSellerRequoteState(order, [{ ...quote, seller: other }], intent, now), /原报价状态已变化/);
++    assert.throws(() => util.assertSellerRequoteState(order, [{ ...quote, status: 4 }, { ...quote, quoteId: 170 }], intent, now, true), /原报价状态已变化/);
++  });
++}

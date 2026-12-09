@@ -1,0 +1,857 @@
+{
+  "scope": "Reuse the NST in-page confirmation style for seller initial-price rejection; revalidate the preview before the unchanged transaction.",
+  "priorRelease": "seller-active-requote-20261208",
+  "chainWrites": 0,
+  "contractChanges": false,
+  "backendChanges": false,
+  "keeperChanges": false,
+  "commands": [
+    {
+      "label": "baseline: price rejection uses native browser confirm",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "test/initial-price-reject-dialog.test.cjs",
+        "--baseline"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "REJECT_DIALOG_ROOT": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\original"
+      },
+      "stdout": "BASELINE the initial-price refusal opens a browser-native confirm after fee reads; cancel sends no wallet request.\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 588
+    },
+    {
+      "label": "targeted regressions",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/initial-price-reject-dialog.test.cjs",
+        "test/initial-confirmation-window.test.cjs",
+        "test/initial-feed-financial-rules.test.cjs",
+        "test/quote-condition-design.test.cjs",
+        "test/quote-template.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "✔ #246 exact 10-minute deadline: active at -1, disabled at boundary and at +42 while chain status remains MATCHED (1.3367ms)\n✔ missing/partial window is unverified, not a legacy order; explicit chain zero preserves legacy rules (0.8736ms)\n✔ a reload or late observation never starts another 600 seconds or borrows the feed deadline (1.2554ms)\n✔ seller quote adapter retains authoritative deadlines and read verification, even for zero-deadline legacy orders (295.8095ms)\n✔ read helper pins window and order to same block and does not disguise RPC failure as legacy zero (43.5717ms)\n✔ quiet refresh notices deadline-only changes and never loses a known deadline to older/zero reads (241.2462ms)\n✔ confirmTradeAfterInitialFeed: expired rechecks before wallet and never broadcasts an expired decision (20.5191ms)\n✔ confirmTradeAfterInitialFeed: unverified rechecks before wallet and never broadcasts an expired decision (18.0841ms)\n✔ confirmTradeAfterInitialFeed: valid rechecks before wallet and never broadcasts an expired decision (20.5753ms)\n✔ confirmTradeAfterInitialFeed: expired-during-wallet rechecks before wallet and never broadcasts an expired decision (15.4389ms)\n✔ rejectTradeAfterInitialFeed: expired rechecks before wallet and never broadcasts an expired decision (19.4412ms)\n✔ rejectTradeAfterInitialFeed: unverified rechecks before wallet and never broadcasts an expired decision (21.4764ms)\n✔ rejectTradeAfterInitialFeed: valid rechecks before wallet and never broadcasts an expired decision (28.7102ms)\n✔ rejectTradeAfterInitialFeed: expired-during-wallet rechecks before wallet and never broadcasts an expired decision (18.6578ms)\n✔ actual page headers, progress and entry controls all use the confirmation window rather than quote expiry (165.7564ms)\n✔ the audited #246 history proves 600 seconds, contract expiry enforcement and a later cancellation separately (0.904ms)\n✔ unselected seller quotes are not labelled with the selected seller confirmation timeout (3.5566ms)\n✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (2.2707ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (15.0318ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (7.1858ms)\n✔ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (9.2195ms)\n✔ receipt alone does not invent seller liability for a different sender (4.8696ms)\n✔ same NST modal shell renders an accessible dark review, with each live financial amount shown separately (99.0288ms)\n✔ closing with the usual close button or Escape causes no transaction and releases the busy state (145.9516ms)\n✔ only one explicit confirmation re-reads the chain and requests the original rejection transaction once (28.2569ms)\n✔ a different fee, guarantee, or accepted quote round after opening requires a new review, without a wallet request (96.0981ms)\n✔ the modal never sends after timeout, changed wallet, or teardown (106.4235ms)\n✔ an RPC failure, unauthorized seller, or absent receipt does not create a successful rejection result (84.6228ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (10.9388ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.6068ms)\n✔ unacted/nondecision quote status 4: blank decision area (0.4742ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.4818ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.5251ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.4816ms)\n✔ confirmed status 1: exact result and library icon (1.3697ms)\n✔ confirmed status 2: exact result and library icon (0.6444ms)\n✔ both buyer and seller share identical row frame, metrics and status (2.4119ms)\n✔ selected quote border and single four-column trade panel (2.0212ms)\n✔ page integration preserves gating, details, and conditional trade information (5.0011ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (4.1564ms)\n✔ one shared three-line heading: actions at right, number only once, metadata together (9.4798ms)\n✔ seller terms: four real metrics, one details control, no duplicate title/status (1.1346ms)\n✔ price 6.8 CNY: numerical precision and separate currency (23.2916ms)\n✔ price 0.0001 CNY: numerical precision and separate currency (1.4023ms)\n✔ price 65000 CNY: numerical precision and separate currency (1.0361ms)\n✔ missing initial price has placeholder, no invented provenance (0.9066ms)\n✔ parameter comparison really sits inside the explicit details gate (14.8157ms)\n✔ no extra progress panels inside inquiry and quoting templates; retry banner remains while active (12.8871ms)\n✔ default-expanded modules collapse on their very first click (0.4644ms)\n✔ quote decision controls preserve permissions and rejection is left of acceptance (0.4873ms)\n✔ visible count = valid pending plus selected, rejected/cancelled/expired excluded (17.6985ms)\n✔ quote ordinal remains chronological after selection, does not reorder accepted quote first (16.5397ms)\n✔ Feed source/time come from verified returned event, not request initiation time (0.6958ms)\n✔ geometry uses same row frames, spacing and responsive wrap without redesigning colors (0.528ms)\nℹ tests 54\nℹ suites 0\nℹ pass 54\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2621.7591\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 2711
+    },
+    {
+      "label": "all frontend/order regressions",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "test/alert-records-pagination.test.cjs",
+        "test/auto-dynamic-risk.test.cjs",
+        "test/beijing-time.test.mjs",
+        "test/buyer-accepted-phase.test.cjs",
+        "test/buyer-hall-quotes.test.cjs",
+        "test/buyer-initial-live-sync.test.cjs",
+        "test/buyer-initial-quote-display.test.cjs",
+        "test/buyer-quote-sync.test.cjs",
+        "test/cancellation-reader.test.cjs",
+        "test/cancellation-result.test.cjs",
+        "test/dividend-consent.test.cjs",
+        "test/dynamic-feed-enhancements.test.cjs",
+        "test/dynamic-feed-payment.test.cjs",
+        "test/dynamic-risk-ui.test.cjs",
+        "test/email-resend-cooldown.test.cjs",
+        "test/exercise-agreed-delay.test.cjs",
+        "test/exercise-deadline-ui.test.cjs",
+        "test/exercise-entry.test.cjs",
+        "test/feed-history-status.test.cjs",
+        "test/hall-compact-card.test.cjs",
+        "test/holding-sidebar-risk.test.cjs",
+        "test/holding-sidebar-sort.test.cjs",
+        "test/initial-confirmation-window.test.cjs",
+        "test/initial-feed-financial-rules.test.cjs",
+        "test/initial-feed-keeper.test.cjs",
+        "test/initial-feed-timeout-copy.test.cjs",
+        "test/initial-feed-timeout.test.mjs",
+        "test/initial-price-reject-dialog.test.cjs",
+        "test/margin-overview-alert.test.cjs",
+        "test/margin-retry.test.cjs",
+        "test/margin-risk-calculation.test.mjs",
+        "test/margin-risk-scale.test.cjs",
+        "test/margin-zero-warning.test.cjs",
+        "test/my-order-tab-routing.test.mjs",
+        "test/option-buyer-funding-copy.test.cjs",
+        "test/option-buyer-margin.test.cjs",
+        "test/order-alert-status.test.cjs",
+        "test/order-cancellation.test.mjs",
+        "test/order-core-tags.test.cjs",
+        "test/order-detail-currency.test.cjs",
+        "test/order-history-routing.test.cjs",
+        "test/order-list-rpc.test.cjs",
+        "test/order-progress.test.mjs",
+        "test/order-transaction.test.mjs",
+        "test/position-pnl.test.mjs",
+        "test/publication-funding.test.cjs",
+        "test/publication-native-funding.test.cjs",
+        "test/publication-reference-price.test.cjs",
+        "test/publication-validation.test.cjs",
+        "test/quote-collapse.test.cjs",
+        "test/quote-condition-design.test.cjs",
+        "test/quote-selection-lifecycle.test.mjs",
+        "test/quote-seller-direction.test.cjs",
+        "test/quote-template.test.cjs",
+        "test/reference-price-markets.test.cjs",
+        "test/reminder-placement.test.cjs",
+        "test/risk-reader-wiring.test.cjs",
+        "test/seller-active-requote.test.cjs",
+        "test/seller-initial-switch.test.cjs",
+        "test/seller-margin-target.test.cjs",
+        "test/seller-order-refresh.test.cjs",
+        "test/seller-order-sync.test.mjs",
+        "test/seller-quote-history.test.mjs",
+        "test/seller-quote-lifecycle.test.mjs",
+        "test/settlement-feed-currency.test.cjs",
+        "test/tg-auto-detect.test.cjs",
+        "test/tg-binding-button.test.cjs",
+        "test/trade-alerts-ui.test.cjs",
+        "test/wallet-cancel-signature.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "✔ delivery records are bounded to ten rows, not an unbounded list (91.349ms)\n✔ page slicing handles first, middle, last, empty and invalid page inputs (3.5656ms)\n✔ empty records are explicit, and busy or one-page lists disable navigation (5.7734ms)\n✔ delivery records refresh and wallet isolation are guarded without changing channel binding or sending (0.5462ms)\n✔ dynamic feed auto-sync implementation exists (1.9656ms)\n✔ request success requires the same order/type/request and a positive final price (1.8692ms)\n✔ volume completion and failure statuses are distinct; legacy requests exclude stale history (0.6004ms)\n✔ request submitted alone does not refresh or report completion; callback success directly rereads risk (322.3597ms)\n✔ a failed risk read or unapplied NST callback retains pending and retries successfully (107.1587ms)\n✔ failure does not present a successful feed price and still reconciles risk (74.6817ms)\n✔ a newer unfinished legacy request is not replaced with the previous completed request (44.0971ms)\n✔ cleanup discards old request responses and a hidden tab defers polling (37.5971ms)\n✔ automatic risk retry pins minimum receipt block, updates price/risk and stays silent on success (71.0637ms)\n✔ finalized feed with stale NST price is not accepted as a synchronized risk snapshot (40.4518ms)\n✔ visible holdings keep checking after pending removal, including later keeper deadlines; polling is bounded (41.1953ms)\n✔ payment completion retains exact request ID and receipt block for subsequent callback tracking (34.4385ms)\n▶ Beijing time formatting\n  ✔ formats a Unix timestamp in UTC+8 independently of the device time zone (1.5943ms)\n  ✔ keeps bigint timestamps and empty values stable (0.3672ms)\n✔ Beijing time formatting (3.7128ms)\n✔ actual buyer card badge uses the confirmed phase even when quotes fail; open RFQs retain their badge (99.5951ms)\n✔ only the successful core receipt for the matching order, buyer and selected seller promotes RFQ (10.2486ms)\n✔ late RFQ snapshots cannot regress a receipt; newer confirmed final status or real reopen still apply (1.6484ms)\n✔ the actual buyer handler applies receipt on the selected wallet before refresh, without waiting for quotes to reload (70.4653ms)\nBASELINE_CONFIRMED independent counter/detail reads; nonowner hides quote records without identifying owner wallet\nREAD_ONLY_LIVE_SAMPLE block=134787098 quoteId=127 capacity=0/5 expired=true broadcast=false\n✔ baseline reproduces missing owner-wallet explanation and independent count/detail state (8.021ms)\n✔ unsigned: no chain quote => zero capacity (0.4463ms)\n✔ approval-pending: no chain quote => zero capacity (0.2602ms)\n✔ wallet-rejected: no chain quote => zero capacity (0.2768ms)\n✔ unmined: no chain quote => zero capacity (0.2294ms)\n✔ reverted: no chain quote => zero capacity (0.1855ms)\n✔ confirmed active quote counts and appears to buyer before buyer signature (3.1593ms)\n✔ expiry boundary, cancellation, rejection, acceptance and invalid drafts do not count (0.5ms)\n✔ seller sees own quote only; other/unconnected wallets see no private quotes (0.3604ms)\n✔ new detail snapshot wins over delayed hall refresh (0.5584ms)\n✔ read failure retains verified records with explicit error, then successful retry replaces both (0.3746ms)\n✔ actual page JSX: buyer sees 1/5 and full confirmed quote before accepting (814.7565ms)\n✔ actual page JSX: unsigned quote does not produce ghost 1/5 (376.8064ms)\n✔ actual page JSX: wrong wallet has role explanation and switch entry, no other quote values (412.7833ms)\n✔ actual page JSX: own seller quote visible; failed read displays unknown capacity and disables accept (445.3114ms)\n✔ page guards session changes and uses shared snapshot, not local optimistic count (1.8219ms)\n✔ live order #219 sample is a mined quote, currently expired; no transaction broadcast (1.1188ms)\n✔ an already-returned #260 advances directly from stale inquiry, independent of quotes and without reload (100.8268ms)\n✔ the same open card can pass through feed, price return and seller confirmation in-place (329.6681ms)\n✔ a stalled unrelated order does not block publishing a returned price; hidden and wrong-wallet reads do not publish (272.5024ms)\n✔ buyer and existing wait polls share a six-read budget and both make progress (57.2453ms)\n✔ display read keeps the acceptance block fence and lets a price through even with no deadline (15.3061ms)\n✔ an optional deadline failure preserves only a verified deadline for the same acceptance and stage (0.4078ms)\n✔ waiting for the initial feed ignores pending, failed and empty quote snapshots (352.5296ms)\n✔ initial feed deadline remains visible even when quote details are collapsed (83.1068ms)\n✔ before quote acceptance, real quote-reading and empty states are still distinct (562.2753ms)\n✔ single-order quote refresh is visible when collapsed, pending per card, and hidden outside open inquiries (258.5445ms)\n✔ at expiry, render initial feed timeout rather than quote failure or cancellation (63.1622ms)\n✔ after the price returns, the actual seller confirmation window replaces the feed window (94.1908ms)\n✔ buyer #260 shows detailed trade information while the quote list is down and collapsed (129.8098ms)\n✔ only a selected quote matching the order seller supplies the attribution (230.228ms)\n✔ buyer summary shows returned price and only offers cancellation when the existing timeout gate allows it (217.9673ms)\n✔ buyer can see all five steps already during feed wait and seller confirmation; only LIVE advances step four (265.5566ms)\n✔ expired and unverified pretrade windows retain chain-specific guidance without marking the order live (161.2448ms)\n✔ #268 shows its order summary before any quote data and even with quote details collapsed (226.6821ms)\n✔ the period uses Beijing dates, shows an unavailable range as unknown and survives acceptance (178.0206ms)\n✔ starts #268 quotes before historical orders finish, even within the same batch and after base timeout (514.0545ms)\n✔ coalesces manual refreshes, preserves 1/5 on failure, and recovers on the bounded retry (371.1082ms)\n✔ single-card refresh reads only #267 even with fresh snapshots and does not refetch base orders (178.8439ms)\n✔ manual request joins an active read and leads the queue for its own order without exceeding two slots (173.0442ms)\n✔ a single-card retry respects quote backoff and stops when the order closes (193.9288ms)\n✔ only confirmed empty is 0/5; failed revalidation of that snapshot is marked stale (3.2938ms)\n✔ two newest independent reads, then the waiting inquiry; no historical, holding, expired, or foreign reads (127.0703ms)\n✔ chain/wallet cleanup and newer transaction data are protected from late quote responses (125.1359ms)\n✔ a confirmed local change invalidates a running read without sending two concurrent reads for that order (14.9133ms)\n✔ headings and rows share the per-order result; accepting still preflights against fresh RPC data (22.4527ms)\n✔ cancellation panel uses the isolated resilient reader, not the failing single provider (2.2049ms)\n✔ UNKNOWN_ERROR switches source, deduplicates clicks and prefers the successful source next time (13.7515ms)\n✔ wrong-chain source is not allowed to read or contribute amounts (0.9488ms)\n✔ timeout aborts the stale source and permits fallback (19.548ms)\n✔ all-source failure reports retryable verification, not success, raw RPC errors or zero refunds (10.2025ms)\n✔ missing timestamps are not turned into a genesis scan; disposed readers never return stale money (3.3459ms)\n✔ aborting historical lookup stops the next block request and does not query logs (126.865ms)\n✔ verified panel displays the supplied chain evidence with correct currency precision (83.2524ms)\nBASELINE_CONFIRMED: confirmed cancellation receipt discarded; no immediate refund/retained-fee/tx result\n✔ example displays verified 10 USDT refunded, original 1 USDT retained, and both exact transaction links (18.5593ms)\n✔ amounts are not hardcoded and token decimals/precision are retained (4.172ms)\n✔ seller-order cancellation uses actual current margin, not notional or original margin (4.8884ms)\n✔ buyer premium reserve is a separate refund, never all called margin (6.453ms)\n✔ other wallets, unrelated tokens and forged emitters do not inflate refunds (17.4411ms)\n✔ does not claim money for failed transaction (0.7108ms)\n✔ does not claim money for wrong contract (0.2974ms)\n✔ does not claim money for wrong order (0.8336ms)\n✔ does not claim money for wrong quote (8.0117ms)\n✔ does not claim money for wrong wallet (1.4061ms)\n✔ does not claim money for missing refund logs (0.8743ms)\n✔ does not claim money for missing decision (0.2697ms)\n✔ does not claim money for ambiguous batch (1.3105ms)\n✔ does not claim money for unknown pre-cancel amount (0.2075ms)\n✔ does not claim money for unexpected fee on cancellation (4.2801ms)\n✔ explicit zero-margin buyer cancellation can prove zero, missing data is not zero (1.4121ms)\n✔ fee comes from the original matching quote, not another re-quote or current fee config (4.5409ms)\n✔ creation fee supports seller and buyer identity and ignores other fee types (11.102ms)\n✔ unread amounts stay pending; no zero or success amount inferred from cancellation status (1.7714ms)\n✔ retry/terms actions are readonly callbacks; no wallet or cancellation method in result component (3.5525ms)\n✔ mainnet links use current result network, invalid hashes are never clickable (11.3056ms)\n✔ bounded original-tx lookup verifies creation receipt, rejects wrong network, and reuses indexed evidence (12.7744ms)\n✔ real cancellation handler captures all three receipts, holds original terms, guards double submits/session, and retry never cancels again (4.8123ms)\n✔ baseline reproduced: receipt discarded and only generic cancellation toast (5.7054ms)\n✔ cancelled terms use an opt-in readonly snapshot and do not recalculate the current fee (0.773ms)\n✔ fee read completes independently; account change discards old responses (19.2355ms)\n✔ later read supersedes earlier read without sending another wallet transaction (16.4821ms)\n✔ successful readonly verification fills actual fee and finishes loading (64.3074ms)\n✔ primary eth_getLogs -32005 falls back once and verifies the original service fee receipt (9.0853ms)\n✔ real lookup shape: -32005 recovers by matching a direct receipt in the second block of the creation second (4.9657ms)\n✔ block receipt fallback rejects a mismatched block and does not broaden creation-second or wallet scope (1.2603ms)\n✔ all RPCs fail: fixed message, capped attempts, no raw payload or invented fee (1.713ms)\n✔ RPC chain mismatch skips logs; a timeout switches nodes and prevents a late receipt read (71.1635ms)\n✔ a successful RPC response without the correct quote or fee transfer still does not verify (12.911ms)\n✔ result card does not expose raw provider errors even if stale state carries copied details (2.4508ms)\n✔ actual verifier leaves verified refund intact on fee failure, then a read-only retry fills fee (16.4884ms)\n✔ CreateBuyerRFQ defaults to separate agreement, never a true adjustment flag (36.7653ms)\n✔ CreateBuyerRFQ stock validation for agreement=false (106.8799ms)\n✔ CreateBuyerRFQ stock validation for agreement=true (19.2401ms)\n✔ CreateBuyerRFQ both pre-confirmation and final submit block unchecked agreement before side effects (113.6193ms)\n✔ CreateBuyerRFQ submission explicitly sends no-adjustment despite old draft data (12.0543ms)\n✔ CreateSellerOrder defaults to separate agreement, never a true adjustment flag (4.3039ms)\n✔ CreateSellerOrder stock validation for agreement=false (18.8881ms)\n✔ CreateSellerOrder stock validation for agreement=true (14.0102ms)\n✔ CreateSellerOrder both pre-confirmation and final submit block unchecked agreement before side effects (28.5743ms)\n✔ CreateSellerOrder submission explicitly sends no-adjustment despite old draft data (7.9949ms)\n✔ shared checkbox renders exact label and follows agreement state (35.2921ms)\nBASELINE_CONFIRMED first final click invokes payment directly; returned initial Feed absent from holding history when no FeedProtocol request exists\n✔ only BSC Testnet offers 1/1; the original tier ids remain 0,1,2 (5.0401ms)\n✔ tier change requires renewed confirmation even if the fee is unchanged (1.4756ms)\n✔ second confirmation displays actual fee, payer, order, 1/1 test limit and Gas (70.2975ms)\n✔ cancel and final confirm are independent callbacks; hidden dialog invokes nothing (1.2036ms)\n✔ real first button opens a snapshot dialog, does not call wallet/payment (423.5663ms)\n✔ returned price before seller confirmation is added; not confused with latest dynamic price (0.9529ms)\n✔ existing real initial request is marked, not duplicated; actual counts retained (0.9789ms)\n✔ previous refused/requoted cycle, even at same price, is excluded (0.5124ms)\n✔ wrong order, wrong price, missing or unreturned evidence never creates initial history (0.6699ms)\n✔ latest dynamic plus trade initial are both visible by default; unknown nodes not invented (33.1173ms)\n✔ choices display chain fees and disable unavailable configuration (2.9874ms)\n✔ backend creates dynamic tasks from on-chain tier and leaves non-dynamic defaults/idempotency intact (30.5556ms)\n✔ baseline reproduced direct final click and missing returned-price merge (11.989ms)\nBASELINE_CONFIRMED: direct request -> no pre-payment fee/payer/receipt dialog\n✔ baseline: dynamic handler directly requests payment with no fee confirmation (8.6111ms)\n✔ fee is read live, never assumed zero when RPC fails (21.4263ms)\n✔ token identity mismatch blocks quote (2.059ms)\n✔ fee changes require new confirmation before wallet (3.36ms)\n✔ normal payer pays actual fee; approval and business tx have separate stages (116.6434ms)\n✔ existing allowance does not request another approval (26.6972ms)\n✔ fee changes after approval stop before charging (2.4431ms)\n✔ insufficient balance, session switch, wallet rejection remain explicit (17.7929ms)\n✔ broadcast timeout preserves tx hash and pending stage (7.8989ms)\n✔ repriced transaction uses replacement receipt; cancelled tx is not resubmitted (16.1886ms)\n✔ actual cost is receipt transfer, not current quoted price; unrelated transfers excluded (22.8443ms)\n✔ volume rule is fenced by live implementation identity, unknown implementation not free (31.112ms)\n✔ read timeout is explicit and never requests a wallet (13.5248ms)\n✔ active task gate blocks before any wallet action; a concurrent task after approval cannot create a second charge (2.5664ms)\n✔ duplicate selectors map to pending-task status instead of raw wallet RPC output (1.9409ms)\n✔ same chain timestamp and block govern both wallets; expiry unlocks only when enforced on chain (4.4945ms)\n✔ the actual buyer and seller modal runs the same order check and falls back before reading fees (195.2267ms)\n✔ actual payment JSX renders payer, live fee, gas, states and verified receipt (1545.2312ms)\n✔ checking, unknown and active modal hide cached charge terms and render status instead of RPC error (1065.3875ms)\n✔ page routes dynamic feed through guarded confirmation; initial/final hooks preserved (28.7963ms)\n✔ frontend ABI exactly matches the contract tuple and decodes real #216 response (23.1174ms)\n✔ malformed, unknown-code or wrong-side snapshot throws instead of defaulting to normal (3.008ms)\n✔ price, margin, status and deadline changes invalidate stale reader data (0.7612ms)\n✔ risk reads time out and can be retried; late completion does not become current data (17.5688ms)\n✔ buyer: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (78.1347ms)\n✔ seller: locked 10, risk 3.97%, zero additions, deficit and minimum distinct (14.6998ms)\n✔ reader failure has explicit alert and retry, no guessed normal/added state, no risk percentage (7.1108ms)\n✔ successful retry replaces error; 13 USDT pending state does not assert that a deposit occurred (23.9584ms)\n✔ liquidation risk stays visible while LIVE seller deposits remain contract-permitted (2.6064ms)\n✔ buyer: seller liquidation is prominent in order overview with original deadline (24.8575ms)\n✔ buyer: seller liquidation is prominent in margin details with original deadline (16.4649ms)\n✔ seller: seller liquidation is prominent in order overview with original deadline (12.533ms)\n✔ seller: seller liquidation is prominent in margin details with original deadline (14.4211ms)\n✔ read hook records per-order failures, pins order and both readers to one block, and wires retry (1.9886ms)\n✔ cooldown counts 60 to 59 to 1 then 0 using elapsed time, not timer tick count (828.2742ms)\n✔ same wallet retains cooldown after remount and casing changes; different wallet is isolated (224.7497ms)\n✔ storage restrictions keep the live countdown and unmount clears timers (208.3765ms)\n✔ send button is disabled during wait, does not resend, and becomes resend after deadline (133.2759ms)\n✔ rate limited also starts wait instead of allowing immediate duplicate send (118.2488ms)\n✔ response lost also starts wait instead of allowing immediate duplicate send (116.5913ms)\n✔ #260 shows the agreed T+1 on both cards and the actual buyer condition in the selector and footer (20.9325ms)\n✔ preserves real zero and shows other agreed terms across both roles (20.9759ms)\n✔ unknown and malformed values have no fabricated day count (167.2487ms)\n✔ a displayed T+1 does not grant a buyer or seller permission to exercise (18.8223ms)\n✔ the historical #255 card labels the exact Beijing deadline separately from sync time and channel receipts (140.0583ms)\n✔ the order exercise time record uses the same explicit field name (4.4257ms)\n✔ one canonical exercise entry implementation exists (1.8824ms)\n✔ workspace links preserve exact order and network, reject malformed IDs, and never execute an action (0.411ms)\n✔ oldest-first contract indices are sorted before limiting; newest #242 is retained and duplicates are removed (1.5689ms)\n✔ legacy detail renders navigation, not a separate time-only exercise action (184.4761ms)\n✔ profile loads latest six globally across both sides and reports full unique count (85.5732ms)\n✔ points service failure does not hide recent orders (38.0448ms)\n✔ one order read failure keeps the other recent orders visible and reports partial failure (55.3117ms)\n✔ wallet/network cleanup ignores late profile data from the previous session (36.6501ms)\n✔ current-chain simulation precedes signature and a receipt is awaited only after success (0.8107ms)\n✔ reverting simulation opens no transaction and returns specific chain-rule reasons (21.3985ms)\n✔ shared transaction Hook uses the guarded helper and updates when settlement connection changes (238.4298ms)\n✔ canonical workspace explains unknown risk, pending feed and margin restrictions instead of implying T+N is unmet (568.7112ms)\n✔ order #254 verified Feed #1861 shows 1/1 and 100% without changing the protocol count (32.1118ms)\n✔ wrong order/request/type/price, unsettled and conflicting results cannot upgrade counts (1.8116ms)\n✔ same-price relay check uses the official eight-decimal encoding (0.4409ms)\n✔ incomplete or failed task, volume feed, core-only history and multi-node rows preserve native stats (1.3295ms)\n✔ feed history has task ID and task status columns (1.7184ms)\n✔ unreturned request becomes expired only after its real deadline (0.2855ms)\n✔ returned 7.5 CNY stays successful with raw 0 percent and 0/1 nodes, even after the deadline (1.5729ms)\n✔ unfinalized positive price is not reported as returned; finalized zero price is failed (1.9455ms)\n✔ explicit failure result is not overwritten by expiry or a residual price (5.9447ms)\n✔ volume completed, rejected and expired statuses are distinguished and IDs remain namespaced (4.9372ms)\n✔ latest and completed initial records remain visible by default, without fabricating a Feed ID (2.787ms)\n✔ latest dynamic and trade initial exhaust a two-record history, so neither state offers a toggle (5.7468ms)\n✔ only hidden records make a toggle, and the hidden count matches rows after each collapse (11.1457ms)\n✔ show-more retains both expired and returned rows and explains raw protocol counters (2.7694ms)\n✔ verified #242 chain samples pass through real normalization to the correct task result (4.1596ms)\n✔ holding panel passes current chain-adjusted clock and empty history has no fabricated row (1.1006ms)\n✔ HTTPS page reads already-used profile endpoint over same-host HTTPS without an extra request (65.4474ms)\n✔ BuyerHall renders compact card and retains side-specific fields and actions (3.4689ms)\n✔ SellerHall renders compact card and retains side-specific fields and actions (4.898ms)\n✔ shared card exposes metadata, field semantics and action state (229.5715ms)\n✔ #216 captured current Reader response agrees with both detail roles, never actual liquidation (15.4751ms)\n✔ verified normal is green, missing/error/stale/malformed snapshots stay unverified (5.1687ms)\n✔ feed, deposit and status changes invalidate old normal data for sidebar and detail together (0.4614ms)\n✔ option buyer has no margin, seller risk controls aggregate for both wallets (0.4657ms)\n✔ spread buyer risk is required, known danger wins over partially missing other side (0.428ms)\n✔ actual risk flag takes precedence, no inference from deposit or margin-call deadline (0.5432ms)\n✔ per-order map is isolated, unknown and danger never enter normal filter (1.6666ms)\n✔ actual sidebar component renders red and green cards, preserves PnL, selection and callbacks (88.0332ms)\n✔ all/live filtering, memo refresh and both detail statuses use the shared current read (1.0648ms)\n✔ all sidebar sorts newest numeric order ID first, matching live sidebar (134.6638ms)\n✔ sorting does not mutate frozen shared arrays or order objects (80.8995ms)\n✔ all and live keep identical normal, attention and exercise filters and exclude non-holdings (236.0394ms)\n✔ every holding remains in the list without a newest-N truncation (62.0995ms)\n✔ empty, one-order and delayed arrivals remain sorted in both tabs (182.345ms)\n✔ actual portfolio component renders sorted buttons, preserves selection and opens the clicked order (169.5834ms)\n✔ #246 exact 10-minute deadline: active at -1, disabled at boundary and at +42 while chain status remains MATCHED (2.593ms)\n✔ missing/partial window is unverified, not a legacy order; explicit chain zero preserves legacy rules (6.4653ms)\n✔ a reload or late observation never starts another 600 seconds or borrows the feed deadline (0.8349ms)\n✔ seller quote adapter retains authoritative deadlines and read verification, even for zero-deadline legacy orders (742.9035ms)\n✔ read helper pins window and order to same block and does not disguise RPC failure as legacy zero (177.5388ms)\n✔ quiet refresh notices deadline-only changes and never loses a known deadline to older/zero reads (620.8301ms)\n✔ confirmTradeAfterInitialFeed: expired rechecks before wallet and never broadcasts an expired decision (85.718ms)\n✔ confirmTradeAfterInitialFeed: unverified rechecks before wallet and never broadcasts an expired decision (92.0561ms)\n✔ confirmTradeAfterInitialFeed: valid rechecks before wallet and never broadcasts an expired decision (77.1103ms)\n✔ confirmTradeAfterInitialFeed: expired-during-wallet rechecks before wallet and never broadcasts an expired decision (31.4182ms)\n✔ rejectTradeAfterInitialFeed: expired rechecks before wallet and never broadcasts an expired decision (38.71ms)\n✔ rejectTradeAfterInitialFeed: unverified rechecks before wallet and never broadcasts an expired decision (41.2114ms)\n✔ rejectTradeAfterInitialFeed: valid rechecks before wallet and never broadcasts an expired decision (47.4657ms)\n✔ rejectTradeAfterInitialFeed: expired-during-wallet rechecks before wallet and never broadcasts an expired decision (71.58ms)\n✔ actual page headers, progress and entry controls all use the confirmation window rather than quote expiry (361.8183ms)\n✔ the audited #246 history proves 600 seconds, contract expiry enforcement and a later cancellation separately (0.7955ms)\n✔ unselected seller quotes are not labelled with the selected seller confirmation timeout (5.7416ms)\n✔ seller guarantee 10 USDT produces 0.15 fee and 9.85 refund, not 1.5% of notional (8.8232ms)\n✔ financial rules come from deployed modules at one block, not obsolete Config 500bp (62.7325ms)\n✔ old timeout or quote implementations fail explicitly without guessing a charge (18.0031ms)\n✔ confirmed refusal fee is assigned to event seller even after RFQ seller has been cleared (97.0882ms)\n✔ receipt alone does not invent seller liability for a different sender (14.8963ms)\n[2026-12-08T08:17:13.115Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-12-08T08:17:13.116Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-12-08T08:17:13.123Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-12-08T08:17:13.123Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n[2026-12-08T08:17:13.125Z] [INITIAL_FEED_KEEPER] Executing cancelOrderDueToFeedTimeout for order #1...\n[2026-12-08T08:17:13.125Z] [INITIAL_FEED_KEEPER] ✅ cancelOrderDueToFeedTimeout succeeded for order #1 { txHash: 'fixture-cancellation' }\n✔ actual keeper: price-ready, scan/send race, repeats, configured deadline, dry run and overlap (30.028ms)\n✔ no initial price: status 2, +0s, buyer never calls it confirmation timeout (45.0248ms)\n✔ no initial price: status 2, +0s, seller never calls it confirmation timeout (11.4972ms)\n✔ no initial price: status 2, +42s, buyer never calls it confirmation timeout (28.0495ms)\n✔ no initial price: status 2, +42s, seller never calls it confirmation timeout (7.4172ms)\n✔ no initial price: status 2, +150s, buyer never calls it confirmation timeout (5.7046ms)\n✔ no initial price: status 2, +150s, seller never calls it confirmation timeout (7.1909ms)\n✔ no initial price: status 2, +900s, buyer never calls it confirmation timeout (7.713ms)\n✔ no initial price: status 2, +900s, seller never calls it confirmation timeout (4.5619ms)\n✔ no initial price: status 3, +0s, buyer never calls it confirmation timeout (4.6388ms)\n✔ no initial price: status 3, +0s, seller never calls it confirmation timeout (6.3869ms)\n✔ no initial price: status 3, +42s, buyer never calls it confirmation timeout (9.9989ms)\n✔ no initial price: status 3, +42s, seller never calls it confirmation timeout (6.7859ms)\n✔ no initial price: status 3, +150s, buyer never calls it confirmation timeout (5.7464ms)\n✔ no initial price: status 3, +150s, seller never calls it confirmation timeout (5.6072ms)\n✔ no initial price: status 3, +900s, buyer never calls it confirmation timeout (5.2801ms)\n✔ no initial price: status 3, +900s, seller never calls it confirmation timeout (6.5567ms)\n✔ valid initial price has its own confirmation window for buyer (4.6227ms)\n✔ valid initial price has its own confirmation window for seller (4.3895ms)\n✔ progress phase uses the same confirmed-price fallback as the shared window (0.3684ms)\n✔ boundary remains active at -1 then expired at zero; no counter or deadline is restarted (0.4068ms)\n✔ late cancellation display is terminal only after chain status becomes CANCELLED (0.2959ms)\n✔ unverified or legacy no-deadline records do not fabricate a timeout (0.3821ms)\n✔ real trade card, window notice and progress panel show feed timeout without any price (21.5918ms)\n✔ both actual trade-info branches use stage-aware copy; decision guards and disabled controls are preserved (1.327ms)\n(node:492) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///F:/Unstandardized_Products/NST/shared/initialFeedTimeout.ts is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to F:\\Unstandardized_Products\\NST\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n✔ new independent windows expire at their own exact deadline (1.7612ms)\n✔ chain deadline boundary and configured duration (7.4562ms)\n✔ #213: price at +572 protects MATCHED at +666 and later (0.4523ms)\n✔ recheck drops callback, seller-confirmed and already-cancelled candidates (1.6242ms)\n✔ same NST modal shell renders an accessible dark review, with each live financial amount shown separately (230.8569ms)\n✔ closing with the usual close button or Escape causes no transaction and releases the busy state (472.0555ms)\n✔ only one explicit confirmation re-reads the chain and requests the original rejection transaction once (59.5383ms)\n✔ a different fee, guarantee, or accepted quote round after opening requires a new review, without a wallet request (162.6127ms)\n✔ the modal never sends after timeout, changed wallet, or teardown (294.4206ms)\n✔ an RPC failure, unauthorized seller, or absent receipt does not create a successful rejection result (157.9054ms)\n✔ liquidation with chain deadline ticks rather than saying no margin call (5.7941ms)\n✔ expired liquidation deadline clamps to zero, never restarts twelve hours (0.3819ms)\n✔ no chain deadline or duration-only value never fabricates a grace period (0.5265ms)\n✔ buyer sees seller role in red banner and twelve-hour remaining timestamp (19.756ms)\n✔ seller sees seller role in red banner and twelve-hour remaining timestamp (2.243ms)\n✔ time advances and a re-render/refresh preserves the original deadline (4.4135ms)\n✔ missing deadline keeps risk prominent but offers no fictional timer (1.1898ms)\n✔ normal and unknown states do not fabricate liquidation (0.895ms)\n✔ option buyers have no margin timer even with a malformed buyer risk fixture (0.6913ms)\n✔ spread buyers are correctly identified without calling the seller at risk (1.3111ms)\n✔ both overview and detail paths render the warning before margin columns (0.9189ms)\n✔ reader missing-revert failure falls back and pins order plus both risks to one block (5.7172ms)\n✔ wrong-chain and behind-receipt sources are rejected rather than showing stale risk (2.3016ms)\n✔ wrong order identity fails instead of reassigning another order risk (0.8483ms)\n✔ same order reads are deduplicated; concurrency is at most two (35.732ms)\n✔ timed-out source cannot overwrite the successful fallback (9.4243ms)\n✔ LIVE seller can add while risk is unknown, timed out or at liquidation; non-LIVE cannot (0.5022ms)\n✔ Retry-After seconds/date are respected and a missing value backs off thirty seconds (2.9036ms)\n✔ 429 suspends other queued requests without retry storm, then resumes after cooldown (2.6253ms)\n✔ funding requests share in-flight work and cache only when caller allows it (40.3185ms)\n✔ one caller abort does not cancel another caller shared funding request (5.5875ms)\n✔ risk retry immediately shows busy, reads only chosen order, deduplicates clicks and updates without global/funding refresh (653.2315ms)\n✔ wallet switch discards a late manual risk response (369.2313ms)\n✔ retry button has a visible busy label and is disabled while the direct read is pending (372.0852ms)\n✔ seller add checks fresh role/status/minimum before approval and simulates before submission (381.678ms)\n▶ holding margin risk calculation\n  ✔ keeps reader basis points as raw integers instead of 18-decimal token amounts (1.5348ms)\n  ✔ calculates all thresholds from the same fixed 1,000/100/5%/1% case (0.5751ms)\n✔ holding margin risk calculation (4.1254ms)\n✔ the screenshot case sorts 23.87% before 40.00% and pins the green dot to the fill end (668.196ms)\n✔ current position and legend follow real values below, inside, above and equal to the risk thresholds (1022.512ms)\n✔ all parseable amounts below 3, including explicit zero, display the warning and block submit (86.382ms)\n✔ empty or unparseable input is not mistaken for zero and the button stays disabled (23.8805ms)\n✔ the exact minimum clears the warning; limits come from the real order target, not a constant 3 (8.0143ms)\n▶ MyOrders pre-trade role routing\n  ✔ keeps every buyer RFQ phase in the buyer-only inquiry tab (1.4526ms)\n  ✔ routes public seller orders and seller quotes to the seller-only quote tab (0.5382ms)\n  ✔ stops using pre-trade tabs after the order enters holding (0.3484ms)\n  ✔ does not expose another wallet role in either pre-trade tab (0.3032ms)\n✔ MyOrders pre-trade role routing (4.5918ms)\n✔ option buyer copy is structure-aware and shared by overview and publication modal (2.1156ms)\n✔ option notice: no buyer margin lock or refund claim (21.5404ms)\n✔ option overview: no buyer margin lock or refund claim (45.5255ms)\n✔ option modal: no buyer margin lock or refund claim (6.9484ms)\n✔ spread overview: existing buyer collateral rules stay visible (8.0025ms)\n✔ spread modal: existing buyer collateral rules stay visible (7.6915ms)\n✔ winwin overview: existing buyer collateral rules stay visible (42.9074ms)\n✔ winwin modal: existing buyer collateral rules stay visible (5.9595ms)\n✔ switching structure cannot retain the previous structure funding notice (2.5975ms)\n✔ all three overview branches pass contract structure to the notice and help distinguishes margin responsibilities (0.9006ms)\n✔ publication payload and funding calculations are preserved while the balance gate is added (64.0375ms)\n{\n  \"sourcePath\": \"frontend/src/pages/MyOrders.tsx\",\n  \"mode\": \"verified\",\n  \"results\": [\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"buyer\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 0,\n      \"buyerNotice\": true,\n      \"buyerMarginRows\": false,\n      \"timerCount\": 1\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 1,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    },\n    {\n      \"viewer\": \"seller\",\n      \"structure\": 2,\n      \"buyerNotice\": false,\n      \"buyerMarginRows\": true,\n      \"timerCount\": 2\n    }\n  ]\n}\nMARGIN_UI_OK: 6 viewer/structure cases; seller countdown retained; both overview/detail paths wired\n✔ test\\option-buyer-margin.test.cjs (2088.2809ms)\n✔ a cancelled result and its acknowledged channels do not appear as an unfinished actionable task (98.1939ms)\n✔ seller initial-confirm notification preserves its real active and historical deadlines (5.302ms)\n✔ read and signature errors do not claim the service is unconfigured or the message unsent (0.6944ms)\n✔ failed refresh labels retained acknowledged results as previous records, not a successful new read (0.9375ms)\n✔ new confirmation timeout: trusted module, real transfers, duplicate and spoof checks (47.6241ms)\n✔ receipt amounts: buyer 4.8, seller 9.5, penalty 0.5; unrelated token ignored (10.0254ms)\n✔ no amount claim for mismatched order, failed receipt, different contract or missing event (2.9294ms)\n✔ on-demand block lookup is bounded and includes cancellation exactly at chain head (4.5496ms)\n✔ buyer inquiry heading renders all four core facts as prominent labels (19.8552ms)\n✔ seller branches keep status sources and use the same structure and direction labels (2.4644ms)\n✔ core tags are larger and bold while header actions get a dedicated column (0.6341ms)\nBASELINE reference=6.80 USDT; MODIFIED reference=6.80 CNY; settlement=USDT\n✔ buyer, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (41.198ms)\n✔ buyer, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (12.7763ms)\n✔ seller, readonly=false: reference 6.80 CNY, notional/settlement remain USDT (19.1365ms)\n✔ seller, readonly=true: reference 6.80 CNY, notional/settlement remain USDT (11.8387ms)\n✔ 上交所 infers CNY even without stored asset category (25.2025ms)\n✔ 深交所 infers CNY even without stored asset category (31.9643ms)\n✔ 北交所 infers CNY even without stored asset category (32.9087ms)\n✔ explicit quote currency is distinct from USDT settlement for other markets (15.7041ms)\n✔ unknown underlying currency does not fall back to settlement currency (29.7392ms)\n✔ settlement token address mapping is preserved while reference uses CNY (22.7102ms)\n✔ price precision is unchanged and absent prices are not invented (51.3843ms)\n✔ baseline reproduces the incorrect settlement unit in the actual detail component (92.988ms)\nBASELINE_CONFIRMED: cancelled quoteStatus=4 parent=QUOTING quote=true history=false\nHISTORY_ROUTING_VERIFIED: quote=1 history=3 all=4; cancelled/expired/archived excluded from active quote\n✔ baseline reproduces cancelled seller quote still appearing in quotes, not history (315.4469ms)\n✔ cancelled quote -> history, not pre-trade, retained in all (1.6946ms)\n✔ expired quote -> history, not pre-trade, retained in all (0.339ms)\n✔ rejected quote -> history, not pre-trade, retained in all (0.3138ms)\n✔ pending quote whose deadline passed -> history, not pre-trade, retained in all (0.2877ms)\n✔ exact quote deadline -> history, not pre-trade, retained in all (0.2463ms)\n✔ archived quote -> history, not pre-trade, retained in all (0.2671ms)\n✔ cancelled parent -> history, not pre-trade, retained in all (0.2286ms)\n✔ expired parent window -> history, not pre-trade, retained in all (0.2769ms)\n✔ cancelled quote while parent awaits another seller -> history, not pre-trade, retained in all (0.4006ms)\n✔ rejected quote while another seller holds -> history, not pre-trade, retained in all (0.2586ms)\n✔ active seller quote remains in quote until its exact deadline (0.2994ms)\n✔ expired and cancelled public seller orders route to history (0.2717ms)\n✔ expired and cancelled buyer inquiries route to history (0.2802ms)\n✔ rejecting one quote leaves unexpired buyer RFQ in inquiry (0.3229ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 2 (0.2409ms)\n✔ accepted quote waits for feed/confirmation despite old quote deadline: 3 (0.2378ms)\n✔ live position not archived by stale listing/quote deadline: 4 (0.2313ms)\n✔ live position not archived by stale listing/quote deadline: 5 (0.1462ms)\n✔ settled/arbitration/pending settlement retain their existing tabs (0.2559ms)\n✔ BigInt status and fresh replacement quote use their own state (0.2953ms)\n✔ selected in-flight trade cannot be hidden by stale archive metadata (0.2239ms)\n✔ list and unread badges share classification; archived history is not hidden again (5.8659ms)\n✔ stalled primary times out, same read reaches fallback, and cooldown prevents another stalled primary (32.3042ms)\n✔ wrong-chain node never receives a call; correct node handles reads (1.2199ms)\n✔ healthy primary validates once for concurrent reads; explicit revert is not retried on backup (7.1181ms)\n✔ rate-limited sources fail explicitly, never returning encoded empty (6.3819ms)\n✔ failure UI takes precedence over genuine empty and successful selector does not depend on wallet signer (11.5157ms)\n✔ the deployed hook uses a separate quote circuit; list cooldown leaves the buyer quote and default preflight reads available (42.2834ms)\n✔ quote-pool failure does not cool the order list or transaction preflight (28.6614ms)\n▶ order progress and wallet-specific next action\n  ✔ keeps the buyer-acceptance deadline for historical orders without new chain deadlines (2.6448ms)\n  ✔ does not invent a fallback countdown when chain configuration is missing (0.5322ms)\n  ✔ does not treat an unverified read as the historical zero deadline (0.9347ms)\n  ✔ does not invent seller-confirmation deadlines for historical orders (15.1034ms)\n  ✔ uses the actual initial request deadline instead of the old acceptance deadline (0.7908ms)\n  ✔ uses the independent confirmation deadline after the initial price returns (0.7763ms)\n  ✔ does not offer confirmation to an unselected seller quote (0.2911ms)\n  ✔ does not call a MATCHED order with no price ready for seller confirmation (0.2512ms)\n  ✔ never carries a countdown into cancelled or settled orders (0.3269ms)\n  ✔ uses the buyer-acceptance step for a public seller listing (0.3732ms)\n  ✔ does not show cancelled parent orders as still waiting on an alternative quote (3.3787ms)\n  ✔ covers every actual chain status for both wallets (1.0366ms)\n✔ order progress and wallet-specific next action (29.3936ms)\n▶ buyer RFQ creation transaction metadata\n  ✔ extracts the order id and transaction hash from the confirmed OrderCreated log (90.1552ms)\n  ✔ ignores unrelated or incomplete receipt logs (0.4168ms)\n✔ buyer RFQ creation transaction metadata (97.3127ms)\n▶ formal trade transaction metadata\n  ✔ extracts the confirmed trade hash from OrderMatched (28.3077ms)\n  ✔ shows a trade hash only after the order has formally entered a trade state (0.4072ms)\n✔ formal trade transaction metadata (29.1821ms)\n▶ position PnL calculation\n  ✔ keeps seller settlement PnL consistent after current margin is released (1.4393ms)\n  ✔ subtracts attributable platform fees when they are supplied (0.3513ms)\n✔ position PnL calculation (3.6823ms)\n✔ buyer exact required balance includes premium cap, protocol reserve and fee, not option collateral (2.4225ms)\n✔ one wei below is blocked with exact shortfall; equality is sufficient (3.8268ms)\n✔ extreme principal does not lose the one-USDT fee or use floating point comparisons (1.3101ms)\n✔ reject uint256 and multiplication/sum overflow without imposing an arbitrary business cap (1.01ms)\n✔ seller preserves separate initial-feed reserve and chain-margin integer math (0.6539ms)\n✔ fee config and six-decimal token amounts are read rather than hardcoded (3.2607ms)\n✔ RPC rejection and timeout never mean a zero balance or success (11.9338ms)\n✔ CreateBuyerRFQ.tsx checks funds before opening insufficient (159.6437ms)\n✔ CreateBuyerRFQ.tsx checks funds before opening pending (91.141ms)\n✔ CreateBuyerRFQ.tsx checks funds before opening funded (88.4855ms)\n✔ CreateSellerOrder.tsx checks funds before opening insufficient (101.5505ms)\n✔ CreateSellerOrder.tsx checks funds before opening pending (39.5804ms)\n✔ CreateSellerOrder.tsx checks funds before opening funded (50.733ms)\n✔ publication balance reader is read-only, uses the actual modules and final hooks recheck before allowance (1.9423ms)\n✔ buyer only USDT deficit identifies exact amount and blocks (8.3808ms)\n✔ buyer only native deficit is exact, not fixed recharge advice (1.9327ms)\n✔ buyer simultaneous deficits produce two readable lines (1.344ms)\n✔ seller only USDT deficit identifies exact amount and blocks (5.0665ms)\n✔ seller only native deficit is exact, not fixed recharge advice (1.9062ms)\n✔ seller simultaneous deficits produce two readable lines (1.5138ms)\n✔ native equality passes and a one-wei shortfall is not rounded away (8.186ms)\n✔ buyer counts one buffered approval; seller counts two; balances and allowances use pinned block (3.6097ms)\n✔ sufficient allowance costs no approval Gas and case-equivalent spenders are deduplicated (1.7678ms)\n✔ approval estimate uses prospective amount if USDT top-up is also required (2.4321ms)\n✔ native RPC failure never passes or becomes zero balance (0.9391ms)\n✔ fee RPC failure never passes or becomes zero balance (0.6698ms)\n✔ allowance RPC failure never passes or becomes zero balance (0.6303ms)\n✔ estimate RPC failure never passes or becomes zero balance (0.5492ms)\n✔ unfunded RPC estimation failure still exposes provable minimum native deficit and USDT deficit (0.912ms)\n✔ live fee changes alter required amount, no native budget is hardcoded (0.8054ms)\n✔ EIP1559 fee fallback and malformed fee/native balances fail closed (1.6888ms)\n✔ approval guard prevents any wallet send on native deficit and passes actual fee overrides when sufficient (2.2972ms)\n✔ seller checks final higher Gas limit, not just 5m floor, and never sends on deficit (3.9913ms)\n✔ balance consumed or fee increased after confirmation is rechecked before send (1.4227ms)\n✔ USDT spent after initial check still has an exact one-wei deficit before approval (1.8863ms)\n✔ combined error survives timeout and common money-action mapping (2.3607ms)\n✔ actual buyer shared funding callback combines balances and validates target chain without signer (332.3255ms)\n✔ actual seller shared funding callback combines balances and validates target chain without signer (355.0955ms)\n✔ actual publication hooks have allowance guards and final native checks before sender (2.0764ms)\n✔ real Gas summary labels native estimate separately from USDT and renders tiny exact amounts (118.5379ms)\n✔ reject reference undefined (3.4268ms)\n✔ reject reference null (0.3192ms)\n✔ reject reference 0 (0.2271ms)\n✔ reject reference null (0.231ms)\n✔ reject reference null (0.2003ms)\n✔ reject reference \"\" (0.2335ms)\n✔ reject reference \" \" (0.2461ms)\n✔ reject reference \"0\" (1.8983ms)\n✔ reject reference \"0.00\" (0.5081ms)\n✔ reject reference \"000.000\" (0.5126ms)\n✔ reject reference \"-1\" (0.1858ms)\n✔ reject reference \"-0.01\" (0.1507ms)\n✔ reject reference \"NaN\" (0.1488ms)\n✔ reject reference \"Infinity\" (0.1475ms)\n✔ reject reference \"abc\" (0.1321ms)\n✔ reject reference \"1e3\" (0.1186ms)\n✔ reject reference \"0x10\" (0.15ms)\n✔ reject reference \"7..28\" (0.1465ms)\n✔ reject reference \"7,280\" (0.1421ms)\n✔ reject reference \"$7.28\" (0.1339ms)\n✔ reject reference \"7.28 CNY\" (0.1128ms)\n✔ reject reference \"0.0000000000000000001\" (0.8381ms)\n✔ reject reference \"999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\" (0.1729ms)\n✔ accept positive exact reference 7.28 (0.5086ms)\n✔ accept positive exact reference  7.28  (0.3612ms)\n✔ accept positive exact reference .5 (0.2682ms)\n✔ accept positive exact reference 1. (0.2027ms)\n✔ accept positive exact reference 0.000000000000000001 (0.2935ms)\n✔ accept positive exact reference 65000 (0.2088ms)\n✔ accept positive exact reference 0007.2800 (0.1892ms)\n✔ reference range uses exact uint256/18-decimal arithmetic (0.577ms)\n✔ draft checks require reference, while balance-only checks keep their existing contract (4.3288ms)\n✔ confirmation preserves exact reference and actual quote unit 7.28 CNY (42.0975ms)\n✔ confirmation preserves exact reference and actual quote unit 12.34567890123456789 USD (2.223ms)\n✔ confirmation preserves exact reference and actual quote unit 0.000000000000000001 USDT (1.5285ms)\n✔ confirmation preserves exact reference and actual quote unit 7.28 （币种待核验） (4.8683ms)\n✔ invalid reference summary is explicit, never blank or zero-as-success (1.4529ms)\n✔ CreateBuyerRFQ.tsx rejects \"0\" before funding or confirmation (552.6301ms)\n✔ CreateBuyerRFQ.tsx rejects \"-1\" before funding or confirmation (152.4061ms)\n✔ CreateBuyerRFQ.tsx rejects \"\" before funding or confirmation (99.3208ms)\n✔ CreateBuyerRFQ.tsx rejects \"NaN\" before funding or confirmation (82.2382ms)\n✔ CreateBuyerRFQ.tsx rejects \"Infinity\" before funding or confirmation (121.6917ms)\n✔ CreateBuyerRFQ.tsx rejects \"0.0000000000000000001\" before funding or confirmation (83.2023ms)\n✔ CreateBuyerRFQ.tsx final submit rejects a reference invalidated after confirmation (91.7469ms)\n✔ CreateBuyerRFQ.tsx rechecks after delayed balance lookup (74.3875ms)\n✔ CreateBuyerRFQ.tsx form and confirmation both carry price validation and metadata (3.2988ms)\n✔ CreateSellerOrder.tsx rejects \"0\" before funding or confirmation (83.5798ms)\n✔ CreateSellerOrder.tsx rejects \"-1\" before funding or confirmation (61.8701ms)\n✔ CreateSellerOrder.tsx rejects \"\" before funding or confirmation (57.4135ms)\n✔ CreateSellerOrder.tsx rejects \"NaN\" before funding or confirmation (69.0088ms)\n✔ CreateSellerOrder.tsx rejects \"Infinity\" before funding or confirmation (53.2838ms)\n✔ CreateSellerOrder.tsx rejects \"0.0000000000000000001\" before funding or confirmation (69.4991ms)\n✔ CreateSellerOrder.tsx final submit rejects a reference invalidated after confirmation (61.0459ms)\n✔ CreateSellerOrder.tsx rechecks after delayed balance lookup (90.9762ms)\n✔ CreateSellerOrder.tsx form and confirmation both carry price validation and metadata (1.5536ms)\n✔ seller reference validation expands asset module, not contract dates (55.406ms)\n✔ createBuyerRFQ compatibility entry rejects invalid reference before binding, RPC, approvals or sends (77.3755ms)\n✔ createBuyerRFQ rechecks reference after async preparation before any allowance (67.6549ms)\n✔ createSellerOrder compatibility entry rejects invalid reference before binding, RPC, approvals or sends (90.7076ms)\n✔ createSellerOrder rechecks reference after async preparation before any allowance (56.8207ms)\n✔ rejects invalid principal \"\" (2.6818ms)\n✔ rejects invalid principal \" \" (0.2773ms)\n✔ rejects invalid principal \"0\" (1.8354ms)\n✔ rejects invalid principal \"0.00\" (0.6362ms)\n✔ rejects invalid principal \"-1\" (0.2768ms)\n✔ rejects invalid principal \"-0.1\" (0.2317ms)\n✔ rejects invalid principal \"NaN\" (0.7592ms)\n✔ rejects invalid principal \"Infinity\" (0.2948ms)\n✔ rejects invalid principal \"abc\" (0.5714ms)\n✔ rejects invalid principal \"1e3\" (0.4858ms)\n✔ rejects invalid principal \"0.0000000000000000001\" (0.3632ms)\n✔ accepts positive representable principal 1 (0.439ms)\n✔ accepts positive representable principal 50 (0.2966ms)\n✔ accepts positive representable principal 0.01 (0.2696ms)\n✔ accepts positive representable principal 0.000000000000000001 (0.2924ms)\n✔ expiry compares exact submitted UTC timestamp, including equality and one second boundary (0.6204ms)\n✔ restored expired draft is blocked even with correctly ordered dates (0.8054ms)\n✔ CreateBuyerRFQ.tsx validation blocks {\"notionalUSDT\":\"0\",\"endDate\":\"2099-11-05\"} (181.3648ms)\n✔ CreateBuyerRFQ.tsx validation blocks {\"notionalUSDT\":\"-1\",\"endDate\":\"2099-11-05\"} (79.0816ms)\n✔ CreateBuyerRFQ.tsx validation blocks {\"notionalUSDT\":\"50\",\"endDate\":\"2000-11-03\"} (102.8116ms)\n✔ CreateBuyerRFQ.tsx final confirmation does not open on validation failure (131.161ms)\n✔ CreateBuyerRFQ.tsx valid funded draft reaches final confirmation (94.0254ms)\n✔ CreateBuyerRFQ.tsx expiry while confirmation is open blocks final submit (62.2061ms)\n✔ CreateSellerOrder.tsx validation blocks {\"notionalUSDT\":\"0\",\"endDate\":\"2099-11-05\"} (49.0095ms)\n✔ CreateSellerOrder.tsx validation blocks {\"notionalUSDT\":\"-1\",\"endDate\":\"2099-11-05\"} (55.4019ms)\n✔ CreateSellerOrder.tsx validation blocks {\"notionalUSDT\":\"50\",\"endDate\":\"2000-11-03\"} (54.8076ms)\n✔ CreateSellerOrder.tsx final confirmation does not open on validation failure (46.0741ms)\n✔ CreateSellerOrder.tsx valid funded draft reaches final confirmation (31.3575ms)\n✔ CreateSellerOrder.tsx expiry while confirmation is open blocks final submit (111.5816ms)\n✔ createBuyerRFQ compatibility hook rejects invalid params before notification/auth/RPC/approval (128.195ms)\n✔ createSellerOrder compatibility hook rejects invalid params before notification/auth/RPC/approval (104.7616ms)\n✔ both creation hooks revalidate after async preparations and before approvals/send (112.0519ms)\nBASELINE_COLLAPSE_CONFIRMED: no master toggle; six summary tiles always visible; modified master hides details, retains four summary fields\n✔ master expanded=true: four-field summary persists; details visibility follows flag (23.01ms)\n✔ master expanded=false: four-field summary persists; details visibility follows flag (2.4392ms)\n✔ master toggle expanded=true: label, accessibility, one callback and no bubbling (0.5673ms)\n✔ master toggle expanded=false: label, accessibility, one callback and no bubbling (0.3034ms)\n✔ seller trade information owns its collapse button and price-decision controls (45.1551ms)\n✔ buyer trade panel keeps existing non-collapsible behavior (1.6887ms)\n✔ real page wiring covers submitted and public seller quote cards with account/chain scoped state (7.1638ms)\n✔ baseline lacked master collapse and always rendered six summary tiles (8.2723ms)\nBASELINE_CONFIRMED: pending quote displays lifecycle label and per-quote status table; modified decision area is blank\n✔ unacted/nondecision quote status 0: blank decision area (15.2513ms)\n✔ unacted/nondecision quote status 3: blank decision area (0.8877ms)\n✔ unacted/nondecision quote status 4: blank decision area (4.1241ms)\n✔ unacted/nondecision quote status -1: blank decision area (0.8838ms)\n✔ unacted/nondecision quote status 9: blank decision area (0.8021ms)\n✔ unacted/nondecision quote status NaN: blank decision area (0.6991ms)\n✔ confirmed status 1: exact result and library icon (1.9115ms)\n✔ confirmed status 2: exact result and library icon (0.9544ms)\n✔ both buyer and seller share identical row frame, metrics and status (3.3457ms)\n✔ selected quote border and single four-column trade panel (3.9555ms)\n✔ page integration preserves gating, details, and conditional trade information (9.0029ms)\n✔ baseline pending quote incorrectly displays its lifecycle badge/status cells (6.5317ms)\n▶ buyer quote selection lifecycle\n  ✔ does not count cancelled, rejected, or expired quotes against capacity (1.9941ms)\n  ✔ keeps all active quotes actionable before selection (0.5207ms)\n  ✔ locks non-selected quotes while the selected quote waits for initial Feed (2.3598ms)\n  ✔ restores an active alternative when the order returns to quoting (0.3746ms)\n  ✔ marks non-selected quotes after the selected quote becomes a live holding (0.8177ms)\n  ✔ uses the accepted quote phase for the parent buyer order card (0.7471ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 0 (0.6893ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 1 (0.2692ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 2 (0.6478ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 3 (0.43ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 4 (0.2113ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 5 (0.1488ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 6 (0.2788ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 7 (0.1735ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 8 (0.1837ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 9 (0.2271ms)\n  ✔ preserves cancelled/rejected/expired quote states in order phase 10 (0.202ms)\n  ✔ keeps an accepted quote accepted after its former quote deadline (0.24ms)\n  ✔ does not describe an active but expired alternative as waiting (0.1986ms)\n  ✔ exposes accepted quote terms from Feed waiting through the live trade (0.1998ms)\n✔ buyer quote selection lifecycle (14.3951ms)\n✔ raw 0 renders 卖出看涨 Call (72.3822ms)\n✔ raw \"0\" renders 卖出看涨 Call (8.1511ms)\n✔ raw \"Call\" renders 卖出看涨 Call (4.7235ms)\n✔ raw \"CALL\" renders 卖出看涨 Call (22.7762ms)\n✔ raw \"call\" renders 卖出看涨 Call (5.019ms)\n✔ raw \" Call \" renders 卖出看涨 Call (5.2427ms)\n✔ raw 1 renders 卖出看跌 Put (9.1468ms)\n✔ raw \"1\" renders 卖出看跌 Put (17.2637ms)\n✔ raw \"Put\" renders 卖出看跌 Put (6.2696ms)\n✔ raw \"PUT\" renders 卖出看跌 Put (7.5071ms)\n✔ raw \"put\" renders 卖出看跌 Put (6.5122ms)\n✔ raw \" Put \" renders 卖出看跌 Put (7.1602ms)\n✔ unknown direction \"\" is not guessed as Call (12.8132ms)\n✔ unknown direction 2 is not guessed as Call (6.5904ms)\n✔ unknown direction \"unknown\" is not guessed as Call (18.4224ms)\n✔ unknown direction \"买入看涨\" is not guessed as Call (6.3166ms)\n✔ unknown direction \"看跌 Put\" is not guessed as Call (5.6003ms)\n✔ unknown direction undefined is not guessed as Call (6.8422ms)\n✔ unknown direction null is not guessed as Call (12.8254ms)\n✔ requote/error/pending still uses seller direction {\"replaceExistingQuote\":true} (39.7743ms)\n✔ requote/error/pending still uses seller direction {\"error\":\"RPC test failure\"} (26.7877ms)\n✔ requote/error/pending still uses seller direction {\"submitting\":true} (12.2677ms)\n✔ closed confirmation remains empty, no transaction callbacks are invoked while rendering (10.75ms)\n✔ BuyerHall passes raw direction and preserves quote transaction payloads and rendered UI (323.9149ms)\n✔ SubmitQuotePage passes raw direction and preserves quote transaction payloads and rendered UI (60.3797ms)\n✔ buyer hall continues showing buyer-facing Call/Put labels outside seller confirmation (1.2409ms)\n✔ one shared three-line heading: actions at right, number only once, metadata together (17.9129ms)\n✔ seller terms: four real metrics, one details control, no duplicate title/status (2.6426ms)\n✔ price 6.8 CNY: numerical precision and separate currency (56.1846ms)\n✔ price 0.0001 CNY: numerical precision and separate currency (2.1256ms)\n✔ price 65000 CNY: numerical precision and separate currency (2.7657ms)\n✔ missing initial price has placeholder, no invented provenance (2.152ms)\n✔ parameter comparison really sits inside the explicit details gate (58.2858ms)\n✔ no extra progress panels inside inquiry and quoting templates; retry banner remains while active (18.6464ms)\n✔ default-expanded modules collapse on their very first click (6.4418ms)\n✔ quote decision controls preserve permissions and rejection is left of acceptance (1.5953ms)\n✔ visible count = valid pending plus selected, rejected/cancelled/expired excluded (104.0496ms)\n✔ quote ordinal remains chronological after selection, does not reorder accepted quote first (95.5571ms)\n✔ Feed source/time come from verified returned event, not request initiation time (1.1204ms)\n✔ geometry uses same row frames, spacing and responsive wrap without redesigning colors (2.5042ms)\n✔ reference price 上交所 is 7.28 CNY, independently of settlement USDT (47.6338ms)\n✔ reference price 深交所 is 7.28 CNY, independently of settlement USDT (0.7173ms)\n✔ reference price 北交所 is 7.28 CNY, independently of settlement USDT (1.3874ms)\n✔ reference price HKEX 香港交易所 is 7.28 HKD, independently of settlement USDT (2.3574ms)\n✔ reference price NASDAQ / NYSE is 7.28 USD, independently of settlement USDT (3.3864ms)\n✔ reference price Tokyo Stock Exchange is 7.28 JPY, independently of settlement USDT (0.5885ms)\n✔ reference price Korea Exchange is 7.28 KRW, independently of settlement USDT (2.7396ms)\n✔ reference price SGX 新加坡交易所 is 7.28 SGD, independently of settlement USDT (0.679ms)\n✔ reference price Frankfurt Stock Exchange / Xetra is 7.28 EUR, independently of settlement USDT (1.9034ms)\n✔ reference price Euronext Paris is 7.28 EUR, independently of settlement USDT (4.3082ms)\n✔ reference price NSE / BSE is 7.28 INR, independently of settlement USDT (0.8628ms)\n✔ reference price ASX 澳交所 is 7.28 AUD, independently of settlement USDT (0.5024ms)\n✔ reference price TSX 多伦多交易所 is 7.28 CAD, independently of settlement USDT (0.3877ms)\n✔ reference price B3 Exchange is 7.28 BRL, independently of settlement USDT (0.3024ms)\n✔ reference price TWSE 台湾证券交易所 is 7.28 TWD, independently of settlement USDT (7.874ms)\n✔ LSE requires the actual GBP/GBX instrument unit and never changes its scale (1.1537ms)\n✔ explicit quote/Feed unit wins; ambiguous markets and nonmonetary assets do not default to USD/USDT (1.3523ms)\n✔ equity category and exact regional fallback are available, never the settlement token (0.4196ms)\n✔ price formatting preserves established precision and does not convert or fabricate values (1.1014ms)\n✔ both halls and reference detail/quote flows use the same price formatter and label (9.1216ms)\n✔ /orders has no global reminder text (155.6189ms)\n✔ /market has no global reminder text (9.185ms)\n✔ /order/239 has no global reminder text (31.2331ms)\n✔ /points has no global reminder text (29.338ms)\n✔ /leaderboard has no global reminder text (11.1676ms)\n✔ /seat has no global reminder text (13.5877ms)\n✔ /profile has no global reminder text (10.903ms)\n✔ /buyer-hall has no global reminder text (24.2519ms)\n✔ /seller-hall has no global reminder text (11.5544ms)\n✔ /create-rfq shows a contained reminder explanation (33.8355ms)\n✔ /create-seller-order shows a contained reminder explanation (8.7637ms)\n✔ /quote/239 shows a contained reminder explanation (7.6567ms)\n✔ /create-rfq/ shows a contained reminder explanation (4.2809ms)\n✔ global layout retains binding host but does not render a bare readiness badge (4.694ms)\n✔ unconnected wallet shows no misleading enabled state (135.1675ms)\n✔ wallet switch never displays the previous wallet enabled state and discards late reads (114.0367ms)\n✔ new independent reader decodes tier as uint8 and reads live configured fee (4.88ms)\n✔ both frontend build environments and address book select the confirmed reader (2.5904ms)\n✔ same getter ABI and pure read-side change: no role grant, fund transfer or order mutation (0.9528ms)\n✔ My Orders active seller row keeps cancel and adds an independent re-quote action bound to its order, quote, wallet and chain (109.1363ms)\n✔ render hides re-quote for buyer/other wallet, wrong chain, missing quote, locked, accepted, cancelled, rejected, expired, or archived (854.1ms)\n✔ direct entry opens the existing form with the freshly read original terms; opening/clicking to review never touches the wallet (116.8128ms)\n✔ stale card cannot open the form if already accepted; session switch or a different original quote blocks the same deep link (227.5211ms)\n✔ confirm rechecks chain before asking for cancellation and again after the reminder gate (130.0176ms)\n✔ confirmed replacement uses the existing exact-quote cancellation then submits the edited quote only after receipt and latest RFQ check (36.0837ms)\n✔ rejecting the cancellation signature or lacking a success receipt never submits a new quote (118.5087ms)\n✔ if a buyer selects another quote meanwhile, stop before new submit; retry after verified prior cancellation does not cancel again (50.4711ms)\n✔ forged owner/chain state and new quote under the same wallet cannot bypass the exact original quote check (1.0381ms)\n✔ read with zero RPC errors: direct seller row publishes without waiting for the deadline call (101.7225ms)\n✔ failed deadline leaves verified seller stage and initial price visible, while strict action preflight fails (48.0947ms)\n✔ first valid seller poll starts while buyer poll remains pending; late buyer result cannot publish (46.959ms)\n✔ the visible seller callout renders price and deadline independently of the collapsible quote section (84.3341ms)\n✔ normal positions use negotiated minimum without a remainder exception (2.5245ms)\n✔ #216 6.8 to 7.21 restores the full initial rate, not just maintenance (1.2861ms)\n✔ #239 negative equity is retained instead of clamping the shortfall to zero (0.57ms)\n✔ negotiated minimum wins when greater than restore difference (0.3796ms)\n✔ profit above initial still requires the negotiated deposit minimum (0.404ms)\n✔ put direction mirrors contract signed PnL and truncation (1.1478ms)\n✔ dividend adjustment matches effective strike, including fully consumed strike (0.5972ms)\n✔ zero-rate orders still require at least one smallest token unit after restoration (0.7686ms)\n✔ missing critical fields must not silently assume zero loss (1.0741ms)\n✔ frontend default and hard-submit hooks both use the shared target rule (7.9719ms)\n✔ alert-side integer requirements match frontend across both directions, dividends and negative equity (41.9838ms)\n✔ latest #240 seller quote is published while older index entries are still stalled (269.1363ms)\n✔ a superseded wallet refresh stops reading older quote batches (74.2364ms)\n✔ quote and newest direct orders render without waiting for historical direct reads (318.0917ms)\n✔ direct seller index failure does not hide confirmed wallet quotes (237.0301ms)\n✔ quote discovery starts even when the direct seller index has not responded (231.2833ms)\n✔ effect cleanup discards late seller batches (195.9388ms)\n✔ failed details preserves same-wallet known orders and stops after the first wholly failed batch (215.5127ms)\n✔ wallet switch clears prior wallet rows and filters; timeout keeps completed new batches and rejects late responses (143.0338ms)\n✔ wrong chain never dispatches list RPC work or displays cached rows (137.4748ms)\n▶ seller holding order synchronization\n  ✔ trusts a complete direct order refresh instead of retaining a stale holding status (2.7763ms)\n  ✔ keeps an existing holding visible when a refresh temporarily returns no seller orders (0.5858ms)\n  ✔ promotes the accepted seller quote to a holding when LIVE arrives (0.6251ms)\n  ✔ does not regress a holding when a lagging RPC returns a pre-trade snapshot (0.3552ms)\n  ✔ does not regress completed initial feed back to waiting while retaining quote enrichment (0.4075ms)\n  ✔ keeps the returned initial price when an equal-status refresh contains zero values (0.3792ms)\n  ✔ keeps seller confirmation on LIVE while stale pre-trade refreshes finish (0.4282ms)\n✔ seller holding order synchronization (7.887ms)\n▶ seller quote history selection\n  ✔ uses the latest re-quote instead of an earlier cancelled quote (1.506ms)\n  ✔ supports tuple-indexed quote results returned by ethers (0.3667ms)\n  ✔ finds every order quoted by the seller without duplicate order ids (1.8161ms)\n✔ seller quote history selection (5.5377ms)\n▶ seller quote transaction and feed lifecycle\n  ✔ has not started feeding before the buyer chooses the quote (2.8543ms)\n  ✔ waits for Feed after the buyer chooses the quote (0.3415ms)\n  ✔ enables the seller decision only after Feed writes a valid initial price (0.5325ms)\n  ✔ marks an unselected seller quote as temporarily locked during another quote feed flow (0.306ms)\n  ✔ does not treat a matched order without a written price as feed-complete (0.2768ms)\n  ✔ keeps a rejected quote out of the feed flow (1.8285ms)\n  ✔ keeps the completed initial price visible but disables seller decisions after LIVE (0.5841ms)\n  ✔ allows a cancelled, rejected, or expired seller quote to be replaced while the buyer inquiry is open (0.4562ms)\n  ✔ does not allow re-quoting an active quote or a closed buyer inquiry (0.3422ms)\n✔ seller quote transaction and feed lifecycle (10.513ms)\n✔ #255 buyer actual pending settlement panel: 7.73 CNY; USDT settlements and money stay unchanged (67.8052ms)\n✔ #255 seller actual pending settlement panel: 7.73 CNY; USDT settlements and money stay unchanged (19.0503ms)\n✔ a different market uses its recorded quote currency, and unavailable prices are not shown as $0 (70.5234ms)\n✔ an unknown external node count or hash is pending, not fabricated; native positive counts are preserved (84.438ms)\n✔ exact #255 and #257 matches render 1/1 and the confirmed transaction for both trade roles (77.7387ms)\n✔ wrong task, duplicate/invalid reveals, receipt impostors and wrong price cannot be used as evidence (7.637ms)\n✔ automatic detection polls immediately, every two seconds, and stops after receipt without confirming (345.3944ms)\n✔ expiry uses original link deadline and stops network polling (153.0526ms)\n✔ transient failure retries with backoff while expired link response stops (127.7797ms)\n✔ wallet/link switch discards a delayed old response and unmount cancels future polls (97.0622ms)\n✔ hidden tab avoids requests, becoming visible checks promptly, receipt remains terminal (164.9194ms)\n✔ expired auth stops auto polling rather than repeatedly challenging the wallet (72.3062ms)\n✔ TG check button has a filled primary style and visible border before hover (19.6601ms)\n✔ keyboard focus remains visible; pending is labelled and disabled without changing the binding API (1.5714ms)\n✔ check action shows pending until the existing wallet-scoped request returns (17.7674ms)\n✔ disabled rollout never queries service, signs or blocks trading (56.6776ms)\n✔ P-256 proof validates only correct wallet, audience, expiry, chain and untouched signature (21.1262ms)\n✔ missing channel opens binding dialog without touching wallet (2.4362ms)\n✔ temporarily offline service accepts only a valid wallet-scoped five-minute proof (4.002ms)\n✔ explicit unbound status clears proof; no offline fallback for a known invalid binding (1.0766ms)\n✔ status refresh does not emit a recursive changed event (0.8041ms)\n✔ real createBuyerRFQ callback checks reminders before signer/contracts or token approval (122.3146ms)\n✔ real createSellerOrder callback checks reminders before signer/contracts or token approval (99.7886ms)\n✔ real submitQuote callback checks reminders before signer/contracts or token approval (100.8277ms)\n✔ real acceptSellerOrder callback checks reminders before signer/contracts or token approval (76.677ms)\n✔ existing order confirmations, margin, exercise, cancellation and settlement remain ungated (36.798ms)\n✔ binding draft and previous save paths are wallet/chain isolated; successful submits clear binding draft (5.0963ms)\n✔ alert links focus related order and network but never invoke a wallet action (4.7312ms)\n✔ profile settings and order status explain verification, failure, read status and existing-order access (146.7389ms)\n✔ compatibility quote replacement checks binding before cancelling the old quote and preserves its draft (1.1982ms)\n✔ normalizes direct and wrapped MetaMask/ethers wallet rejection exactly once and preserves the original cause (379.0089ms)\n✔ network, pending, contract reverts, and transaction replacements are never shown as unsent wallet denials (1.2855ms)\n✔ My Orders buyer RFQ: rejected signature closes pending UI with no receipt, refund view or refresh (527.6038ms)\n✔ My Orders public seller order: rejected signature closes pending UI with no receipt, refund view or refresh (182.9273ms)\n✔ My Orders seller quote: rejected signature closes pending UI with no receipt, refund view or refresh (104.1483ms)\n✔ Buyer Hall standalone cancellation and re-quote cancellation use the same denial message, no new quote or refresh (176.7681ms)\n✔ republish and initial-feed timeout cancellation stop cleanly with the shared wallet message (253.4983ms)\n✔ confirmed cancellation still opens the receipt-based result and refreshes; preflight and receipt failures do not show denial (246.1074ms)\nℹ tests 746\nℹ suites 11\nℹ pass 746\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 13210.4705\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 13313
+    },
+    {
+      "label": "apply reopened scoped patch",
+      "command": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--whitespace=nowarn",
+        "--directory=.tmp-deploy/initial-price-reject-dialog-20261208/replay",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 68
+    },
+    {
+      "label": "run tests from reopened patch",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "--test",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\replay\\test\\initial-price-reject-dialog.test.cjs"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "REJECT_DIALOG_ROOT": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\replay"
+      },
+      "stdout": "✔ same NST modal shell renders an accessible dark review, with each live financial amount shown separately (68.604ms)\n✔ closing with the usual close button or Escape causes no transaction and releases the busy state (108.4014ms)\n✔ only one explicit confirmation re-reads the chain and requests the original rejection transaction once (27.5933ms)\n✔ a different fee, guarantee, or accepted quote round after opening requires a new review, without a wallet request (64.4554ms)\n✔ the modal never sends after timeout, changed wallet, or teardown (69.1591ms)\n✔ an RPC failure, unauthorized seller, or absent receipt does not create a successful rejection result (62.0353ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1092.3737\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1184
+    },
+    {
+      "label": "rehearse source rollback",
+      "command": "git",
+      "args": [
+        "-c",
+        "core.autocrlf=false",
+        "apply",
+        "--whitespace=nowarn",
+        "--directory=.tmp-deploy/initial-price-reject-dialog-20261208/replay",
+        "--reverse",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\change.patch"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 77
+    },
+    {
+      "label": "served public-before assets/PhCaretDown-ddSjwcwm.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\PhCaretDown-ddSjwcwm.js",
+        "https://165.154.40.91/nst/assets/PhCaretDown-ddSjwcwm.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 263
+    },
+    {
+      "label": "served public-before assets/PhCheckCircle-C_i-3asS.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\PhCheckCircle-C_i-3asS.js",
+        "https://165.154.40.91/nst/assets/PhCheckCircle-C_i-3asS.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 232
+    },
+    {
+      "label": "served public-before assets/PhCircle-Bl4O7lLB.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\PhCircle-Bl4O7lLB.js",
+        "https://165.154.40.91/nst/assets/PhCircle-Bl4O7lLB.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 244
+    },
+    {
+      "label": "served public-before assets/PhXCircle-DhIu27cf.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\PhXCircle-DhIu27cf.js",
+        "https://165.154.40.91/nst/assets/PhXCircle-DhIu27cf.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 215
+    },
+    {
+      "label": "served public-before assets/index-DO8xCd1c.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\index-DO8xCd1c.js",
+        "https://165.154.40.91/nst/assets/index-DO8xCd1c.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 1979
+    },
+    {
+      "label": "served public-before assets/index-PWdOZhHA.css",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\index-PWdOZhHA.css",
+        "https://165.154.40.91/nst/assets/index-PWdOZhHA.css"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 488
+    },
+    {
+      "label": "served public-before assets/property-CnFDNXw5.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\assets\\property-CnFDNXw5.js",
+        "https://165.154.40.91/nst/assets/property-CnFDNXw5.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 293
+    },
+    {
+      "label": "served public-before index.html",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\index.html",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 191
+    },
+    {
+      "label": "served public-before vite.svg",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-before\\vite.svg",
+        "https://165.154.40.91/nst/vite.svg"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 190
+    },
+    {
+      "label": "read existing reminder configuration",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "-fsS",
+        "--max-time",
+        "15",
+        "https://165.154.40.91/nst-api/v1/policy"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "{\"enabled\":true,\"required\":false,\"ready\":true,\"emailReady\":true,\"telegramReady\":true,\"botUsername\":\"NSTTEST1bot\",\"workerHealthy\":true,\"chainHealthy\":true,\"deliveryHealthy\":true,\"telegramHealthy\":true,\"syncLagBlocks\":0,\"publicJwk\":{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}}",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 237
+    },
+    {
+      "label": "single production build",
+      "command": "python",
+      "args": [
+        "C:/Users/MT/.codex/skills/rapid-project-delivery/scripts/timed_command.py",
+        "--label",
+        "initial-price-reject-dialog-20261208-build",
+        "--cwd",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified\\frontend",
+        "--log",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\delivery-timings.jsonl",
+        "--",
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified\\frontend",
+      "inputs": {
+        "VITE_ALERTS_ENABLED": "true",
+        "VITE_NOTIFICATION_API_URL": "/nst-api",
+        "VITE_ALERTS_PUBLIC_JWK": "{\"kty\":\"EC\",\"x\":\"ckFQ8je4mKsjFriIQIMeZFDY5GR1kYWr82_wKRRk7z4\",\"y\":\"woBXXMvfQIZzQZ6ZKnWESGYFcBYMwYiWm5QeTABFXHA\",\"crv\":\"P-256\"}"
+      },
+      "stdout": "TIMED_COMMAND_START label=initial-price-reject-dialog-20261208-build command=npm.cmd run build\r\n\n> frontend@0.0.0 build\n> tsc -b && vite build\n\nvite v7.3.0 building client environment for production...\ntransforming...\n✓ 346 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                            0.47 kB │ gzip:   0.30 kB\ndist/assets/index-RM-25vBA.css           107.65 kB │ gzip:  17.53 kB\ndist/assets/PhCircle-Bl4O7lLB.js           1.90 kB │ gzip:   0.89 kB\ndist/assets/PhCaretDown-ddSjwcwm.js        1.94 kB │ gzip:   0.96 kB\ndist/assets/PhCheckCircle-C_i-3asS.js      2.67 kB │ gzip:   1.13 kB\ndist/assets/PhXCircle-DhIu27cf.js          3.02 kB │ gzip:   1.19 kB\ndist/assets/property-CnFDNXw5.js          17.20 kB │ gzip:   6.41 kB\ndist/assets/index-BozF4DkW.js          1,350.53 kB │ gzip: 409.43 kB\n✓ built in 4.84s\nTIMED_COMMAND_END label=initial-price-reject-dialog-20261208-build seconds=15.896 exit_code=0\r\n",
+      "stderr": "Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n",
+      "exitStatus": 0,
+      "elapsedMs": 16050
+    },
+    {
+      "label": "render in-page dialog fixture with built stylesheet",
+      "command": "E:\\nodejs\\node.exe",
+      "args": [
+        "test/initial-price-reject-dialog.test.cjs",
+        "--preview",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified\\frontend\\dist\\assets\\index-RM-25vBA.css",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\initial-price-reject-preview.html"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {
+        "REJECT_DIALOG_ROOT": "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified"
+      },
+      "stdout": "RENDERED_initial-price-reject-preview.html\n",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 839
+    },
+    {
+      "label": "capture dark dialog fixture in headless Edge",
+      "command": "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+      "args": [
+        "--headless=new",
+        "--disable-gpu",
+        "--no-first-run",
+        "--disable-background-networking",
+        "--hide-scrollbars",
+        "--window-size=960,640",
+        "--virtual-time-budget=1200",
+        "--user-data-dir=F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\visual-test-browser",
+        "--screenshot=F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\initial-price-reject-preview.png",
+        "file:///F:/Unstandardized_Products/NST/.tmp-deploy/initial-price-reject-dialog-20261208/initial-price-reject-preview.html"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "[21744:20292:1208/161745.233:ERROR:chrome\\browser\\task_manager\\providers\\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a \"Renderer\" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.\r\n[21744:20292:1208/161745.817:ERROR:chrome\\browser\\task_manager\\providers\\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a \"Renderer\" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.\r\n[21744:20292:1208/161746.081:ERROR:chrome\\browser\\task_manager\\providers\\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a \"Renderer\" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.\r\n73604 bytes written to file F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\initial-price-reject-preview.png\r\n",
+      "exitStatus": 0,
+      "elapsedMs": 6213
+    },
+    {
+      "label": "package modified frontend",
+      "command": "tar.exe",
+      "args": [
+        "-czf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\frontend-initial-price-reject-dialog-20261208.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\modified\\frontend\\dist",
+        "."
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 67
+    },
+    {
+      "label": "reopen modified frontend",
+      "command": "tar.exe",
+      "args": [
+        "-xzf",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\frontend-initial-price-reject-dialog-20261208.tgz",
+        "-C",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\reopened"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 34
+    },
+    {
+      "label": "served public-after assets/PhCaretDown-ddSjwcwm.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\PhCaretDown-ddSjwcwm.js",
+        "https://165.154.40.91/nst/assets/PhCaretDown-ddSjwcwm.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 236
+    },
+    {
+      "label": "served public-after assets/PhCheckCircle-C_i-3asS.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\PhCheckCircle-C_i-3asS.js",
+        "https://165.154.40.91/nst/assets/PhCheckCircle-C_i-3asS.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 188
+    },
+    {
+      "label": "served public-after assets/PhCircle-Bl4O7lLB.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\PhCircle-Bl4O7lLB.js",
+        "https://165.154.40.91/nst/assets/PhCircle-Bl4O7lLB.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 247
+    },
+    {
+      "label": "served public-after assets/PhXCircle-DhIu27cf.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\PhXCircle-DhIu27cf.js",
+        "https://165.154.40.91/nst/assets/PhXCircle-DhIu27cf.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 490
+    },
+    {
+      "label": "served public-after assets/index-BozF4DkW.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\index-BozF4DkW.js",
+        "https://165.154.40.91/nst/assets/index-BozF4DkW.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 10617
+    },
+    {
+      "label": "served public-after assets/index-RM-25vBA.css",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\index-RM-25vBA.css",
+        "https://165.154.40.91/nst/assets/index-RM-25vBA.css"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 401
+    },
+    {
+      "label": "served public-after assets/property-CnFDNXw5.js",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\assets\\property-CnFDNXw5.js",
+        "https://165.154.40.91/nst/assets/property-CnFDNXw5.js"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 298
+    },
+    {
+      "label": "served public-after index.html",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\index.html",
+        "https://165.154.40.91/nst/orders"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 231
+    },
+    {
+      "label": "served public-after vite.svg",
+      "command": "curl.exe",
+      "args": [
+        "--noproxy",
+        "*",
+        "--compressed",
+        "-fsS",
+        "--retry",
+        "1",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "40",
+        "-o",
+        "F:\\Unstandardized_Products\\NST\\.tmp-deploy\\initial-price-reject-dialog-20261208\\public-after\\vite.svg",
+        "https://165.154.40.91/nst/vite.svg"
+      ],
+      "cwd": "F:\\Unstandardized_Products\\NST",
+      "inputs": {},
+      "stdout": "",
+      "stderr": "",
+      "exitStatus": 0,
+      "elapsedMs": 221
+    }
+  ],
+  "transactionBlocks": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "function": "const handleAcceptQuote =",
+      "sha256": "0ea6e9f0f39c1d740cc28ce61e0174793239280bc4b46d5e34e19ec9bdeb74ed",
+      "unchanged": true
+    },
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "function": "const handleCancelInitialFeedTimeout =",
+      "sha256": "59a56e6c106de500f8ef51b2ced61ff03447ca37e3f6bfa1e74fbb011ce74f74",
+      "unchanged": true
+    }
+  ],
+  "manifest": [
+    {
+      "file": "assets/PhCaretDown-ddSjwcwm.js",
+      "sha256": "16fc5ab910a8fa06d4432272a327f0e27726c8e9691f3409cb40dc49c89aec87"
+    },
+    {
+      "file": "assets/PhCheckCircle-C_i-3asS.js",
+      "sha256": "7e990fb1dd70bb0715dbc4109d34c9d8826fe5c0a3f0246dedb3f21fad1f9f81"
+    },
+    {
+      "file": "assets/PhCircle-Bl4O7lLB.js",
+      "sha256": "17ddc5c958fe7a548ba044c9294f8a12a1a7cd2f443c67e0bcf5528eb908c24e"
+    },
+    {
+      "file": "assets/PhXCircle-DhIu27cf.js",
+      "sha256": "377c4bc22a393b7a0605f9b0180da9d30c04a8d7383d7f1f2e3bbfef2023a517"
+    },
+    {
+      "file": "assets/index-BozF4DkW.js",
+      "sha256": "cc53f033ee9d4e9024e8daf238b4434e3cb14dbca76d35ca9b75dfbdb96ce3f2"
+    },
+    {
+      "file": "assets/index-RM-25vBA.css",
+      "sha256": "94dbd922984321be1f5f0b4646a4af53656d0122bc1acc613ae8bffa8bc0bbfc"
+    },
+    {
+      "file": "assets/property-CnFDNXw5.js",
+      "sha256": "cfb2edba83c9171575fa218db4e3a8f5af2d03f5b40c88bb9a256525d33b85d6"
+    },
+    {
+      "file": "index.html",
+      "sha256": "ffe200632d87c6656e9f02d9c05d1cc6ff59849dcfd21f4764acc74eee317023"
+    },
+    {
+      "file": "vite.svg",
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    }
+  ],
+  "visualFixture": {
+    "screenshot": "initial-price-reject-preview.png",
+    "sha256": "88dfd9956abce386c428f7eb49007e3e77b0a542452782ac19eee08e4175c430",
+    "fixture": "initial-price-reject-preview.html",
+    "liveWallet": false
+  },
+  "sourceHashes": [
+    {
+      "file": "frontend/src/pages/MyOrders.tsx",
+      "before": "64728d093e6e3558be63e585d0608ce6d791befc8ea00a680c3de00330e50757",
+      "after": "340e86a93b7a85205e25489ef7daf879a3544decf241095987bbae305c96a0d9"
+    },
+    {
+      "file": "test/initial-price-reject-dialog.test.cjs",
+      "before": null,
+      "after": "438fad0e1657fe1a638937d0a6e5499b5fce885c8163472bcac3cdee21fa1100"
+    }
+  ],
+  "archiveSha256": "cfd96348608cfe2bd19e95266b5fe0851bb8af38900b2eda64324dab2a7a37db",
+  "prepared": true,
+  "deploy": {
+    "host": "165.154.40.91",
+    "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+    "sshConnectSeconds": 0.484,
+    "steps": [
+      {
+        "command": "umask 077 && mkdir /tmp/nst-stream-initial-price-reject-dialog-20261208 && tar -xf - -C /tmp/nst-stream-initial-price-reject-dialog-20261208 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz | cut -d ' ' -f1)\" = cfd96348608cfe2bd19e95266b5fe0851bb8af38900b2eda64324dab2a7a37db && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 | cut -d ' ' -f1)\" = 2a8115447030c047e86c0eed7e9ec4401451e7c4a1b84f5f0e2ecb1d5e7df107 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 | cut -d ' ' -f1)\" = 26204dd2397e74bc81318470fde9d44187a8cd6c62fc0bb7767eb87a398827c4 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh | cut -d ' ' -f1)\" = 7a4c7d35a4bff760b0456d546080a42d8e183e0e31cfdb629d18341ec6756d61 && test \"$(sha256sum /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh | cut -d ' ' -f1)\" = 862fc3f34f8891c620ac6cef613fb9e4cd82c6b9ed58e34cee37b4910e6cbf7f && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz /tmp/nst-https-ip-20261025-frontend-initial-price-reject-dialog-20261208.tgz && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 /tmp/nst-https-ip-20261025-initial-price-reject-dialog-20261208.sha256 && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 /tmp/nst-https-ip-20261025-initial-price-reject-dialog-20261208-before.sha256 && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh /tmp/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh && mv -f /tmp/nst-stream-initial-price-reject-dialog-20261208/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh /tmp/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh && rmdir /tmp/nst-stream-initial-price-reject-dialog-20261208",
+        "stdout": "",
+        "stderr": "",
+        "exitStatus": 0,
+        "elapsedSeconds": 0.985
+      },
+      {
+        "command": "sudo -k -S -p '' bash /tmp/nst-https-ip-20261025-deploy-initial-price-reject-dialog-20261208.sh",
+        "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_PRICE_REJECT_DIALOG_DEPLOYED frontend only\n",
+        "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n",
+        "exitStatus": 0,
+        "elapsedSeconds": 1.484
+      }
+    ],
+    "exitStatus": 0,
+    "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\n/etc/nst-alerts/alerts.env: OK\n/etc/nginx/sites-enabled/feedengine: OK\n/home/ubuntu/nst-margin-keeper/.env: OK\n/opt/feedengine/app/feed-engine/dist/index.html: OK\n/opt/feedengine/app/feed-engine-backend/.env: OK\nINITIAL_PRICE_REJECT_DIALOG_DEPLOYED frontend only\n",
+    "stderr": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"
+  },
+  "rollback": {
+    "host": "165.154.40.91",
+    "sshFingerprint": "SHA256:JQKKekTQlBT95sJ794lD/k7CJJv3PEURAE4dAVDLIzE",
+    "sshConnectSeconds": 0.438,
+    "script": "rollback-initial-price-reject-dialog-20261208.sh",
+    "scriptSha256": "862fc3f34f8891c620ac6cef613fb9e4cd82c6b9ed58e34cee37b4910e6cbf7f",
+    "command": "sudo bash /tmp/nst-https-ip-20261025-rollback-initial-price-reject-dialog-20261208.sh --check",
+    "assets": [],
+    "downloads": [],
+    "exitStatus": 0,
+    "stdout": "assets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-DO8xCd1c.js: OK\nassets/index-PWdOZhHA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nassets/PhCaretDown-ddSjwcwm.js: OK\nassets/PhCheckCircle-C_i-3asS.js: OK\nassets/PhCircle-Bl4O7lLB.js: OK\nassets/PhXCircle-DhIu27cf.js: OK\nassets/index-BozF4DkW.js: OK\nassets/index-RM-25vBA.css: OK\nassets/property-CnFDNXw5.js: OK\nindex.html: OK\nvite.svg: OK\nINITIAL_PRICE_REJECT_DIALOG_ROLLBACK_READY no mutation\n",
+    "stderr": ""
+  },
+  "verified": true
+}
